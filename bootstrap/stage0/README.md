@@ -133,7 +133,7 @@ data references are RIP-relative. Internal routines use this convention:
 
 | RVA | Routine | Role |
 | --- | --- | --- |
-| 0x1000 | `_start` | entry, gets stdout, calls `parse_program`, exits |
+| 0x1000 | `_start` | entry, gets stdout, calls `parse_top`, exits |
 | 0x102A | `parse_program` | `unit` header, optional return type, block |
 | 0x108C | `parse_block` | statements until `}` |
 | 0x10AD | `parse_statement` | keyword dispatch, binding, assignment, `give` |
@@ -147,14 +147,24 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1337 | `add_var` | append to the symbol table |
 | 0x1374 | `parse_expr` | `+ -` |
 | 0x13D5 | `parse_term` | `* /` |
-| 0x143C | `parse_primary` | number, identifier, parentheses |
+| 0x143C | `parse_primary` | number, text, identifier, parentheses |
 | 0x14B4 | `parse_number` | decimal literal |
 | 0x14DF | `parse_error` | write `SABRE: parse error`, exit 1 |
 | 0x1516 | data | source text, keywords, error text |
 | 0x1600 | `parse_compare` | `== != < <= > >=` |
-| 0x1740 | `repeat_or_assignment` | dispatch `repeat` before assignment |
+| 0x1740 | `repeat_or_assignment` | dispatch `repeat` and `select` |
 | 0x17A0 | `parse_repeat` | re-parses the body per iteration, restores bindings |
 | 0x1830 | `skip_block` | brace matching |
+| 0x1860 | `parse_select` | integer and wildcard arms |
+| 0x1900 | `parse_top` | declarations before the unit |
+| 0x1980 | `parse_routine_decl` | registers a routine and skips its body |
+| 0x19F0 | `add_routine` | append to the routine table |
+| 0x1A40 | `find_routine` | linear routine lookup |
+| 0x1AC0 | `resolve_name` | variable load or routine call |
+| 0x1B80 | `give_statement` | return through the call stack or exit |
+| 0x1C00 | `console_write` | dotted call; `console.write` |
+| 0x1D00 | `parse_ident_or_text` | text literal or identifier word |
+| 0x1E00 | `assignment_or_expr` | assignment or expression statement |
 | 0x1FE0 | `read_name` | read a word into r13/r14 |
 | 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
 

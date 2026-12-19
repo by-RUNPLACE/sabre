@@ -41,7 +41,7 @@ Each `.sabre` file is a module. A package is a directory described by its
 manifest. Module paths are dotted and resolved from the package root:
 
 ```
-use standard.text;
+use text.utf8;
 use my_package.data.hash_map as maps;
 ```
 
@@ -208,7 +208,7 @@ semantics.
   `Bool`, integers, or `Declarations`.
 - A top-level `meta { ... }` block runs at compile time. `emit(declaration)`
   adds a declaration to the enclosing module.
-- Reflection (`standard.meta.reflect(Type) -> TypeInfo`) exposes fields,
+- Reflection (`core.meta.reflect(Type) -> TypeInfo`) exposes fields,
   variant cases, size, alignment, implemented contracts, and generic arguments.
   It never exposes private source text.
 - Every meta result is type-checked and name-resolved after expansion like
