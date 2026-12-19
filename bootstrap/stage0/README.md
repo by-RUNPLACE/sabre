@@ -89,11 +89,11 @@ the seed.
 | 0x0148 | 0x50 | section headers (`.text`, `.idata`) |
 | 0x0198 | 0x68 | zero padding to `SizeOfHeaders = 0x200` |
 | 0x0200 | 0x1000 | `.text`, RVA 0x1000 |
-| 0x1200 | 0x1000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source |
+| 0x1200 | 0x2000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source |
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. Section alignment 0x1000, file alignment 0x200,
-`SizeOfImage` 0x3000. ASLR is disabled and there are no base relocations.
+`SizeOfImage` 0x4000. ASLR is disabled and there are no base relocations.
 
 ## Imports
 
@@ -128,8 +128,8 @@ addresses are the ones the generated code actually references:
 | 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32) |
 | 0x2940 | 128 | routine parameter text pointers (16 x 8) |
 | 0x29C0 | 128 | routine parameter counts (16 x 8) |
-| 0x2A40 | 0x260 | stage0 code cave (executable) |
-| 0x2D00 | 768 | source text (writable; the test harness patches it) |
+| 0x2A40 | grows | stage0 code cave, executable; free to 0x3D00 |
+| 0x3D00 | 768 | source text (writable; the test harness patches it) |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -188,7 +188,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
 | 0x2A40 | `parse_routine_decl` | parameters, routine table, body skip |
 | 0x2B10 | `resolve_name` | variable load or routine call with arguments |
-| 0x2D00 | source | program text read from `_start` |
+| 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

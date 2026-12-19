@@ -8,8 +8,8 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $seed = Join-Path $root 'bootstrap\stage0\seed.exe'
 $injector = Join-Path $root 'bootstrap\stage0\inject.ps1'
 
-# Layout from bootstrap/stage0/seed.hex: source at RVA 0x2D00, 768 bytes.
-$sourceOffset = 0x1F00
+# Layout from bootstrap/stage0/seed.hex: source at RVA 0x3D00, 768 bytes.
+$sourceOffset = 0x2F00
 $sourceCapacity = 768
 
 if (-not (Test-Path $seed)) {
