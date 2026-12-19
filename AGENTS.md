@@ -3,16 +3,6 @@
 Instructions for AI agents working in this repository. Humans should read
 [CONTRIBUTING.md](CONTRIBUTING.md); the same rules apply.
 
-## Identity
-
-- Author: Maatsuh
-- Organization: **by RUN PLACE** (always with the lowercase `by`), identifier
-  `by.run.place`
-- Git identity: `maat <mat@by.run.place>`
-- Attribution line: `SABRE - by Maatsuh, by RUN PLACE`
-
-Never rename the organization, the author or the project.
-
 ## Read first
 
 1. `README.md` - what exists.

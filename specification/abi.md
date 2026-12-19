@@ -1,6 +1,6 @@
 # ABI, data layout and targets
 
-Specification version 0.1. Author: Maatsuh - by RUN PLACE.
+Specification version 0.1.
 
 ## Targets
 

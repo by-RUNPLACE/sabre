@@ -1,6 +1,6 @@
 # Tooling interfaces
 
-Specification version 0.1. Author: Maatsuh - by RUN PLACE.
+Specification version 0.1.
 
 This file defines the contracts between SABRE tools. Implementation status is
 tracked separately in STATUS.md; nothing here is claimed as implemented.
@@ -52,7 +52,6 @@ sabrec ir <file.sabre> [--json]
 
 ```
 sabrec 0.1.0 - SABRE compiler
-SABRE by Maatsuh, by RUN PLACE (by.run.place)
 target: x86_64-windows
 ```
 
@@ -67,8 +66,6 @@ All tools print the same attribution in `--help`.
   "schema": 1,
   "name": "sabre-json",
   "version": "0.1.0",
-  "authors": ["Maatsuh <mat@by.run.place>"],
-  "organization": "by RUN PLACE",
   "description": "JSON parsing and encoding for SABRE",
   "license": "BRPL-1.0",
   "entry": "src/lib.sabre",

@@ -1,6 +1,6 @@
 # Type system
 
-Specification version 0.1. Author: Maatsuh - by RUN PLACE.
+Specification version 0.1.
 
 SABRE is statically typed. Every expression has exactly one type, checked
 before code generation. There are no implicit conversions between types.

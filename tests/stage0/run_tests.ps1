@@ -34,6 +34,9 @@ $cases = @(
     @{ name = 'less or equal false'; source = 'unit main() -> I32 { give 4 <= 3; }'; exit = 0 },
     @{ name = 'repeat loop'; source = 'unit main() -> I32 { change i = 0; repeat i < 5 { i = i + 1; } give i; }'; exit = 5 },
     @{ name = 'repeat skips block'; source = 'unit main() -> I32 { repeat 0 > 1 { give 9; } give 7; }'; exit = 7 },
+    @{ name = 'select matching arm'; source = 'unit main() -> I32 { select 2 { 2 => { give 20; } _ => { give 0; } } give 9; }'; exit = 20 },
+    @{ name = 'select no match'; source = 'unit main() -> I32 { select 3 { 1 => { give 9; } } give 7; }'; exit = 7 },
+    @{ name = 'select on binding'; source = 'unit main() -> I32 { value x = 4; select x { 4 => { give 40; } } }'; exit = 40 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give ; }'; exit = 1; output = 'SABRE: parse error' }

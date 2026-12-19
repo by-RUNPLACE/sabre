@@ -1,6 +1,6 @@
 # Lexical structure
 
-Specification version 0.1. Author: Maatsuh - by RUN PLACE.
+Specification version 0.1.
 
 ## Source files
 

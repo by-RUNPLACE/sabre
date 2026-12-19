@@ -5,8 +5,6 @@ instructions. Read it before doing anything.
 
 The short version:
 
-- SABRE - by Maatsuh, by RUN PLACE (`by.run.place`). Git identity
-  `maat <mat@by.run.place>`.
 - No existing programming language may be used as the implementation
   foundation, including Assembly. The bootstrap is hand-encoded machine code in
   `bootstrap/stage0/seed.hex`, injected to `seed.exe` by `inject.ps1`.

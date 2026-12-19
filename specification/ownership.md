@@ -1,6 +1,6 @@
 # Ownership and memory
 
-Specification version 0.1. Author: Maatsuh - by RUN PLACE.
+Specification version 0.1.
 
 SABRE has deterministic memory management: no tracing garbage collector.
 Ownership is checked statically. The model is SABRE's own: parameter modes are

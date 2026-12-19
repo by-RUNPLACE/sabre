@@ -15,7 +15,7 @@ toolchain yet, and no self-hosting claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 8704-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, block, `value`/`change` with optional type, assignment, `give`, `repeat`; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; identifiers; 32-entry symbol table; parse errors print and exit 1 | 19/19 tests in `tests/stage0/run_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, block, `value`/`change` with optional type, assignment, `give`, `repeat`, `select`; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; identifiers; 32-entry symbol table; parse errors print and exit 1 | 22/22 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -58,10 +58,12 @@ toolchain yet, and no self-hosting claim.
 
 ## Known limitations of stage0
 
-- Only the listed subset: no `select`, routines, calls, `Text`, records,
-  variants, contracts, generics, arrays, pointers, modules, `defer`, `within`,
-  `unsafe`, `parallel` or meta.
+- Only the listed subset: no routines, calls, `Text`, records, variants,
+  contracts, generics, arrays, pointers, modules, `defer`, `within`, `unsafe`,
+  `parallel` or meta.
 - `repeat` has no `stop`/`skip`/`until`/`in` forms yet.
+- `select` supports only integer literals and `_`; there is no exhaustiveness
+  check and no payload binding.
 - The unit name is not required to be `main`.
 - Integer arithmetic is 64-bit machine arithmetic; no overflow checks.
 - Division by zero faults in the CPU instead of producing a SABRE diagnostic.

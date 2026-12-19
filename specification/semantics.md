@@ -1,6 +1,6 @@
 # Semantics
 
-Specification version 0.1. Author: Maatsuh - by RUN PLACE.
+Specification version 0.1.
 
 ## Program structure
 
@@ -136,15 +136,16 @@ are the programmer's responsibility inside; see ownership.md.
 
 ```
 parallel {
-    { work(); }
-    { more(); }
+    work();
+    more();
 }
 parallel item in items { process(item); }
 ```
 
-Each branch is a task. The scope joins all branches before continuing; an
-error or panic in one branch cancels the rest. Captured values follow the
-`Sendable`/`Shareable` rules in ownership.md.
+Each top-level statement inside a `parallel` block is one branch, executed on
+its own task. There is no implicit ordering between branches; the scope joins
+them all before continuing. An error or panic in one branch cancels the rest.
+Captured values follow the `Sendable`/`Shareable` rules in ownership.md.
 
 ## Expressions
 
@@ -226,7 +227,7 @@ check "addition" {
 ```
 
 `check` blocks are compiled only by `sabre test` and by `sabrec --test`. Each
-block is one test case; `expect` comes from `standard.testing` and fails the
+block is one test case; `expect` comes from `testing.expect` and fails the
 test with its source location.
 
 ## Execution model

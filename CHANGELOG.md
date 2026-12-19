@@ -12,8 +12,9 @@ Changelog; versions follow semantic versioning.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
   bindings with optional type annotations, assignment, `give`, identifiers,
   integer expressions with `+ - * /`, precedence and parentheses, comparison
-  operators `== != < <= > >=`, and `repeat condition { ... }` with binding
-  scope restoration per iteration.
+  operators `== != < <= > >=`, `repeat condition { ... }` with binding scope
+  restoration per iteration, and `select` with integer literal and wildcard
+  patterns.
 - Structured `parse error` path with exit code 1.
 - Language specification draft 0.1: grammar, lexical structure, types,
   ownership, semantics, ABI, diagnostics and tooling interfaces.

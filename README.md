@@ -33,7 +33,7 @@ extend User {
 }
 
 unit main() -> I32 {
-    value user = User { name: "Maatsuh", age: 20 };
+    value user = User { name: "Ada", age: 36 };
     console.write(user.describe());
     give 0;
 }

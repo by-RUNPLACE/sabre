@@ -1,6 +1,6 @@
 # Diagnostics
 
-Specification version 0.1. Author: Maatsuh - by RUN PLACE.
+Specification version 0.1.
 
 Every compiler message is a structured diagnostic. Identifiers are stable:
 once published, an identifier is never reused for a different meaning.

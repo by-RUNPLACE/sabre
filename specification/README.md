@@ -1,7 +1,5 @@
 # SABRE specification
 
-SABRE - by Maatsuh, by RUN PLACE (by.run.place).
-
 Specification version **0.1** (draft). This directory defines the language,
 its ABI and its tooling interfaces. It is the normative reference for the
 compiler and for every SABRE tool.

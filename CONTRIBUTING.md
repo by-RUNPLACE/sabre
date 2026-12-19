@@ -1,7 +1,5 @@
 # Contributing
 
-SABRE - by Maatsuh, by RUN PLACE (by.run.place).
-
 ## Ground rules
 
 1. No existing programming language may be used as the implementation
@@ -13,23 +11,6 @@ SABRE - by Maatsuh, by RUN PLACE (by.run.place).
 3. Tests must actually run. A change is not done until its tests pass.
 4. The specification is the contract. Add or change the spec with the code.
 
-## Identity
-
-ComBRPL-1.0s are authored as:
-
-```
-maat <mat@by.run.place>
-```
-
-Configure it locally:
-
-```
-git config user.name "maat"
-git config user.email "mat@by.run.place"
-```
-
-The organization is written **by RUN PLACE**, identifier `by.run.place`.
-
 ## Setup
 
 The bootstrap needs only Windows 10/11 x64 and PowerShell:
@@ -40,7 +21,7 @@ bootstrap/stage0/seed.exe
 echo $LASTEXITCODE
 ```
 
-No compiler, assembler, linker or SDK is required or perBRPL-1.0ted for the seed.
+No compiler, assembler, linker or SDK is required or permitted for the seed.
 
 ## Style
 
@@ -51,7 +32,7 @@ No compiler, assembler, linker or SDK is required or perBRPL-1.0ted for the seed
   space); document structural changes in `bootstrap/stage0/README.md`.
 - Prose: factual, terse, no marketing, no emoji, no filler.
 
-## ComBRPL-1.0 messages
+## Commit messages
 
 Imperative, component-prefixed, specific:
 

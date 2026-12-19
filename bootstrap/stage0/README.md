@@ -41,6 +41,8 @@ Statements and declarations:
 - `name = expression;` (only `change` bindings may be assigned)
 - `give expression;` and `give;` (the value becomes the process exit code)
 - `repeat condition { ... }` with `stop`/`skip` not yet supported
+- `select expression { pattern => { ... } }` with integer literal and `_`
+  patterns; the first matching arm runs
 
 Expressions:
 
@@ -50,9 +52,10 @@ Expressions:
 - `+ - * /` with standard precedence and left associativity
 - `== != < <= > >=` returning 0 or 1
 
-Not supported yet: routines and calls, `select`, `until`, `defer`, `within`,
-`unsafe`, `parallel`, `Text`, `Bool`, `Char`, records, variants, contracts,
-generics, arrays, pointers, modules, comments, `use`, `expose`, meta.
+Not supported yet: routines and calls, variant/record patterns, `until`,
+`defer`, `within`, `unsafe`, `parallel`, `Text`, `Bool`, `Char`, records,
+variants, contracts, generics, arrays, pointers, modules, comments, `use`,
+`expose`, meta.
 
 Integer semantics are 64-bit machine arithmetic without overflow checks.
 Division by zero faults in the CPU. Type annotations are parsed and ignored:
@@ -65,7 +68,7 @@ function-wide table; there are no scopes and duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 19 passed, 0 failed. The harness patches a copy of
+Last recorded result: 22 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string; it never changes the seed.
 
 ## File layout
