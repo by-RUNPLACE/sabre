@@ -15,7 +15,7 @@ toolchain yet, and no self-hosting claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 8704-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations, block, `value`/`change` with optional type, assignment, `give`, `repeat`, `select`; parameterless routine calls with a call stack; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals and `console.write`; identifiers; 32-entry symbol table; parse errors print and exit 1 | 30/30 tests in `tests/stage0/run_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters, block, `value`/`change` with optional type, assignment, `give`, `repeat`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals and `console.write`; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1 | 40/40 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -58,9 +58,8 @@ toolchain yet, and no self-hosting claim.
 
 ## Known limitations of stage0
 
-- Only the listed subset: no routine parameters, records, variants, contracts,
-  generics, arrays, pointers, modules, `defer`, `within`, `unsafe`, `parallel`
-  or meta.
+- Only the listed subset: no records, variants, contracts, generics, arrays,
+  pointers, modules, `defer`, `within`, `unsafe`, `parallel` or meta.
 - `Text` supports literals, bindings and `console.write` only: no escapes,
   concatenation, comparison by content, slicing or mutation.
 - `repeat` has no `stop`/`skip`/`until`/`in` forms yet.
@@ -69,8 +68,10 @@ toolchain yet, and no self-hosting claim.
 - The unit name is not required to be `main`.
 - Integer arithmetic is 64-bit machine arithmetic; no overflow checks.
 - Division by zero faults in the CPU instead of producing a SABRE diagnostic.
-- At most 32 bindings; no scopes, so bindings are function-wide and duplicates
-  are allowed (the last one is not distinguished: the first match wins).
+- At most 32 live bindings, 16 routines, 4 parameters per routine, 8 arguments
+  per call and 32 `Text` literals. Exceeding a table is not diagnosed.
+- Bindings are not lexically scoped: lookup scans newest first, and a call
+  restores the binding count on return. Duplicate names are allowed.
 - Type annotations are parsed and ignored; all values are 64-bit integers.
 - Only the Windows PE target exists. ELF is specified but not implemented.
 - The PE has a fixed image base and no relocations.
@@ -85,6 +86,9 @@ toolchain yet, and no self-hosting claim.
   during bootstrap growth. They work, but the gap is unused.
 - The PE writer exists only as hand-placed header bytes inside the seed.
 - Symbol-table offsets are documented in comments, not enforced by a tool.
+- `.text` is full, so stage0 now grows into an executable code cave inside
+  `.idata` (0x2A40). This mixes code and data in one section until the
+  SABRE-owned linker manages sections.
 
 ## Known bugs
 

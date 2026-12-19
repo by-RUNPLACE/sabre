@@ -14,8 +14,12 @@ Changelog; versions follow semantic versioning.
   integer expressions with `+ - * /`, precedence and parentheses, comparison
   operators `== != < <= > >=`, `repeat condition { ... }` with binding scope
   restoration per iteration, `select` with integer literal and wildcard
-  patterns, and parameterless `routine` declarations with real calls and
-  returns through an explicit call stack.
+  patterns, and `routine` declarations with real calls and returns through an
+  explicit call stack.
+- stage0 routine parameters (up to 4), call arguments (up to 8), recursion,
+  and newest-first binding lookup so parameters shadow outer bindings.
+- Executable code cave in the seed's `.idata` tail and a 768-byte writable
+  source buffer, so stage0 can keep growing without moving `.text` addresses.
 - `Text` literals with static descriptors, `console.write`, and expression
   statements.
 - Structured `parse error` path with exit code 1.
@@ -26,9 +30,9 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 19/19 stage0 programs evaluated to the expected exit codes, including
-  comparison operators and `repeat` loops.
-- 3/3 invalid programs rejected with `SABRE: parse error` and exit code 1.
+- 40/40 stage0 programs evaluated to the expected exit codes, including
+  parameters, nested calls, recursion and mutual expression evaluation.
+- 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 
 ### Known limitations

@@ -8,9 +8,9 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $seed = Join-Path $root 'bootstrap\stage0\seed.exe'
 $injector = Join-Path $root 'bootstrap\stage0\inject.ps1'
 
-# Layout from bootstrap/stage0/seed.hex: source at RVA 0x1516, 83 bytes.
-$sourceOffset = 0x716
-$sourceCapacity = 83
+# Layout from bootstrap/stage0/seed.hex: source at RVA 0x2D00, 768 bytes.
+$sourceOffset = 0x1F00
+$sourceCapacity = 768
 
 if (-not (Test-Path $seed)) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File $injector
@@ -45,6 +45,16 @@ $cases = @(
     @{ name = 'console write binding'; source = 'unit main() -> I32 { value t = "abc"; console.write(t); give 0; }'; exit = 0; output = 'abc' },
     @{ name = 'text equality'; source = 'unit main() -> I32 { value t = "abc"; give t == t; }'; exit = 1 },
     @{ name = 'console write in expression'; source = 'unit main() -> I32 { give console.write("x"); }'; exit = 0; output = 'x' },
+    @{ name = 'routine parameter'; source = 'routine f(a: I32) -> I32 { give a + 1; } unit main() -> I32 { give f(4); }'; exit = 5 },
+    @{ name = 'routine two parameters'; source = 'routine add(a: I32, b: I32) -> I32 { give a + b; } unit main() -> I32 { give add(40, 2); }'; exit = 42 },
+    @{ name = 'routine parameter reused'; source = 'routine sq(x: I32) -> I32 { give x * x; } unit main() -> I32 { give sq(7); }'; exit = 49 },
+    @{ name = 'nested call in argument'; source = 'routine f(a: I32) -> I32 { give a * 2; } unit main() -> I32 { give f(f(3)); }'; exit = 12 },
+    @{ name = 'recursion'; source = 'routine sum(n: I32) -> I32 { select n { 0 => { give 0; } } give n + sum(n - 1); } unit main() -> I32 { give sum(3); }'; exit = 6 },
+    @{ name = 'recursive factorial'; source = 'routine fact(n: I32) -> I32 { select n { 1 => { give 1; } } give n * fact(n - 1); } unit main() -> I32 { give fact(5); }'; exit = 120 },
+    @{ name = 'double recursion'; source = 'routine fib(n: I32) -> I32 { select n { 0 => { give 0; } 1 => { give 1; } } give fib(n - 1) + fib(n - 2); } unit main() -> I32 { give fib(10); }'; exit = 55 },
+    @{ name = 'parameters are scoped'; source = 'routine f(a: I32) -> I32 { give a; } unit main() -> I32 { give f(1) + f(2); }'; exit = 3 },
+    @{ name = 'routine with text output'; source = 'routine f(a: I32) -> I32 { console.write("hi"); give a; } unit main() -> I32 { give f(3); }'; exit = 3; output = 'hi' },
+    @{ name = 'reject wrong argument count'; source = 'routine f(a: I32) -> I32 { give a; } unit main() -> I32 { give f(); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give ; }'; exit = 1; output = 'SABRE: parse error' }

@@ -42,8 +42,8 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 2E 74 65 78 74 00 00 00 00 10 00 00 00 10 00 00  ; 0x148 .text vsize 0x1000 RVA 0x1000
 00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x1000 at file 0x200
 00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
-A0 00 00 00 00 20 00 00 00 10 00 00 00 12 00 00  ; 0x178 vsize 0xA0 RVA 0x2000 raw 0x1000 at 0x1200
-00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 C0  ; 0x188 data|read|write
+00 10 00 00 00 20 00 00 00 10 00 00 00 12 00 00  ; 0x178 vsize 0x1000 RVA 0x2000 raw 0x1000 at 0x1200
+00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
 ; ---- Header padding to 0x200 ----
 zeros 104
@@ -60,7 +60,7 @@ zeros 104
 B9 F5 FF FF FF                                   ; 0x1008 mov ecx,-11 (STD_OUTPUT_HANDLE)
 FF 15 35 10 00 00                                ; 0x100D call [rip+0x100D] (GetStdHandle)
 49 89 C4                                         ; 0x1013 mov r12,rax
-48 8D 1D F9 04 00 00                             ; 0x1016 lea rbx,[rip+0x1016] (source 0x1016)
+48 8D 1D E3 1C 00 00                             ; 0x1016 lea rbx,[rip+0x1CE3] (source 0x2D00)
 E8 DE 08 00 00                                   ; 0x101D call parse_top (0x1900)
 89 C1                                            ; 0x1022 mov ecx,eax
 FF 15 2E 10 00 00                                ; 0x1024 call [rip+0x1024] (ExitProcess)
@@ -273,9 +273,9 @@ C3                                               ; 0x12CB ret
 48 8D 3D 41 0E 00 00                             ; 0x12CC lea rdi,[rip+0x12CC] (var_names 0x12CC)
 48 8D 35 3A 0F 00 00                             ; 0x12D3 lea rsi,[rip+0x12D3] (var_lens 0x12D3)
 48 8B 0D 2B 0E 00 00                             ; 0x12DA mov rcx,[rip+0x12DA] (var_count 0x12DA)
-45 31 C0                                         ; 0x12E1 xor r8d,r8d
-49 39 C8                                         ; 0x12E4 cmp r8,rcx
-0F 83 42 00 00 00                                ; 0x12E7 jae 0x12E7
+49 89 C8                                         ; 0x12E1 mov r8,rcx (scan newest first)
+49 FF C8                                         ; 0x12E4 dec r8
+0F 88 42 00 00 00                                ; 0x12E7 js 0x132F (not found)
 4E 8B 0C C6                                      ; 0x12ED mov r9,[rsi+r8*8]
 4C 39 CA                                         ; 0x12F1 cmp r9,rdx
 0F 85 29 00 00 00                                ; 0x12F4 jne 0x12F4
@@ -289,8 +289,8 @@ C3                                               ; 0x12CB ret
 49 FF C3                                         ; 0x1318 inc r11
 E9 E1 FF FF FF                                   ; 0x131B jmp 0x131B
 90 66 90                                         ; 0x1320 nop; nop (layout)
-49 FF C0                                         ; 0x1323 inc r8
-E9 B9 FF FF FF                                   ; 0x1326 jmp 0x1326
+0F 1F 00                                         ; 0x1323 nop (dec happens at 0x12E4)
+E9 B9 FF FF FF                                   ; 0x1326 jmp 0x12E4
 4C 89 C0                                         ; 0x132B mov rax,r8
 C3                                               ; 0x132E ret
 48 C7 C0 FF FF FF FF                             ; 0x132F mov rax,-1
@@ -381,7 +381,7 @@ E8 64 FE FF FF                                   ; 0x1444 call skip_ws (0x1444)
 83 FA 09                                         ; 0x145A cmp edx,9
 0F 86 4A 00 00 00                                ; 0x145D jbe 0x145D
 E8 98 08 00 00                                   ; 0x1463 call parse_ident_or_text (0x1D00)
-E9 53 06 00 00                                   ; 0x1468 jmp resolve_name (0x1AC0)
+E9 A3 16 00 00                                   ; 0x1468 jmp resolve_name (0x2B10)
 48 83 F8 FF                                      ; 0x146D cmp rax,-1
 0F 84 7A 0B 00 00                                ; 0x1471 je error_thunk (0x1471)
 48 8D 3D 96 0E 00 00                             ; 0x1477 lea rdi,[rip+0x1477] (var_values 0x1477)
@@ -430,13 +430,8 @@ B9 01 00 00 00                                   ; 0x150B mov ecx,1
 FF 15 42 0B 00 00                                ; 0x1510 call [rip+0x1510] (ExitProcess)
 
 ; ---- data @0x150A ----
-; source (83 bytes)
-75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; "unit main() -> I"
-33 32 20 7B 20 76 61 6C 75 65 20 61 3A 20 49 33  ; "32 { value a: I3"
-32 20 3D 20 34 30 3B 20 63 68 61 6E 67 65 20 62  ; "2 = 40; change b"
-3A 20 49 33 32 20 3D 20 32 3B 20 62 20 3D 20 62  ; ": I32 = 2; b = b"
-20 2A 20 33 3B 20 67 69 76 65 20 61 20 2B 20 62  ; " * 3; give a + b"
-3B 20 7D                                         ; "; }"
+; source text moved to .idata 0x2D00 (writable; the test harness patches it)
+zeros 83
 ; keywords
 75 6E 69 74                                      ; 0x1569 "unit"
 76 61 6C 75 65                                   ; 0x156D "value"
@@ -684,7 +679,7 @@ E8 0F F9 FF FF                                   ; 0x194A call word_eq (0x125E)
 E8 CB F6 FF FF                                   ; 0x195A call parse_program (0x102A)
 C9                                               ; 0x195F leave
 C3                                               ; 0x1960 ret
-E8 1A 00 00 00                                   ; 0x1961 call parse_routine_decl (0x1980)
+E8 DA 10 00 00                                   ; 0x1961 call parse_routine_decl (0x2A40)
 E9 99 FF FF FF                                   ; 0x1966 jmp 0x1904
 31 C0                                            ; 0x196B xor eax,eax
 C9                                               ; 0x196D leave
@@ -819,19 +814,21 @@ E8 04 F7 FF FF                                   ; 0x1B8E call expect_char (0x12
 4C 89 3D 0E 0B 00 00                             ; 0x1B93 mov [rip+0xB0E],r15 (return_value 0x26A8)
 48 8B 05 FF 0A 00 00                             ; 0x1B9A mov rax,[rip+0xAFF] (call_stack_top 0x26A0)
 48 85 C0                                         ; 0x1BA1 test rax,rax
-0F 84 10 00 00 00                                ; 0x1BA4 jz 0x1BBA
+0F 84 18 00 00 00                                ; 0x1BA4 jz 0x1BC2
 48 89 C4                                         ; 0x1BAA mov rsp,rax
 58                                               ; 0x1BAD pop rax
 5D                                               ; 0x1BAE pop rbp
 5B                                               ; 0x1BAF pop rbx
-59                                               ; 0x1BB0 pop rcx
-48 89 0D E8 0A 00 00                             ; 0x1BB1 mov [rip+0xAE8],rcx (call_stack_top 0x26A0)
-FF E0                                            ; 0x1BB8 jmp rax
-44 89 F9                                         ; 0x1BBA mov ecx,r15d
-FF 15 95 04 00 00                                ; 0x1BBD call [rip+0x495] (ExitProcess)
+59                                               ; 0x1BB0 pop rcx (old call stack top)
+5A                                               ; 0x1BB1 pop rdx (saved binding count)
+48 89 0D E7 0A 00 00                             ; 0x1BB2 mov [rip+0xAE7],rcx (call_stack_top 0x26A0)
+48 89 15 4C 05 00 00                             ; 0x1BB9 mov [rip+0x54C],rdx (var_count 0x210C)
+FF E0                                            ; 0x1BC0 jmp rax
+44 89 F9                                         ; 0x1BC2 mov ecx,r15d
+FF 15 8D 04 00 00                                ; 0x1BC5 call [rip+0x48D] (ExitProcess 0x2058)
 
 ; ---- padding to console_write ----
-zeros 61
+zeros 53
 ; ---- console_write @0x1C00: module.method(arg), supports console.write ----
 E8 A8 F6 FF FF                                   ; 0x1C00 call skip_ws (0x12AD)
 80 3B 2E                                         ; 0x1C05 cmp byte [rbx],'.'
@@ -942,9 +939,207 @@ zeros 10
 65 00 00 00 45 78 69 74 50 72 6F 63 65 73 73 00  ; 0x2090 "e\0"; hint 0; "ExitProcess\0"
 
 ; bootstrap symbol tables (zero-initialized, RW):
-;   0x2100 var_count (8)
-;   0x2108 var_names[32] (256)
-;   0x2208 var_lens[32]  (256)
-;   0x2308 var_values[32](256)
-;   0x2408 var_mut[32]   (256)
-zeros 3936
+;   0x210C var_count (8)
+;   0x2114 var_names[32] (256)
+;   0x2214 var_lens[32]  (256)
+;   0x2314 var_values[32](256)
+;   0x2414 var_mut[32]   (256)
+;   0x2518 routine_count (8)
+;   0x2520 routine_names[16] (128)
+;   0x25A0 routine_lens[16]  (128)
+;   0x2620 routine_bodies[16](128)
+;   0x26A0 call_stack_top (8)
+;   0x26A8 return_value (8)
+;   0x26B0 text_count (8)
+;   0x26B8 text_descs[32] (512, cap 32)
+;   0x2940 routine_param_ptrs[16] (128)
+;   0x29C0 routine_param_counts[16] (128)
+;   0x2A40 stage0 code cave (executable .idata tail)
+zeros 2464
+
+; =====================================================================
+; stage0 code cave at RVA 0x2A40 (inside the executable .idata tail)
+; New logic lives here so existing .text addresses stay stable.
+; =====================================================================
+
+; ---- parse_routine_decl @0x2A40: routine name(params) [-> Type] { ... } ----
+55                                               ; 0x2A40 push rbp
+48 89 E5                                         ; 0x2A41 mov rbp,rsp
+48 83 EC 10                                      ; 0x2A44 sub rsp,0x10
+E8 AD E7 FF FF                                   ; 0x2A48 call read_word (0x11FA)
+49 89 C5                                         ; 0x2A4D mov r13,rax
+49 89 D6                                         ; 0x2A50 mov r14,rdx
+B1 28                                            ; 0x2A53 mov cl,'('
+E8 3D E8 FF FF                                   ; 0x2A55 call expect_char (0x1297)
+48 89 5D F8                                      ; 0x2A5A mov [rbp-8],rbx (parameter list start)
+45 31 FF                                         ; 0x2A5E xor r15d,r15d (parameter count)
+E8 47 E8 FF FF                                   ; 0x2A61 call skip_ws (0x12AD)
+80 3B 29                                         ; 0x2A66 cmp byte [rbx],')'
+0F 84 3E 00 00 00                                ; 0x2A69 je 0x2AAD
+; parameter loop @0x2A6F
+E8 86 E7 FF FF                                   ; 0x2A6F call read_word (0x11FA)
+49 FF C7                                         ; 0x2A74 inc r15
+49 83 FF 04                                      ; 0x2A77 cmp r15,4
+0F 87 70 F5 FF FF                                ; 0x2A7B ja error_thunk (0x1FF1)
+80 3B 3A                                         ; 0x2A81 cmp byte [rbx],':'
+75 08                                            ; 0x2A84 jne 0x2A8E
+48 FF C3                                         ; 0x2A86 inc rbx
+E8 6C E7 FF FF                                   ; 0x2A89 call read_word (0x11FA)
+E8 1A E8 FF FF                                   ; 0x2A8E call skip_ws (0x12AD)
+80 3B 2C                                         ; 0x2A93 cmp byte [rbx],','
+0F 85 08 00 00 00                                ; 0x2A96 jne 0x2AA4
+48 FF C3                                         ; 0x2A9C inc rbx
+E9 CB FF FF FF                                   ; 0x2A9F jmp 0x2A6F
+; after the last parameter @0x2AA4
+80 3B 29                                         ; 0x2AA4 cmp byte [rbx],')'
+0F 85 44 F5 FF FF                                ; 0x2AA7 jne error_thunk (0x1FF1)
+; parameters done @0x2AAD
+B1 29                                            ; 0x2AAD mov cl,')'
+E8 E3 E7 FF FF                                   ; 0x2AAF call expect_char (0x1297)
+E8 F4 E7 FF FF                                   ; 0x2AB4 call skip_ws (0x12AD)
+80 3B 2D                                         ; 0x2AB9 cmp byte [rbx],'-'
+0F 85 0F 00 00 00                                ; 0x2ABC jne 0x2AD1
+48 FF C3                                         ; 0x2AC2 inc rbx
+B1 3E                                            ; 0x2AC5 mov cl,'>'
+E8 CB E7 FF FF                                   ; 0x2AC7 call expect_char (0x1297)
+E8 29 E7 FF FF                                   ; 0x2ACC call read_word (0x11FA)
+; no return type @0x2AD1
+E8 D7 E7 FF FF                                   ; 0x2AD1 call skip_ws (0x12AD)
+80 3B 7B                                         ; 0x2AD6 cmp byte [rbx],'{'
+0F 85 12 F5 FF FF                                ; 0x2AD9 jne error_thunk (0x1FF1)
+48 8D 73 01                                      ; 0x2ADF lea rsi,[rbx+1]
+4C 89 E8                                         ; 0x2AE3 mov rax,r13
+4C 89 F2                                         ; 0x2AE6 mov rdx,r14
+E8 02 EF FF FF                                   ; 0x2AE9 call add_routine (0x19F0)
+48 8D 3D 4B FE FF FF                             ; 0x2AEE lea rdi,[rip-0x1B5] (param_ptrs 0x2940)
+48 8B 55 F8                                      ; 0x2AF5 mov rdx,[rbp-8]
+48 89 14 C7                                      ; 0x2AF9 mov [rdi+rax*8],rdx
+48 8D 3D BC FE FF FF                             ; 0x2AFD lea rdi,[rip-0x144] (param_counts 0x29C0)
+4C 89 3C C7                                      ; 0x2B04 mov [rdi+rax*8],r15
+E8 23 ED FF FF                                   ; 0x2B08 call skip_block (0x1830)
+C9                                               ; 0x2B0D leave
+C3                                               ; 0x2B0E ret
+
+zeros 1
+
+; ---- resolve_name @0x2B10: variable load or routine call with arguments ----
+49 89 C5                                         ; 0x2B10 mov r13,rax
+49 89 D6                                         ; 0x2B13 mov r14,rdx
+E8 B1 E7 FF FF                                   ; 0x2B16 call find_var (0x12CC)
+48 83 F8 FF                                      ; 0x2B1B cmp rax,-1
+0F 85 7E 01 00 00                                ; 0x2B1F jne 0x2CA3
+E8 83 E7 FF FF                                   ; 0x2B25 call skip_ws (0x12AD)
+80 3B 28                                         ; 0x2B2A cmp byte [rbx],'('
+0F 85 CD F0 FF FF                                ; 0x2B2D jne console_write (0x1C00)
+48 FF C3                                         ; 0x2B33 inc rbx
+48 83 EC 60                                      ; 0x2B36 sub rsp,0x60 (call window)
+4C 89 6C 24 48                                   ; 0x2B3A mov [rsp+0x48],r13 (name ptr)
+4C 89 74 24 50                                   ; 0x2B3F mov [rsp+0x50],r14 (name len)
+48 C7 44 24 40 00 00 00 00                       ; 0x2B44 mov qword [rsp+0x40],0 (arg count)
+; argument loop @0x2B4D
+E8 5B E7 FF FF                                   ; 0x2B4D call skip_ws (0x12AD)
+80 3B 29                                         ; 0x2B52 cmp byte [rbx],')'
+0F 84 3F 00 00 00                                ; 0x2B55 je 0x2B9A
+E8 A0 EA FF FF                                   ; 0x2B5B call parse_compare (0x1600)
+48 8B 4C 24 40                                   ; 0x2B60 mov rcx,[rsp+0x40]
+48 83 F9 08                                      ; 0x2B65 cmp rcx,8
+0F 83 82 F4 FF FF                                ; 0x2B69 jae error_thunk (0x1FF1)
+48 89 04 CC                                      ; 0x2B6F mov [rsp+rcx*8],rax
+48 FF C1                                         ; 0x2B73 inc rcx
+48 89 4C 24 40                                   ; 0x2B76 mov [rsp+0x40],rcx
+E8 2D E7 FF FF                                   ; 0x2B7B call skip_ws (0x12AD)
+80 3B 2C                                         ; 0x2B80 cmp byte [rbx],','
+0F 85 08 00 00 00                                ; 0x2B83 jne 0x2B91
+48 FF C3                                         ; 0x2B89 inc rbx
+E9 BC FF FF FF                                   ; 0x2B8C jmp 0x2B4D
+; argument list check @0x2B91
+80 3B 29                                         ; 0x2B91 cmp byte [rbx],')'
+0F 85 57 F4 FF FF                                ; 0x2B94 jne error_thunk (0x1FF1)
+; arguments done @0x2B9A
+B1 29                                            ; 0x2B9A mov cl,')'
+E8 F6 E6 FF FF                                   ; 0x2B9C call expect_char (0x1297)
+48 89 5C 24 58                                   ; 0x2BA1 mov [rsp+0x58],rbx (cursor after the call)
+48 8B 44 24 48                                   ; 0x2BA6 mov rax,[rsp+0x48]
+48 8B 54 24 50                                   ; 0x2BAB mov rdx,[rsp+0x50]
+E8 8B EE FF FF                                   ; 0x2BB0 call find_routine (0x1A40)
+48 83 F8 FF                                      ; 0x2BB5 cmp rax,-1
+0F 84 32 F4 FF FF                                ; 0x2BB9 je error_thunk (0x1FF1)
+48 89 44 24 48                                   ; 0x2BBF mov [rsp+0x48],rax (routine index)
+48 8B 4C 24 40                                   ; 0x2BC4 mov rcx,[rsp+0x40]
+48 8D 3D F0 FD FF FF                             ; 0x2BC9 lea rdi,[rip-0x210] (param_counts 0x29C0)
+48 3B 0C C7                                      ; 0x2BD0 cmp rcx,[rdi+rax*8]
+0F 85 17 F4 FF FF                                ; 0x2BD4 jne error_thunk (0x1FF1)
+48 8B 15 2B F5 FF FF                             ; 0x2BDA mov rdx,[rip-0xAD5] (var_count 0x210C)
+48 89 54 24 50                                   ; 0x2BE1 mov [rsp+0x50],rdx (pre-call count)
+48 8D 3D 53 FD FF FF                             ; 0x2BE6 lea rdi,[rip-0x2AD] (param_ptrs 0x2940)
+48 8B 1C C7                                      ; 0x2BED mov rbx,[rdi+rax*8] (parameter text)
+49 89 CE                                         ; 0x2BF1 mov r14,rcx
+45 31 FF                                         ; 0x2BF4 xor r15d,r15d
+; parameter binding loop @0x2BF7
+4D 39 F7                                         ; 0x2BF7 cmp r15,r14
+0F 83 3E 00 00 00                                ; 0x2BFA jae 0x2C3E
+E8 F5 E5 FF FF                                   ; 0x2C00 call read_word (0x11FA)
+80 3B 3A                                         ; 0x2C05 cmp byte [rbx],':'
+75 0C                                            ; 0x2C08 jne 0x2C16
+50                                               ; 0x2C0A push rax
+52                                               ; 0x2C0B push rdx
+48 FF C3                                         ; 0x2C0C inc rbx
+E8 E6 E5 FF FF                                   ; 0x2C0F call read_word (0x11FA)
+5A                                               ; 0x2C14 pop rdx
+58                                               ; 0x2C15 pop rax
+80 3B 2C                                         ; 0x2C16 cmp byte [rbx],','
+0F 85 03 00 00 00                                ; 0x2C19 jne 0x2C22
+48 FF C3                                         ; 0x2C1F inc rbx
+E8 10 E7 FF FF                                   ; 0x2C22 call add_var (0x1337)
+4A 8B 14 FC                                      ; 0x2C27 mov rdx,[rsp+r15*8]
+48 8D 3D E2 F6 FF FF                             ; 0x2C2B lea rdi,[rip-0x91E] (var_values 0x2314)
+48 89 14 C7                                      ; 0x2C32 mov [rdi+rax*8],rdx
+49 FF C7                                         ; 0x2C36 inc r15
+E9 B9 FF FF FF                                   ; 0x2C39 jmp 0x2BF7
+; binding done @0x2C3E
+48 8B 44 24 50                                   ; 0x2C3E mov rax,[rsp+0x50] (pre-call count)
+48 8B 4C 24 58                                   ; 0x2C43 mov rcx,[rsp+0x58] (cursor)
+48 8B 54 24 48                                   ; 0x2C48 mov rdx,[rsp+0x48] (routine index)
+48 8D 35 CC F9 FF FF                             ; 0x2C4D lea rsi,[rip-0x634] (routine_bodies 0x2620)
+48 8B 34 D6                                      ; 0x2C54 mov rsi,[rsi+rdx*8]
+6A 00                                            ; 0x2C58 push 0 (alignment pad)
+50                                               ; 0x2C5A push rax (binding count)
+48 8B 05 3E FA FF FF                             ; 0x2C5B mov rax,[rip-0x5C2] (call_stack_top 0x26A0)
+50                                               ; 0x2C62 push rax (old top)
+51                                               ; 0x2C63 push rcx (source cursor)
+55                                               ; 0x2C64 push rbp
+48 8D 05 2E 00 00 00                             ; 0x2C65 lea rax,[rip+0x2E] (return site 0x2C9A)
+50                                               ; 0x2C6C push rax
+48 89 25 2C FA FF FF                             ; 0x2C6D mov [rip-0x5D4],rsp (call_stack_top 0x26A0)
+48 89 F3                                         ; 0x2C74 mov rbx,rsi
+E8 10 E4 FF FF                                   ; 0x2C77 call parse_block (0x108C)
+48 8B 25 1D FA FF FF                             ; 0x2C7C mov rsp,[rip-0x5E3] (call_stack_top 0x26A0)
+58                                               ; 0x2C83 pop rax (return site, discarded)
+5D                                               ; 0x2C84 pop rbp
+5B                                               ; 0x2C85 pop rbx
+59                                               ; 0x2C86 pop rcx (old top)
+5A                                               ; 0x2C87 pop rdx (binding count)
+48 89 0D 11 FA FF FF                             ; 0x2C88 mov [rip-0x5EF],rcx (call_stack_top 0x26A0)
+48 89 15 76 F4 FF FF                             ; 0x2C8F mov [rip-0xB8A],rdx (var_count 0x210C)
+31 C0                                            ; 0x2C96 xor eax,eax
+C9                                               ; 0x2C98 leave
+C3                                               ; 0x2C99 ret
+; return site @0x2C9A
+48 8B 05 07 FA FF FF                             ; 0x2C9A mov rax,[rip-0x5F9] (return_value 0x26A8)
+C9                                               ; 0x2CA1 leave
+C3                                               ; 0x2CA2 ret
+; variable load @0x2CA3
+48 8D 3D 6A F6 FF FF                             ; 0x2CA3 lea rdi,[rip-0x996] (var_values 0x2314)
+48 8B 04 C7                                      ; 0x2CAA mov rax,[rdi+rax*8]
+C9                                               ; 0x2CAD leave
+C3                                               ; 0x2CAE ret
+
+zeros 80
+; ---- source text @0x2D00 (768 bytes, writable; the test harness patches it) ----
+75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; "unit main() -> I"
+33 32 20 7B 20 76 61 6C 75 65 20 61 3A 20 49 33  ; "32 { value a: I3"
+32 20 3D 20 34 30 3B 20 63 68 61 6E 67 65 20 62  ; "2 = 40; change b"
+3A 20 49 33 32 20 3D 20 32 3B 20 62 20 3D 20 62  ; ": I32 = 2; b = b"
+20 2A 20 33 3B 20 67 69 76 65 20 61 20 2B 20 62  ; " * 3; give a + b"
+3B 20 7D                                         ; "; }"
+zeros 685

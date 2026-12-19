@@ -43,9 +43,10 @@ Statements and declarations:
 - `repeat condition { ... }` with `stop`/`skip` not yet supported
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs
-- `routine name() [-> Type] { ... }` declarations before the unit, and calls
-  `name()`; routines are parameterless; `give` returns to the caller, and a
-  routine that falls off its end returns 0
+- `routine name(params) [-> Type] { ... }` declarations before the unit, and
+  calls `name(args)`; up to 4 comma-separated parameters written `name: Type`
+  (the type is parsed and ignored), arguments by value; recursion works;
+  `give` returns to the caller, and a routine that falls off its end returns 0
 
 Expressions:
 
@@ -57,15 +58,16 @@ Expressions:
 - `== != < <= > >=` returning 0 or 1
 - `console.write(text)` where `text` is a `Text` value
 
-Not supported yet: routine parameters, nested routine declarations,
-variant/record patterns, `until`, `defer`, `within`, `unsafe`, `parallel`,
-`Bool`, `Char`, records, variants, contracts, generics, arrays, pointers,
-modules, comments, `use`, `expose`, meta, text escapes and text operations.
+Not supported yet: nested routine declarations, variant/record patterns,
+`until`, `defer`, `within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
+variants, contracts, generics, arrays, pointers, modules, comments, `use`,
+`expose`, meta, text escapes and text operations.
 
 Integer semantics are 64-bit machine arithmetic without overflow checks.
 Division by zero faults in the CPU. Type annotations are parsed and ignored:
 every value is a 64-bit integer. Up to 32 bindings are stored in one flat
-function-wide table; there are no scopes and duplicate names are not rejected.
+table; lookup scans newest first, so parameters and later bindings shadow
+earlier ones. Duplicate names are not rejected.
 
 ## Tests
 
@@ -73,8 +75,9 @@ function-wide table; there are no scopes and duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 30 passed, 0 failed. The harness patches a copy of
-`seed.exe`'s source string; it never changes the seed.
+Last recorded result: 40 passed, 0 failed. The harness patches a copy of
+`seed.exe`'s source string (768 bytes at file offset 0x1F00); it never changes
+the seed.
 
 ## File layout
 
@@ -86,7 +89,7 @@ Last recorded result: 30 passed, 0 failed. The harness patches a copy of
 | 0x0148 | 0x50 | section headers (`.text`, `.idata`) |
 | 0x0198 | 0x68 | zero padding to `SizeOfHeaders = 0x200` |
 | 0x0200 | 0x1000 | `.text`, RVA 0x1000 |
-| 0x1200 | 0x1000 | `.idata`, RVA 0x2000 |
+| 0x1200 | 0x1000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source |
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. Section alignment 0x1000, file alignment 0x200,
@@ -115,10 +118,26 @@ addresses are the ones the generated code actually references:
 | 0x2214 | 256 | name lengths (32 x 8) |
 | 0x2314 | 256 | values (32 x 8) |
 | 0x2414 | 256 | mutable flags (32 x 8) |
+| 0x2518 | 8 | routine count |
+| 0x2520 | 128 | routine name pointers (16 x 8) |
+| 0x25A0 | 128 | routine name lengths (16 x 8) |
+| 0x2620 | 128 | routine body pointers (16 x 8) |
+| 0x26A0 | 8 | call stack top |
+| 0x26A8 | 8 | last return value |
+| 0x26B0 | 8 | text descriptor count |
+| 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32) |
+| 0x2940 | 128 | routine parameter text pointers (16 x 8) |
+| 0x29C0 | 128 | routine parameter counts (16 x 8) |
+| 0x2A40 | 0x260 | stage0 code cave (executable) |
+| 0x2D00 | 768 | source text (writable; the test harness patches it) |
 
-They start at 0x210C rather than 0x2100 because of a 12-byte displacement
-introduced when the parser grew. The table is internally consistent; the gap
-is unused. This is recorded technical debt in STATUS.md.
+The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
+displacement introduced when the parser grew. The table is internally
+consistent; the gap is unused. This is recorded technical debt in STATUS.md.
+
+`.idata` is marked executable so the cave can extend the code without moving
+existing `.text` addresses. New logic goes into the cave; `.text` stays frozen
+except for call-site displacements.
 
 ## Machine code map
 
@@ -157,24 +176,28 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1830 | `skip_block` | brace matching |
 | 0x1860 | `parse_select` | integer and wildcard arms |
 | 0x1900 | `parse_top` | declarations before the unit |
-| 0x1980 | `parse_routine_decl` | registers a routine and skips its body |
+| 0x1980 | `parse_routine_decl` (superseded) | dead copy; parse_top calls the cave version |
 | 0x19F0 | `add_routine` | append to the routine table |
 | 0x1A40 | `find_routine` | linear routine lookup |
-| 0x1AC0 | `resolve_name` | variable load or routine call |
+| 0x1AC0 | `resolve_name` (superseded) | dead copy; callers jump to the cave version |
 | 0x1B80 | `give_statement` | return through the call stack or exit |
 | 0x1C00 | `console_write` | dotted call; `console.write` |
 | 0x1D00 | `parse_ident_or_text` | text literal or identifier word |
 | 0x1E00 | `assignment_or_expr` | assignment or expression statement |
 | 0x1FE0 | `read_name` | read a word into r13/r14 |
 | 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
+| 0x2A40 | `parse_routine_decl` | parameters, routine table, body skip |
+| 0x2B10 | `resolve_name` | variable load or routine call with arguments |
+| 0x2D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.
 
 ## Extending
 
-- Add bytes in the free `.text` space and wire call sites by updating their
-  `rel32` displacement. Keep every instruction documented with its address.
+- Add bytes to the code cave in `.idata` (0x2A40 onward) and wire call sites
+  by updating their `rel32` displacement. Keep every instruction documented
+  with its address. `.text` is full; do not grow functions there.
 - When an address moves, recompute every displacement that crosses it. There
   is no assembler to do this; that is the main technical risk and the reason
   the SABRE-owned assembler is a required project deliverable.
