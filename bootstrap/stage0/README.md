@@ -57,11 +57,12 @@ Expressions:
 - `+ - * /` with standard precedence and left associativity
 - `== != < <= > >=` returning 0 or 1
 - `console.write(text)` where `text` is a `Text` value
-- array literals `[a, b, c]` and indexing `value[index]`; an array value is a
+- array literals `[a, b, c]`, indexing `value[index]` and element assignment
+  `value[index] = expression` (including chained indexes); an array value is a
   pointer to its elements and the length is stored one word before them.
   Arrays are allocated by a bump allocator on a 3328-byte heap at RVA 0x3000
-  (heap cursor at 0x2900). There is no bounds check and no element assignment
-  yet; nested literals are supported.
+  (heap cursor at 0x2900). There is no bounds check; nested literals are
+  supported.
 
 Not supported yet: nested routine declarations, variant/record patterns,
 `until`, `defer`, `within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
@@ -80,7 +81,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 51 passed, 0 failed. The harness patches a copy of
+Last recorded result: 57 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
 the seed.
 
@@ -164,7 +165,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x108C | `parse_block` | statements until `}` |
 | 0x10AD | `parse_statement` | keyword dispatch, binding, assignment, `give` |
 | 0x114D | `parse_binding` | name, optional type, `=`, value, store |
-| 0x11AC | `parse_assignment` | find binding, mutability check, store |
+| 0x11AC | `parse_assignment` (superseded) | dead copy; statements use the cave version |
 | 0x11FA | `read_word` | identifier token into rax/rdx |
 | 0x125E | `word_eq` | compare a word with a literal |
 | 0x1297 | `expect_char` | skip spaces, require one character |
@@ -190,7 +191,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1B80 | `give_statement` | return through the call stack or exit |
 | 0x1C00 | `console_write` | dotted call; `console.write` |
 | 0x1D00 | `parse_ident_or_text` | text literal or identifier word |
-| 0x1E00 | `assignment_or_expr` | assignment or expression statement |
+| 0x1E00 | `assignment_or_expr` (superseded) | dead copy; repeat_or_assignment calls the cave version |
 | 0x1FE0 | `read_name` | read a word into r13/r14 |
 | 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
 | 0x2A40 | `parse_routine_decl` | parameters, routine table, body skip |
@@ -199,6 +200,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x2D00 | `parse_term` | array literal or primary, indexing, `* /` |
 | 0x2DFD | `runtime_init` | sets the heap cursor, then jumps to `parse_top` |
 | 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
+| 0x2EA0 | `assignment_or_expr2` | `=` or `[` dispatch to assignment, else expression |
+| 0x2EE0 | `parse_assignment2` | mutability check, plain or chained element store |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function

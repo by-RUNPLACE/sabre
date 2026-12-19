@@ -7,11 +7,12 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
-- stage0 arrays: literals `[a, b, c]`, indexing `value[i]`, nested literals and
-  a bump-allocated heap (3328 bytes at RVA 0x3000, cursor at 0x2900). Array
-  values are pointers to their elements; the length is one word before them.
-  Elements are built on the machine stack and copied to the heap, so nested
-  literals do not interleave allocations.
+- stage0 arrays: literals `[a, b, c]`, indexing `value[i]`, element assignment
+  `value[i] = x` with chained indexes, nested literals and a bump-allocated
+  heap (3328 bytes at RVA 0x3000, cursor at 0x2900). Array values are pointers
+  to their elements; the length is one word before them. Elements are built on
+  the machine stack and copied to the heap, so nested literals do not
+  interleave allocations.
 - `runtime_init` in the cave: stores the full heap address before `parse_top`,
   because register-indirect accesses need the absolute address while
   RIP-relative ones do not.
@@ -38,10 +39,10 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 51/51 stage0 programs evaluated to the expected exit codes, including
+- 57/57 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
-  valueless `give`, array literals, indexing, nested arrays, arrays in loops
-  and arrays as call arguments.
+  valueless `give`, array literals, indexing, nested arrays, arrays in loops,
+  arrays as call arguments and element assignment.
 - 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 

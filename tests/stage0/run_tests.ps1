@@ -66,6 +66,12 @@ $cases = @(
     @{ name = 'array in repeat'; source = 'unit main() -> I32 { change total = 0; change i = 0; value a = [4, 5, 6]; repeat i < 3 { total = total + a[i]; i = i + 1; } give total; }'; exit = 15 },
     @{ name = 'array as argument'; source = 'routine first(a: I32) -> I32 { give a; } unit main() -> I32 { give first([7, 8][0]); }'; exit = 7 },
     @{ name = 'array element in arithmetic'; source = 'unit main() -> I32 { give [2, 3][1] * 4; }'; exit = 12 },
+    @{ name = 'array element assignment'; source = 'unit main() -> I32 { change a = [1, 2, 3]; a[1] = 40; give a[0] + a[1] + a[2]; }'; exit = 44 },
+    @{ name = 'array element assignment by index'; source = 'unit main() -> I32 { change a = [0, 0, 0]; change i = 2; a[i] = 7; give a[2]; }'; exit = 7 },
+    @{ name = 'array element reads itself'; source = 'unit main() -> I32 { change a = [5]; a[0] = a[0] * 3 + 1; give a[0]; }'; exit = 16 },
+    @{ name = 'nested element assignment'; source = 'unit main() -> I32 { change a = [[1, 2], [3, 4]]; a[1][0] = 9; give a[0][0] + a[1][0]; }'; exit = 10 },
+    @{ name = 'chained element assignment'; source = 'unit main() -> I32 { change a = [[[0]]]; a[0][0][0] = 6; give a[0][0][0]; }'; exit = 6 },
+    @{ name = 'reject immutable element assignment'; source = 'unit main() -> I32 { value a = [1]; a[0] = 2; give a[0]; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }
