@@ -72,6 +72,10 @@ $cases = @(
     @{ name = 'nested element assignment'; source = 'unit main() -> I32 { change a = [[1, 2], [3, 4]]; a[1][0] = 9; give a[0][0] + a[1][0]; }'; exit = 10 },
     @{ name = 'chained element assignment'; source = 'unit main() -> I32 { change a = [[[0]]]; a[0][0][0] = 6; give a[0][0][0]; }'; exit = 6 },
     @{ name = 'reject immutable element assignment'; source = 'unit main() -> I32 { value a = [1]; a[0] = 2; give a[0]; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'stop exits repeat'; source = 'unit main() -> I32 { repeat 1 { stop; } give 7; }'; exit = 7 },
+    @{ name = 'stop after one iteration'; source = 'unit main() -> I32 { change i = 0; repeat 1 { i = i + 1; stop; } give i; }'; exit = 1 },
+    @{ name = 'skip rest of iteration'; source = 'unit main() -> I32 { change i = 0; change total = 0; repeat i < 5 { i = i + 1; skip; total = total + 100; } give total; }'; exit = 0 },
+    @{ name = 'stop in nested repeat'; source = 'unit main() -> I32 { change i = 0; change total = 0; repeat i < 5 { i = i + 1; repeat i == 3 { total = total + 10; stop; } total = total + 1; } give total; }'; exit = 15 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }

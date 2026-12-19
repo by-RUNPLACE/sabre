@@ -40,7 +40,8 @@ Statements and declarations:
 - `change name[: Type] = expression;`
 - `name = expression;` (only `change` bindings may be assigned)
 - `give expression;` and `give;` (the value becomes the process exit code)
-- `repeat condition { ... }` with `stop`/`skip` not yet supported
+- `repeat condition { ... }` with `stop;` (leave the loop) and `skip;`
+  (next iteration); the body is re-parsed on every iteration
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs
 - `routine name(params) [-> Type] { ... }` declarations before the unit, and
@@ -81,7 +82,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 57 passed, 0 failed. The harness patches a copy of
+Last recorded result: 61 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
 the seed.
 
@@ -133,6 +134,7 @@ addresses are the ones the generated code actually references:
 | 0x26B0 | 8 | text descriptor count |
 | 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32) |
 | 0x2900 | 8 | heap cursor (holds the full address 0x140003000 at run time) |
+| 0x2908 | 8 | loop flag (0 none, 1 skip, 2 stop) |
 | 0x2940 | 128 | routine parameter text pointers (16 x 8) |
 | 0x29C0 | 128 | routine parameter counts (16 x 8) |
 | 0x2A40 | grows | stage0 code cave, executable; free to 0x3D00 |
@@ -180,7 +182,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1516 | data | source text, keywords, error text |
 | 0x1600 | `parse_compare` | `== != < <= > >=` |
 | 0x1740 | `repeat_or_assignment` | dispatch `repeat` and `select` |
-| 0x17A0 | `parse_repeat` | re-parses the body per iteration, restores bindings |
+| 0x17A0 | `parse_repeat` (superseded) | dead copy; repeat_or_assignment calls the cave version |
 | 0x1830 | `skip_block` | brace matching |
 | 0x1860 | `parse_select` | integer and wildcard arms |
 | 0x1900 | `parse_top` | declarations before the unit |
@@ -202,6 +204,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
 | 0x2EA0 | `assignment_or_expr2` | `=` or `[` dispatch to assignment, else expression |
 | 0x2EE0 | `parse_assignment2` | mutability check, plain or chained element store |
+| 0x2FB0 | `statement_fallback` | `stop`/`skip` keywords, else assignment or expression |
+| 0x3031 | `parse_repeat2` | repeat loop honouring the loop flag |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function

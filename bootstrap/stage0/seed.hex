@@ -544,7 +544,7 @@ B9 06 00 00 00                                   ; 0x1751 mov ecx,6
 E8 03 FB FF FF                                   ; 0x1756 call word_eq (0x1756)
 85 C0                                            ; 0x175B test eax,eax
 0F 84 07 00 00 00                                ; 0x175D jz 0x175D
-E8 38 00 00 00                                   ; 0x1763 call parse_repeat (0x1763)
+E8 C9 18 00 00                                   ; 0x1763 call parse_repeat2 (cave 0x3031)
 C9                                               ; 0x1768 leave
 C3                                               ; 0x1769 ret
 ; select check @0x176A
@@ -559,7 +559,7 @@ E8 D2 00 00 00                                   ; 0x1789 call parse_select (0x1
 C9                                               ; 0x178E leave
 C3                                               ; 0x178F ret
 ; assignment fallback @0x1790
-E8 0B 17 00 00                                   ; 0x1790 call assignment_or_expr2 (cave 0x2EA0)
+E8 1B 18 00 00                                   ; 0x1790 call statement_fallback (cave 0x2FB0)
 C9                                               ; 0x1795 leave
 C3                                               ; 0x1796 ret
 
@@ -958,11 +958,13 @@ zeros 10
 ;   0x26B0 text_count (8)
 ;   0x26B8 text_descs[32] (512, cap 32)
 ;   0x2900 heap_ptr (8, bump allocator cursor; heap at 0x3000)
+;   0x2908 loop flag (8: 0 none, 1 skip, 2 stop)
 ;   0x2940 routine_param_ptrs[16] (128)
 ;   0x29C0 routine_param_counts[16] (128)
 ;   0x2A40 stage0 code cave (executable .idata tail)
 zeros 2144
 00 30 00 00 00 00 00 00                          ; 0x2900 heap_ptr = 0x3000 (heap start)
+; 0x2908 loop flag (8: 0 none, 1 skip, 2 stop) is the first word of the zeros
 zeros 312
 
 ; =====================================================================
@@ -1345,7 +1347,90 @@ E8 E9 E2 FF FF                                   ; 0x2FA9 call expect_char (0x12
 C9                                               ; 0x2FAE leave
 C3                                               ; 0x2FAF ret
 
-zeros 3408
+; ---- statement_fallback @0x2FB0: stop/skip keywords, else assignment/expression ----
+55                                               ; 0x2FB0 push rbp
+48 89 E5                                         ; 0x2FB1 mov rbp,rsp
+4C 89 E8                                         ; 0x2FB4 mov rax,r13
+4C 89 F2                                         ; 0x2FB7 mov rdx,r14
+48 8D 35 03 01 00 00                             ; 0x2FBA lea rsi,[rip+0x103] (kw_stop 0x30C4)
+B9 04 00 00 00                                   ; 0x2FC1 mov ecx,4
+E8 93 E2 FF FF                                   ; 0x2FC6 call word_eq (0x125E)
+85 C0                                            ; 0x2FCB test eax,eax
+0F 85 26 00 00 00                                ; 0x2FCD jnz stop (0x2FF9)
+4C 89 E8                                         ; 0x2FD3 mov rax,r13
+4C 89 F2                                         ; 0x2FD6 mov rdx,r14
+48 8D 35 E8 00 00 00                             ; 0x2FD9 lea rsi,[rip+0xE8] (kw_skip 0x30C8)
+B9 04 00 00 00                                   ; 0x2FE0 mov ecx,4
+E8 74 E2 FF FF                                   ; 0x2FE5 call word_eq (0x125E)
+85 C0                                            ; 0x2FEA test eax,eax
+0F 85 17 00 00 00                                ; 0x2FEC jnz skip (0x3009)
+E8 A9 FE FF FF                                   ; 0x2FF2 call assignment_or_expr2 (0x2EA0)
+C9                                               ; 0x2FF7 leave
+C3                                               ; 0x2FF8 ret
+; stop @0x2FF9
+48 C7 05 04 F9 FF FF 02 00 00 00                 ; 0x2FF9 mov qword [rip-0x6FC],2 (loop flag 0x2908)
+E9 0B 00 00 00                                   ; 0x3004 jmp scan (0x3014)
+; skip @0x3009
+48 C7 05 F4 F8 FF FF 01 00 00 00                 ; 0x3009 mov qword [rip-0x70C],1 (loop flag 0x2908)
+; scan @0x3014: advance to the matching '}' of this block
+B9 01 00 00 00                                   ; 0x3014 mov ecx,1
+; scan loop @0x3019
+0F B6 03                                         ; 0x3019 movzx eax,byte [rbx]
+3C 7B                                            ; 0x301C cmp al,'{'
+75 02                                            ; 0x301E jne not open (0x3022)
+FF C1                                            ; 0x3020 inc ecx
+; not open @0x3022
+3C 7D                                            ; 0x3022 cmp al,'}'
+75 04                                            ; 0x3024 jne not close (0x302A)
+FF C9                                            ; 0x3026 dec ecx
+74 05                                            ; 0x3028 jz done (0x302F)
+; not close @0x302A
+48 FF C3                                         ; 0x302A inc rbx
+EB EA                                            ; 0x302D jmp scan loop (0x3019)
+; done @0x302F
+C9                                               ; 0x302F leave
+C3                                               ; 0x3030 ret
+
+; ---- parse_repeat2 @0x3031: repeat with stop/skip ----
+55                                               ; 0x3031 push rbp
+48 89 E5                                         ; 0x3032 mov rbp,rsp
+48 83 EC 20                                      ; 0x3035 sub rsp,0x20
+48 C7 05 C4 F8 FF FF 00 00 00 00                 ; 0x3039 mov qword [rip-0x73C],0 (loop flag 0x2908)
+48 89 5D F8                                      ; 0x3044 mov [rbp-8],rbx (repeat start)
+; loop @0x3048
+48 8B 5D F8                                      ; 0x3048 mov rbx,[rbp-8]
+E8 AF E5 FF FF                                   ; 0x304C call parse_compare (0x1600)
+48 85 C0                                         ; 0x3051 test rax,rax
+0F 84 5F 00 00 00                                ; 0x3054 jz exit (0x30B9)
+48 8D 3D AB F0 FF FF                             ; 0x305A lea rdi,[rip-0xF55] (var_count 0x210C)
+48 8B 0F                                         ; 0x3061 mov rcx,[rdi]
+48 89 4D F0                                      ; 0x3064 mov [rbp-16],rcx
+48 FF C3                                         ; 0x3068 inc rbx
+E8 1C E0 FF FF                                   ; 0x306B call parse_block (0x108C)
+48 8D 3D 95 F0 FF FF                             ; 0x3070 lea rdi,[rip-0xF6B] (var_count 0x210C)
+48 8B 4D F0                                      ; 0x3077 mov rcx,[rbp-16]
+48 89 0F                                         ; 0x307B mov [rdi],rcx
+48 8B 05 83 F8 FF FF                             ; 0x307E mov rax,[rip-0x77D] (loop flag 0x2908)
+48 83 F8 02                                      ; 0x3085 cmp rax,2
+0F 84 1F 00 00 00                                ; 0x3089 je stop (0x30AE)
+48 83 F8 01                                      ; 0x308F cmp rax,1
+0F 84 05 00 00 00                                ; 0x3093 je skip (0x309E)
+E9 AA FF FF FF                                   ; 0x3099 jmp loop (0x3048)
+; skip @0x309E
+48 C7 05 5F F8 FF FF 00 00 00 00                 ; 0x309E mov qword [rip-0x7A1],0 (loop flag)
+E9 9A FF FF FF                                   ; 0x30A9 jmp loop (0x3048)
+; stop @0x30AE
+48 C7 05 4F F8 FF FF 00 00 00 00                 ; 0x30AE mov qword [rip-0x7B1],0 (loop flag)
+; exit @0x30B9
+48 8B 5D F8                                      ; 0x30B9 mov rbx,[rbp-8]
+E8 6E E7 FF FF                                   ; 0x30BD call skip_block (0x1830)
+C9                                               ; 0x30C2 leave
+C3                                               ; 0x30C3 ret
+; keyword bytes @0x30C4
+73 74 6F 70                                      ; 0x30C4 "stop"
+73 6B 69 70                                      ; 0x30C8 "skip"
+
+zeros 3124
 ; ---- source text @0x3D00 (768 bytes, writable; the test harness patches it) ----
 75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; "unit main() -> I"
 33 32 20 7B 20 76 61 6C 75 65 20 61 3A 20 49 33  ; "32 { value a: I3"
