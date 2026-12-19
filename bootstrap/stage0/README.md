@@ -1,16 +1,72 @@
 # stage0
 
-Hand-encoded machine code. No assembler is involved.
+The first SABRE implementation: a hand-encoded x86-64 PE32+ executable that
+parses and evaluates a subset of SABRE on Windows. No assembler is involved.
+Every instruction is written as bytes in `seed.hex`, which is the source of
+truth.
 
-`seed.hex` is the source. `inject.ps1` turns it into `seed.exe`; the executable
-is a build artifact and is ignored by git.
+`inject.ps1` is the only non-machine-code step: it copies the hex bytes to
+`seed.exe`. It is an operating-system mechanism, not part of the language.
+`seed.exe` is generated and ignored by git.
+
+## Run
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 bootstrap/stage0/seed.exe
+echo $LASTEXITCODE   # 46
 ```
 
-Verified on Windows 10/11 x64: prints `SABRE` and exits with code 0.
+The built-in program is:
+
+```
+unit main() -> I32 {
+    value a: I32 = 40;
+    change b: I32 = 2;
+    b = b * 3;
+    give a + b;
+}
+```
+
+It evaluates to 46.
+
+## Supported subset
+
+Statements and declarations:
+
+- `unit <name>()` or `unit <name>() -> <type>` followed by a block.
+  The unit name is not required to be `main` yet.
+- `value name[: Type] = expression;`
+- `change name[: Type] = expression;`
+- `name = expression;` (only `change` bindings may be assigned)
+- `give expression;` and `give;` (the value becomes the process exit code)
+- `repeat condition { ... }` with `stop`/`skip` not yet supported
+
+Expressions:
+
+- decimal integer literals
+- identifiers
+- `( ... )`
+- `+ - * /` with standard precedence and left associativity
+- `== != < <= > >=` returning 0 or 1
+
+Not supported yet: routines and calls, `select`, `until`, `defer`, `within`,
+`unsafe`, `parallel`, `Text`, `Bool`, `Char`, records, variants, contracts,
+generics, arrays, pointers, modules, comments, `use`, `expose`, meta.
+
+Integer semantics are 64-bit machine arithmetic without overflow checks.
+Division by zero faults in the CPU. Type annotations are parsed and ignored:
+every value is a 64-bit integer. Up to 32 bindings are stored in one flat
+function-wide table; there are no scopes and duplicate names are not rejected.
+
+## Tests
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
+```
+
+Last recorded result: 19 passed, 0 failed. The harness patches a copy of
+`seed.exe`'s source string; it never changes the seed.
 
 ## File layout
 
@@ -19,64 +75,93 @@ Verified on Windows 10/11 x64: prints `SABRE` and exits with code 0.
 | 0x0000 | 0x40 | DOS header, `e_lfanew = 0x40` |
 | 0x0040 | 0x18 | PE signature and COFF header |
 | 0x0058 | 0xF0 | PE32+ optional header, 16 data directories |
-| 0x0148 | 0x50 | two section headers (`.text`, `.idata`) |
+| 0x0148 | 0x50 | section headers (`.text`, `.idata`) |
 | 0x0198 | 0x68 | zero padding to `SizeOfHeaders = 0x200` |
 | 0x0200 | 0x1000 | `.text`, RVA 0x1000 |
 | 0x1200 | 0x1000 | `.idata`, RVA 0x2000 |
 
-Image base is `0x140000000`, so `.text` is loaded at `0x140001000` and
-`.idata` at `0x140002000`. Section alignment is 0x1000, file alignment 0x200.
-`SizeOfImage` is 0x3000. ASLR is disabled; the image has no base relocations.
+Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
+`0x140002000`. Section alignment 0x1000, file alignment 0x200,
+`SizeOfImage` 0x3000. ASLR is disabled and there are no base relocations.
 
 ## Imports
 
-`.idata` imports three functions from `KERNEL32.dll`:
+| IAT RVA | Function |
+| --- | --- |
+| 0x2048 | `GetStdHandle` |
+| 0x2050 | `WriteFile` |
+| 0x2058 | `ExitProcess` |
 
-| IAT RVA | Function | Used for |
+All from `KERNEL32.dll`. Descriptor at RVA 0x2000, ILT 0x2028, IAT 0x2048, DLL
+name 0x2068.
+
+## Runtime tables
+
+The seed uses a fixed symbol table in the writable `.idata` section. These
+addresses are the ones the generated code actually references:
+
+| RVA | Size | Purpose |
 | --- | --- | --- |
-| 0x2048 | `GetStdHandle` | standard output handle |
-| 0x2050 | `WriteFile` | console output |
-| 0x2058 | `ExitProcess` | process exit code |
+| 0x210C | 8 | binding count |
+| 0x2114 | 256 | name pointers (32 x 8) |
+| 0x2214 | 256 | name lengths (32 x 8) |
+| 0x2314 | 256 | values (32 x 8) |
+| 0x2414 | 256 | mutable flags (32 x 8) |
 
-Import descriptor at RVA 0x2000: ILT 0x2028, DLL name 0x2068, IAT 0x2048.
-Hint/name entries: `GetStdHandle` at 0x2076, `WriteFile` at 0x2086,
-`ExitProcess` at 0x2092. The data directory for imports points at
-0x2000/0x28; the IAT directory at 0x2048/0x18.
+They start at 0x210C rather than 0x2100 because of a 12-byte displacement
+introduced when the parser grew. The table is internally consistent; the gap
+is unused. This is recorded technical debt in STATUS.md.
 
-## Machine code
+## Machine code map
 
-Entry point is RVA 0x1000. Windows x64 ABI. `rsp` is aligned to 16 before
-each call, and 32 bytes of shadow space are reserved.
+The seed is position-independent within its fixed image base. All calls and
+data references are RIP-relative. Internal routines use this convention:
 
-| RVA | Bytes | Instruction | Purpose |
-| --- | --- | --- | --- |
-| 0x1000 | `48 83 E4 F0` | `and rsp, -16` | align the stack |
-| 0x1004 | `48 83 EC 50` | `sub rsp, 0x50` | shadow space, 5th argument slot, locals |
-| 0x1008 | `B9 F5 FF FF FF` | `mov ecx, -11` | `STD_OUTPUT_HANDLE` |
-| 0x100D | `FF 15 35 10 00 00` | `call [rip+0x1035]` | `GetStdHandle` (IAT 0x2048) |
-| 0x1013 | `48 89 C3` | `mov rbx, rax` | keep the handle |
-| 0x1016 | `48 89 D9` | `mov rcx, rbx` | arg 1: handle |
-| 0x1019 | `48 8D 15 22 00 00 00` | `lea rdx, [rip+0x22]` | arg 2: message at 0x1042 |
-| 0x1020 | `41 B8 06 00 00 00` | `mov r8d, 6` | arg 3: length |
-| 0x1026 | `4C 8D 4C 24 28` | `lea r9, [rsp+0x28]` | arg 4: bytes-written slot |
-| 0x102B | `48 C7 44 24 20 00 00 00 00` | `mov qword [rsp+0x20], 0` | arg 5: no overlapped |
-| 0x1034 | `FF 15 16 10 00 00` | `call [rip+0x1016]` | `WriteFile` (IAT 0x2050) |
-| 0x103A | `31 C9` | `xor ecx, ecx` | exit code 0 |
-| 0x103C | `FF 15 16 10 00 00` | `call [rip+0x1016]` | `ExitProcess` (IAT 0x2058) |
-| 0x1042 | `53 41 42 52 45 0A` | data | `SABRE\n` |
+- `rbx`: source cursor; `r12`: stdout handle; `r13`/`r14`: last word pointer
+  and length; `r15`: one-call scratch; `rax`/`rdx`: results.
+- `rbp` frames with `leave`; `rsp` is 16-byte aligned before every call.
+- `parse_error` exits the process; it never returns. Error jumps go through
+  `error_thunk` so its stack is always aligned.
 
-Code ends at RVA 0x1048. The rest of `.text` is zero.
+| RVA | Routine | Role |
+| --- | --- | --- |
+| 0x1000 | `_start` | entry, gets stdout, calls `parse_program`, exits |
+| 0x102A | `parse_program` | `unit` header, optional return type, block |
+| 0x108C | `parse_block` | statements until `}` |
+| 0x10AD | `parse_statement` | keyword dispatch, binding, assignment, `give` |
+| 0x114D | `parse_binding` | name, optional type, `=`, value, store |
+| 0x11AC | `parse_assignment` | find binding, mutability check, store |
+| 0x11FA | `read_word` | identifier token into rax/rdx |
+| 0x125E | `word_eq` | compare a word with a literal |
+| 0x1297 | `expect_char` | skip spaces, require one character |
+| 0x12AD | `skip_ws` | spaces and tabs |
+| 0x12CC | `find_var` | linear name lookup |
+| 0x1337 | `add_var` | append to the symbol table |
+| 0x1374 | `parse_expr` | `+ -` |
+| 0x13D5 | `parse_term` | `* /` |
+| 0x143C | `parse_primary` | number, identifier, parentheses |
+| 0x14B4 | `parse_number` | decimal literal |
+| 0x14DF | `parse_error` | write `SABRE: parse error`, exit 1 |
+| 0x1516 | data | source text, keywords, error text |
+| 0x1600 | `parse_compare` | `== != < <= > >=` |
+| 0x1740 | `repeat_or_assignment` | dispatch `repeat` before assignment |
+| 0x17A0 | `parse_repeat` | re-parses the body per iteration, restores bindings |
+| 0x1830 | `skip_block` | brace matching |
+| 0x1FE0 | `read_name` | read a word into r13/r14 |
+| 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
 
-## Extending the seed
+Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
+starts are stable; addresses inside a function move when it grows.
 
-- Add instructions after the existing code, keep the 16-byte stack alignment,
-  and reserve shadow space for every Windows call.
-- Update the `.text` virtual size in the section header when the last used
-  byte moves; the raw size is already 0x1000.
-- New import names go in `.idata`; the IAT slots are 8-byte RVAs. Keep the
-  hint/name strings two-byte aligned and update the IAT, ILT and descriptor
-  together.
-- Record every instruction in the table above in the same commit.
+## Extending
 
-The target is a SABRE Core interpreter. The first source it must accept is
-`unit main() -> I32 { give 40 + 2; }`, evaluated to exit code 42.
+- Add bytes in the free `.text` space and wire call sites by updating their
+  `rel32` displacement. Keep every instruction documented with its address.
+- When an address moves, recompute every displacement that crosses it. There
+  is no assembler to do this; that is the main technical risk and the reason
+  the SABRE-owned assembler is a required project deliverable.
+- Keep the stack 16-byte aligned before each call and reserve 32 bytes of
+  shadow space for Windows calls.
+- New imports require a coherent edit of `.idata`: descriptor, ILT, IAT,
+  hint/name strings and data directories.
+- Update this file, STATUS.md and CHANGELOG.md in the same change.

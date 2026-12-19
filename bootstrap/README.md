@@ -5,8 +5,9 @@ foundation, including assembly. The bootstrap starts from hand-encoded
 x86-64 machine code and grows into SABRE itself.
 
 Current state: **stage0 seed works**. It is a hand-encoded PE32+ executable
-that writes `SABRE` to the console and exits with code 0. The SABRE Core
-interpreter is the next stage0 milestone. Self-hosting is not claimed.
+that parses and evaluates a subset of SABRE (integer expressions, bindings,
+assignment, comparisons, `repeat`, `give`). The SABRE Core interpreter is
+still growing. Self-hosting is not claimed.
 
 ## Audit (2026-12-19)
 

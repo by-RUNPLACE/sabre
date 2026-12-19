@@ -11,7 +11,9 @@ Changelog; versions follow semantic versioning.
   machine code with no assembler.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
   bindings with optional type annotations, assignment, `give`, identifiers,
-  integer expressions with `+ - * /`, precedence and parentheses.
+  integer expressions with `+ - * /`, precedence and parentheses, comparison
+  operators `== != < <= > >=`, and `repeat condition { ... }` with binding
+  scope restoration per iteration.
 - Structured `parse error` path with exit code 1.
 - Language specification draft 0.1: grammar, lexical structure, types,
   ownership, semantics, ABI, diagnostics and tooling interfaces.
@@ -20,7 +22,8 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 7/7 valid stage0 programs evaluated to the expected exit codes.
+- 19/19 stage0 programs evaluated to the expected exit codes, including
+  comparison operators and `repeat` loops.
 - 3/3 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 
