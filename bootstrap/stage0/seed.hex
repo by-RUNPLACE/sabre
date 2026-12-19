@@ -835,7 +835,7 @@ zeros 61
 ; ---- console_write @0x1C00: module.method(arg), supports console.write ----
 E8 A8 F6 FF FF                                   ; 0x1C00 call skip_ws (0x12AD)
 80 3B 2E                                         ; 0x1C05 cmp byte [rbx],'.'
-0F 85 E3 0F 00 00                                ; 0x1C08 jne error_thunk (0x1FF1)
+0F 85 E3 03 00 00                                ; 0x1C08 jne error_thunk (0x1FF1)
 48 FF C3                                         ; 0x1C0E inc rbx
 E8 E4 F5 FF FF                                   ; 0x1C11 call read_word (0x11FA)
 48 89 45 F8                                      ; 0x1C16 mov [rbp-8],rax
@@ -874,7 +874,7 @@ E9 EC F4 FF FF                                   ; 0x1D09 jmp read_word (0x11FA)
 48 89 5D F8                                      ; 0x1D11 mov [rbp-8],rbx
 0F B6 0B                                         ; 0x1D15 movzx ecx,[rbx]
 84 C9                                            ; 0x1D18 test cl,cl
-0F 84 D1 00 00 00                                ; 0x1D1A jz error_thunk (0x1FF1)
+0F 84 D1 02 00 00                                ; 0x1D1A jz error_thunk (0x1FF1)
 80 F9 22                                         ; 0x1D20 cmp cl,'"'
 0F 84 08 00 00 00                                ; 0x1D23 je 0x1D31
 48 FF C3                                         ; 0x1D29 inc rbx
