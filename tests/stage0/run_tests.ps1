@@ -41,6 +41,10 @@ $cases = @(
     @{ name = 'routine result in expression'; source = 'routine double() -> I32 { give 42; } unit main() -> I32 { give double() + 1; }'; exit = 43 },
     @{ name = 'routine local scope'; source = 'routine f() -> I32 { value x = 7; give x; } unit main() -> I32 { give f() * 2; }'; exit = 14 },
     @{ name = 'routine falls off end'; source = 'routine zero() -> I32 { value x = 0; } unit main() -> I32 { give zero() + 5; }'; exit = 5 },
+    @{ name = 'console write literal'; source = 'unit main() -> I32 { console.write("hello"); give 0; }'; exit = 0; output = 'hello' },
+    @{ name = 'console write binding'; source = 'unit main() -> I32 { value t = "abc"; console.write(t); give 0; }'; exit = 0; output = 'abc' },
+    @{ name = 'text equality'; source = 'unit main() -> I32 { value t = "abc"; give t == t; }'; exit = 1 },
+    @{ name = 'console write in expression'; source = 'unit main() -> I32 { give console.write("x"); }'; exit = 0; output = 'x' },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give ; }'; exit = 1; output = 'SABRE: parse error' }

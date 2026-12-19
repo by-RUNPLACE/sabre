@@ -15,7 +15,7 @@ toolchain yet, and no self-hosting claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 8704-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations, block, `value`/`change` with optional type, assignment, `give`, `repeat`, `select`; parameterless routine calls with a call stack; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; identifiers; 32-entry symbol table; parse errors print and exit 1 | 26/26 tests in `tests/stage0/run_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations, block, `value`/`change` with optional type, assignment, `give`, `repeat`, `select`; parameterless routine calls with a call stack; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals and `console.write`; identifiers; 32-entry symbol table; parse errors print and exit 1 | 30/30 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -58,9 +58,11 @@ toolchain yet, and no self-hosting claim.
 
 ## Known limitations of stage0
 
-- Only the listed subset: no routine parameters, `Text`, records, variants,
-  contracts, generics, arrays, pointers, modules, `defer`, `within`, `unsafe`,
-  `parallel` or meta.
+- Only the listed subset: no routine parameters, records, variants, contracts,
+  generics, arrays, pointers, modules, `defer`, `within`, `unsafe`, `parallel`
+  or meta.
+- `Text` supports literals, bindings and `console.write` only: no escapes,
+  concatenation, comparison by content, slicing or mutation.
 - `repeat` has no `stop`/`skip`/`until`/`in` forms yet.
 - `select` supports only integer literals and `_`; there is no exhaustiveness
   check and no payload binding.

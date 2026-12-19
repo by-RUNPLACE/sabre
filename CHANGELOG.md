@@ -16,6 +16,8 @@ Changelog; versions follow semantic versioning.
   restoration per iteration, `select` with integer literal and wildcard
   patterns, and parameterless `routine` declarations with real calls and
   returns through an explicit call stack.
+- `Text` literals with static descriptors, `console.write`, and expression
+  statements.
 - Structured `parse error` path with exit code 1.
 - Language specification draft 0.1: grammar, lexical structure, types,
   ownership, semantics, ABI, diagnostics and tooling interfaces.

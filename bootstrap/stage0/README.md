@@ -50,15 +50,17 @@ Statements and declarations:
 Expressions:
 
 - decimal integer literals
+- `Text` literals in double quotes (no escape sequences yet)
 - identifiers
 - `( ... )`
 - `+ - * /` with standard precedence and left associativity
 - `== != < <= > >=` returning 0 or 1
+- `console.write(text)` where `text` is a `Text` value
 
 Not supported yet: routine parameters, nested routine declarations,
 variant/record patterns, `until`, `defer`, `within`, `unsafe`, `parallel`,
-`Text`, `Bool`, `Char`, records, variants, contracts, generics, arrays,
-pointers, modules, comments, `use`, `expose`, meta.
+`Bool`, `Char`, records, variants, contracts, generics, arrays, pointers,
+modules, comments, `use`, `expose`, meta, text escapes and text operations.
 
 Integer semantics are 64-bit machine arithmetic without overflow checks.
 Division by zero faults in the CPU. Type annotations are parsed and ignored:
@@ -71,7 +73,7 @@ function-wide table; there are no scopes and duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 26 passed, 0 failed. The harness patches a copy of
+Last recorded result: 30 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string; it never changes the seed.
 
 ## File layout
