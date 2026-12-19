@@ -1,0 +1,71 @@
+; SABRE stage0 seed
+; Hand-encoded x86-64 machine code, PE32+ console executable, Windows.
+; The injector (inject.ps1) strips comments and writes the bytes verbatim.
+; "zeros N" emits N zero bytes. There is no assembler step: these bytes
+; are the source.
+
+; ---- DOS header (64 bytes) ----
+4D 5A 90 00 03 00 00 00 04 00 00 00 FF FF 00 00  ; 0x000 "MZ"
+B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x020
+00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 00  ; 0x030 e_lfanew = 0x40
+
+; ---- PE signature and COFF header (24 bytes) ----
+50 45 00 00 64 86 02 00 00 00 00 00 00 00 00 00  ; 0x040 "PE\0\0", AMD64, 2 sections
+00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
+
+; ---- Optional header, PE32+ fixed fields (112 bytes) ----
+0B 02 00 00 00 02 00 00 00 02 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x200, data 0x200
+00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
+00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
+06 00 00 00 00 00 00 00 00 30 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x3000, headers 0x200
+00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
+00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
+00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
+
+; ---- Data directories (128 bytes) ----
+00 00 00 00 00 00 00 00 00 20 00 00 28 00 00 00  ; 0x0C8 dir0 export none, dir1 import 0x2000/0x28
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x0D8 dir2 resource, dir3 exception
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x0E8 dir4 certificate, dir5 base reloc
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x0F8 dir6 debug, dir7 architecture
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x108 dir8 global ptr, dir9 TLS
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x118 dir10 load config, dir11 bound import
+48 20 00 00 18 00 00 00 00 00 00 00 00 00 00 00  ; 0x128 dir12 IAT 0x2048/0x18, dir13 delay import
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x138 dir14 CLR, dir15 reserved
+
+; ---- Section headers (80 bytes) ----
+2E 74 65 78 74 00 00 00 48 00 00 00 00 10 00 00  ; 0x148 .text vsize 0x48 RVA 0x1000
+00 02 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x200 at file 0x200
+00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
+A0 00 00 00 00 20 00 00 00 02 00 00 00 04 00 00  ; 0x178 vsize 0xA0 RVA 0x2000 raw 0x200 at 0x400
+00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 C0  ; 0x188 data|read|write
+
+; ---- Header padding to 0x200 ----
+zeros 104
+
+; ---- .text at RVA 0x1000, file 0x200 (1144 bytes) ----
+; and rsp,-16; sub rsp,0x50; mov ecx,-11 (STD_OUTPUT_HANDLE)
+48 83 E4 F0 48 83 EC 50 B9 F5 FF FF FF FF 15 35  ; 0x200
+; call [rip+0x1035] -> IAT GetStdHandle (RVA 0x2048); mov rbx,rax; mov rcx,rbx
+10 00 00 48 89 C3 48 89 D9 48 8D 15 22 00 00 00  ; 0x210 lea rdx,[rip+0x22] -> "SABRE\n"
+; mov r8d,6; lea r9,[rsp+40]; mov qword [rsp+32],0
+41 B8 06 00 00 00 4C 8D 4C 24 28 48 C7 44 24 20  ; 0x220
+; call [rip+0x1016] -> IAT WriteFile (RVA 0x2050); xor ecx,ecx
+00 00 00 00 FF 15 16 10 00 00 31 C9 FF 15 16 10  ; 0x230
+; call [rip+0x1016] -> IAT ExitProcess (RVA 0x2058)
+00 00 53 41 42 52 45 0A                          ; 0x240 message at RVA 0x1042
+zeros 440
+
+; ---- .idata at RVA 0x2000, file 0x400 (512 bytes) ----
+; import descriptor: OriginalFirstThunk 0x2028, name 0x2068, FirstThunk 0x2048
+28 20 00 00 00 00 00 00 00 00 00 00 68 20 00 00  ; 0x400
+48 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x410 null descriptor
+00 00 00 00 00 00 00 00 76 20 00 00 00 00 00 00  ; 0x420 ILT: GetStdHandle hint/name
+86 20 00 00 00 00 00 00 92 20 00 00 00 00 00 00  ; 0x430 ILT: WriteFile, ExitProcess
+00 00 00 00 00 00 00 00 76 20 00 00 00 00 00 00  ; 0x440 ILT end; IAT: GetStdHandle
+86 20 00 00 00 00 00 00 92 20 00 00 00 00 00 00  ; 0x450 IAT: WriteFile, ExitProcess
+00 00 00 00 00 00 00 00 4B 45 52 4E 45 4C 33 32  ; 0x460 IAT end; "KERNEL32"
+2E 64 6C 6C 00 00 00 00 47 65 74 53 74 64 48 61  ; 0x470 ".dll\0"; hint 0; "GetStdHa"
+6E 64 6C 65 00 00 00 00 57 72 69 74 65 46 69 6C  ; 0x480 "ndle\0", pad; hint 0; "WriteFile"
+65 00 00 00 45 78 69 74 50 72 6F 63 65 73 73 00  ; 0x490 "e\0"; hint 0; "ExitProcess\0"
+zeros 352

@@ -1,0 +1,4 @@
+/bootstrap/stage0/*.exe
+*.o
+/target/
+/.sabre-cache/
