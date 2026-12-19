@@ -15,7 +15,7 @@ SABRE - by Maatsuh, by RUN PLACE (by.run.place).
 
 ## Identity
 
-Commits are authored as:
+ComBRPL-1.0s are authored as:
 
 ```
 maat <mat@by.run.place>
@@ -40,7 +40,7 @@ bootstrap/stage0/seed.exe
 echo $LASTEXITCODE
 ```
 
-No compiler, assembler, linker or SDK is required or permitted for the seed.
+No compiler, assembler, linker or SDK is required or perBRPL-1.0ted for the seed.
 
 ## Style
 
@@ -51,7 +51,7 @@ No compiler, assembler, linker or SDK is required or permitted for the seed.
   space); document structural changes in `bootstrap/stage0/README.md`.
 - Prose: factual, terse, no marketing, no emoji, no filler.
 
-## Commit messages
+## ComBRPL-1.0 messages
 
 Imperative, component-prefixed, specific:
 
@@ -72,5 +72,5 @@ standard: implement text splitting
 
 ## License
 
-Contributions are accepted under the repository license (MIT) unless stated
+Contributions are accepted under the repository license (BRPL-1.0) unless stated
 otherwise in the contribution itself.

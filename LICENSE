@@ -1,21 +1,455 @@
-MIT License
+BRPL-1.0
+by RUN PLACE Permissive License
 
-Copyright (c) 2026 Maatsuh, by RUN PLACE
+Version 1.0 — 2026
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Copyright © 2026 by RUN PLACE and applicable copyright holders.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. PURPOSE
+
+The by RUN PLACE Permissive License 1.0 ("BRPL-1.0") is a permissive
+software license intended to grant broad rights to use, study, modify,
+copy, publish, distribute, fork, and commercially exploit software,
+while preserving applicable copyright notices and protecting the names,
+trademarks, logos, and official identity of by RUN PLACE.
+
+BRPL-1.0 permits both open-source and proprietary derivative works.
+
+2. DEFINITIONS
+
+"License" means this by RUN PLACE Permissive License 1.0.
+
+"Software" means the source code, object code, binaries, documentation,
+configuration files, scripts, build files, assets, examples, and other
+material identified by the applicable copyright holder as being licensed
+under BRPL-1.0.
+
+"Original Software" means the Software as originally distributed by its
+copyright holder under this License.
+
+"Modified Version" means a version of the Software in which one or more
+files, components, implementations, assets, or other copyrightable portions
+have been changed, replaced, extended, removed, or otherwise adapted.
+
+"Derivative Work" means a work based on, incorporating, adapting,
+modifying, translating, extending, or otherwise containing a substantial
+portion of the Software, to the extent such a work is recognized as a
+derivative work under applicable copyright law.
+
+"Redistribution" means making the Software or a Derivative Work available
+to another person or entity in source, binary, executable, packaged,
+hosted, downloaded, physical, or other form.
+
+"Copyright Notice" means applicable copyright statements, author
+attributions, contributor notices, and other ownership notices included
+with the Software.
+
+"License Notice" means a notice identifying that the Software is licensed
+under BRPL-1.0 together with a copy of, or a clear reference to, this
+License.
+
+"by RUN PLACE Marks" means the names, trademarks, service marks, logos,
+icons, symbols, visual identities, product names, project names, domain
+names, and other distinctive branding associated with by RUN PLACE.
+
+3. GRANT OF RIGHTS
+
+Subject to compliance with this License, each copyright holder hereby
+grants you a worldwide, non-exclusive, perpetual, royalty-free,
+irrevocable copyright license to:
+
+(a) use the Software for any lawful purpose;
+(b) use the Software personally, educationally, or commercially;
+(c) copy the Software;
+(d) modify the Software;
+(e) create Modified Versions and Derivative Works;
+(f) create public or private forks;
+(g) publish forks;
+(h) distribute and redistribute the Software;
+(i) distribute Modified Versions and Derivative Works;
+(j) include the Software in other projects;
+(k) combine the Software with other software;
+(l) create applications, services, libraries, plugins, tools, games,
+    websites, infrastructure, and other products using the Software;
+(m) sell products or services incorporating the Software;
+(n) charge fees for distribution, hosting, support, consulting,
+    customization, or other services involving the Software; and
+(o) license your own original additions under separate terms, subject to
+    this License with respect to the original BRPL-1.0 licensed material.
+
+No prior permission from by RUN PLACE is required for the rights expressly
+granted by this Section.
+
+4. COMMERCIAL USE
+
+Commercial use is expressly permitted.
+
+You may use the Software in paid software, paid services, SaaS products,
+hosted services, games, websites, mobile applications, desktop
+applications, infrastructure, enterprise systems, proprietary software,
+commercial distributions, and other lawful commercial products or services.
+
+You may charge money for a product or service that contains, incorporates,
+depends on, or is derived from the Software.
+
+Use of the Software in a commercial product does not, by itself, create any
+obligation to pay royalties to by RUN PLACE.
+
+5. MODIFICATION
+
+You may modify the Software for any lawful purpose, including rewriting,
+refactoring, optimizing, porting, extending, removing functionality,
+changing interfaces, changing configuration, or combining it with other
+software.
+
+You are not required by this License to publish your modifications.
+You are not required to make your modifications open source.
+You are not required to release private modifications.
+
+6. FORKS
+
+Forking the Software is expressly permitted.
+
+You may create, publish, maintain, and distribute public or private forks,
+including forks hosted on GitHub or other hosting services.
+
+You may rename your fork, modify it, develop it independently, sell products
+based on it, and distribute your own original additions under separate
+terms, provided that the original BRPL-1.0 licensed material remains subject
+to this License and its required notices are preserved.
+
+7. REDISTRIBUTION
+
+You may redistribute the Software in source or compiled/binary form.
+
+Redistribution may occur through GitHub, GitLab, Bitbucket, package
+managers, software repositories, websites, application stores, download
+servers, physical media, private infrastructure, public mirrors,
+commercial distribution channels, or any other lawful method.
+
+You may charge a fee for distributing the Software.
+
+8. PRESERVATION OF COPYRIGHT AND LICENSE NOTICES
+
+When distributing the Software or a substantial portion of it, you must
+retain all applicable Copyright Notices and License Notices contained in
+the original Software.
+
+You must not intentionally remove, conceal, or materially alter the
+copyright or license notices identifying the original copyright holders.
+
+At minimum, a reasonable redistribution must preserve:
+
+(a) applicable copyright notices;
+(b) attribution to the original copyright holders;
+(c) identification of BRPL-1.0; and
+(d) a copy of this License or a clear reference to its complete text.
+
+The notices may be placed in a reasonable location appropriate to the
+format of the distribution, including a LICENSE, NOTICE, legal, credits,
+documentation, or source-repository location.
+
+A graphical application does not have to display the complete license on
+every screen, provided the required notices are preserved in a reasonable
+and accessible location.
+
+9. NO REMOVAL OF THE LICENSE
+
+You may not distribute the Original Software while intentionally removing
+the BRPL-1.0 license notice or the copyright notices required by Section 8.
+
+You may add additional notices, licenses, attribution, or legal information,
+provided they do not falsely state that the Original Software is no longer
+subject to BRPL-1.0.
+
+You may not modify the text of this License and present the altered text as
+the official BRPL-1.0 license.
+
+10. MODIFIED VERSIONS AND MODIFICATION LABELING
+
+Modified Versions are permitted.
+
+BRPL-1.0 does not require you to identify every modification as a
+modification. You may voluntarily state that changes were made, but this is
+not a condition of the License.
+
+Nothing in this Section permits removal of the original notices required
+by Section 8.
+
+11. PROPRIETARY AND CLOSED-SOURCE DERIVATIVES
+
+A Derivative Work does not have to be open source.
+
+You may create and distribute closed-source derivatives, proprietary forks,
+private modifications, commercial derivatives, internal enterprise
+software, and products whose source code is not publicly available.
+
+You are not required to publish source code merely because you incorporated
+BRPL-1.0 licensed Software.
+
+BRPL-1.0 is permissive and non-copyleft.
+
+Your own original work may be distributed under BRPL-1.0, another license,
+or proprietary terms, provided those terms do not revoke or misrepresent
+the rights already granted for the original BRPL-1.0 licensed material.
+
+12. THIRD-PARTY MATERIAL
+
+Software may contain code, assets, data, documentation, or dependencies
+belonging to third parties.
+
+BRPL-1.0 does not override the licenses of third-party material.
+
+Third-party components remain governed by their respective licenses, and
+redistributors must comply with those licenses separately where applicable.
+
+13. BY RUN PLACE TRADEMARKS AND BRANDING
+
+BRPL-1.0 grants no trademark rights.
+
+The following are not automatically licensed:
+
+(a) "by RUN PLACE";
+(b) "RUN PLACE";
+(c) organization logos;
+(d) project logos;
+(e) official icons and symbols;
+(f) registered or unregistered trademarks;
+(g) service marks;
+(h) official product or project names;
+(i) official domain names; and
+(j) other distinctive brand identifiers.
+
+You may not use the by RUN PLACE Marks in a manner that falsely or
+misleadingly suggests:
+
+(a) that your project is officially operated by by RUN PLACE;
+(b) that your project is an official by RUN PLACE product;
+(c) that your modifications were made or approved by by RUN PLACE;
+(d) that by RUN PLACE endorses your project;
+(e) that your organization is affiliated with by RUN PLACE; or
+(f) that by RUN PLACE is responsible for your product or service.
+
+14. LOGOS AND VISUAL IDENTITY
+
+The logos, icons, brand assets, and visual identity of by RUN PLACE are not
+licensed solely because the underlying Software is licensed under BRPL-1.0.
+
+You may not use an official by RUN PLACE logo as your own company, project,
+product, service, or organization logo without separate authorization.
+
+You may not reproduce official branding in a manner likely to create
+confusion regarding origin, sponsorship, endorsement, approval, or affiliation.
+
+Assets specifically identified as being under a separate license remain
+governed by that separate license.
+
+15. ATTRIBUTION
+
+Attribution to the original copyright holder must be preserved.
+
+You may add your own attribution, identify contributors, identify your
+organization, add project history, and identify that your project is based
+on or incorporates BRPL-1.0 licensed Software.
+
+You may not falsely claim that the Original Software was created entirely
+by you or that by RUN PLACE created, approved, endorsed, sponsored, or
+officially maintains your derivative project when that is not true.
+
+16. NO ENDORSEMENT OR AFFILIATION
+
+Use of the Software does not create an endorsement, sponsorship,
+partnership, employment relationship, agency relationship, or official
+affiliation with by RUN PLACE.
+
+Accurate attribution and factual references to by RUN PLACE are permitted,
+but such references must not be presented as endorsement unless separately
+authorized.
+
+17. PATENT LICENSE
+
+To the extent that a Contributor has the legal right to grant such a license,
+each Contributor grants you a worldwide, non-exclusive, royalty-free patent
+license to make, have made, use, offer to sell, sell, import, and otherwise
+transfer their contribution, but only for patent claims necessarily infringed
+by that contribution alone or by its combination with the Software to which
+that contribution was submitted.
+
+This patent grant does not extend to claims infringed solely because you
+combine the Software or a contribution with unrelated software, hardware,
+or other material.
+
+No patent rights are granted for unrelated intellectual property.
+
+18. CONTRIBUTIONS
+
+Unless a separate contribution agreement states otherwise, a person who
+intentionally submits a contribution for inclusion in a project distributed
+under BRPL-1.0 grants the project copyright holder and downstream recipients
+the rights necessary to use, reproduce, modify, distribute, and incorporate
+that contribution under BRPL-1.0.
+
+The contributor retains ownership of their contribution unless ownership is
+separately transferred.
+
+Contributors are responsible for ensuring that they have the necessary rights
+to submit their contributions.
+
+19. NO WARRANTY
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+IMPLIED, INCLUDING, WITHOUT LIMITATION, WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE, NON-INFRINGEMENT, OR QUIET ENJOYMENT.
+
+THE COPYRIGHT HOLDERS AND CONTRIBUTORS DO NOT WARRANT THAT THE SOFTWARE:
+
+(a) WILL FUNCTION WITHOUT INTERRUPTION;
+(b) WILL BE ERROR-FREE;
+(c) WILL BE SECURE;
+(d) WILL MEET YOUR REQUIREMENTS;
+(e) WILL BE COMPATIBLE WITH EVERY SYSTEM;
+(f) WILL REMAIN MAINTAINED;
+(g) WILL REMAIN AVAILABLE; OR
+(h) WILL BE FREE FROM VULNERABILITIES.
+
+YOU ARE SOLELY RESPONSIBLE FOR EVALUATING WHETHER THE SOFTWARE IS SUITABLE
+FOR YOUR INTENDED USE.
+
+20. LIMITATION OF LIABILITY
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, NO COPYRIGHT HOLDER,
+CONTRIBUTOR, OR OTHER PARTY INVOLVED IN THE CREATION, MAINTENANCE,
+DISTRIBUTION, OR PROVISION OF THE SOFTWARE SHALL BE LIABLE FOR ANY DIRECT,
+INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, CONSEQUENTIAL, OR OTHER DAMAGES
+ARISING FROM OR RELATED TO THE SOFTWARE OR ITS USE.
+
+THIS INCLUDES, WITHOUT LIMITATION, LOSS OF PROFITS, REVENUE, DATA, BUSINESS
+OPPORTUNITIES, GOODWILL, SERVICE AVAILABILITY, OR OTHER ECONOMIC OR
+NON-ECONOMIC INTERESTS.
+
+THIS LIMITATION APPLIES WHETHER THE CLAIM IS BASED ON CONTRACT, TORT,
+NEGLIGENCE, STRICT LIABILITY, OR ANY OTHER LEGAL THEORY, TO THE EXTENT SUCH
+LIMITATION IS PERMITTED BY LAW.
+
+21. SECURITY
+
+Nothing in this License constitutes a promise that the Software is secure
+or free from vulnerabilities.
+
+Users and redistributors are responsible for conducting appropriate security
+review and for maintaining the security of systems in which the Software is
+deployed.
+
+The existence of this License does not constitute a security warranty.
+
+22. COMPLIANCE WITH LAW
+
+You must comply with applicable laws and regulations when using, modifying,
+distributing, or commercially exploiting the Software.
+
+BRPL-1.0 does not grant permission to engage in unlawful activity.
+
+Nothing in this License removes rights or obligations that cannot legally
+be waived under applicable law.
+
+23. TERMINATION
+
+This License terminates automatically if you materially violate its terms.
+
+Upon termination, you must cease exercising the rights granted by this
+License, except that lawful recipients who received the Software from you
+before termination retain their rights under this License, provided that
+they are themselves in compliance with its terms.
+
+If the violation is completely cured, the copyright holder may reinstate
+your rights, either explicitly or automatically where permitted by
+applicable law.
+
+Termination does not affect rights that were validly granted to compliant
+recipients before termination.
+
+24. NO ADDITIONAL RESTRICTIONS ON ORIGINAL SOFTWARE
+
+You may impose additional terms on your own original material.
+
+However, you may not impose additional restrictions that prevent lawful
+recipients from exercising the rights granted by BRPL-1.0 with respect to
+the Original Software itself.
+
+You may not take BRPL-1.0 licensed code and falsely claim that recipients
+are prohibited from copying, modifying, forking, or redistributing that
+Original Software.
+
+25. SEPARABILITY
+
+If any provision of this License is determined to be invalid, unenforceable,
+or contrary to applicable law, the remaining provisions shall remain in
+effect to the fullest extent permitted by law.
+
+Where legally permissible, an invalid provision should be interpreted or
+replaced so as to most closely achieve its original intended purpose without
+invalidating the remainder of this License.
+
+26. NO WAIVER
+
+Failure by a copyright holder to enforce any provision of this License shall
+not constitute a permanent waiver of that provision or prevent future
+enforcement of the same or another provision.
+
+27. VERSIONING
+
+This document is BRPL-1.0.
+
+Future revisions may be published as BRPL-1.1, BRPL-2.0, or another clearly
+identified successor version.
+
+A project may specify whether recipients may use BRPL-1.0 only or BRPL-1.0
+and any later BRPL version, unless the project explicitly states otherwise.
+
+A change in the BRPL specification does not automatically change the license
+of previously released Software unless the applicable project explicitly
+provides for that change.
+
+28. OFFICIAL TEXT
+
+The official text of this License is the version published by the copyright
+holder identified as the authoritative source for BRPL.
+
+Translations may be provided for convenience. In the event of a conflict
+between a translation and the official English text, the official English
+text controls to the extent permitted by applicable law.
+
+29. RECOMMENDED NOTICE
+
+Projects using this License may include the following notice:
+
+This project is licensed under the by RUN PLACE Permissive License (BRPL-1.0).
+Copyright © 2026 by RUN PLACE and applicable contributors.
+See the LICENSE file for the complete license text.
+
+30. LICENSE IDENTIFIER
+
+The internal identifier for this license is:
+
+BRPL-1.0
+
+BRPL-1.0 is a by RUN PLACE identifier. It is not, by itself, an SPDX
+identifier or certification by SPDX, OSI, GitHub, or any other standards
+organization.
+
+31. COPYRIGHT NOTICE EXAMPLES
+
+Copyright © 2026 by RUN PLACE
+Licensed under BRPL-1.0.
+
+or, where applicable:
+
+Copyright © 2026 by RUN PLACE and contributors.
+Licensed under BRPL-1.0.
+
+END OF LICENSE
+
+Copyright © 2026 by RUN PLACE.
+
+The names, logos, trademarks, and visual identity of by RUN PLACE remain
+separate from the copyright permissions granted by this License.

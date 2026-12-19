@@ -70,7 +70,7 @@ All tools print the same attribution in `--help`.
   "authors": ["Maatsuh <mat@by.run.place>"],
   "organization": "by RUN PLACE",
   "description": "JSON parsing and encoding for SABRE",
-  "license": "MIT",
+  "license": "BRPL-1.0",
   "entry": "src/lib.sabre",
   "paths": { "source": "src", "tests": "tests", "docs": "docs" },
   "dependencies": {

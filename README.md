@@ -1,90 +1,111 @@
 # SABRE
 
-SABRE is a compiled, statically typed programming language with its own
-compiler, runtime, standard library and toolchain. It is designed for systems,
-applications, games, web services, AI and embedded targets without depending on
-another language as its foundation.
+SABRE is a compiled, statically typed programming language for systems and
+application software: operating systems, services, games, desktop and mobile
+applications, AI, and embedded targets.
 
-**SABRE - by Maatsuh, by RUN PLACE (by.run.place).**
+## Design
 
-- Language: SABRE
-- Source extension: `.sabre`
-- Compiler: `sabrec`
-- Package manager and CLI: `sabre`
-- Runtime: Sabre Runtime
-- Standard library: Sabre Core and the Sabre Standard Library
-- Author: Maatsuh
-- Organization: by RUN PLACE
-- Organization identifier: by.run.place
+- **Explicit ownership.** Every value has one owner. Parameters and bindings
+  declare whether they borrow, mutate or take a value, and cleanup is
+  deterministic: no tracing garbage collector.
+- **Native execution.** SABRE compiles to machine code for the target. The
+  final pipeline has no interpreter, no virtual machine and no translation to
+  another language.
+- **Static checking.** Types, initialization, borrows and data races are
+  checked before the program runs. Unsafe operations are explicit and local.
+- **One way to say it.** A small keyword set, consistent punctuation and a
+  canonical formatter. `give`, not five spellings of return.
+- **AI-first interfaces.** Every compiler message is structured, every project
+  can describe itself in a machine-readable context file, and the toolchain
+  speaks LSP.
 
-## Principles
+```
+record User {
+    name: Text;
+    age: U32;
+}
 
-1. **Independence.** SABRE is built from machine code upward. No C, C++, Rust,
-   Zig, Go, Python, Java, JavaScript, TypeScript, LLVM, or any other existing
-   language is used as its implementation language or foundation. Assembly is
-   also excluded: the bootstrap is hand-encoded machine code.
-2. **Safety by construction.** Ownership, borrow checking, initialization
-   analysis and data-race freedom are part of the type system.
-3. **Native execution.** SABRE compiles to native machine code. No interpreter,
-   no transpiler, no VM in the final pipeline.
-4. **AI-first.** The grammar, diagnostics, project context and tooling are
-   machine-readable by design.
-5. **One identity.** The syntax, naming and design are SABRE's own.
+extend User {
+    routine describe(borrow self) -> Text {
+        give "User: " + self.name;
+    }
+}
 
-## Status
+unit main() -> I32 {
+    value user = User { name: "Maatsuh", age: 20 };
+    console.write(user.describe());
+    give 0;
+}
+```
 
-This repository is at the **bootstrap** stage. The only executable artifact is
-`bootstrap/stage0/seed.exe`, generated from a hand-encoded machine-code listing:
-a PE32+ Windows executable that parses a small SABRE subset (integer
-expressions, `value`/`change` bindings, assignment, `give`) and evaluates it.
+## Toolchain
 
-SABRE is **not** self-hosted yet. The final compiler, standard library and
-tools are specified but not implemented. See [STATUS.md](STATUS.md) for the
-subsystem-by-subsystem state.
+| Tool | Role |
+| --- | --- |
+| `sabrec` | compiler |
+| `sabre` | project CLI and package manager |
+| `sabre-fmt` | formatter |
+| `sabre-test` | test runner |
+| `sabre-doc` | documentation generator |
+| `sabre-lsp` | language server |
+| `sabre-debug` | debugger |
+| `sabre-prof` | profiler |
+| `sabre-analyze` | static analyzer |
 
-## Repository map
+SABRE also owns its assembler, linker, runtime and standard library.
+
+## Current state
+
+The project is at the bootstrap stage. `bootstrap/stage0/` contains a working
+hand-encoded Windows PE32+ interpreter for a subset of SABRE: integer
+expressions, bindings, assignment, comparisons, `repeat` and `give`. The
+compiler, runtime, standard library and tools are specified but not yet
+implemented. SABRE is not self-hosted yet.
+
+See [STATUS.md](STATUS.md) for the subsystem-by-subsystem state.
+
+## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| `bootstrap/` | machine-code seed and the bootstrap chain |
-| `specification/` | normative language, ABI and tooling specification |
-| `compiler/` | compiler architecture; `selfhost/` for the SABRE implementation |
-| `runtime/` | runtime design and platform layer |
-| `standard/` | standard library modules |
-| `tools/` | CLI, formatter, test runner, LSP, docs, debugger |
+| `bootstrap/` | machine-code seed and bootstrap chain |
+| `specification/` | language, ABI and tooling specification |
+| `compiler/` | compiler architecture and the SABRE implementation |
+| `runtime/` | runtime and platform layer |
+| `standard/` | standard library |
+| `tools/` | official toolchain |
 | `targets/` | per-architecture backend notes |
 | `tests/` | unit, end-to-end and compile-fail tests |
 | `examples/` | SABRE programs |
-| `benchmarks/` | benchmark methodology and data |
-| `packages/` | local package workspace |
+| `benchmarks/` | benchmark methodology and results |
 | `selfhost/` | self-hosted compiler stages |
 | `docs/` | project documentation |
-| `.github/workflows/` | CI |
 
-## Quick start
+## Bootstrap quick start
 
-Requirements for the bootstrap: Windows 10/11 x64 and PowerShell (only to
-write bytes to disk). No compiler, assembler or SDK is needed.
+Windows 10/11 x64 and PowerShell are enough; no SDK is needed to run the seed.
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 bootstrap/stage0/seed.exe
-echo $LASTEXITCODE   # 46 for the built-in test program
+echo $LASTEXITCODE
 ```
 
-Read [bootstrap/README.md](bootstrap/README.md) and
-[bootstrap/stage0/README.md](bootstrap/stage0/README.md) before changing
-machine code.
+The built-in test program exits with 46. To run the stage0 test suite:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
+```
 
 ## Documentation
 
-- [Specification](specification/README.md) - the language and its interfaces.
-- [Bootstrap](bootstrap/README.md) - chain of trust and external dependencies.
-- [Status](STATUS.md) - what is implemented, tested or planned.
-- [Contributing](CONTRIBUTING.md) - workflow and rules.
-- [Agents](AGENTS.md) - instructions for AI contributors.
+- [Specification](specification/README.md)
+- [Bootstrap](bootstrap/README.md)
+- [Status](STATUS.md)
+- [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+BRPL-1.0. See [LICENSE](LICENSE).
