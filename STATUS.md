@@ -15,7 +15,7 @@ toolchain yet, and no self-hosting claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 12800-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters, block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`) and forever forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals and `console.write`; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1 | 65/65 tests in `tests/stage0/run_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters, block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`) and forever forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals, `console.write` and `//` comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1 | 68/68 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -64,7 +64,11 @@ toolchain yet, and no self-hosting claim.
   check, no length query and no heap reclamation; the 3328-byte heap is not
   guarded, so a large literal can overwrite the source text.
 - `Text` supports literals, bindings and `console.write` only: no escapes,
-  concatenation, comparison by content, slicing or mutation.
+  concatenation, slicing or mutation. `==` compares the text descriptor
+  address, not the content, so `"abc" == "abc"` is 0 unless both sides are the
+  same literal or binding.
+- Only `//` comments are handled; block comments `/* */` are not, and the
+  pre-pass scans 767 of the 768 source bytes.
 - `repeat` has no `in` form yet. `stop`/`skip` work in the loop
   body; inside a nested block (`select` arm, routine) they take effect at the
   end of the loop body instead of unwinding immediately.

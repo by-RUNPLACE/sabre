@@ -59,6 +59,9 @@ Expressions:
 - `+ - * /` with standard precedence and left associativity
 - `== != < <= > >=` returning 0 or 1
 - `console.write(text)` where `text` is a `Text` value
+- line comments `//` and line endings: a pre-pass before parsing blanks them
+  to spaces (inside text literals they are kept). Block comments `/* */` are
+  not supported yet.
 - array literals `[a, b, c]`, indexing `value[index]` and element assignment
   `value[index] = expression` (including chained indexes); an array value is a
   pointer to its elements and the length is stored one word before them.
@@ -83,7 +86,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 65 passed, 0 failed. The harness patches a copy of
+Last recorded result: 68 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
 the seed.
 
@@ -201,12 +204,14 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x2B10 | `resolve_name` | variable load or routine call with arguments |
 | 0x2CB0 | `index_apply` | zero or more `[expr]` postfixes on a value in rax |
 | 0x2D00 | `parse_term` | array literal or primary, indexing, `* /` |
-| 0x2DFD | `runtime_init` | sets the heap cursor, then jumps to `parse_top` |
+| 0x2DFD | `runtime_init` (superseded) | dead copy; `_start` calls runtime_init2 |
 | 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
 | 0x2EA0 | `assignment_or_expr2` | `=` or `[` dispatch to assignment, else expression |
 | 0x2EE0 | `parse_assignment2` | mutability check, plain or chained element store |
 | 0x2FB0 | `statement_fallback` | `stop`/`skip` keywords, else assignment or expression |
 | 0x3031 | `parse_repeat2` | repeat loop honouring the loop flag and `until` |
+| 0x3140 | `runtime_init2` | strips comments, sets the heap cursor, parses |
+| 0x3158 | `strip_comments` | blanks `//` comments and line endings in place |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function

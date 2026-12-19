@@ -20,6 +20,8 @@ Changelog; versions follow semantic versioning.
   a repeat loop that clears it on entry and consumes it after the body.
 - stage0 `repeat { ... } until condition;` and infinite `repeat { ... }`: the
   body runs first, then the post-condition decides whether to iterate again.
+- stage0 `//` line comments and multi-line sources: a pre-pass blanks comments
+  and line endings to spaces, leaving text literals untouched.
 - Bootstrap stage0: hand-encoded x86-64 PE32+ seed for Windows, written in
   machine code with no assembler.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
@@ -43,10 +45,11 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 65/65 stage0 programs evaluated to the expected exit codes, including
+- 68/68 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
-  arrays as call arguments, element assignment, `stop`, `skip` and `until`.
+  arrays as call arguments, element assignment, `stop`, `skip`, `until`,
+  comments and multi-line sources.
 - 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 
