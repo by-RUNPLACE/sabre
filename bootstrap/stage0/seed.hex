@@ -1352,14 +1352,14 @@ C3                                               ; 0x2FAF ret
 48 89 E5                                         ; 0x2FB1 mov rbp,rsp
 4C 89 E8                                         ; 0x2FB4 mov rax,r13
 4C 89 F2                                         ; 0x2FB7 mov rdx,r14
-48 8D 35 03 01 00 00                             ; 0x2FBA lea rsi,[rip+0x103] (kw_stop 0x30C4)
+48 8D 35 69 01 00 00                             ; 0x2FBA lea rsi,[rip+0x169] (kw_stop 0x312A)
 B9 04 00 00 00                                   ; 0x2FC1 mov ecx,4
 E8 93 E2 FF FF                                   ; 0x2FC6 call word_eq (0x125E)
 85 C0                                            ; 0x2FCB test eax,eax
 0F 85 26 00 00 00                                ; 0x2FCD jnz stop (0x2FF9)
 4C 89 E8                                         ; 0x2FD3 mov rax,r13
 4C 89 F2                                         ; 0x2FD6 mov rdx,r14
-48 8D 35 E8 00 00 00                             ; 0x2FD9 lea rsi,[rip+0xE8] (kw_skip 0x30C8)
+48 8D 35 4E 01 00 00                             ; 0x2FD9 lea rsi,[rip+0x14E] (kw_skip 0x312E)
 B9 04 00 00 00                                   ; 0x2FE0 mov ecx,4
 E8 74 E2 FF FF                                   ; 0x2FE5 call word_eq (0x125E)
 85 C0                                            ; 0x2FEA test eax,eax
@@ -1391,7 +1391,7 @@ EB EA                                            ; 0x302D jmp scan loop (0x3019)
 C9                                               ; 0x302F leave
 C3                                               ; 0x3030 ret
 
-; ---- parse_repeat2 @0x3031: repeat with stop/skip ----
+; ---- parse_repeat2 @0x3031: repeat with stop/skip and until ----
 55                                               ; 0x3031 push rbp
 48 89 E5                                         ; 0x3032 mov rbp,rsp
 48 83 EC 20                                      ; 0x3035 sub rsp,0x20
@@ -1399,38 +1399,70 @@ C3                                               ; 0x3030 ret
 48 89 5D F8                                      ; 0x3044 mov [rbp-8],rbx (repeat start)
 ; loop @0x3048
 48 8B 5D F8                                      ; 0x3048 mov rbx,[rbp-8]
-E8 AF E5 FF FF                                   ; 0x304C call parse_compare (0x1600)
-48 85 C0                                         ; 0x3051 test rax,rax
-0F 84 5F 00 00 00                                ; 0x3054 jz exit (0x30B9)
-48 8D 3D AB F0 FF FF                             ; 0x305A lea rdi,[rip-0xF55] (var_count 0x210C)
-48 8B 0F                                         ; 0x3061 mov rcx,[rdi]
-48 89 4D F0                                      ; 0x3064 mov [rbp-16],rcx
-48 FF C3                                         ; 0x3068 inc rbx
-E8 1C E0 FF FF                                   ; 0x306B call parse_block (0x108C)
-48 8D 3D 95 F0 FF FF                             ; 0x3070 lea rdi,[rip-0xF6B] (var_count 0x210C)
-48 8B 4D F0                                      ; 0x3077 mov rcx,[rbp-16]
-48 89 0F                                         ; 0x307B mov [rdi],rcx
-48 8B 05 83 F8 FF FF                             ; 0x307E mov rax,[rip-0x77D] (loop flag 0x2908)
-48 83 F8 02                                      ; 0x3085 cmp rax,2
-0F 84 1F 00 00 00                                ; 0x3089 je stop (0x30AE)
-48 83 F8 01                                      ; 0x308F cmp rax,1
-0F 84 05 00 00 00                                ; 0x3093 je skip (0x309E)
-E9 AA FF FF FF                                   ; 0x3099 jmp loop (0x3048)
-; skip @0x309E
-48 C7 05 5F F8 FF FF 00 00 00 00                 ; 0x309E mov qword [rip-0x7A1],0 (loop flag)
-E9 9A FF FF FF                                   ; 0x30A9 jmp loop (0x3048)
-; stop @0x30AE
-48 C7 05 4F F8 FF FF 00 00 00 00                 ; 0x30AE mov qword [rip-0x7B1],0 (loop flag)
-; exit @0x30B9
-48 8B 5D F8                                      ; 0x30B9 mov rbx,[rbp-8]
-E8 6E E7 FF FF                                   ; 0x30BD call skip_block (0x1830)
-C9                                               ; 0x30C2 leave
-C3                                               ; 0x30C3 ret
-; keyword bytes @0x30C4
-73 74 6F 70                                      ; 0x30C4 "stop"
-73 6B 69 70                                      ; 0x30C8 "skip"
+E8 5C E2 FF FF                                   ; 0x304C call skip_ws (0x12AD)
+80 3B 7B                                         ; 0x3051 cmp byte [rbx],'{'
+0F 84 0E 00 00 00                                ; 0x3054 je body (0x3068, post-test form)
+E8 A1 E5 FF FF                                   ; 0x305A call parse_compare (0x1600)
+48 85 C0                                         ; 0x305F test rax,rax
+0F 84 93 00 00 00                                ; 0x3062 jz exit (0x30FB)
+; body @0x3068
+48 8D 3D 9D F0 FF FF                             ; 0x3068 lea rdi,[rip-0xF63] (var_count 0x210C)
+48 8B 0F                                         ; 0x306F mov rcx,[rdi]
+48 89 4D F0                                      ; 0x3072 mov [rbp-16],rcx
+48 FF C3                                         ; 0x3076 inc rbx
+E8 0E E0 FF FF                                   ; 0x3079 call parse_block (0x108C)
+48 8D 3D 87 F0 FF FF                             ; 0x307E lea rdi,[rip-0xF79] (var_count 0x210C)
+48 8B 4D F0                                      ; 0x3085 mov rcx,[rbp-16]
+48 89 0F                                         ; 0x3089 mov [rdi],rcx
+48 8B 05 75 F8 FF FF                             ; 0x308C mov rax,[rip-0x78B] (loop flag 0x2908)
+48 83 F8 02                                      ; 0x3093 cmp rax,2
+0F 84 53 00 00 00                                ; 0x3097 je stop (0x30F0)
+48 83 F8 01                                      ; 0x309D cmp rax,1
+0F 84 39 00 00 00                                ; 0x30A1 je skip (0x30E0)
+; until check @0x30A7
+E8 01 E2 FF FF                                   ; 0x30A7 call skip_ws (0x12AD)
+81 3B 75 6E 74 69                                ; 0x30AC cmp dword [rbx],'unti'
+75 27                                            ; 0x30B2 jne loop (0x30DB)
+80 7B 04 6C                                      ; 0x30B4 cmp byte [rbx+4],'l'
+75 21                                            ; 0x30B8 jne loop (0x30DB)
+48 83 C3 05                                      ; 0x30BA add rbx,5
+E8 3D E5 FF FF                                   ; 0x30BE call parse_compare (0x1600)
+48 89 45 F0                                      ; 0x30C3 mov [rbp-16],rax
+B1 3B                                            ; 0x30C7 mov cl,';'
+E8 C9 E1 FF FF                                   ; 0x30C9 call expect_char (0x1297)
+48 8B 45 F0                                      ; 0x30CE mov rax,[rbp-16]
+48 85 C0                                         ; 0x30D2 test rax,rax
+0F 85 20 00 00 00                                ; 0x30D5 jnz exit (0x30FB)
+; loop @0x30DB
+E9 68 FF FF FF                                   ; 0x30DB jmp loop (0x3048)
+; skip @0x30E0
+48 C7 05 1D F8 FF FF 00 00 00 00                 ; 0x30E0 mov qword [rip-0x7E3],0 (loop flag)
+E9 58 FF FF FF                                   ; 0x30EB jmp loop (0x3048)
+; stop @0x30F0
+48 C7 05 0D F8 FF FF 00 00 00 00                 ; 0x30F0 mov qword [rip-0x7F3],0 (loop flag)
+; exit @0x30FB
+48 8B 5D F8                                      ; 0x30FB mov rbx,[rbp-8]
+E8 2C E7 FF FF                                   ; 0x30FF call skip_block (0x1830)
+E8 A4 E1 FF FF                                   ; 0x3104 call skip_ws (0x12AD)
+81 3B 75 6E 74 69                                ; 0x3109 cmp dword [rbx],'unti'
+75 17                                            ; 0x310F jne done (0x3128)
+80 7B 04 6C                                      ; 0x3111 cmp byte [rbx+4],'l'
+75 11                                            ; 0x3115 jne done (0x3128)
+48 83 C3 05                                      ; 0x3117 add rbx,5
+; until text scan @0x311B
+80 3B 3B                                         ; 0x311B cmp byte [rbx],';'
+74 05                                            ; 0x311E je consume (0x3125)
+48 FF C3                                         ; 0x3120 inc rbx
+EB F6                                            ; 0x3123 jmp scan (0x311B)
+48 FF C3                                         ; 0x3125 inc rbx (consume ';')
+; done @0x3128
+C9                                               ; 0x3128 leave
+C3                                               ; 0x3129 ret
+; keyword bytes @0x312A
+73 74 6F 70                                      ; 0x312A "stop"
+73 6B 69 70                                      ; 0x312E "skip"
 
-zeros 3124
+zeros 3022
 ; ---- source text @0x3D00 (768 bytes, writable; the test harness patches it) ----
 75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; "unit main() -> I"
 33 32 20 7B 20 76 61 6C 75 65 20 61 3A 20 49 33  ; "32 { value a: I3"

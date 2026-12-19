@@ -40,7 +40,8 @@ Statements and declarations:
 - `change name[: Type] = expression;`
 - `name = expression;` (only `change` bindings may be assigned)
 - `give expression;` and `give;` (the value becomes the process exit code)
-- `repeat condition { ... }` with `stop;` (leave the loop) and `skip;`
+- `repeat condition { ... }`, `repeat { ... } until condition;` and
+  `repeat { ... }` (forever), with `stop;` (leave the loop) and `skip;`
   (next iteration); the body is re-parsed on every iteration
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs
@@ -82,7 +83,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 61 passed, 0 failed. The harness patches a copy of
+Last recorded result: 65 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
 the seed.
 
@@ -205,7 +206,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x2EA0 | `assignment_or_expr2` | `=` or `[` dispatch to assignment, else expression |
 | 0x2EE0 | `parse_assignment2` | mutability check, plain or chained element store |
 | 0x2FB0 | `statement_fallback` | `stop`/`skip` keywords, else assignment or expression |
-| 0x3031 | `parse_repeat2` | repeat loop honouring the loop flag |
+| 0x3031 | `parse_repeat2` | repeat loop honouring the loop flag and `until` |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function

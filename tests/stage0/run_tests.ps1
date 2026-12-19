@@ -76,6 +76,10 @@ $cases = @(
     @{ name = 'stop after one iteration'; source = 'unit main() -> I32 { change i = 0; repeat 1 { i = i + 1; stop; } give i; }'; exit = 1 },
     @{ name = 'skip rest of iteration'; source = 'unit main() -> I32 { change i = 0; change total = 0; repeat i < 5 { i = i + 1; skip; total = total + 100; } give total; }'; exit = 0 },
     @{ name = 'stop in nested repeat'; source = 'unit main() -> I32 { change i = 0; change total = 0; repeat i < 5 { i = i + 1; repeat i == 3 { total = total + 10; stop; } total = total + 1; } give total; }'; exit = 15 },
+    @{ name = 'repeat until'; source = 'unit main() -> I32 { change i = 0; repeat { i = i + 1; } until i == 3; give i; }'; exit = 3 },
+    @{ name = 'repeat condition with until'; source = 'unit main() -> I32 { change i = 0; repeat i < 10 { i = i + 1; } until i == 2; give i; }'; exit = 2 },
+    @{ name = 'stop wins over until'; source = 'unit main() -> I32 { repeat { stop; } until 1; give 9; }'; exit = 9 },
+    @{ name = 'until false loops'; source = 'unit main() -> I32 { change i = 0; repeat { i = i + 1; select i { 5 => { stop; } } } until 0; give i; }'; exit = 5 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }
