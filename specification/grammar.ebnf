@@ -1,0 +1,191 @@
+(*
+ * SABRE grammar, specification version 0.1.
+ * Author: Maatsuh - by RUN PLACE (by.run.place).
+ *
+ * This is the normative surface grammar. Precedence and associativity are
+ * listed after the productions because they cannot be expressed cleanly in
+ * EBNF. See lexical.md, types.md, ownership.md and semantics.md for meaning.
+ *
+ * Notation: [ x ] optional, { x } zero or more, ( a | b ) choice.
+ * Literals are quoted. Comments and whitespace are trivia (see lexical.md).
+ *)
+
+program         = { top_level } ;
+
+top_level       = visibility, declaration ;
+
+visibility      = [ "expose" | "private" ] ;
+
+declaration     = use_decl
+                | alias_decl
+                | foreign_decl
+                | unit_decl
+                | routine_decl
+                | binding_decl
+                | record_decl
+                | variant_decl
+                | contract_decl
+                | extend_decl
+                | check_decl
+                | meta_decl ;
+
+use_decl        = "use", module_path, [ "as", identifier ], ";" ;
+module_path     = identifier, { ".", identifier } ;
+
+alias_decl      = "alias", identifier, [ generic_params ], "=", type, ";" ;
+
+foreign_decl    = "foreign", text_literal, "{", { foreign_item }, "}" ;
+foreign_item    = "routine", identifier, "(", [ parameters ], ")", [ "->", type ], ";" ;
+
+unit_decl       = "unit", identifier, "(", [ parameters ], ")", [ "->", type ], block ;
+routine_decl    = "routine", identifier, [ generic_params ], "(", [ parameters ], ")",
+                  [ "->", type ], block ;
+
+generic_params  = "<", generic_param, { ",", generic_param }, ">" ;
+generic_param   = identifier, [ "conforms", contract_list ] ;
+contract_list   = type_path, { "+", type_path } ;
+
+parameters      = parameter, { ",", parameter } ;
+parameter       = [ parameter_mode ], identifier, ":", type
+                | [ parameter_mode ], "self" ;
+parameter_mode  = "borrow" | "mutate" | "take" ;
+
+binding_decl    = ( "value" | "change" ), identifier, [ ":", type ], "=", expression, ";" ;
+
+record_decl     = "record", identifier, [ generic_params ], "{", { field_decl }, "}" ;
+field_decl      = identifier, ":", type, ";" ;
+
+variant_decl    = "variant", identifier, [ generic_params ], "{",
+                  variant_case, { ",", variant_case }, [ "," ], "}" ;
+variant_case    = identifier, [ "(", [ variant_fields ], ")" ] ;
+variant_fields  = variant_field, { ",", variant_field } ;
+variant_field   = identifier, ":", type ;
+
+contract_decl   = "contract", identifier, [ generic_params ], "{", { contract_item }, "}" ;
+contract_item   = routine_sig | alias_sig ;
+routine_sig     = "routine", identifier, [ generic_params ], "(", [ parameters ], ")",
+                  [ "->", type ], ";" ;
+alias_sig       = "alias", identifier, [ "=", type ], ";" ;
+
+extend_decl     = "extend", type, [ "conforms", contract_list ],
+                  "{", { extend_item }, "}" ;
+extend_item     = routine_decl | binding_decl | alias_decl ;
+
+check_decl      = "check", text_literal, block ;
+
+meta_decl       = "meta", ( block | routine_decl ) ;
+
+block           = "{", { statement }, "}" ;
+
+statement       = binding_stmt
+                | assignment_stmt
+                | give_stmt
+                | select_stmt
+                | repeat_stmt
+                | defer_stmt
+                | within_stmt
+                | unsafe_stmt
+                | parallel_stmt
+                | stop_stmt
+                | skip_stmt
+                | expression_stmt ;
+
+binding_stmt    = ( "value" | "change" ), identifier, [ ":", type ], "=", expression, ";" ;
+
+assignment_stmt = assignable, assign_op, expression, ";" ;
+assign_op       = "=" | "+=" | "-=" | "*=" | "/=" | "%="
+                | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
+assignable      = identifier, { postfix_op } ;
+
+give_stmt       = "give", [ expression ], ";" ;
+
+select_stmt     = "select", expression, "{", select_arm, { select_arm }, "}" ;
+select_arm      = pattern, "=>", block ;
+pattern         = "_"
+                | literal
+                | identifier
+                | type_path, [ "(", [ pattern_fields ], ")" ] ;
+pattern_fields  = pattern_field, { ",", pattern_field } ;
+pattern_field   = identifier
+                | identifier, ":", pattern ;
+
+repeat_stmt     = "repeat", [ expression ], block, [ "until", expression, ";" ]
+                | "repeat", identifier, "in", expression, block ;
+defer_stmt      = "defer", block ;
+within_stmt     = "within", identifier, "=", expression, block ;
+unsafe_stmt     = "unsafe", block ;
+parallel_stmt   = "parallel", ( block | identifier, "in", expression, block ) ;
+stop_stmt       = "stop", ";" ;
+skip_stmt       = "skip", ";" ;
+expression_stmt = expression, ";" ;
+
+type            = type_path
+                | "(", ")"
+                | "[", type, [ ";", expression ], "]"
+                | "routine", "(", [ type_list ], ")", [ "->", type ]
+                | "borrow", type
+                | "mutate", type ;
+type_path       = identifier, { ".", identifier }, [ generic_args ] ;
+generic_args    = "<", type, { ",", type }, ">" ;
+type_list       = type, { ",", type } ;
+
+expression      = logical_or ;
+
+logical_or      = logical_and, { "||", logical_and } ;
+logical_and     = comparison, { "&&", comparison } ;
+comparison      = bit_or, { comparison_op, bit_or } ;
+comparison_op   = "==" | "!=" | "<" | "<=" | ">" | ">=" ;
+bit_or          = bit_xor, { "|", bit_xor } ;
+bit_xor         = bit_and, { "^", bit_and } ;
+bit_and         = shift, { "&", shift } ;
+shift           = additive, { ( "<<" | ">>" ), additive } ;
+additive        = multiplicative, { ( "+" | "-" ), multiplicative } ;
+multiplicative  = cast, { ( "*" | "/" | "%" ), cast } ;
+cast            = unary, { "as", type } ;
+unary           = ( "!" | "~" | "-" | "+" ), unary | attempt | postfix ;
+attempt         = "attempt", unary ;
+postfix         = primary, { postfix_op } ;
+postfix_op      = "(", [ argument_list ], ")"
+                | ".", identifier
+                | "[", expression, "]" ;
+argument_list   = argument, { ",", argument } ;
+argument        = [ identifier, ":" ], expression ;
+
+primary         = literal
+                | identifier
+                | "self"
+                | type_path, "{", [ field_init, { ",", field_init } ], "}"
+                | type_path, ".", identifier, [ "(", [ argument_list ], ")" ]
+                | "(", expression, ")" ;
+
+field_init      = identifier, ":", expression ;
+
+literal         = integer_literal
+                | float_literal
+                | "true" | "false"
+                | char_literal
+                | text_literal
+                | bytes_literal
+                | "[", [ expression, { ",", expression } ], "]" ;
+
+(*
+ * Precedence, tightest first:
+ *   1. postfix: call, field access, indexing
+ *   2. prefix: ! ~ + -
+ *   3. as
+ *   4. * / %
+ *   5. + -
+ *   6. << >>
+ *   7. &
+ *   8. ^
+ *   9. |
+ *  10. == != < <= > >=   (one level, left associative)
+ *  11. &&
+ *  12. ||
+ *
+ * All binary operators are left associative. Comparisons are one
+ * non-chainable level in practice: a < b < c type-checks only if
+ * (a < b) yields a type that itself supports <, which Bool does not.
+ * Assignment is a statement, not an expression, and is right associative
+ * only in the sense that a = b = c is not valid SABRE.
+ *)

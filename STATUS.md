@@ -1,0 +1,96 @@
+# Status
+
+Updated 2026-12-19. States: NOT STARTED, PLANNED, IN DEVELOPMENT, IMPLEMENTED,
+TESTED, STABLE. Nothing here is STABLE.
+
+## Summary
+
+SABRE has a working machine-code bootstrap seed and a draft language
+specification. There is no SABRE compiler, runtime, standard library or
+toolchain yet, and no self-hosting claim.
+
+## Subsystems
+
+| Subsystem | State | Details | Evidence |
+| --- | --- | --- | --- |
+| Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
+| stage0 seed (PE32+) | TESTED | 8704-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, block, `value`/`change` with optional type, assignment, `give`; integer expressions `+ - * /` with precedence and parentheses; identifiers; 32-entry symbol table; parse errors print and exit 1 | 7/7 program tests, 3/3 error tests |
+| Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
+| Type checker | NOT STARTED | specified | `specification/types.md` |
+| Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
+| IR and optimizer | NOT STARTED | specified | `compiler/README.md` |
+| Object writer / linker | NOT STARTED | the seed contains one hand-built PE, not a linker | `specification/abi.md` |
+| Runtime | NOT STARTED | designed | `runtime/README.md` |
+| Standard library | NOT STARTED | module plan only | `standard/README.md` |
+| Package manager / build system | NOT STARTED | interfaces specified | `specification/tooling.md` |
+| CLI (`sabre`, `sabrec`) | NOT STARTED | interfaces specified | `specification/tooling.md` |
+| Formatter / test runner / docs | NOT STARTED | interfaces specified | `specification/tooling.md` |
+| LSP | NOT STARTED | capabilities specified | `specification/tooling.md` |
+| Debugger / profiler / analyzer | NOT STARTED | interfaces specified | `specification/tooling.md` |
+| Linux ELF target | NOT STARTED | specified | `specification/abi.md` |
+| ARM64 / WASM targets | NOT STARTED | planned | `targets/` |
+| Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
+| CI | PLANNED | workflow defined for stage0; no run recorded in this environment | `.github/workflows/bootstrap.yml` |
+
+## Milestones
+
+| Milestone | State | Acceptance test |
+| --- | --- | --- |
+| A identity and formal grammar | IN DEVELOPMENT | grammar parses the examples in the spec with a reference checker |
+| B bootstrap | IN DEVELOPMENT | seed runs and evaluates `unit main() -> I32 { give 40 + 2; }` as 42 |
+| C lexer and parser | IN DEVELOPMENT | stage0 parses the Core subset; every grammar production has a test |
+| D type system and semantic analysis | NOT STARTED | well-typed examples accepted, ill-typed rejected with stable diagnostics |
+| E native x86-64 backend | NOT STARTED | generated functions match hand-computed exit codes and memory state |
+| F native executables and linking | NOT STARTED | `sabrec` output is a valid PE32+ and ELF64 executable that runs |
+| G complete core language | NOT STARTED | full Core conformance suite passes |
+| H ownership and memory safety | NOT STARTED | use-after-move and double-free tests are rejected; safe programs accepted |
+| I generics, contracts, meta | NOT STARTED | generic instantiations and contract dispatch tests pass |
+| J concurrency | NOT STARTED | parallel programs produce deterministic results under synchronization |
+| K standard library | NOT STARTED | every exposed routine has tests |
+| L package manager | NOT STARTED | create, resolve, lock, build and test a two-package workspace offline |
+| M AI tooling | NOT STARTED | LSP and context file consumed by an automated client |
+| N application ecosystem | NOT STARTED | at least one real application per documented domain |
+| O optimization | NOT STARTED | measured improvement on the benchmark suite |
+| P more architectures and OSes | NOT STARTED | the same conformance suite passes on each target |
+| Q self-hosting | NOT STARTED | SABRE compiler compiles itself twice with identical output |
+| R stabilization | NOT STARTED | release checklist complete |
+
+## Known limitations of stage0
+
+- Only the listed subset: no `repeat`, `select`, routines, calls, `Text`,
+  records, variants, contracts, generics, arrays, pointers, modules or meta.
+- The unit name is not required to be `main`.
+- Integer arithmetic is 64-bit machine arithmetic; no overflow checks.
+- Division by zero faults in the CPU instead of producing a SABRE diagnostic.
+- At most 32 bindings; no scopes, so bindings are function-wide and duplicates
+  are allowed (the last one is not distinguished: the first match wins).
+- Type annotations are parsed and ignored; all values are 64-bit integers.
+- Only the Windows PE target exists. ELF is specified but not implemented.
+- The PE has a fixed image base and no relocations.
+
+## Technical debt
+
+- `seed.hex` is hand-assembled; address comments must be maintained manually.
+  A SABRE-owned assembler is required.
+- The ad-hoc PowerShell test harness should become a SABRE tool.
+- The PE writer exists only as hand-placed header bytes inside the seed.
+- Symbol-table offsets are documented in comments, not enforced by a tool.
+
+## Known bugs
+
+No known defects in the tested subset. Coverage is narrow; see the limitations.
+
+## Release checklist
+
+- [ ] stage0 subset conformance tests committed and run in CI
+- [ ] SABRE compiler builds and runs on Windows x64
+- [ ] SABRE compiler builds and runs on Linux x86-64
+- [ ] ownership checker rejects and accepts the documented test corpus
+- [ ] standard library tests pass
+- [ ] package manager round-trip (new, build, test, publish-local)
+- [ ] LSP smoke test with an automated client
+- [ ] self-hosted compiler rebuilds itself reproducibly
+- [ ] documentation generated from source and verified
+- [ ] no prohibited-language dependency in the build (audited)
+- [ ] LICENSE and attribution reviewed by the owner

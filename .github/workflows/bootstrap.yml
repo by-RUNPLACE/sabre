@@ -1,0 +1,42 @@
+name: bootstrap
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  stage0-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inject machine-code seed
+        shell: pwsh
+        run: ./bootstrap/stage0/inject.ps1
+
+      - name: Run seed
+        shell: pwsh
+        run: |
+          ./bootstrap/stage0/seed.exe
+          if ($LASTEXITCODE -ne 46) {
+            throw "seed exited with $LASTEXITCODE, expected 46"
+          }
+
+      - name: Run stage0 tests
+        shell: pwsh
+        run: ./tests/stage0/run_tests.ps1
+
+      - name: Audit implementation languages
+        shell: pwsh
+        run: |
+          $forbidden = @('.c', '.h', '.cpp', '.hpp', '.cc', '.rs', '.zig', '.go',
+                         '.py', '.java', '.js', '.ts', '.tsx', '.cs', '.swift',
+                         '.kt', '.s', '.asm')
+          $found = Get-ChildItem -Recurse -File |
+            Where-Object { $forbidden -contains $_.Extension } |
+            Where-Object { $_.FullName -notmatch '\\\.git\\' }
+          if ($found) {
+            $found | ForEach-Object { Write-Output "forbidden implementation file: $($_.FullName)" }
+            exit 1
+          }
+          Write-Output 'no forbidden implementation-language files'

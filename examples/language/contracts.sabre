@@ -1,0 +1,15 @@
+// Contracts and implementations. Design example: not yet executable.
+expose contract Serializable {
+    routine serialize(borrow self) -> Text;
+}
+
+expose record User {
+    name: Text;
+    age: U32;
+}
+
+extend User conforms Serializable {
+    routine serialize(borrow self) -> Text {
+        give self.name + ":" + self.age.toString();
+    }
+}

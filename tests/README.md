@@ -1,0 +1,29 @@
+# tests
+
+Every test executes a real artifact and asserts real behavior.
+
+| Directory | Purpose |
+| --- | --- |
+| `stage0/` | bootstrap seed tests: patch a copy of `seed.exe` with a program, run it, assert the exit code |
+| `unit/` | compiler and library unit tests (SABRE) |
+| `e2e/` | compile and run whole SABRE programs |
+| `compile_fail/` | programs that must be rejected with a specific diagnostic identifier |
+| `spec/` | examples that check the grammar in the specification |
+
+## Running the stage0 tests
+
+Requires Windows x64 and the generated seed:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
+```
+
+The harness copies `seed.exe`, replaces the built-in source string, runs the
+copy, and checks the exit code. It never edits `seed.hex` or the seed in place.
+
+Rules:
+
+- No hidden skips. A skipped test is reported as skipped with a reason.
+- Compile-fail tests assert the exact diagnostic identifier.
+- Nothing is deleted to make a run pass.

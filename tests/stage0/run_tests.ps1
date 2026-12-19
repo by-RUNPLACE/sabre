@@ -1,0 +1,64 @@
+# Bootstrap-only test harness for the stage0 seed.
+# This script is operating-system glue, not part of SABRE. It is replaced by
+# sabretest once the toolchain exists. It never modifies seed.exe or seed.hex:
+# each case runs against a copy with the built-in source string replaced.
+$ErrorActionPreference = 'Stop'
+
+$root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+$seed = Join-Path $root 'bootstrap\stage0\seed.exe'
+$injector = Join-Path $root 'bootstrap\stage0\inject.ps1'
+
+# Layout from bootstrap/stage0/seed.hex: source at RVA 0x1516, 83 bytes.
+$sourceOffset = 0x716
+$sourceCapacity = 83
+
+if (-not (Test-Path $seed)) {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $injector
+    if (-not (Test-Path $seed)) { throw 'seed.exe was not generated' }
+}
+
+$cases = @(
+    @{ name = 'empty main'; source = 'unit main() { }'; exit = 0 },
+    @{ name = 'give literal'; source = 'unit main() -> I32 { give 42; }'; exit = 42 },
+    @{ name = 'binding'; source = 'unit main() -> I32 { value a: I32 = 40; give a; }'; exit = 40 },
+    @{ name = 'mutable binding'; source = 'unit main() -> I32 { change b: I32 = 2; b = b * 3; give b; }'; exit = 6 },
+    @{ name = 'mixed bindings'; source = 'unit main() -> I32 { value a: I32 = 40; change b: I32 = 2; b = b * 3; give a + b; }'; exit = 46 },
+    @{ name = 'precedence'; source = 'unit main() -> I32 { give 2 * 3 + 4 * 5; }'; exit = 26 },
+    @{ name = 'parentheses'; source = 'unit main() -> I32 { value a = (10 + 2) * 3; give a / 4; }'; exit = 9 },
+    @{ name = 'left associative'; source = 'unit main() -> I32 { give 10 - 2 - 3; }'; exit = 5 },
+    @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give ; }'; exit = 1; output = 'SABRE: parse error' }
+)
+
+$tmp = Join-Path $PSScriptRoot 'stage0-test.exe'
+$passed = 0
+$failed = 0
+foreach ($case in $cases) {
+    Copy-Item $seed $tmp -Force
+    $bytes = [IO.File]::ReadAllBytes($tmp)
+    $sourceBytes = [Text.Encoding]::ASCII.GetBytes($case.source)
+    if ($sourceBytes.Length -gt $sourceCapacity) {
+        throw "source for '$($case.name)' is $($sourceBytes.Length) bytes; the seed holds $sourceCapacity"
+    }
+    for ($i = 0; $i -lt $sourceCapacity; $i++) {
+        $bytes[$sourceOffset + $i] = if ($i -lt $sourceBytes.Length) { $sourceBytes[$i] } else { 0x20 }
+    }
+    [IO.File]::WriteAllBytes($tmp, $bytes)
+
+    $output = (& $tmp 2>&1 | Out-String).Trim()
+    $code = $LASTEXITCODE
+    $ok = ($code -eq $case.exit)
+    if ($case.ContainsKey('output')) { $ok = $ok -and ($output -eq $case.output) }
+
+    if ($ok) {
+        $passed++
+        Write-Output "PASS  $($case.name)"
+    } else {
+        $failed++
+        Write-Output "FAIL  $($case.name): expected exit $($case.exit), got $code; output [$output]"
+    }
+}
+Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+Write-Output "$passed passed, $failed failed"
+if ($failed -ne 0) { exit 1 }

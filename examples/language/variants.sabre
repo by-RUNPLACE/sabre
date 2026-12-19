@@ -1,0 +1,26 @@
+// Variants and pattern selection. Design example: not yet executable.
+use core.console;
+
+expose variant ConnectionState {
+    Disconnected,
+    Connecting,
+    Connected,
+    Failed(reason: Text)
+}
+
+routine report(borrow state: ConnectionState) {
+    select state {
+        ConnectionState.Disconnected => {
+            console.write("Disconnected");
+        }
+        ConnectionState.Connected => {
+            console.write("Connected");
+        }
+        ConnectionState.Failed(reason) => {
+            console.error(reason);
+        }
+        _ => {
+            console.write("In progress");
+        }
+    }
+}

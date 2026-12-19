@@ -1,0 +1,12 @@
+// Records and extension methods. Design example: not yet executable.
+expose record User {
+    name: Text;
+    age: U32;
+    active: Bool;
+}
+
+extend User {
+    routine describe(borrow self) -> Text {
+        give "User: " + self.name;
+    }
+}

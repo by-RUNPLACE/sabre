@@ -1,0 +1,1 @@
+unit main() -> I32 { value a = 40; change b = 2; b = b * 3; give a + b; }

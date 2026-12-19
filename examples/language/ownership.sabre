@@ -1,0 +1,29 @@
+// Parameter modes. Design example: not yet executable.
+use core.console;
+
+expose record Buffer {
+    data: Text;
+}
+
+extend Buffer {
+    routine append(mutate self, borrow extra: Text) {
+        self.data = self.data + extra;
+    }
+}
+
+routine inspect(borrow item: Buffer) {
+    console.write(item.data);
+}
+
+routine consume(take item: Buffer) {
+    // item is released at the end of this scope
+}
+
+unit main() -> I32 {
+    change buffer = Buffer { data: "SABRE" };
+    buffer.append("!");
+    inspect(buffer);
+    consume(buffer);
+    // buffer was moved; reading it here is E4001
+    give 0;
+}

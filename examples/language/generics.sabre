@@ -1,0 +1,14 @@
+// Generics. Design example: not yet executable.
+expose record Pair<A, B> {
+    first: A;
+    second: B;
+}
+
+routine identity<T>(item: T) -> T {
+    give item;
+}
+
+unit main() -> I32 {
+    value pair = Pair { first: identity(40), second: identity(2) };
+    give pair.first + pair.second;
+}
