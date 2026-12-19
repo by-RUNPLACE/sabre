@@ -15,7 +15,7 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
 
 ; ---- Optional header, PE32+ fixed fields (112 bytes) ----
-0B 02 00 00 00 02 00 00 00 02 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x200, data 0x200
+0B 02 00 00 00 10 00 00 00 10 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0x1000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
 06 00 00 00 00 00 00 00 00 30 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x3000, headers 0x200
@@ -34,27 +34,172 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x138 dir14 CLR, dir15 reserved
 
 ; ---- Section headers (80 bytes) ----
-2E 74 65 78 74 00 00 00 48 00 00 00 00 10 00 00  ; 0x148 .text vsize 0x48 RVA 0x1000
-00 02 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x200 at file 0x200
+2E 74 65 78 74 00 00 00 59 02 00 00 00 10 00 00  ; 0x148 .text vsize 0x259 RVA 0x1000
+00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x1000 at file 0x200
 00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
-A0 00 00 00 00 20 00 00 00 02 00 00 00 04 00 00  ; 0x178 vsize 0xA0 RVA 0x2000 raw 0x200 at 0x400
+A0 00 00 00 00 20 00 00 00 10 00 00 00 12 00 00  ; 0x178 vsize 0xA0 RVA 0x2000 raw 0x1000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 C0  ; 0x188 data|read|write
 
 ; ---- Header padding to 0x200 ----
 zeros 104
 
-; ---- .text at RVA 0x1000, file 0x200 (1144 bytes) ----
-; and rsp,-16; sub rsp,0x50; mov ecx,-11 (STD_OUTPUT_HANDLE)
-48 83 E4 F0 48 83 EC 50 B9 F5 FF FF FF FF 15 35  ; 0x200
-; call [rip+0x1035] -> IAT GetStdHandle (RVA 0x2048); mov rbx,rax; mov rcx,rbx
-10 00 00 48 89 C3 48 89 D9 48 8D 15 22 00 00 00  ; 0x210 lea rdx,[rip+0x22] -> "SABRE\n"
-; mov r8d,6; lea r9,[rsp+40]; mov qword [rsp+32],0
-41 B8 06 00 00 00 4C 8D 4C 24 28 48 C7 44 24 20  ; 0x220
-; call [rip+0x1016] -> IAT WriteFile (RVA 0x2050); xor ecx,ecx
-00 00 00 00 FF 15 16 10 00 00 31 C9 FF 15 16 10  ; 0x230
-; call [rip+0x1016] -> IAT ExitProcess (RVA 0x2058)
-00 00 53 41 42 52 45 0A                          ; 0x240 message at RVA 0x1042
-zeros 440
+; ---- .text at RVA 0x1000, file 0x200 ----
+; _start: entry point
+48 83 E4 F0                                      ; 0x1000 and rsp,-16
+48 83 EC 50                                      ; 0x1004 sub rsp,0x50
+B9 F5 FF FF FF                                   ; 0x1008 mov ecx,-11 (STD_OUTPUT_HANDLE)
+FF 15 35 10 00 00                                ; 0x100D call [rip+0x1035] (GetStdHandle)
+49 89 C4                                         ; 0x1013 mov r12,rax (stdout handle)
+48 8D 1D 02 02 00 00                             ; 0x1016 lea rbx,[rip+0x202] (source)
+48 8D 35 E1 01 00 00                             ; 0x101D lea rsi,[rip+0x1E1] (prefix)
+B9 1A 00 00 00                                   ; 0x1024 mov ecx,26
+E8 15 00 00 00                                   ; 0x1029 call check_prefix
+85 C0                                            ; 0x102E test eax,eax
+0F 84 98 01 00 00                                ; 0x1030 je parse_error
+E8 32 01 00 00                                   ; 0x1036 call parse_expr
+89 C1                                            ; 0x103B mov ecx,eax
+FF 15 15 10 00 00                                ; 0x103D call [rip+0x1015] (ExitProcess)
+; check_prefix: compare rcx bytes at rbx with rsi; rbx advances; eax=1/0
+55                                               ; 0x1043 push rbp
+48 89 E5                                         ; 0x1044 mov rbp,rsp
+48 85 C9                                         ; 0x1047 test rcx,rcx
+0F 84 18 00 00 00                                ; 0x104A jz 0x1068
+8A 03                                            ; 0x1050 mov al,[rbx]
+3A 06                                            ; 0x1052 cmp al,[rsi]
+0F 85 15 00 00 00                                ; 0x1054 jne 0x106F
+48 FF C3                                         ; 0x105A inc rbx
+48 FF C6                                         ; 0x105D inc rsi
+48 FF C9                                         ; 0x1060 dec rcx
+E9 DF FF FF FF                                   ; 0x1063 jmp 0x1047
+B8 01 00 00 00                                   ; 0x1068 mov eax,1
+C9                                               ; 0x106D leave
+C3                                               ; 0x106E ret
+31 C0                                            ; 0x106F xor eax,eax
+C9                                               ; 0x1071 leave
+C3                                               ; 0x1072 ret
+; skip_ws: advance rbx over spaces and tabs
+0F B6 03                                         ; 0x1073 movzx eax,byte [rbx]
+3C 20                                            ; 0x1076 cmp al,0x20
+0F 84 08 00 00 00                                ; 0x1078 je 0x1086
+3C 09                                            ; 0x107E cmp al,0x09
+0F 85 0B 00 00 00                                ; 0x1080 jne 0x1091
+48 FF C3                                         ; 0x1086 inc rbx
+0F B6 03                                         ; 0x1089 movzx eax,byte [rbx]
+E9 E5 FF FF FF                                   ; 0x108C jmp 0x1076
+C3                                               ; 0x1091 ret
+; parse_number: rax = decimal integer at rbx
+55                                               ; 0x1092 push rbp
+48 89 E5                                         ; 0x1093 mov rbp,rsp
+E8 D8 FF FF FF                                   ; 0x1096 call skip_ws
+31 C0                                            ; 0x109B xor eax,eax
+0F B6 0B                                         ; 0x109D movzx ecx,byte [rbx]
+83 E9 30                                         ; 0x10A0 sub ecx,0x30
+83 F9 09                                         ; 0x10A3 cmp ecx,9
+0F 87 0F 00 00 00                                ; 0x10A6 ja 0x10BB
+48 6B C0 0A                                      ; 0x10AC imul rax,rax,10
+48 01 C8                                         ; 0x10B0 add rax,rcx
+48 FF C3                                         ; 0x10B3 inc rbx
+E9 E2 FF FF FF                                   ; 0x10B6 jmp 0x109D
+C9                                               ; 0x10BB leave
+C3                                               ; 0x10BC ret
+; parse_primary: rax = number or parenthesized expression
+55                                               ; 0x10BD push rbp
+48 89 E5                                         ; 0x10BE mov rbp,rsp
+48 83 EC 10                                      ; 0x10C1 sub rsp,16
+E8 A9 FF FF FF                                   ; 0x10C5 call skip_ws
+0F B6 0B                                         ; 0x10CA movzx ecx,byte [rbx]
+80 F9 28                                         ; 0x10CD cmp cl,'('
+0F 85 29 00 00 00                                ; 0x10D0 jne 0x10FF
+48 FF C3                                         ; 0x10D6 inc rbx
+E8 8F 00 00 00                                   ; 0x10D9 call parse_expr
+48 89 45 F8                                      ; 0x10DE mov [rbp-8],rax
+E8 8C FF FF FF                                   ; 0x10E2 call skip_ws
+0F B6 0B                                         ; 0x10E7 movzx ecx,byte [rbx]
+80 F9 29                                         ; 0x10EA cmp cl,')'
+0F 85 DB 00 00 00                                ; 0x10ED jne parse_error
+48 FF C3                                         ; 0x10F3 inc rbx
+48 8B 45 F8                                      ; 0x10F6 mov rax,[rbp-8]
+E9 05 00 00 00                                   ; 0x10FA jmp 0x1104
+E8 8E FF FF FF                                   ; 0x10FF call parse_number
+C9                                               ; 0x1104 leave
+C3                                               ; 0x1105 ret
+; parse_term: left-associative * and /
+55                                               ; 0x1106 push rbp
+48 89 E5                                         ; 0x1107 mov rbp,rsp
+48 83 EC 10                                      ; 0x110A sub rsp,16
+E8 AA FF FF FF                                   ; 0x110E call parse_primary
+48 89 45 F8                                      ; 0x1113 mov [rbp-8],rax
+E8 57 FF FF FF                                   ; 0x1117 call skip_ws
+0F B6 0B                                         ; 0x111C movzx ecx,byte [rbx]
+80 F9 2A                                         ; 0x111F cmp cl,'*'
+0F 84 0F 00 00 00                                ; 0x1122 je 0x1137
+80 F9 2F                                         ; 0x1128 cmp cl,'/'
+0F 84 1F 00 00 00                                ; 0x112B je 0x1150
+48 8B 45 F8                                      ; 0x1131 mov rax,[rbp-8]
+C9                                               ; 0x1135 leave
+C3                                               ; 0x1136 ret
+48 FF C3                                         ; 0x1137 inc rbx
+E8 7E FF FF FF                                   ; 0x113A call parse_primary
+48 8B 4D F8                                      ; 0x113F mov rcx,[rbp-8]
+48 0F AF C8                                      ; 0x1143 imul rcx,rax
+48 89 4D F8                                      ; 0x1147 mov [rbp-8],rcx
+E9 C7 FF FF FF                                   ; 0x114B jmp 0x1117
+48 FF C3                                         ; 0x1150 inc rbx
+E8 65 FF FF FF                                   ; 0x1153 call parse_primary
+48 89 C1                                         ; 0x1158 mov rcx,rax
+48 8B 45 F8                                      ; 0x115B mov rax,[rbp-8]
+48 99                                            ; 0x115F cqo
+48 F7 F9                                         ; 0x1161 idiv rcx
+48 89 45 F8                                      ; 0x1164 mov [rbp-8],rax
+E9 AA FF FF FF                                   ; 0x1168 jmp 0x1117
+; parse_expr: left-associative + and -
+55                                               ; 0x116D push rbp
+48 89 E5                                         ; 0x116E mov rbp,rsp
+48 83 EC 10                                      ; 0x1171 sub rsp,16
+E8 8C FF FF FF                                   ; 0x1175 call parse_term
+48 89 45 F8                                      ; 0x117A mov [rbp-8],rax
+E8 F0 FE FF FF                                   ; 0x117E call skip_ws
+0F B6 0B                                         ; 0x1183 movzx ecx,byte [rbx]
+80 F9 2B                                         ; 0x1186 cmp cl,'+'
+0F 84 0F 00 00 00                                ; 0x1189 je 0x119E
+80 F9 2D                                         ; 0x118F cmp cl,'-'
+0F 84 1E 00 00 00                                ; 0x1192 je 0x11B6
+48 8B 45 F8                                      ; 0x1198 mov rax,[rbp-8]
+C9                                               ; 0x119C leave
+C3                                               ; 0x119D ret
+48 FF C3                                         ; 0x119E inc rbx
+E8 60 FF FF FF                                   ; 0x11A1 call parse_term
+48 8B 4D F8                                      ; 0x11A6 mov rcx,[rbp-8]
+48 01 C1                                         ; 0x11AA add rcx,rax
+48 89 4D F8                                      ; 0x11AD mov [rbp-8],rcx
+E9 C8 FF FF FF                                   ; 0x11B1 jmp 0x117E
+48 FF C3                                         ; 0x11B6 inc rbx
+E8 48 FF FF FF                                   ; 0x11B9 call parse_term
+48 8B 4D F8                                      ; 0x11BE mov rcx,[rbp-8]
+48 29 C1                                         ; 0x11C2 sub rcx,rax
+48 89 4D F8                                      ; 0x11C5 mov [rbp-8],rcx
+E9 B0 FF FF FF                                   ; 0x11C9 jmp 0x117E
+; parse_error: write message and exit(1)
+55                                               ; 0x11CE push rbp
+48 89 E5                                         ; 0x11CF mov rbp,rsp
+48 83 EC 30                                      ; 0x11D2 sub rsp,0x30
+4C 89 E1                                         ; 0x11D6 mov rcx,r12
+48 8D 15 66 00 00 00                             ; 0x11D9 lea rdx,[rip+0x66] (error text)
+41 B8 13 00 00 00                                ; 0x11E0 mov r8d,19
+4C 8D 4C 24 28                                   ; 0x11E6 lea r9,[rsp+0x28]
+48 C7 44 24 20 00 00 00 00                       ; 0x11EB mov qword [rsp+0x20],0
+FF 15 56 0E 00 00                                ; 0x11F4 call [rip+0xE56] (WriteFile)
+B9 01 00 00 00                                   ; 0x11FA mov ecx,1
+FF 15 53 0E 00 00                                ; 0x11FF call [rip+0xE53] (ExitProcess)
+; data
+75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; 0x1205 prefix "unit main() -> I"
+33 32 20 7B 20 67 69 76 65 20                       ; 0x1215 "32 { give "
+75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; 0x121F source "unit main() -> I"
+33 32 20 7B 20 67 69 76 65 20 34 30 20 2B 20 32  ; 0x122F "32 { give 40 + 2"
+20 2A 20 33 3B 20 7D                             ; 0x123F " * 3; }"
+53 41 42 52 45 3A 20 70 61 72 73 65 20 65 72 72  ; 0x1246 "SABRE: parse err"
+6F 72 0A                                          ; 0x1256 "or\n"
+zeros 3495
 
 ; ---- .idata at RVA 0x2000, file 0x400 (512 bytes) ----
 ; import descriptor: OriginalFirstThunk 0x2028, name 0x2068, FirstThunk 0x2048
@@ -68,4 +213,4 @@ zeros 440
 2E 64 6C 6C 00 00 00 00 47 65 74 53 74 64 48 61  ; 0x470 ".dll\0"; hint 0; "GetStdHa"
 6E 64 6C 65 00 00 00 00 57 72 69 74 65 46 69 6C  ; 0x480 "ndle\0", pad; hint 0; "WriteFile"
 65 00 00 00 45 78 69 74 50 72 6F 63 65 73 73 00  ; 0x490 "e\0"; hint 0; "ExitProcess\0"
-zeros 352
+zeros 3936
