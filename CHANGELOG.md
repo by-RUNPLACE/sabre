@@ -7,6 +7,14 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 arrays: literals `[a, b, c]`, indexing `value[i]`, nested literals and
+  a bump-allocated heap (3328 bytes at RVA 0x3000, cursor at 0x2900). Array
+  values are pointers to their elements; the length is one word before them.
+  Elements are built on the machine stack and copied to the heap, so nested
+  literals do not interleave allocations.
+- `runtime_init` in the cave: stores the full heap address before `parse_top`,
+  because register-indirect accesses need the absolute address while
+  RIP-relative ones do not.
 - Bootstrap stage0: hand-encoded x86-64 PE32+ seed for Windows, written in
   machine code with no assembler.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
@@ -30,9 +38,10 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 42/42 stage0 programs evaluated to the expected exit codes, including
-  parameters, nested calls, recursion, mutual expression evaluation and
-  valueless `give`.
+- 51/51 stage0 programs evaluated to the expected exit codes, including
+  parameters, nested calls, recursion, mutual expression evaluation,
+  valueless `give`, array literals, indexing, nested arrays, arrays in loops
+  and arrays as call arguments.
 - 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 

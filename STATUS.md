@@ -14,8 +14,8 @@ toolchain yet, and no self-hosting claim.
 | Subsystem | State | Details | Evidence |
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
-| stage0 seed (PE32+) | TESTED | 8704-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters, block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals and `console.write`; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1 | 42/42 tests in `tests/stage0/run_tests.ps1` |
+| stage0 seed (PE32+) | TESTED | 12800-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters, block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * /` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals and `console.write`; array literals and indexing on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1 | 51/51 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -58,8 +58,11 @@ toolchain yet, and no self-hosting claim.
 
 ## Known limitations of stage0
 
-- Only the listed subset: no records, variants, contracts, generics, arrays,
-  pointers, modules, `defer`, `within`, `unsafe`, `parallel` or meta.
+- Only the listed subset: no records, variants, contracts, generics, pointers,
+  modules, `defer`, `within`, `unsafe`, `parallel` or meta.
+- Arrays are literals and indexing only: no element assignment, no bounds
+  check, no length query and no heap reclamation; the 3328-byte heap is not
+  guarded, so a large literal can overwrite the source text.
 - `Text` supports literals, bindings and `console.write` only: no escapes,
   concatenation, comparison by content, slicing or mutation.
 - `repeat` has no `stop`/`skip`/`until`/`in` forms yet.

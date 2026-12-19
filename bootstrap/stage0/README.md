@@ -57,10 +57,15 @@ Expressions:
 - `+ - * /` with standard precedence and left associativity
 - `== != < <= > >=` returning 0 or 1
 - `console.write(text)` where `text` is a `Text` value
+- array literals `[a, b, c]` and indexing `value[index]`; an array value is a
+  pointer to its elements and the length is stored one word before them.
+  Arrays are allocated by a bump allocator on a 3328-byte heap at RVA 0x3000
+  (heap cursor at 0x2900). There is no bounds check and no element assignment
+  yet; nested literals are supported.
 
 Not supported yet: nested routine declarations, variant/record patterns,
 `until`, `defer`, `within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
-variants, contracts, generics, arrays, pointers, modules, comments, `use`,
+variants, contracts, generics, pointers, modules, comments, `use`,
 `expose`, meta, text escapes and text operations.
 
 Integer semantics are 64-bit machine arithmetic without overflow checks.
@@ -75,7 +80,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 42 passed, 0 failed. The harness patches a copy of
+Last recorded result: 51 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
 the seed.
 
@@ -126,9 +131,11 @@ addresses are the ones the generated code actually references:
 | 0x26A8 | 8 | last return value |
 | 0x26B0 | 8 | text descriptor count |
 | 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32) |
+| 0x2900 | 8 | heap cursor (holds the full address 0x140003000 at run time) |
 | 0x2940 | 128 | routine parameter text pointers (16 x 8) |
 | 0x29C0 | 128 | routine parameter counts (16 x 8) |
 | 0x2A40 | grows | stage0 code cave, executable; free to 0x3D00 |
+| 0x3000 | 3328 | array heap (bump allocator, grows upward toward the source) |
 | 0x3D00 | 768 | source text (writable; the test harness patches it) |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
@@ -165,7 +172,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x12CC | `find_var` | linear name lookup |
 | 0x1337 | `add_var` | append to the symbol table |
 | 0x1374 | `parse_expr` | `+ -` |
-| 0x13D5 | `parse_term` | `* /` |
+| 0x13D5 | `parse_term` (superseded) | dead copy; `parse_expr` calls the cave version |
 | 0x143C | `parse_primary` | number, text, identifier, parentheses |
 | 0x14B4 | `parse_number` | decimal literal |
 | 0x14DF | `parse_error` | write `SABRE: parse error`, exit 1 |
@@ -188,6 +195,10 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
 | 0x2A40 | `parse_routine_decl` | parameters, routine table, body skip |
 | 0x2B10 | `resolve_name` | variable load or routine call with arguments |
+| 0x2CB0 | `index_apply` | zero or more `[expr]` postfixes on a value in rax |
+| 0x2D00 | `parse_term` | array literal or primary, indexing, `* /` |
+| 0x2DFD | `runtime_init` | sets the heap cursor, then jumps to `parse_top` |
+| 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
