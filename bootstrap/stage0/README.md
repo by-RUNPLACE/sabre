@@ -43,6 +43,9 @@ Statements and declarations:
 - `repeat condition { ... }` with `stop`/`skip` not yet supported
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs
+- `routine name() [-> Type] { ... }` declarations before the unit, and calls
+  `name()`; routines are parameterless; `give` returns to the caller, and a
+  routine that falls off its end returns 0
 
 Expressions:
 
@@ -52,10 +55,10 @@ Expressions:
 - `+ - * /` with standard precedence and left associativity
 - `== != < <= > >=` returning 0 or 1
 
-Not supported yet: routines and calls, variant/record patterns, `until`,
-`defer`, `within`, `unsafe`, `parallel`, `Text`, `Bool`, `Char`, records,
-variants, contracts, generics, arrays, pointers, modules, comments, `use`,
-`expose`, meta.
+Not supported yet: routine parameters, nested routine declarations,
+variant/record patterns, `until`, `defer`, `within`, `unsafe`, `parallel`,
+`Text`, `Bool`, `Char`, records, variants, contracts, generics, arrays,
+pointers, modules, comments, `use`, `expose`, meta.
 
 Integer semantics are 64-bit machine arithmetic without overflow checks.
 Division by zero faults in the CPU. Type annotations are parsed and ignored:
@@ -68,7 +71,7 @@ function-wide table; there are no scopes and duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 22 passed, 0 failed. The harness patches a copy of
+Last recorded result: 26 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string; it never changes the seed.
 
 ## File layout

@@ -13,8 +13,9 @@ Changelog; versions follow semantic versioning.
   bindings with optional type annotations, assignment, `give`, identifiers,
   integer expressions with `+ - * /`, precedence and parentheses, comparison
   operators `== != < <= > >=`, `repeat condition { ... }` with binding scope
-  restoration per iteration, and `select` with integer literal and wildcard
-  patterns.
+  restoration per iteration, `select` with integer literal and wildcard
+  patterns, and parameterless `routine` declarations with real calls and
+  returns through an explicit call stack.
 - Structured `parse error` path with exit code 1.
 - Language specification draft 0.1: grammar, lexical structure, types,
   ownership, semantics, ABI, diagnostics and tooling interfaces.

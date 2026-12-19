@@ -37,6 +37,10 @@ $cases = @(
     @{ name = 'select matching arm'; source = 'unit main() -> I32 { select 2 { 2 => { give 20; } _ => { give 0; } } give 9; }'; exit = 20 },
     @{ name = 'select no match'; source = 'unit main() -> I32 { select 3 { 1 => { give 9; } } give 7; }'; exit = 7 },
     @{ name = 'select on binding'; source = 'unit main() -> I32 { value x = 4; select x { 4 => { give 40; } } }'; exit = 40 },
+    @{ name = 'routine call'; source = 'routine f() -> I32 { give 5; } unit main() -> I32 { give f(); }'; exit = 5 },
+    @{ name = 'routine result in expression'; source = 'routine double() -> I32 { give 42; } unit main() -> I32 { give double() + 1; }'; exit = 43 },
+    @{ name = 'routine local scope'; source = 'routine f() -> I32 { value x = 7; give x; } unit main() -> I32 { give f() * 2; }'; exit = 14 },
+    @{ name = 'routine falls off end'; source = 'routine zero() -> I32 { value x = 0; } unit main() -> I32 { give zero() + 5; }'; exit = 5 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give ; }'; exit = 1; output = 'SABRE: parse error' }
