@@ -83,6 +83,12 @@ $cases = @(
     @{ name = 'line comment and newlines'; source = "unit main() -> I32 {`n    // comment`n    give 5;`n}"; exit = 5 },
     @{ name = 'trailing line comment'; source = 'unit main() -> I32 { give 6; } // tail'; exit = 6 },
     @{ name = 'comment keeps text slashes'; source = 'unit main() -> I32 { console.write("a//b"); give 0; }'; exit = 0; output = 'a//b' },
+    @{ name = 'repeat in array'; source = 'unit main() -> I32 { change total = 0; repeat x in [4, 5, 6] { total = total + x; } give total; }'; exit = 15 },
+    @{ name = 'repeat in empty array'; source = 'unit main() -> I32 { change n = 0; repeat x in [] { n = n + 1; } give n; }'; exit = 0 },
+    @{ name = 'repeat in nested'; source = 'unit main() -> I32 { change total = 0; repeat a in [1, 2] { repeat b in [10, 20] { total = total + a * b; } } give total; }'; exit = 90 },
+    @{ name = 'repeat in with stop'; source = 'unit main() -> I32 { repeat x in [1, 2] { stop; } give 5; }'; exit = 5 },
+    @{ name = 'repeat in with skip'; source = 'unit main() -> I32 { repeat x in [1, 2] { skip; } give 5; }'; exit = 5 },
+    @{ name = 'repeat in binds the item'; source = 'unit main() -> I32 { repeat x in [1, 2] { give x; } give 9; }'; exit = 1 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }

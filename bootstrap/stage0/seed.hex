@@ -20,10 +20,10 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
 
 ; ---- Optional header, PE32+ fixed fields (112 bytes) ----
-0B 02 00 00 00 10 00 00 00 20 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0x2000
+0B 02 00 00 00 10 00 00 00 30 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0x3000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
-06 00 00 00 00 00 00 00 00 40 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x4000, headers 0x200
+06 00 00 00 00 00 00 00 00 50 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x5000, headers 0x200
 00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
 00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
 00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
@@ -42,7 +42,7 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 2E 74 65 78 74 00 00 00 00 10 00 00 00 10 00 00  ; 0x148 .text vsize 0x1000 RVA 0x1000
 00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x1000 at file 0x200
 00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
-00 20 00 00 00 20 00 00 00 20 00 00 00 12 00 00  ; 0x178 vsize 0x2000 RVA 0x2000 raw 0x2000 at 0x1200
+00 30 00 00 00 20 00 00 00 30 00 00 00 12 00 00  ; 0x178 vsize 0x3000 RVA 0x2000 raw 0x3000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
 ; ---- Header padding to 0x200 ----
@@ -544,7 +544,7 @@ B9 06 00 00 00                                   ; 0x1751 mov ecx,6
 E8 03 FB FF FF                                   ; 0x1756 call word_eq (0x1756)
 85 C0                                            ; 0x175B test eax,eax
 0F 84 07 00 00 00                                ; 0x175D jz 0x175D
-E8 C9 18 00 00                                   ; 0x1763 call parse_repeat2 (cave 0x3031)
+E8 98 1A 00 00                                   ; 0x1763 call parse_repeat3 (cave 0x3200)
 C9                                               ; 0x1768 leave
 C3                                               ; 0x1769 ret
 ; select check @0x176A
@@ -963,7 +963,7 @@ zeros 10
 ;   0x29C0 routine_param_counts[16] (128)
 ;   0x2A40 stage0 code cave (executable .idata tail)
 zeros 2144
-00 30 00 00 00 00 00 00                          ; 0x2900 heap_ptr = 0x3000 (heap start)
+00 40 00 00 00 00 00 00                          ; 0x2900 heap_ptr = 0x4000 (heap start)
 ; 0x2908 loop flag (8: 0 none, 1 skip, 2 stop) is the first word of the zeros
 zeros 312
 
@@ -1466,7 +1466,7 @@ zeros 14
 
 ; ---- runtime_init2 @0x3140: strip comments, set heap cursor, parse ----
 E8 13 00 00 00                                   ; 0x3140 call strip_comments (0x3158)
-48 8D 05 B4 FE FF FF                             ; 0x3145 lea rax,[rip-0x14C] (heap 0x3000)
+48 8D 05 B4 0E 00 00                             ; 0x3145 lea rax,[rip+0xEB4] (heap 0x4000)
 48 89 05 AD F7 FF FF                             ; 0x314C mov [rip-0x853],rax (heap_ptr 0x2900)
 E9 A8 E7 FF FF                                   ; 0x3153 jmp parse_top (0x1900)
 
@@ -1527,7 +1527,93 @@ E9 6A FF FF FF                                   ; 0x31F8 jmp loop (0x3167)
 ; done @0x31FD
 C3                                               ; 0x31FD ret
 
-zeros 2818
+zeros 2
+
+; ---- parse_repeat3 @0x3200: repeat [item in] ... ----
+55                                               ; 0x3200 push rbp
+48 89 E5                                         ; 0x3201 mov rbp,rsp
+48 83 EC 40                                      ; 0x3204 sub rsp,0x40
+48 89 5D F8                                      ; 0x3208 mov [rbp-8],rbx (repeat start)
+E8 EF 00 00 00                                   ; 0x320C call maybe_read_word (0x3300)
+48 89 45 E8                                      ; 0x3211 mov [rbp-24],rax (item name)
+48 89 55 E0                                      ; 0x3215 mov [rbp-32],rdx (item name length)
+E8 8F E0 FF FF                                   ; 0x3219 call skip_ws (0x12AD)
+80 3B 69                                         ; 0x321E cmp byte [rbx],'i'
+75 12                                            ; 0x3221 jne not in (0x3235)
+80 7B 01 6E                                      ; 0x3223 cmp byte [rbx+1],'n'
+75 0C                                            ; 0x3227 jne not in (0x3235)
+0F B6 43 02                                      ; 0x3229 movzx eax,[rbx+2]
+3C 20                                            ; 0x322D cmp al,0x20
+74 0E                                            ; 0x322F je in form (0x323F)
+3C 09                                            ; 0x3231 cmp al,0x09
+74 0A                                            ; 0x3233 je in form (0x323F)
+; not in @0x3235
+48 8B 5D F8                                      ; 0x3235 mov rbx,[rbp-8]
+C9                                               ; 0x3239 leave
+E9 F2 FD FF FF                                   ; 0x323A jmp parse_repeat2 (0x3031)
+; in form @0x323F
+48 83 C3 02                                      ; 0x323F add rbx,2 (past 'in')
+E8 2C E1 FF FF                                   ; 0x3243 call parse_expr (0x1374)
+48 89 45 D8                                      ; 0x3248 mov [rbp-40],rax (array base)
+48 89 5D F0                                      ; 0x324C mov [rbp-16],rbx (body start)
+48 C7 45 D0 00 00 00 00                          ; 0x3250 mov qword [rbp-48],0 (index)
+; loop @0x3258
+48 8B 4D D0                                      ; 0x3258 mov rcx,[rbp-48]
+48 8B 45 D8                                      ; 0x325C mov rax,[rbp-40]
+48 8B 50 F8                                      ; 0x3260 mov rdx,[rax-8] (length)
+48 39 D1                                         ; 0x3264 cmp rcx,rdx
+0F 83 88 00 00 00                                ; 0x3267 jae exit (0x32F5)
+48 8B 14 C8                                      ; 0x326D mov rdx,[rax+rcx*8] (item)
+48 89 55 C8                                      ; 0x3271 mov [rbp-56],rdx
+48 8B 05 90 EE FF FF                             ; 0x3275 mov rax,[rip-0x1170] (var_count 0x210C)
+48 89 45 C0                                      ; 0x327C mov [rbp-64],rax
+48 8B 45 E8                                      ; 0x3280 mov rax,[rbp-24]
+48 8B 55 E0                                      ; 0x3284 mov rdx,[rbp-32]
+E8 AA E0 FF FF                                   ; 0x3288 call add_var (0x1337)
+48 8D 3D 80 F0 FF FF                             ; 0x328D lea rdi,[rip-0xF80] (var_values 0x2314)
+48 8B 55 C8                                      ; 0x3294 mov rdx,[rbp-56]
+48 89 14 C7                                      ; 0x3298 mov [rdi+rax*8],rdx
+48 8B 5D F0                                      ; 0x329C mov rbx,[rbp-16]
+48 FF C3                                         ; 0x32A0 inc rbx
+E8 E4 DD FF FF                                   ; 0x32A3 call parse_block (0x108C)
+48 8D 3D 5D EE FF FF                             ; 0x32A8 lea rdi,[rip-0x11A3] (var_count 0x210C)
+48 8B 4D C0                                      ; 0x32AF mov rcx,[rbp-64]
+48 89 0F                                         ; 0x32B3 mov [rdi],rcx
+48 8B 05 4B F6 FF FF                             ; 0x32B6 mov rax,[rip-0x9B5] (loop flag 0x2908)
+48 83 F8 02                                      ; 0x32BD cmp rax,2
+0F 84 23 00 00 00                                ; 0x32C1 je stop (0x32EA)
+48 83 F8 01                                      ; 0x32C7 cmp rax,1
+0F 84 05 00 00 00                                ; 0x32CB je skip (0x32D6)
+E9 0B 00 00 00                                   ; 0x32D1 jmp next (0x32E1)
+; skip @0x32D6
+48 C7 05 27 F6 FF FF 00 00 00 00                 ; 0x32D6 mov qword [rip-0x9D9],0 (loop flag)
+; next @0x32E1
+48 FF 45 D0                                      ; 0x32E1 inc qword [rbp-48]
+E9 6E FF FF FF                                   ; 0x32E5 jmp loop (0x3258)
+; stop @0x32EA
+48 C7 05 13 F6 FF FF 00 00 00 00                 ; 0x32EA mov qword [rip-0x9ED],0 (loop flag)
+; exit @0x32F5
+48 8B 5D F8                                      ; 0x32F5 mov rbx,[rbp-8]
+E8 32 E5 FF FF                                   ; 0x32F9 call skip_block (0x1830)
+C9                                               ; 0x32FE leave
+C3                                               ; 0x32FF ret
+
+; ---- maybe_read_word @0x3300: read_word only if the next char can start a word ----
+E8 A8 DF FF FF                                   ; 0x3300 call skip_ws (0x12AD)
+0F B6 03                                         ; 0x3305 movzx eax,[rbx]
+3C 5F                                            ; 0x3308 cmp al,'_'
+74 0A                                            ; 0x330A je do read (0x3316)
+0C 20                                            ; 0x330C or al,0x20
+3C 61                                            ; 0x330E cmp al,'a'
+72 09                                            ; 0x3310 jb not word (0x331B)
+3C 7A                                            ; 0x3312 cmp al,'z'
+77 05                                            ; 0x3314 ja not word (0x331B)
+; do read @0x3316
+E9 DF DE FF FF                                   ; 0x3316 jmp read_word (0x11FA)
+; not word @0x331B
+C3                                               ; 0x331B ret
+
+zeros 2532
 ; ---- source text @0x3D00 (768 bytes, writable; the test harness patches it) ----
 75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; "unit main() -> I"
 33 32 20 7B 20 76 61 6C 75 65 20 61 3A 20 49 33  ; "32 { value a: I3"
@@ -1536,3 +1622,5 @@ zeros 2818
 20 2A 20 33 3B 20 67 69 76 65 20 61 20 2B 20 62  ; " * 3; give a + b"
 3B 20 7D                                         ; "; }"
 zeros 685
+; ---- heap and spare pages: RVA 0x4000..0x5000 ----
+zeros 4096

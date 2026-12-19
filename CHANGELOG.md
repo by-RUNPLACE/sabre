@@ -22,6 +22,10 @@ Changelog; versions follow semantic versioning.
   body runs first, then the post-condition decides whether to iterate again.
 - stage0 `//` line comments and multi-line sources: a pre-pass blanks comments
   and line endings to spaces, leaving text literals untouched.
+- stage0 `repeat item in array { ... }`: the collection is evaluated once, the
+  item is bound per iteration and `stop`/`skip` are honoured.
+- `.idata` grew to 12 KiB and the array heap moved to RVA 0x4000, separate from
+  the code cave, after arrays began overwriting cave code at 0x3000.
 - Bootstrap stage0: hand-encoded x86-64 PE32+ seed for Windows, written in
   machine code with no assembler.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
@@ -45,11 +49,11 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 68/68 stage0 programs evaluated to the expected exit codes, including
+- 74/74 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
   arrays as call arguments, element assignment, `stop`, `skip`, `until`,
-  comments and multi-line sources.
+  `repeat in`, comments and multi-line sources.
 - 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 

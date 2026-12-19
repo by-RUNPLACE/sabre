@@ -40,9 +40,10 @@ Statements and declarations:
 - `change name[: Type] = expression;`
 - `name = expression;` (only `change` bindings may be assigned)
 - `give expression;` and `give;` (the value becomes the process exit code)
-- `repeat condition { ... }`, `repeat { ... } until condition;` and
-  `repeat { ... }` (forever), with `stop;` (leave the loop) and `skip;`
-  (next iteration); the body is re-parsed on every iteration
+- `repeat condition { ... }`, `repeat { ... } until condition;`,
+  `repeat { ... }` (forever) and `repeat item in array { ... }`, with
+  `stop;` (leave the loop) and `skip;` (next iteration); the body is re-parsed
+  on every iteration
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs
 - `routine name(params) [-> Type] { ... }` declarations before the unit, and
@@ -86,7 +87,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 68 passed, 0 failed. The harness patches a copy of
+Last recorded result: 74 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
 the seed.
 
@@ -100,11 +101,11 @@ the seed.
 | 0x0148 | 0x50 | section headers (`.text`, `.idata`) |
 | 0x0198 | 0x68 | zero padding to `SizeOfHeaders = 0x200` |
 | 0x0200 | 0x1000 | `.text`, RVA 0x1000 |
-| 0x1200 | 0x2000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source |
+| 0x1200 | 0x3000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source, heap |
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. Section alignment 0x1000, file alignment 0x200,
-`SizeOfImage` 0x4000. ASLR is disabled and there are no base relocations.
+`SizeOfImage` 0x5000. ASLR is disabled and there are no base relocations.
 
 ## Imports
 
@@ -137,13 +138,13 @@ addresses are the ones the generated code actually references:
 | 0x26A8 | 8 | last return value |
 | 0x26B0 | 8 | text descriptor count |
 | 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32) |
-| 0x2900 | 8 | heap cursor (holds the full address 0x140003000 at run time) |
+| 0x2900 | 8 | heap cursor (holds the full address 0x140004000 at run time) |
 | 0x2908 | 8 | loop flag (0 none, 1 skip, 2 stop) |
 | 0x2940 | 128 | routine parameter text pointers (16 x 8) |
 | 0x29C0 | 128 | routine parameter counts (16 x 8) |
 | 0x2A40 | grows | stage0 code cave, executable; free to 0x3D00 |
-| 0x3000 | 3328 | array heap (bump allocator, grows upward toward the source) |
 | 0x3D00 | 768 | source text (writable; the test harness patches it) |
+| 0x4000 | 4096 | array heap (bump allocator, grows upward) |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -212,6 +213,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3031 | `parse_repeat2` | repeat loop honouring the loop flag and `until` |
 | 0x3140 | `runtime_init2` | strips comments, sets the heap cursor, parses |
 | 0x3158 | `strip_comments` | blanks `//` comments and line endings in place |
+| 0x3200 | `parse_repeat3` | detects `repeat item in ...`, else defers to parse_repeat2 |
+| 0x3300 | `maybe_read_word` | `read_word` only when the next character starts a word |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
