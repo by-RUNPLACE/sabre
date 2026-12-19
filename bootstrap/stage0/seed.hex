@@ -807,28 +807,33 @@ zeros 38
 ; ---- give_statement @0x1B80: return from routine or exit at unit level ----
 90                                               ; 0x1B80 nop (no frame: entered from parse_statement)
 90 90 90                                         ; 0x1B81 nop
-E8 77 FA FF FF                                   ; 0x1B84 call parse_compare (0x1600)
-49 89 C7                                         ; 0x1B89 mov r15,rax
-B1 3B                                            ; 0x1B8C mov cl,';'
-E8 04 F7 FF FF                                   ; 0x1B8E call expect_char (0x1297)
-4C 89 3D 0E 0B 00 00                             ; 0x1B93 mov [rip+0xB0E],r15 (return_value 0x26A8)
-48 8B 05 FF 0A 00 00                             ; 0x1B9A mov rax,[rip+0xAFF] (call_stack_top 0x26A0)
-48 85 C0                                         ; 0x1BA1 test rax,rax
-0F 84 18 00 00 00                                ; 0x1BA4 jz 0x1BC2
-48 89 C4                                         ; 0x1BAA mov rsp,rax
-58                                               ; 0x1BAD pop rax
-5D                                               ; 0x1BAE pop rbp
-5B                                               ; 0x1BAF pop rbx
-59                                               ; 0x1BB0 pop rcx (old call stack top)
-5A                                               ; 0x1BB1 pop rdx (saved binding count)
-48 89 0D E7 0A 00 00                             ; 0x1BB2 mov [rip+0xAE7],rcx (call_stack_top 0x26A0)
-48 89 15 4C 05 00 00                             ; 0x1BB9 mov [rip+0x54C],rdx (var_count 0x210C)
-FF E0                                            ; 0x1BC0 jmp rax
-44 89 F9                                         ; 0x1BC2 mov ecx,r15d
-FF 15 8D 04 00 00                                ; 0x1BC5 call [rip+0x48D] (ExitProcess 0x2058)
+E8 24 F7 FF FF                                   ; 0x1B84 call skip_ws (0x12AD)
+80 3B 3B                                         ; 0x1B89 cmp byte [rbx],';'
+75 04                                            ; 0x1B8C jne 0x1B92
+31 C0                                            ; 0x1B8E xor eax,eax (give; yields 0)
+EB 05                                            ; 0x1B90 jmp 0x1B97
+E8 69 FA FF FF                                   ; 0x1B92 call parse_compare (0x1600)
+49 89 C7                                         ; 0x1B97 mov r15,rax
+B1 3B                                            ; 0x1B9A mov cl,';'
+E8 F6 F6 FF FF                                   ; 0x1B9C call expect_char (0x1297)
+4C 89 3D 00 0B 00 00                             ; 0x1BA1 mov [rip+0xB00],r15 (return_value 0x26A8)
+48 8B 05 F1 0A 00 00                             ; 0x1BA8 mov rax,[rip+0xAF1] (call_stack_top 0x26A0)
+48 85 C0                                         ; 0x1BAF test rax,rax
+0F 84 18 00 00 00                                ; 0x1BB2 jz 0x1BD0
+48 89 C4                                         ; 0x1BB8 mov rsp,rax
+58                                               ; 0x1BBB pop rax
+5D                                               ; 0x1BBC pop rbp
+5B                                               ; 0x1BBD pop rbx
+59                                               ; 0x1BBE pop rcx (old call stack top)
+5A                                               ; 0x1BBF pop rdx (saved binding count)
+48 89 0D D9 0A 00 00                             ; 0x1BC0 mov [rip+0xAD9],rcx (call_stack_top 0x26A0)
+48 89 15 3E 05 00 00                             ; 0x1BC7 mov [rip+0x53E],rdx (var_count 0x210C)
+FF E0                                            ; 0x1BCE jmp rax
+44 89 F9                                         ; 0x1BD0 mov ecx,r15d
+FF 15 7F 04 00 00                                ; 0x1BD3 call [rip+0x47F] (ExitProcess 0x2058)
 
 ; ---- padding to console_write ----
-zeros 53
+zeros 39
 ; ---- console_write @0x1C00: module.method(arg), supports console.write ----
 E8 A8 F6 FF FF                                   ; 0x1C00 call skip_ws (0x12AD)
 80 3B 2E                                         ; 0x1C05 cmp byte [rbx],'.'

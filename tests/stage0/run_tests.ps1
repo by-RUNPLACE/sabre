@@ -55,9 +55,11 @@ $cases = @(
     @{ name = 'parameters are scoped'; source = 'routine f(a: I32) -> I32 { give a; } unit main() -> I32 { give f(1) + f(2); }'; exit = 3 },
     @{ name = 'routine with text output'; source = 'routine f(a: I32) -> I32 { console.write("hi"); give a; } unit main() -> I32 { give f(3); }'; exit = 3; output = 'hi' },
     @{ name = 'reject wrong argument count'; source = 'routine f(a: I32) -> I32 { give a; } unit main() -> I32 { give f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'give without expression'; source = 'unit main() -> I32 { give; }'; exit = 0 },
+    @{ name = 'routine give without expression'; source = 'routine f() -> I32 { give; } unit main() -> I32 { give f() + 5; }'; exit = 5 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give ; }'; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }
 )
 
 $tmp = Join-Path $PSScriptRoot 'stage0-test.exe'

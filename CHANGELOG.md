@@ -30,8 +30,9 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 40/40 stage0 programs evaluated to the expected exit codes, including
-  parameters, nested calls, recursion and mutual expression evaluation.
+- 42/42 stage0 programs evaluated to the expected exit codes, including
+  parameters, nested calls, recursion, mutual expression evaluation and
+  valueless `give`.
 - 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 

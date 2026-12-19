@@ -75,8 +75,8 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 40 passed, 0 failed. The harness patches a copy of
-`seed.exe`'s source string (768 bytes at file offset 0x1F00); it never changes
+Last recorded result: 42 passed, 0 failed. The harness patches a copy of
+`seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
 the seed.
 
 ## File layout
