@@ -1,0 +1,82 @@
+// Unit test: core.sort sort_array.
+// Routines copied verbatim from stdlib/core/sort.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// sort_array calls insertion_sort, so both are copied, in library order.
+// Each check compares the returned array with the documented sorted order.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine insertion_sort(items) -> I64 {
+    change work: I64 = items;
+    change count: I64 = len(work);
+    change index: I64 = 1;
+    change key: I64 = 0;
+    change hole: I64 = 0;
+    repeat index < count {
+        key = work[index];
+        hole = index - 1;
+        repeat hole >= 0 {
+            select work[hole] > key {
+                1 => {
+                    work[hole + 1] = work[hole];
+                    hole = hole - 1;
+                }
+                0 => { stop; }
+            }
+        }
+        work[hole + 1] = key;
+        index = index + 1;
+    }
+    give 0;
+}
+
+// Sorts the elements in place with insertion sort and gives the same array
+// back. A sorted copy cannot be made in the stage0 subset because there is no
+// run-time array allocation.
+expose routine sort_array(items) -> I64 {
+    insertion_sort(items);
+    give items;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change a: I64 = 0;
+    change r: I64 = 0;
+
+    // Unsorted permutation; the returned value is the sorted array.
+    a = [5, 1, 4, 2, 3];
+    r = sort_array(a);
+    failures = failures + (r[0] != 1);
+    failures = failures + (r[1] != 2);
+    failures = failures + (r[2] != 3);
+    failures = failures + (r[3] != 4);
+    failures = failures + (r[4] != 5);
+
+    // The input array was sorted in place too.
+    failures = failures + (a[0] != 1);
+    failures = failures + (a[4] != 5);
+
+    // Already sorted input.
+    a = [1, 2, 3];
+    r = sort_array(a);
+    failures = failures + (r[0] != 1);
+    failures = failures + (r[1] != 2);
+    failures = failures + (r[2] != 3);
+
+    // Duplicates and negatives: -5 -1 0 3.
+    a = [3, 0 - 1, 0, 0 - 5];
+    r = sort_array(a);
+    failures = failures + (r[0] != 0 - 5);
+    failures = failures + (r[1] != 0 - 1);
+    failures = failures + (r[2] != 0);
+    failures = failures + (r[3] != 3);
+
+    // Single element and empty array.
+    a = [6];
+    r = sort_array(a);
+    failures = failures + (r[0] != 6);
+    a = [];
+    r = sort_array(a);
+    failures = failures + (len(r) != 0);
+
+    give failures;
+}

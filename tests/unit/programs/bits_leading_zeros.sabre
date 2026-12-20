@@ -1,0 +1,74 @@
+// Unit test: core.bits leading_zeros.
+// Routine copied verbatim from stdlib/core/bits.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine leading_zeros(value: I64) -> I64 {
+    select value == 0 {
+        1 => { give 64; }
+    }
+    select value < 0 {
+        1 => { give 0; }
+    }
+    change remaining: I64 = value;
+    change bits: I64 = 0;
+    repeat remaining > 0 {
+        remaining = remaining / 2;
+        bits = bits + 1;
+    }
+    give 64 - bits;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change lowest: I64 = (0 - 9223372036854775807) - 1;
+
+    // Zero and negative values.
+    actual = leading_zeros(0);
+    expected = 64;
+    failures = failures + (actual != expected);
+
+    actual = leading_zeros(0 - 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = leading_zeros(lowest);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Small positive values.
+    actual = leading_zeros(1);
+    expected = 63;
+    failures = failures + (actual != expected);
+
+    actual = leading_zeros(2);
+    expected = 62;
+    failures = failures + (actual != expected);
+
+    actual = leading_zeros(3);
+    expected = 62;
+    failures = failures + (actual != expected);
+
+    // Powers and boundaries of two.
+    actual = leading_zeros(255);
+    expected = 56;
+    failures = failures + (actual != expected);
+
+    actual = leading_zeros(256);
+    expected = 55;
+    failures = failures + (actual != expected);
+
+    actual = leading_zeros(1024);
+    expected = 53;
+    failures = failures + (actual != expected);
+
+    // Maximum positive value has the sign bit as its only zero.
+    actual = leading_zeros(9223372036854775807);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

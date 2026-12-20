@@ -1,0 +1,91 @@
+// Unit test: core.array array_equal.
+// Routine copied verbatim from stdlib/core/array.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine array_equal(left, right) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    change count: I64 = len(a);
+    select count != len(b) {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < count {
+        select a[index] != b[index] {
+            1 => { give 0; }
+        }
+        index = index + 1;
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Equal arrays of various lengths.
+    actual = array_equal([1, 2, 3], [1, 2, 3]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = array_equal([5], [5]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = array_equal([7, 7, 7], [7, 7, 7]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = array_equal([0], [0]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Negative elements compare by value.
+    actual = array_equal([0 - 1, 0 - 2, 0], [0 - 1, 0 - 2, 0]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = array_equal([0 - 1, 0 - 2, 0], [0 - 1, 2, 0]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Difference in one element.
+    actual = array_equal([1, 2, 3], [1, 2, 4]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = array_equal([1, 2, 3], [0, 2, 3]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = array_equal([1, 2, 3], [1, 2, 0]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = array_equal([5], [6]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Difference in length.
+    actual = array_equal([1, 2], [1, 2, 3]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = array_equal([1, 2, 3], [1, 2]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Empty arrays.
+    actual = array_equal([], []);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = array_equal([], [0]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

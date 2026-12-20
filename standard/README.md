@@ -2,10 +2,12 @@
 
 SABRE source only. Modules are grouped by domain; each file is one module.
 
-The library source lives in `stdlib/`. Three modules are tracked:
-`stdlib/core/prelude.sabre`, `stdlib/core/array.sabre` and
-`stdlib/core/math.sabre`. Nothing builds or runs them yet: stage0 cannot link
-modules, and there is no compiler or runtime.
+The library source lives in `stdlib/`. Six core modules are tracked:
+`stdlib/core/prelude.sabre`, `array.sabre`, `math.sabre`, `sort.sabre`,
+`bits.sabre` and `integer.sabre`. No compiler or runtime can link modules, so
+the routines do not run as imports; stage0 runs each routine through the
+unit-test programs in `tests/unit/`, which embed the routine source verbatim.
+All 29 exposed routines are covered.
 
 The planned domain layout under `stdlib/`:
 
@@ -33,4 +35,5 @@ Rules:
   practical.
 - Cryptography uses reviewed implementations and published test vectors.
 
-Status: three core modules, not buildable or tested. See `../STATUS.md`.
+Status: six core modules, 29/29 routines covered by stage0-run unit tests;
+not buildable as modules. See `../STATUS.md`.

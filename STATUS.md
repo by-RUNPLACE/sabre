@@ -7,8 +7,8 @@ TESTED, STABLE. Nothing here is STABLE.
 
 SABRE has a working machine-code bootstrap seed and a draft language
 specification. There is no SABRE compiler, runtime or toolchain yet; the
-standard library is three core modules with no build path. No self-hosting
-claim.
+standard library is six core modules with 29 unit-test programs run by the
+stage0 seed, but no module build path. No self-hosting claim.
 
 ## Subsystems
 
@@ -23,7 +23,7 @@ claim.
 | IR and optimizer | NOT STARTED | specified | `compiler/README.md` |
 | Object writer / linker | NOT STARTED | the seed contains one hand-built PE, not a linker | `specification/abi.md` |
 | Runtime | NOT STARTED | designed | `runtime/README.md` |
-| Standard library | IN DEVELOPMENT | 3 core modules in `stdlib/core`: `prelude`, `array`, `math`; no compiler or runtime can build them yet; domain layout planned in `standard/README.md` | `stdlib/core/`, `standard/README.md` |
+| Standard library | IN DEVELOPMENT | 6 core modules in `stdlib/core`: `prelude`, `array`, `math`, `sort`, `bits`, `integer`; all 29 exposed routines have unit-test programs (29/29 passing on the stage0 seed, each embedding the routine verbatim); no compiler or runtime can build modules yet; domain layout planned in `standard/README.md` | `stdlib/core/`, `tests/unit/`, `standard/README.md` |
 | Package manager / build system | NOT STARTED | interfaces specified | `specification/tooling.md` |
 | CLI (`sabre`, `sabrec`) | NOT STARTED | interfaces specified | `specification/tooling.md` |
 | Formatter / test runner / docs | NOT STARTED | interfaces specified | `specification/tooling.md` |
@@ -48,7 +48,7 @@ claim.
 | H ownership and memory safety | NOT STARTED | use-after-move and double-free tests are rejected; safe programs accepted |
 | I generics, contracts, meta | NOT STARTED | generic instantiations and contract dispatch tests pass |
 | J concurrency | NOT STARTED | parallel programs produce deterministic results under synchronization |
-| K standard library | NOT STARTED | every exposed routine has tests |
+| K standard library | IN DEVELOPMENT | 6 core modules; 29/29 exposed routines have stage0-run unit tests; no compiler build |
 | L package manager | NOT STARTED | create, resolve, lock, build and test a two-package workspace offline |
 | M AI tooling | NOT STARTED | LSP and context file consumed by an automated client |
 | N application ecosystem | NOT STARTED | at least one real application per documented domain |

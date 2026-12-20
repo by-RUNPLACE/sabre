@@ -1,0 +1,75 @@
+// Unit test: core.bits bit_length.
+// Routine copied verbatim from stdlib/core/bits.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine bit_length(value: I64) -> I64 {
+    select value == 0 {
+        1 => { give 0; }
+    }
+    select value < 0 {
+        1 => { give 64; }
+    }
+    change remaining: I64 = value;
+    change bits: I64 = 0;
+    repeat remaining > 0 {
+        remaining = remaining / 2;
+        bits = bits + 1;
+    }
+    give bits;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change lowest: I64 = (0 - 9223372036854775807) - 1;
+
+    actual = bit_length(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = bit_length(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = bit_length(2);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = bit_length(3);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = bit_length(255);
+    expected = 8;
+    failures = failures + (actual != expected);
+
+    actual = bit_length(256);
+    expected = 9;
+    failures = failures + (actual != expected);
+
+    actual = bit_length(65536);
+    expected = 17;
+    failures = failures + (actual != expected);
+
+    actual = bit_length(9223372036854775807);
+    expected = 63;
+    failures = failures + (actual != expected);
+
+    // Any negative value uses the sign bit, so all 64 bits are counted.
+    actual = bit_length(0 - 1);
+    expected = 64;
+    failures = failures + (actual != expected);
+
+    actual = bit_length(0 - 256);
+    expected = 64;
+    failures = failures + (actual != expected);
+
+    actual = bit_length(lowest);
+    expected = 64;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

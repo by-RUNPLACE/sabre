@@ -1,0 +1,92 @@
+// Unit test: core.sort linear_search.
+// Routine copied verbatim from stdlib/core/sort.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Each check compares the returned index with the documented result: the
+// index of the first element equal to the needle, or -1. Exit code is the
+// number of failed checks, so 0 means all checks passed.
+
+expose routine linear_search(values, needle) -> I64 {
+    change work: I64 = values;
+    change count: I64 = len(work);
+    change index: I64 = 0;
+    change found: I64 = 0 - 1;
+    repeat index < count {
+        select work[index] == needle {
+            1 => {
+                found = index;
+                stop;
+            }
+        }
+        index = index + 1;
+    }
+    give found;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change values: I64 = [4, 8, 15, 16, 23, 42];
+    change empty: I64 = [];
+
+    // Present values: first, middle, last.
+    actual = linear_search(values, 4);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = linear_search(values, 15);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = linear_search(values, 16);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    actual = linear_search(values, 42);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Absent values.
+    actual = linear_search(values, 0);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    actual = linear_search(values, 99);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    // Single element.
+    actual = linear_search([7], 7);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = linear_search([7], 8);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    // Empty array.
+    actual = linear_search(empty, 4);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    // Duplicates return the first matching index.
+    actual = linear_search([5, 5, 5], 5);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = linear_search([1, 9, 9, 2], 9);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Negative values match by sign.
+    actual = linear_search([0 - 3, 0 - 1, 0 - 2], 0 - 2);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // A positive needle does not match a negative element.
+    actual = linear_search([0 - 3, 0 - 1, 0 - 2], 3);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

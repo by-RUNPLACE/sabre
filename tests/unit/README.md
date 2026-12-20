@@ -36,16 +36,20 @@ echo $LASTEXITCODE
 `bootstrap/stage0/seed.exe`:
 
 ```
-16 passed, 0 failed, 16 programs run
+29 passed, 0 failed, 29 programs run
 ```
 
-Exit code 0. The suite was run five consecutive times and every run agreed.
-A deliberately failing program added to `programs/` was reported
+Exit code 0. The suite was run twice consecutively and every run agreed.
+Earlier, a deliberately failing program added to `programs/` was reported
 `FAIL  zz_sanity_fail.sabre  exit 1 (1 failed checks)` with runner exit 1, and
 the runner returned to exit 0 after it was removed. Mutating the routines under
-test (min returning the wrong operand, pow starting from 2, max_array adding 1)
-made the corresponding programs exit 2, 10 and 6, so the checks are not
-vacuous.
+test (min returning the wrong operand, pow starting from 2, max_array adding 1,
+and changing one `pow_mod` expected value from 24 to 25 in a temporary copy)
+made the corresponding programs exit 2, 10, 6 and 1, so the checks are not
+vacuous. `sort_linear_search.sabre` itself initially exited 1 on an expectation
+that contradicted the routine (a search for 2 in an array of negative values
+was written as expected 2 instead of -1); the expectation was corrected against
+the documented behavior and the program now exits 0.
 
 ## Coverage
 
@@ -67,10 +71,24 @@ vacuous.
 | `sum_array` | `stdlib/core/array.sabre` | `programs/array_sum_array.sabre` |
 | `max_array` | `stdlib/core/array.sabre` | `programs/array_max_array.sabre` |
 | `min_array` | `stdlib/core/array.sabre` | `programs/array_min_array.sabre` |
+| `array_equal` | `stdlib/core/array.sabre` | `programs/array_equal.sabre` |
+| `bubble_sort` | `stdlib/core/sort.sabre` | `programs/sort_bubble_sort.sabre` |
+| `insertion_sort` | `stdlib/core/sort.sabre` | `programs/sort_insertion_sort.sabre` |
+| `sort_array` | `stdlib/core/sort.sabre` | `programs/sort_sort_array.sabre` |
+| `binary_search` | `stdlib/core/sort.sabre` | `programs/sort_binary_search.sabre` |
+| `linear_search` | `stdlib/core/sort.sabre` | `programs/sort_linear_search.sabre` |
+| `popcount` | `stdlib/core/bits.sabre` | `programs/bits_popcount.sabre` |
+| `leading_zeros` | `stdlib/core/bits.sabre` | `programs/bits_leading_zeros.sabre` |
+| `trailing_zeros` | `stdlib/core/bits.sabre` | `programs/bits_trailing_zeros.sabre` |
+| `bit_length` | `stdlib/core/bits.sabre` | `programs/bits_bit_length.sabre` |
+| `is_power_of_two` | `stdlib/core/bits.sabre` | `programs/bits_is_power_of_two.sabre` |
+| `isqrt` | `stdlib/core/integer.sabre` | `programs/integer_isqrt.sabre` |
+| `pow_mod` | `stdlib/core/integer.sabre` | `programs/integer_pow_mod.sabre` |
 
-All 16 exposed routines are covered. `prelude_clamp.sabre` also embeds `min`
+All 29 exposed routines are covered. `prelude_clamp.sabre` also embeds `min`
 and `max` because `clamp` calls them; `math_lcm.sabre` also embeds `gcd`
-because `lcm` calls it.
+because `lcm` calls it; `sort_sort_array.sabre` also embeds `insertion_sort`
+because `sort_array` calls it.
 
 Edge cases covered across the suite: zero, positive and negative values, equal
 arguments, mixed signs, bounds exactly at the lower and upper limit, empty
@@ -131,7 +149,7 @@ Documented in `bootstrap/stage0/README.md` and `STATUS.md`:
   live bindings in one flat table. Bindings are not lexically scoped: lookup
   scans newest first and a call restores the binding count on return.
 - The source text is read into a 4096-byte buffer. Every program here is well
-  under it (largest: `math_lcm.sabre`, about 2.4 KB).
+  under it (largest: `integer_pow_mod.sabre`, about 3.5 KB).
 - Arrays live on a 4096-byte bump-allocated heap; every array literal in a
   program consumes part of it.
 - Text values are limited to 32 descriptors.

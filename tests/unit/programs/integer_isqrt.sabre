@@ -1,0 +1,116 @@
+// Unit test: core.integer isqrt.
+// Routine copied verbatim from stdlib/core/integer.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine isqrt(value: I64) -> I64 {
+    select value <= 0 {
+        1 => { give 0; }
+    }
+    change low: I64 = 1;
+    change high: I64 = value;
+    change answer: I64 = 0;
+    change mid: I64 = 0;
+    change quotient: I64 = 0;
+    repeat low <= high {
+        mid = low + (high - low) / 2;
+        quotient = value / mid;
+        select mid <= quotient {
+            1 => {
+                answer = mid;
+                low = mid + 1;
+            }
+            0 => { high = mid - 1; }
+        }
+    }
+    give answer;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Zero and negative input.
+    actual = isqrt(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(0 - 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(0 - 100);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Small values around perfect squares.
+    actual = isqrt(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(2);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(3);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(4);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(8);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(9);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(15);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(16);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(24);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(25);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Larger values.
+    actual = isqrt(100);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(999999);
+    expected = 999;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(1000000);
+    expected = 1000;
+    failures = failures + (actual != expected);
+
+    // 3037000499 is the largest integer whose square fits in I64.
+    actual = isqrt(9223372030926249000);
+    expected = 3037000498;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(9223372030926249001);
+    expected = 3037000499;
+    failures = failures + (actual != expected);
+
+    actual = isqrt(9223372036854775807);
+    expected = 3037000499;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

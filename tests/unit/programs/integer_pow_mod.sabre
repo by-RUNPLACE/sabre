@@ -1,0 +1,121 @@
+// Unit test: core.integer pow_mod.
+// Routine copied verbatim from stdlib/core/integer.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+// Expected values were computed with arbitrary-precision integers before the
+// checks were written.
+
+expose routine pow_mod(base: I64, exponent: I64, modulus: I64) -> I64 {
+    select exponent < 0 {
+        1 => { give 0; }
+    }
+    select modulus <= 0 {
+        1 => { give 0; }
+    }
+    change factor: I64 = base % modulus;
+    select factor < 0 {
+        1 => { factor = factor + modulus; }
+    }
+    change result: I64 = 1 % modulus;
+    change remaining: I64 = exponent;
+    repeat remaining > 0 {
+        select remaining % 2 {
+            1 => { result = result * factor % modulus; }
+        }
+        factor = factor * factor % modulus;
+        remaining = remaining / 2;
+    }
+    give result;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Small values.
+    actual = pow_mod(2, 10, 1000);
+    expected = 24;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(3, 5, 7);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(2, 10, 1000000007);
+    expected = 1024;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(2, 100, 1000000007);
+    expected = 976371285;
+    failures = failures + (actual != expected);
+
+    // Zero exponent gives 1 modulo a positive modulus.
+    actual = pow_mod(0, 0, 7);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(2, 0, 7);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Modulus 1 collapses every result to 0.
+    actual = pow_mod(5, 0, 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Zero base with a positive exponent.
+    actual = pow_mod(0, 5, 7);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Invalid arguments give 0.
+    actual = pow_mod(2, 0 - 1, 7);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(2, 3, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(2, 3, 0 - 5);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Negative bases are reduced into [0, modulus).
+    actual = pow_mod(0 - 2, 3, 5);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(0 - 1, 2, 5);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(0 - 1, 3, 5);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    // Products at the documented modulus limit 3037000499.
+    actual = pow_mod(3037000498, 2, 3037000499);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(3037000498, 3, 3037000499);
+    expected = 3037000498;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(123456, 789, 3037000499);
+    expected = 288901556;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(3, 200, 3037000499);
+    expected = 1929277853;
+    failures = failures + (actual != expected);
+
+    actual = pow_mod(1, 999999, 3037000499);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

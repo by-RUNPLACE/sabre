@@ -1,0 +1,96 @@
+// SABRE core bit routines.
+// Self-contained: stage0 has no module imports, so this file repeats any
+// comparison it needs. Values are 64-bit two's-complement words.
+// `>>` is an arithmetic shift; a shift amount is masked modulo 64.
+// Every loop body uses operators only: stage0 does not evaluate routine
+// calls inside repeat bodies.
+
+unit core.bits;
+
+// Number of set bits in the 64-bit word.
+// Bit i is read as (value >> i) & 1 for i in 0..63, which is correct for
+// negative values too because the low i bits of an arithmetic shift are
+// the original bits.
+expose routine popcount(value: I64) -> I64 {
+    change count: I64 = 0;
+    change index: I64 = 0;
+    repeat index < 64 {
+        count = count + ((value >> index) & 1);
+        index = index + 1;
+    }
+    give count;
+}
+
+// Number of zero bits before the most significant set bit.
+// zero has 64 leading zeros; a negative value has 0.
+expose routine leading_zeros(value: I64) -> I64 {
+    select value == 0 {
+        1 => { give 64; }
+    }
+    select value < 0 {
+        1 => { give 0; }
+    }
+    change remaining: I64 = value;
+    change bits: I64 = 0;
+    repeat remaining > 0 {
+        remaining = remaining / 2;
+        bits = bits + 1;
+    }
+    give 64 - bits;
+}
+
+// Number of zero bits before the least significant set bit.
+// zero has 64 trailing zeros. Negative values work because division by two
+// is exact while the low bit is zero.
+expose routine trailing_zeros(value: I64) -> I64 {
+    select value == 0 {
+        1 => { give 64; }
+    }
+    change remaining: I64 = value;
+    change count: I64 = 0;
+    change lowbit: I64 = 0;
+    repeat count < 64 {
+        lowbit = remaining & 1;
+        select lowbit == 0 {
+            1 => {
+                remaining = remaining / 2;
+                count = count + 1;
+            }
+            0 => { stop; }
+        }
+    }
+    give count;
+}
+
+// Minimum number of bits needed to represent value.
+// zero is 0, negative values are 64 (the sign bit is part of the word).
+expose routine bit_length(value: I64) -> I64 {
+    select value == 0 {
+        1 => { give 0; }
+    }
+    select value < 0 {
+        1 => { give 64; }
+    }
+    change remaining: I64 = value;
+    change bits: I64 = 0;
+    repeat remaining > 0 {
+        remaining = remaining / 2;
+        bits = bits + 1;
+    }
+    give bits;
+}
+
+// 1 when value is a positive power of two, otherwise 0.
+// 1 counts as a power of two. Zero, negative values and values with more
+// than one set bit give 0.
+expose routine is_power_of_two(value: I64) -> I64 {
+    select value <= 0 {
+        1 => { give 0; }
+    }
+    change below: I64 = value - 1;
+    change overlap: I64 = value & below;
+    select overlap == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}

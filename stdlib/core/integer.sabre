@@ -1,0 +1,62 @@
+// SABRE core integer routines with overflow-safe loops.
+// Self-contained: stage0 has no module imports. Arithmetic is signed 64-bit
+// with overflow traps, so the routines avoid intermediate values that can
+// exceed I64.
+
+unit core.integer;
+
+// Floor of the square root of a non-negative value.
+// A negative value gives 0.
+// Binary search on [1, value]; the test mid <= value / mid is equivalent to
+// mid * mid <= value without computing the product, which can overflow.
+// isqrt(9223372036854775807) = 3037000499.
+expose routine isqrt(value: I64) -> I64 {
+    select value <= 0 {
+        1 => { give 0; }
+    }
+    change low: I64 = 1;
+    change high: I64 = value;
+    change answer: I64 = 0;
+    change mid: I64 = 0;
+    change quotient: I64 = 0;
+    repeat low <= high {
+        mid = low + (high - low) / 2;
+        quotient = value / mid;
+        select mid <= quotient {
+            1 => {
+                answer = mid;
+                low = mid + 1;
+            }
+            0 => { high = mid - 1; }
+        }
+    }
+    give answer;
+}
+
+// (base raised to exponent) modulo modulus, by repeated squaring.
+// A negative exponent or a non-positive modulus gives 0.
+// exponent 0 gives 1 % modulus. The base is reduced into [0, modulus).
+// The modulus must not exceed 3037000499 so the products of two reduced
+// values fit in I64: 3037000499 * 3037000499 = 9223372030926249001 < 2^63.
+expose routine pow_mod(base: I64, exponent: I64, modulus: I64) -> I64 {
+    select exponent < 0 {
+        1 => { give 0; }
+    }
+    select modulus <= 0 {
+        1 => { give 0; }
+    }
+    change factor: I64 = base % modulus;
+    select factor < 0 {
+        1 => { factor = factor + modulus; }
+    }
+    change result: I64 = 1 % modulus;
+    change remaining: I64 = exponent;
+    repeat remaining > 0 {
+        select remaining % 2 {
+            1 => { result = result * factor % modulus; }
+        }
+        factor = factor * factor % modulus;
+        remaining = remaining / 2;
+    }
+    give result;
+}

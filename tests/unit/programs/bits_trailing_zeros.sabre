@@ -1,0 +1,86 @@
+// Unit test: core.bits trailing_zeros.
+// Routine copied verbatim from stdlib/core/bits.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine trailing_zeros(value: I64) -> I64 {
+    select value == 0 {
+        1 => { give 64; }
+    }
+    change remaining: I64 = value;
+    change count: I64 = 0;
+    change lowbit: I64 = 0;
+    repeat count < 64 {
+        lowbit = remaining & 1;
+        select lowbit == 0 {
+            1 => {
+                remaining = remaining / 2;
+                count = count + 1;
+            }
+            0 => { stop; }
+        }
+    }
+    give count;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change lowest: I64 = (0 - 9223372036854775807) - 1;
+
+    // Zero and odd values.
+    actual = trailing_zeros(0);
+    expected = 64;
+    failures = failures + (actual != expected);
+
+    actual = trailing_zeros(1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = trailing_zeros(9223372036854775807);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = trailing_zeros(0 - 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Powers and multiples of two.
+    actual = trailing_zeros(2);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = trailing_zeros(4);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = trailing_zeros(8);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    actual = trailing_zeros(6);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = trailing_zeros(12);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = trailing_zeros(1024);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    // Negative even values divide exactly while the low bit is zero.
+    actual = trailing_zeros(0 - 8);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // The lowest value has 63 trailing zeros.
+    actual = trailing_zeros(lowest);
+    expected = 63;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

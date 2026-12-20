@@ -34,6 +34,25 @@ expose routine max_array(items) -> I64 {
     give best;
 }
 
+// 1 when both arrays have the same element count and equal elements,
+// otherwise 0. Two empty arrays are equal.
+expose routine array_equal(left, right) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    change count: I64 = len(a);
+    select count != len(b) {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < count {
+        select a[index] != b[index] {
+            1 => { give 0; }
+        }
+        index = index + 1;
+    }
+    give 1;
+}
+
 // Smallest element. An empty array gives 0.
 // A seen flag handles all-positive arrays instead of seeding with 0.
 expose routine min_array(items) -> I64 {

@@ -7,6 +7,16 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stdlib `core.bits` (`stdlib/core/bits.sabre`): `popcount`,
+  `leading_zeros`, `trailing_zeros`, `bit_length`, `is_power_of_two`.
+- stdlib `core.integer` (`stdlib/core/integer.sabre`): `isqrt` (binary search
+  using `mid <= value / mid`, no overflowing product) and `pow_mod` (modulus
+  bounded by 3037000499 so reduced products fit in I64).
+- stdlib `core.array.array_equal`: length and element equality, 1 or 0.
+- `tests/unit`: 13 new unit-test programs (29 total) covering all 29 exposed
+  routines, including the five `core.sort` routines that previously had no
+  tests at all; every copied routine was checked textually identical to its
+  library source and the suite passes 29/29 on the stage0 seed.
 - specification index: `specification/README.md` now lists all 32 normative
   documents in pipeline order. Twenty-two documents written earlier
   (`generics`, `borrowck`, `memory-model`, `modules`, `hir`,

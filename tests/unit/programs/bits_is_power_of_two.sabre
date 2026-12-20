@@ -1,0 +1,80 @@
+// Unit test: core.bits is_power_of_two.
+// Routine copied verbatim from stdlib/core/bits.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine is_power_of_two(value: I64) -> I64 {
+    select value <= 0 {
+        1 => { give 0; }
+    }
+    change below: I64 = value - 1;
+    change overlap: I64 = value & below;
+    select overlap == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Powers of two, including 1 and the largest positive power 2^62.
+    actual = is_power_of_two(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(2);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(4);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(1024);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(4611686018427387904);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Zero and negative values are never powers of two.
+    actual = is_power_of_two(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(0 - 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(0 - 2);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(0 - 4);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Values with more than one set bit.
+    actual = is_power_of_two(3);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(6);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(1023);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_power_of_two(9223372036854775807);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}
