@@ -9,10 +9,15 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Running
 
-- stage0 seed: comment pre-pass bug (quotes/backslashes inside comments)
-- specification/sir.md
-- specification/patterns.md
-- repo consistency audit (docs/audit-report.md)
+- stage0 seed: Text escapes, Char literals, `unsafe` blocks (`within` if the grammar is clear)
+- assembler: memory-operand encoders
+- tests/fuzz: stage0 parser fuzzing with crash minimization
+
+## Blocked
+
+- Subagents are blocked by the free-model usage limit ("Free usage limit
+  reached", 2026-12-20). The linker imports/relocations task errored with it.
+  Resume launching waves when the limit resets or a paid plan is configured.
 
 ## Next areas (in order)
 
