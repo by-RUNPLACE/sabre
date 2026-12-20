@@ -39,10 +39,16 @@ Every area entry: scope, status, evidence (commit / test result).
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
-- Commits up to `68ee948` were pushed to `origin main`.
+- Latest feature commit 56ae77d is pushed to `origin main`; docs updates
+  follow it.
 
 ## Done
 
+- stage0 records: `record` declarations (4 types / 16 fields), tagged heap
+  literals with fields in any order, and `.field` reads; 19 stage0 cases
+  (352/352) and 6 spec cases (104/104); code at 0x8200 in the extended space.
+  No record patterns, field assignment, structural equality or nominal checks
+  (56ae77d).
 - stage0 Text escapes, Char literals and `unsafe` blocks: Text decodes
   `\n \r \t \\ \' \" \0 \u{HEX}` (UTF-8, scalar validation), Char evaluates
   ASCII/escapes to a Unicode scalar integer, `unsafe { ... }` parses and runs,
