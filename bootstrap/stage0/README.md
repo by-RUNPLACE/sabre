@@ -284,11 +284,11 @@ block are parse errors while 95 pending blocks run.
 | 0x0148 | 0x50 | section headers (`.text`, `.idata`) |
 | 0x0198 | 0x68 | zero padding to `SizeOfHeaders = 0x200` |
 | 0x0200 | 0x1000 | `.text`, RVA 0x1000 |
-| 0x1200 | 0x6000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source, heap, routine tables |
+| 0x1200 | 0xA000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source, heap, routine tables, extended code space |
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. Section alignment 0x1000, file alignment 0x200,
-`SizeOfImage` 0x8000. ASLR is disabled and there are no base relocations.
+`SizeOfImage` 0xC000. ASLR is disabled and there are no base relocations.
 
 ## Imports
 
@@ -343,6 +343,7 @@ addresses are the ones the generated code actually references:
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
 | 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
+| 0x8000 | 0x4000 | extended stage0 code space, executable and writable; unused |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally

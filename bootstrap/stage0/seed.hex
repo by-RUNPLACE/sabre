@@ -20,10 +20,10 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
 
 ; ---- Optional header, PE32+ fixed fields (112 bytes) ----
-0B 02 00 00 00 10 00 00 00 60 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0x6000
+0B 02 00 00 00 10 00 00 00 A0 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0xA000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
-06 00 00 00 00 00 00 00 00 80 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x8000, headers 0x200
+06 00 00 00 00 00 00 00 00 C0 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0xC000, headers 0x200
 00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
 00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
 00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
@@ -42,7 +42,7 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 2E 74 65 78 74 00 00 00 00 10 00 00 00 10 00 00  ; 0x148 .text vsize 0x1000 RVA 0x1000
 00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x1000 at file 0x200
 00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
-00 60 00 00 00 20 00 00 00 60 00 00 00 12 00 00  ; 0x178 vsize 0x6000 RVA 0x2000 raw 0x6000 at 0x1200
+00 A0 00 00 00 20 00 00 00 A0 00 00 00 12 00 00  ; 0x178 vsize 0xA000 RVA 0x2000 raw 0xA000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
 ; ---- Header padding to 0x200 ----
@@ -3260,3 +3260,6 @@ FF 15 64 BC FF FF                                ; 0x7FE6 call [rip-0x439C] (Exi
 75 6E 73 61 66 65                                ; 0x7FF1 "unsafe"
 ; 0x7FF7..0x7FFF spare (9)
 zeros 9
+
+; ---- extended stage0 code space @0x8000..0xBFFF (0x4000 bytes) ----
+zeros 16384

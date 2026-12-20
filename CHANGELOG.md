@@ -7,6 +7,9 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 image space: `.idata` virtual and raw size grown from 0x6000 to
+  0xA000, `SizeOfImage` 0xC000, seed 45568 bytes. Existing RVAs are unchanged;
+  0x8000..0xBFFF is new executable, writable stage0 space.
 - stage0 `Text` literals decode `\n \r \t \\ \' \" \0 \u{HEX}` escapes.
   `\u` takes 1-6 hex digits, rejects surrogates and values above 0x10FFFF, and
   encodes the scalar as UTF-8. A literal without escapes still points into the
