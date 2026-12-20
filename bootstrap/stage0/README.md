@@ -106,7 +106,7 @@ the seed.
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. Section alignment 0x1000, file alignment 0x200,
-`SizeOfImage` 0x5000. ASLR is disabled and there are no base relocations.
+`SizeOfImage` 0x6000. ASLR is disabled and there are no base relocations.
 
 ## Imports
 
@@ -139,13 +139,15 @@ addresses are the ones the generated code actually references:
 | 0x26A8 | 8 | last return value |
 | 0x26B0 | 8 | text descriptor count |
 | 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32) |
-| 0x2900 | 8 | heap cursor (holds the full address 0x140004000 at run time) |
+| 0x2900 | 8 | heap cursor (holds the full address 0x140005000 at run time) |
 | 0x2908 | 8 | loop flag (0 none, 1 skip, 2 stop) |
 | 0x2940 | 128 | routine parameter text pointers (16 x 8) |
 | 0x29C0 | 128 | routine parameter counts (16 x 8) |
 | 0x2A40 | grows | stage0 code cave, executable; free to 0x3D00 |
-| 0x3D00 | 768 | source text (writable; the test harness patches it) |
-| 0x4000 | 4096 | array heap (bump allocator, grows upward) |
+| 0x3C00 | 128 | ILT/IAT (KERNEL32) |
+| 0x3C80 | 64 | hint/name strings for added imports |
+| 0x3D00 | 4096 | source text (writable; the test harness patches it) |
+| 0x5000 | 4096 | array heap (bump allocator, grows upward) |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -221,6 +223,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x33A0 | `strip_comments2` | blanks `//` and nested `/* */` comments and line endings |
 | 0x3531 | `console_write_value` | writes a Text descriptor or a signed integer |
 | 0x35EE | `term_op_extend` | handles `%` (modulo) in term parsing |
+| 0x3620 | `load_source_file` | loads a `.sabre` file from argv (or keeps built-in) |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function

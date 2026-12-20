@@ -1,4 +1,4 @@
-; SABRE stage0 seed
+﻿; SABRE stage0 seed
 ; Hand-encoded x86-64 machine code, PE32+ console executable, Windows.
 ; The injector (inject.ps1) strips comments and writes the bytes verbatim.
 ; "zeros N" emits N zero bytes. There is no assembler step: these bytes
@@ -23,7 +23,7 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 0B 02 00 00 00 10 00 00 00 30 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0x3000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
-06 00 00 00 00 00 00 00 00 50 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x5000, headers 0x200
+06 00 00 00 00 00 00 00 00 60 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x6000, headers 0x200
 00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
 00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
 00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
@@ -35,14 +35,14 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x0F8 dir6 debug, dir7 architecture
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x108 dir8 global ptr, dir9 TLS
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x118 dir10 load config, dir11 bound import
-48 20 00 00 18 00 00 00 00 00 00 00 00 00 00 00  ; 0x128 dir12 IAT 0x2048/0x18, dir13 delay import
+40 3C 00 00 40 00 00 00 00 00 00 00 00 00 00 00  ; 0x128 dir12 IAT 0x3C40/0x40, dir13 delay import
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x138 dir14 CLR, dir15 reserved
 
 ; ---- Section headers (80 bytes) ----
 2E 74 65 78 74 00 00 00 00 10 00 00 00 10 00 00  ; 0x148 .text vsize 0x1000 RVA 0x1000
 00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x1000 at file 0x200
 00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
-00 30 00 00 00 20 00 00 00 30 00 00 00 12 00 00  ; 0x178 vsize 0x3000 RVA 0x2000 raw 0x3000 at 0x1200
+00 40 00 00 00 20 00 00 00 40 00 00 00 12 00 00  ; 0x178 vsize 0x4000 RVA 0x2000 raw 0x4000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
 ; ---- Header padding to 0x200 ----
@@ -58,12 +58,12 @@ zeros 104
 48 83 E4 F0                                      ; 0x1000 and rsp,-16
 48 83 EC 50                                      ; 0x1004 sub rsp,0x1004
 B9 F5 FF FF FF                                   ; 0x1008 mov ecx,-11 (STD_OUTPUT_HANDLE)
-FF 15 35 10 00 00                                ; 0x100D call [rip+0x100D] (GetStdHandle)
+FF 15 2D 2C 00 00                                ; 0x100D call [rip+0x2C2D] (GetStdHandle IAT 0x3C40)
 49 89 C4                                         ; 0x1013 mov r12,rax
 48 8D 1D E3 2C 00 00                             ; 0x1016 lea rbx,[rip+0x2CE3] (source 0x3D00)
 E8 FA 22 00 00                                   ; 0x101D call runtime_init3 (cave 0x331C)
 89 C1                                            ; 0x1022 mov ecx,eax
-FF 15 2E 10 00 00                                ; 0x1024 call [rip+0x1024] (ExitProcess)
+FF 15 26 2C 00 00                                ; 0x1024 call [rip+0x2C26] (ExitProcess IAT 0x3C50)
 
 ; ---- parse_program @0x102A ----
 55                                               ; 0x102A push rbp
@@ -425,9 +425,9 @@ C3                                               ; 0x14DE ret
 41 B8 13 00 00 00                                ; 0x14F1 mov r8d,19
 4C 8D 4C 24 28                                   ; 0x14F7 lea r9,[rsp+0x14F7]
 48 C7 44 24 20 00 00 00 00                       ; 0x14FC mov qword [rsp+0x14FC],0
-FF 15 45 0B 00 00                                ; 0x1505 call [rip+0x1505] (WriteFile)
+FF 15 3D 27 00 00                                ; 0x1505 call [rip+0x273D] (WriteFile IAT 0x3C48)
 B9 01 00 00 00                                   ; 0x150B mov ecx,1
-FF 15 42 0B 00 00                                ; 0x1510 call [rip+0x1510] (ExitProcess)
+FF 15 3A 27 00 00                                ; 0x1510 call [rip+0x273A] (ExitProcess IAT 0x3C50)
 
 ; ---- data @0x150A ----
 ; source text moved to .idata 0x3D00 (writable; the test harness patches it)
@@ -830,7 +830,7 @@ E8 F6 F6 FF FF                                   ; 0x1B9C call expect_char (0x12
 48 89 15 3E 05 00 00                             ; 0x1BC7 mov [rip+0x53E],rdx (var_count 0x210C)
 FF E0                                            ; 0x1BCE jmp rax
 44 89 F9                                         ; 0x1BD0 mov ecx,r15d
-FF 15 7F 04 00 00                                ; 0x1BD3 call [rip+0x47F] (ExitProcess 0x2058)
+FF 15 77 20 00 00                                ; 0x1BD3 call [rip+0x2077] (ExitProcess IAT 0x3C50)
 
 ; ---- padding to console_write ----
 zeros 39
@@ -931,9 +931,9 @@ E8 E9 F4 FF FF                                   ; 0x1FF1 call parse_error (0x1F
 zeros 10
 
 ; ---- .idata at RVA 0x2000, file 0x1200 (4096 bytes) ----
-; import descriptor: OriginalFirstThunk 0x2028, name 0x2068, FirstThunk 0x2048
-28 20 00 00 00 00 00 00 00 00 00 00 68 20 00 00  ; 0x2000
-48 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x2010 null descriptor
+; import descriptor: OriginalFirstThunk 0x3C00, name 0x2068, FirstThunk 0x3C40
+00 3C 00 00 00 00 00 00 00 00 00 00 68 20 00 00  ; 0x2000
+40 3C 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x2010 null descriptor
 00 00 00 00 00 00 00 00 76 20 00 00 00 00 00 00  ; 0x2020 ILT: GetStdHandle hint/name
 86 20 00 00 00 00 00 00 92 20 00 00 00 00 00 00  ; 0x2030 ILT: WriteFile, ExitProcess
 00 00 00 00 00 00 00 00 76 20 00 00 00 00 00 00  ; 0x2040 ILT end; IAT: GetStdHandle
@@ -1465,7 +1465,7 @@ zeros 14
 
 ; ---- runtime_init2 @0x3140: strip comments, set heap cursor, parse ----
 E8 5B 02 00 00                                   ; 0x3140 call strip_comments2 (cave 0x33A0)
-48 8D 05 B4 0E 00 00                             ; 0x3145 lea rax,[rip+0xEB4] (heap 0x4000)
+48 8D 05 B4 1E 00 00                             ; 0x3145 lea rax,[rip+0x1EB4] (heap 0x5000)
 48 89 05 AD F7 FF FF                             ; 0x314C mov [rip-0x853],rax (heap_ptr 0x2900)
 E9 A8 E7 FF FF                                   ; 0x3153 jmp parse_top (0x1900)
 
@@ -1613,8 +1613,8 @@ E9 DF DE FF FF                                   ; 0x3316 jmp read_word (0x11FA)
 C3                                               ; 0x331B ret
 
 ; ---- runtime_init3 @0x331C: strip comments, heap cursor, Bool constants, parse_top ----
-E8 7F 00 00 00                                   ; 0x331C call strip_comments2 (cave 0x33A0)
-48 8D 05 D8 0C 00 00                             ; 0x3321 lea rax,[rip+0xCD8] (heap 0x4000)
+E8 FF 02 00 00                                   ; 0x331C call load_source_file (cave 0x3620)
+48 8D 05 D8 1C 00 00                             ; 0x3321 lea rax,[rip+0x1CD8] (heap 0x5000)
 48 89 05 D1 F5 FF FF                             ; 0x3328 mov [rip-0xA2F],rax (heap_ptr 0x2900)
 48 8D 05 3E 00 00 00                             ; 0x332F lea rax,[rip+0x3E] (true 0x3374)
 BA 04 00 00 00                                   ; 0x3336 mov edx,4
@@ -1649,7 +1649,7 @@ C3                                               ; 0x339E ret
 
 ; ---- strip_comments2 @0x33A0: blanks // and nested /* */ comments and line endings ----
 41 54 41 55 41 56 4C 8D 05 53 09 00 00 4D 8D 88  ; 0x33A0
-FF 02 00 00 45 31 D2 45 31 DB 45 31 E4 4D 39 C8  ; 0x33B0
+FF 0F 00 00 45 31 D2 45 31 DB 45 31 E4 4D 39 C8  ; 0x33B0
 0F 83 64 01 00 00 41 0F B6 00 45 85 DB 0F 85 94  ; 0x33C0
 00 00 00 45 85 E4 0F 85 9B 00 00 00 45 85 D2 0F  ; 0x33D0
 85 B7 00 00 00 3C 22 0F 84 3D 00 00 00 3C 2F 0F  ; 0x33E0
@@ -1679,7 +1679,7 @@ C3                                               ; 0x3530
 48 83 EC 30 4C 89 F8 48 C1 E8 0C 3D 02 00 14 00  ; 0x3531
 0F 82 2D 00 00 00 3D 05 00 14 00 0F 83 22 00 00  ; 0x3541
 00 4C 89 E1 49 8B 17 4D 8B 47 08 4C 8D 4C 24 28  ; 0x3551
-48 C7 44 24 20 00 00 00 00 FF 15 E0 EA FF FF 31  ; 0x3561
+48 C7 44 24 20 00 00 00 00 FF 15 D8 06 00 00 31  ; 0x3561
 C0 C9 C3 4C 89 F8 45 31 D2 48 85 C0 79 09 48 F7  ; 0x3571
 D8 41 BA 01 00 00 00 48 8D 7C 24 2F B9 0A 00 00  ; 0x3581
 00 45 31 DB 48 85 C0 75 0E C6 07 30 48 FF CF 41  ; 0x3591
@@ -1687,7 +1687,7 @@ FF C3 E9 16 00 00 00 48 31 D2 48 F7 F1 80 C2 30  ; 0x35A1
 88 17 48 FF CF 41 FF C3 48 85 C0 75 EA 45 85 D2  ; 0x35B1
 74 09 C6 07 2D 48 FF CF 41 FF C3 48 8D 57 01 4C  ; 0x35C1
 89 E1 45 89 D8 4C 8D 4C 24 28 48 C7 44 24 20 00  ; 0x35D1
-00 00 00 FF 15 66 EA FF FF 31 C0 C9 C3           ; 0x35E1
+00 00 00 FF 15 5E 06 00 00 31 C0 C9 C3           ; 0x35E1
 
 ; ---- term_op_extend @0x35EE: modulo (%) or fallthrough return ----
 80 F9 25 0F 85 22 00 00 00 48 FF C3 E8 3D DE FF  ; 0x35EE
@@ -1695,7 +1695,57 @@ FF E8 AC F6 FF FF 48 89 C1 48 8B 45 F8 48 99 48  ; 0x35FE
 F7 F9 48 89 55 F8 E9 12 F7 FF FF 48 8B 45 F8 C9  ; 0x360E
 C3                                               ; 0x361E
 
-zeros 1761
+00                                               ; 0x361F pad
+
+; ---- load_source_file @0x3620: load .sabre from argv via Win32, then strip comments ----
+55 48 89 E5 48 83 EC 58 48 89 5D E8 FF 15 26 06  ; 0x3620
+00 00 48 89 C3 80 3B 22 0F 85 2E 00 00 00 48 FF  ; 0x3630
+C3 80 3B 00 0F 84 11 00 00 00 80 3B 22 0F 84 08  ; 0x3640
+00 00 00 48 FF C3 E9 E6 FF FF FF 80 3B 22 0F 85  ; 0x3650
+03 00 00 00 48 FF C3 E9 23 00 00 00 80 3B 00 0F  ; 0x3660
+84 1A 00 00 00 80 3B 20 0F 84 11 00 00 00 80 3B  ; 0x3670
+09 0F 84 08 00 00 00 48 FF C3 E9 DD FF FF FF 80  ; 0x3680
+3B 20 0F 84 0E 00 00 00 80 3B 09 0F 84 05 00 00  ; 0x3690
+00 E9 08 00 00 00 48 FF C3 E9 E1 FF FF FF 80 3B  ; 0x36A0
+00 0F 84 9B 00 00 00 80 3B 22 0F 85 03 00 00 00  ; 0x36B0
+48 FF C3 48 83 EC 40 48 89 D9 BA 00 00 00 80 41  ; 0x36C0
+B8 01 00 00 00 45 31 C9 C7 44 24 20 03 00 00 00  ; 0x36D0
+C7 44 24 28 80 00 00 00 48 C7 44 24 30 00 00 00  ; 0x36E0
+00 FF 15 69 05 00 00 48 83 C4 40 48 83 F8 FF 0F  ; 0x36F0
+84 4D 00 00 00 48 89 45 F8 48 8D 3D F0 05 00 00  ; 0x3700
+B9 00 10 00 00 B8 20 00 00 00 F3 AA 48 83 EC 40  ; 0x3710
+48 8B 4D F8 48 8D 15 D5 05 00 00 41 B8 00 10 00  ; 0x3720
+00 4C 8D 4D F0 48 C7 44 24 20 00 00 00 00 FF 15  ; 0x3730
+24 05 00 00 48 8B 4D F8 FF 15 22 05 00 00 48 83  ; 0x3740
+C4 40 48 8B 5D E8 E8 45 FC FF FF C9 C3           ; 0x3750
+
+zeros 1187
+
+; ---- ILT @0x3C00 (KERNEL32) ----
+76 20 00 00 00 00 00 00                          ; 0x3C00 GetStdHandle
+86 20 00 00 00 00 00 00                          ; 0x3C08 WriteFile
+92 20 00 00 00 00 00 00                          ; 0x3C10 ExitProcess
+80 3C 00 00 00 00 00 00                          ; 0x3C18 GetCommandLineA
+92 3C 00 00 00 00 00 00                          ; 0x3C20 CreateFileA
+A0 3C 00 00 00 00 00 00                          ; 0x3C28 ReadFile
+AB 3C 00 00 00 00 00 00                          ; 0x3C30 CloseHandle
+00 00 00 00 00 00 00 00                          ; 0x3C38 end
+; ---- IAT @0x3C40 (KERNEL32) ----
+76 20 00 00 00 00 00 00                          ; 0x3C40 GetStdHandle
+86 20 00 00 00 00 00 00                          ; 0x3C48 WriteFile
+92 20 00 00 00 00 00 00                          ; 0x3C50 ExitProcess
+80 3C 00 00 00 00 00 00                          ; 0x3C58 GetCommandLineA
+92 3C 00 00 00 00 00 00                          ; 0x3C60 CreateFileA
+A0 3C 00 00 00 00 00 00                          ; 0x3C68 ReadFile
+AB 3C 00 00 00 00 00 00                          ; 0x3C70 CloseHandle
+00 00 00 00 00 00 00 00                          ; 0x3C78 end
+; ---- hint/name strings @0x3C80 ----
+00 00 47 65 74 43 6F 6D 6D 61 6E 64 4C 69 6E 65 41 00  ; 0x3C80 GetCommandLineA
+00 00 43 72 65 61 74 65 46 69 6C 65 41 00  ; 0x3C92 CreateFileA
+00 00 52 65 61 64 46 69 6C 65 00  ; 0x3CA0 ReadFile
+00 00 43 6C 6F 73 65 48 61 6E 64 6C 65 00  ; 0x3CAB CloseHandle
+
+zeros 71
 ; ---- source text @0x3D00 (768 bytes, writable; the test harness patches it) ----
 75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; "unit main() -> I"
 33 32 20 7B 20 76 61 6C 75 65 20 61 3A 20 49 33  ; "32 { value a: I3"
@@ -1704,5 +1754,5 @@ zeros 1761
 20 2A 20 33 3B 20 67 69 76 65 20 61 20 2B 20 62  ; " * 3; give a + b"
 3B 20 7D                                         ; "; }"
 zeros 685
-; ---- heap and spare pages: RVA 0x4000..0x5000 ----
-zeros 4096
+; ---- heap and spare pages: RVA 0x4000..0x6000 ----
+zeros 8192

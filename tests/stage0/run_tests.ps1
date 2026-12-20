@@ -8,9 +8,9 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $seed = Join-Path $root 'bootstrap\stage0\seed.exe'
 $injector = Join-Path $root 'bootstrap\stage0\inject.ps1'
 
-# Layout from bootstrap/stage0/seed.hex: source at RVA 0x3D00, 768 bytes.
+# Layout from bootstrap/stage0/seed.hex: source at RVA 0x3D00 (capacity 4096 bytes in image).
 $sourceOffset = 0x2F00
-$sourceCapacity = 768
+$sourceCapacity = 4096
 
 if (-not (Test-Path $seed)) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File $injector

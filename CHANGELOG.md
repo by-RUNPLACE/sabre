@@ -34,6 +34,7 @@ Changelog; versions follow semantic versioning.
   `strip_comments2` in the cave.
 - `console.write` prints signed integers (and `true`/`false` as 1/0) as well as Text.
 - Integer modulo operator `%` in stage0 term parsing.
+- Stage0 loads a `.sabre` source file from the command line (Win32 GetCommandLineA/CreateFileA/ReadFile/CloseHandle); image grown to 0x6000 with 4 KB source buffer and heap at 0x5000.
 - Bootstrap stage0: hand-encoded x86-64 PE32+ seed for Windows, written in
   machine code with no assembler.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
