@@ -28,8 +28,8 @@ Every program runs with the scratch directory as its working directory, so
 `file.save`/`file.read` never touch the repository. File outputs are removed
 between programs unless `-KeepScratch` is set.
 
-Last recorded result (2026-12-20): **10 passed, 0 failed, 1 known failure,
-11 programs run**, exit 0.
+Last recorded result (2026-12-20): **12 passed, 0 failed, 0 known failures,
+12 programs run**, exit 0.
 
 ## Layout
 
@@ -75,27 +75,18 @@ stdout below are the observed values in `manifest.txt`.
 | `08_bank_ledger.sabre` | element assignment while iterating, `select` dispatch, signed integer output | 57 | `1000 225 4900 -410 ` |
 | `09_digit_extract.sabre` | `%` and `/` digit extraction, element assignment by counter, array indexing | 39 | `4 5 6 7 8 9 39` |
 | `10_mutual_recursion.sabre` | mutual recursion, forward reference, `give` inside a loop, array iteration | 5 | `5` |
-| `11_large_number_report.sabre` | known failure: printing a 5-digit integer | 45 | `n = ` NUL `2345` (see below) |
+| `11_large_number_report.sabre` | regression: printing a 5-digit integer | 45 | `n = 12345` |
+| `12_text_order_bitwise_cast.sabre` | Text ordering, bitwise operators, integer casts, `select` on a comparison | 3 | `apple zebra 35 44` |
 
 Stdout for `01`, `04` and `08` ends with a space. `02` prints
 `title: stage0 report`, `status: ok`, the two body lines read back from the
 file, and `report complete`, separated by LF and with no trailing newline.
 
-## Known failure
+## Regression cases
 
-`11_large_number_report.sabre` is a real stage0 defect, recorded as
-`KNOWN-FAIL` and not as correct behavior. It computes 12345 and prints it:
-
-- observed stdout: `n = ` followed by one NUL byte and `2345` (manifest:
-  `n = \02345`)
-- observed exit code: 45, which is correct
-- expected stdout: `n = 12345`
-
-`console.write` prints integers of up to four decimal digits correctly. From
-five digits on it writes NUL bytes for every digit except the last four
-(`10000` prints NUL `0000`, `123456789` prints five NUL bytes and `6789`). The
-runner reports `KNOWN-FAIL` while this exact result reproduces and `FAIL` if it
-changes, so a fix cannot go unnoticed.
+`11_large_number_report.sabre` computes 12345 and prints it. It used to print
+a NUL byte and `2345` because the integer digit buffer overlapped the
+`WriteFile` byte-count slot; it is a normal `PASS` now and guards that fix.
 
 ## Notes
 
@@ -104,8 +95,6 @@ changes, so a fix cannot go unnoticed.
   all runs agreed.
 - Programs are ASCII with LF line endings, so a multi-line Text literal
   contains LF only.
-- The programs stay inside the stage0 subset. They avoid the documented
-  `select` parse defect (an arm ending in a non-`give` statement before
-  another arm) by ending arms in `give`, and they use `stop`/`skip` only
+- The programs stay inside the stage0 subset. They use `stop`/`skip` only
   directly in loop bodies, where stage0 acts on them immediately. See
-  `tests/spec/README.md` and `STATUS.md` for those limitations.
+  `tests/spec/README.md` and `STATUS.md` for the remaining limitations.

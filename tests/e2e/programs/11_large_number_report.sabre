@@ -1,6 +1,6 @@
-// e2e 11 (KNOWN-FAIL): a 5-digit number is built and printed.
-// stage0 bug: console.write of an integer with more than 4 decimal digits
-// writes NUL bytes for every digit except the last four.
+// e2e 11: a 5-digit number is built and printed.
+// Regression: console.write used to write NUL bytes for every digit except
+// the last four because the digit buffer overlapped the WriteFile byte count.
 unit main() -> I32 {
     change n = 0;
     change i = 0;

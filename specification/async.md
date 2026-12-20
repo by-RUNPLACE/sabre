@@ -916,7 +916,7 @@ them.
   (`bootstrap/stage0/README.md`, `concurrency.md` §9.1).
 - stage0 is single-threaded and has no task, thread, join, cancellation or
   coroutine support (`STATUS.md`).
-- `tests/spec` has cases 01-71; 71/71 pass (`STATUS.md`,
+- `tests/spec` has cases 01-76; 76/76 pass (`STATUS.md`,
   `tests/spec/README.md`, 2026-12-20). None covers async, await, gen or yield.
 
 ### 13.2 Compiler, runtime, library and SIR

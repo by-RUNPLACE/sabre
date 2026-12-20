@@ -61,7 +61,8 @@ Statements and declarations:
   `stop;` (leave the loop) and `skip;` (next iteration); the body is re-parsed
   on every iteration.
 - `select expression { pattern => { ... } }` with integer literal and `_`
-  patterns; the first matching arm runs
+  patterns; the first matching arm runs and every later arm is skipped
+  (including arms after a matched `_`)
 - `routine name(params) [-> Type] { ... }` declarations before the unit, and
   calls `name(args)`; up to 4 comma-separated parameters written `name: Type`
   (the type is parsed and ignored), arguments by value; recursion works;
@@ -79,7 +80,21 @@ Expressions:
 - unary `- + ! ~` (prefix, right associative, binds tighter than `* /`)
 - `== != < <= > >=` returning 0 or 1; `==` and `!=` compare `Text`
   descriptors by content (length and bytes) and every other value by its
-  64-bit integer value
+  64-bit integer value. `< <= > >=` order two `Text` descriptors
+  lexicographically by content (shorter prefix first) and every other pair as
+  signed 64-bit integers; a `Text` compared with a non-`Text` compares as an
+  integer, like equality.
+- `& | ^ << >>` at the grammar's precedence (`<< >>` tighter than `&`, then
+  `^`, then `|`, all looser than `+ -` and tighter than comparisons). `&` and
+  `|` are single characters only: `&&` and `||` stay logical. `>>` is
+  arithmetic; x86 masks the shift amount modulo 64, which matches the
+  specification's "mask to the bit width".
+- `value as Type` casts between integer types, tighter than `* / %`: `Type` is
+  one of `I8 I16 I32 I64 U8 U16 U32 U64`. The value is truncated to the target
+  width and reinterpreted in two's complement, so signed targets sign-extend
+  (`200 as I8` is -56) and unsigned targets zero-extend (`(0 - 1) as U8` is
+  255). `I128`/`U128` and non-integer targets are parse errors because a stage0
+  value is one 64-bit word.
 - `&&` and `||` at the grammar's precedence (`&&` tighter than `||`, both
   looser than comparisons) with short-circuit evaluation: the right operand of
   `0 && rhs` and of `1 || rhs` is skipped without being evaluated. Stage0 has no
@@ -117,7 +132,8 @@ Not supported yet: nested routine declarations, variant/record patterns,
 `defer`, `within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
 variants, contracts, generics, pointers, modules, `use`,
 `expose`, meta, text escapes, text concatenation/slicing/mutation, file
-append/delete and directory operations.
+append/delete and directory operations, and 128-bit integers (a stage0 value
+is 64 bits; `as I128`/`as U128` are parse errors).
 
 Integer semantics are 64-bit machine arithmetic without overflow checks.
 Division by zero faults in the CPU. Type annotations are parsed and ignored:
@@ -131,7 +147,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 158 passed, 0 failed. The harness patches a copy of
+Last recorded result: 215 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The file cases use a per-run scratch directory under `%TEMP%`:
 round trip, empty content, content copied from `file.read`, missing file,
@@ -146,7 +162,14 @@ parenthesis, a binding named `len` and a non-text argument. The unary and logic
 cases cover precedence, `&&`/`||` short-circuit (division and `console.write`
 side effects), truthiness normalization and `!`. The assignment cases store a
 routine-call result and `len` into a binding and use a routine call as an
-element index, which keeps `r15` intact.
+element index, which keeps `r15` intact. The bitwise cases cover each operator,
+the grammar's precedence, `&`/`|` disambiguation from `&&`/`||`, arithmetic
+`>>`, masked shift amounts and a negative modulo operand. The Text ordering
+cases cover content order, prefixes, array elements and a `file.read` result.
+The cast cases cover truncation, sign extension, chained casts, precedence and
+rejected targets. The select cases cover a matched arm with a non-`give` body
+followed by more arms, wildcard continuation and skipped later arms; the
+routine cases cover an unclosed body at EOF.
 
 ## File layout
 
@@ -213,7 +236,8 @@ addresses are the ones the generated code actually references:
 | 0x7008 | 1024 | routine parameter counts (128 x 8) |
 | 0x7408 | 260 | file path scratch (NUL-terminated copy for `file.save`/`file.read`) |
 | 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
-| 0x7790 | 0x870 | spare to 0x8000 |
+| 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
+| 0x7B26 | 0x4DA | spare to 0x8000 |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -258,11 +282,11 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x14B4 | `parse_number` | decimal literal |
 | 0x14DF | `parse_error` | write `SABRE: parse error`, exit 1 |
 | 0x1516 | data | source text, keywords, error text |
-| 0x1600 | `parse_compare` | `== != < <= > >=`; `==`/`!=` call `values_equal` |
+| 0x1600 | `parse_compare` | `== != < <= > >=` over `parse_bit_or`; `==`/`!=` call `values_equal`, ordering calls `values_order` |
 | 0x1740 | `repeat_or_assignment` | dispatch `repeat` and `select` |
 | 0x17A0 | `parse_repeat` (superseded) | dead copy; repeat_or_assignment calls the cave version |
-| 0x1830 | `skip_block` | brace matching |
-| 0x1860 | `parse_select` | integer and wildcard arms |
+| 0x1830 | `skip_block` | brace matching; a NUL before the matching `}` is a parse error |
+| 0x1860 | `parse_select` (superseded) | dead copy; `repeat_or_assignment` calls `parse_select2` |
 | 0x1900 | `parse_top` | declarations before the unit |
 | 0x1980 | `parse_routine_decl` (superseded) | dead copy; parse_top calls the cave version |
 | 0x19F0 | `add_routine` | append to the routine table |
@@ -277,7 +301,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x2A40 | `parse_routine_decl` | parameters, routine table, body skip |
 | 0x2B10 | `resolve_name` | variable load, `len` builtin or routine call with arguments |
 | 0x2CB0 | `index_apply` | zero or more `[expr]` postfixes on a value in rax |
-| 0x2D00 | `parse_term` | array literal or unary/primary, indexing, `* / %` |
+| 0x2D00 | `parse_term` | `parse_cast` (array literal, unary, primary), indexing, `* / %` |
 | 0x2DFD | `runtime_init` (superseded) | dead copy; `_start` calls runtime_init3 at 0x331C |
 | 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
 | 0x2EA0 | `assignment_or_expr2` | `=` or `[` dispatch to assignment, else expression |
@@ -292,7 +316,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3380 | `parse_compare_save` | `parse_compare` preserving `r13`/`r14` |
 | 0x33A0 | `strip_comments2` | blanks `//` and nested `/* */` comments and line endings |
 | 0x3531 | `console_write_value` | writes a Text descriptor or a signed integer |
-| 0x35EE | `term_op_extend` | handles `%` (modulo) in term parsing |
+| 0x35EE | `term_op_extend` | handles `%` (modulo); the operand is `parse_cast` |
 | 0x3620 | `load_source_file` | loads a `.sabre` file from argv (or keeps built-in) |
 | 0x3760 | `module_call_ext` | parses `module.method(args)` into a stack argument array |
 | 0x38A0 | `dispatch_ext` | method-name dispatch: `save`, `read`, else parse error |
@@ -308,6 +332,14 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x768E | `skip_expression` | scan (without evaluating) the operand short-circuited away |
 | 0x7701 | `len_hook` | `len(value)` builtin, reached from `resolve_name` |
 | 0x7785 | `parse_logic_keep_r15` | `parse_logic` preserving `r15` across an assignment RHS or index |
+| 0x7790 | `parse_select2` | first matching arm runs, later arms are skipped |
+| 0x7848 | `values_order` | Text content ordering, else signed integer; `eax` = -1/0/1 |
+| 0x78D5 | `parse_bit_or` | `|` over `parse_bit_xor`, excluding `||` |
+| 0x791C | `parse_bit_xor` | `^` over `parse_bit_and` |
+| 0x7959 | `parse_bit_and` | `&` over `parse_shift`, excluding `&&` |
+| 0x79A0 | `parse_shift` | `<<`/`>>` over `parse_expr`; `>>` is arithmetic |
+| 0x7A04 | `parse_cast` | `as` casts after a unary expression |
+| 0x7A7A | `apply_cast` | truncate to the integer type width, sign- or zero-extend |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

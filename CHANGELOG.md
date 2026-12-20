@@ -7,6 +7,19 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 binary bitwise operators `& | ^ << >>` at the grammar's precedence
+  (`parse_bit_or` 0x78D5, `parse_bit_xor` 0x791C, `parse_bit_and` 0x7959,
+  `parse_shift` 0x79A0, between comparisons and additive). `&`/`|` exclude
+  `&&`/`||`; `>>` is arithmetic and x86 masks the shift amount modulo 64. The
+  modulo operand now goes through the same cast/unary chain.
+- stage0 `Text` ordering for `< <= > >=` by content (`values_order` 0x7848):
+  two text descriptors compare byte-lexicographically, shorter prefix first;
+  other values compare as signed integers.
+- stage0 `as` casts between integer types (`parse_cast` 0x7A04, `apply_cast`
+  0x7A7A): `I8 I16 I32 I64 U8 U16 U32 U64` truncate to the target width and
+  reinterpret in two's complement, so signed targets sign-extend and unsigned
+  targets zero-extend. `I128`/`U128` and non-integer targets are parse errors.
+
 - stage0 `Text` equality by content for `==` and `!=` (`values_equal` in the
   code spill at 0x750C): two text descriptors compare by length and bytes,
   any other value by its 64-bit integer value. A `file.read` result now equals
@@ -110,9 +123,24 @@ Changelog; versions follow semantic versioning.
 - Repository documentation: README, AGENTS, CLAUDE, STATUS, CONTRIBUTING.
 - Symbol table in the seed's writable section for up to 32 bindings.
 
+### Fixed
+
+- stage0 `console.write` of an integer with five or more decimal digits wrote
+  NUL bytes for every digit except the last four: the digit buffer grew down
+  from `[rsp+0x2F]` over the `WriteFile` byte-count slot at `[rsp+0x28]`. The
+  frame is now 0x40 bytes with digits from `[rsp+0x3F]`. `tests/e2e` case 11 is
+  a normal PASS again.
+- stage0 `select`: a matched arm whose body ended in a non-`give` statement
+  (assignment, `repeat`, `console.write`, `change`, empty body) and was
+  followed by another arm was a parse error. `parse_select2` (0x7790) sets a
+  matched flag and skips every later arm; `parse_select` (0x1860) is dead.
+- stage0: an unclosed routine body before EOF exited 0 silently because
+  `skip_block` scanned past the source terminator; it now reports a parse
+  error when it meets the NUL byte.
+
 ### Verified
 
-- 158/158 stage0 programs evaluated to the expected exit codes, including
+- 215/215 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
   arrays as call arguments, element assignment, `stop`, `skip`, `until`,
@@ -127,7 +155,10 @@ Changelog; versions follow semantic versioning.
   `len` (Text, arrays, whitespace, shadowing, non-text argument), unary
   operators, `&&`/`||` precedence and short-circuit (division and
   `console.write`), truthiness normalization, and assignment of a routine
-  result or `len` value.
+  result or `len` value. The newest cases cover integer output of five or more
+  digits, `select` arms that continue after a non-`give` body, skipped later
+  arms, unclosed routine bodies, every bitwise operator and its precedence,
+  `Text` ordering and `as` casts.
 - 8/8 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 

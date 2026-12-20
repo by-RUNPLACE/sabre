@@ -16,8 +16,5 @@
 08_bank_ledger.sabre | EXIT 57 | OUT 1000 225 4900 -410 
 09_digit_extract.sabre | EXIT 39 | OUT 4 5 6 7 8 9 39
 10_mutual_recursion.sabre | EXIT 5 | OUT 5
-# stage0 bug: console.write of an integer with more than 4 decimal digits
-# writes NUL bytes for every digit except the last four: 12345 prints
-# NUL 2345. The exit code (45) is correct. Recorded, not blessed: the
-# runner reports this as KNOWN-FAIL and fails if the result changes.
-11_large_number_report.sabre | KNOWN-FAIL EXIT 45 | OUT n = \02345
+11_large_number_report.sabre | EXIT 45 | OUT n = 12345
+12_text_order_bitwise_cast.sabre | EXIT 3 | OUT apple zebra 35 44

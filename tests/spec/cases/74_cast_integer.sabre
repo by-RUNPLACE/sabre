@@ -1,0 +1,1 @@
+unit main() -> I32 { give (300 as U8) * 2; }

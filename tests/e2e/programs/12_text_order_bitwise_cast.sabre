@@ -1,0 +1,23 @@
+// e2e 12: Text ordering, bitwise operators and integer casts.
+// Finds the lexicographically smallest and largest word, prints some
+// bitwise and cast results, and returns a bitwise exit code.
+unit main() -> I32 {
+    value words = ["pear", "apple", "zebra", "banana"];
+    change lo = words[0];
+    change hi = words[0];
+    change i = 1;
+    repeat i < len(words) {
+        value w = words[i];
+        select w < lo { 1 => { lo = w; } }
+        select w > hi { 1 => { hi = w; } }
+        i = i + 1;
+    }
+    console.write(lo);
+    console.write(" ");
+    console.write(hi);
+    console.write(" ");
+    console.write((1 << 5) | 3);
+    console.write(" ");
+    console.write(300 as U8);
+    give (6 & 3) ^ 1;
+}

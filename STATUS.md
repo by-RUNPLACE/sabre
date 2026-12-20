@@ -16,7 +16,7 @@ claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 29184-byte (0x7200) hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared by content; short-circuiting `&&`/`||`; `Text` literals, `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 158/158 tests in `tests/stage0/run_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select` (first matching arm runs, later arms are skipped); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals, `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 215/215 tests in `tests/stage0/run_tests.ps1`; 76/76 spec cases in `tests/spec/run_spec_tests.ps1`; 12/12 programs in `tests/e2e/run_e2e_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -64,10 +64,11 @@ claim.
 - Arrays are literals, indexing and element assignment only: no bounds
   check and no heap reclamation; the 4096-byte heap is not guarded.
 - `Text` supports literals, bindings, `console.write`, `file.save` content,
-  `file.read` results, `==`/`!=` by content and `len` only: no escapes,
-  concatenation, slicing or mutation. Equality compares descriptor contents
-  (length and bytes); a value outside the text descriptor range compares as an
-  integer.
+  `file.read` results, `==`/`!=` and `< <= > >=` by content and `len` only: no
+  escapes, concatenation, slicing or mutation. Equality and ordering compare
+  descriptor contents (length and bytes; ordering is byte-lexicographic, a
+  shorter prefix first); a value outside the text descriptor range compares as
+  an integer.
 - `len(value)` is a stage0 builtin, not yet a specified standard-library
   routine: a text descriptor yields its byte length, a pointer in the array
   heap yields its element count, and any other value is a parse error. The
@@ -91,6 +92,10 @@ claim.
   immediately.
 - `select` supports only integer literals and `_`; there is no exhaustiveness
   check and no payload binding.
+- `as` casts accept only the integer type names `I8 I16 I32 I64 U8 U16 U32 U64`
+  as a single word: `I128`/`U128`, non-integer targets and dotted type paths are
+  parse errors because a stage0 value is one 64-bit word. There is no
+  range-checked conversion, no float or `Char` cast and no type checker.
 - The entry point is the body of the `unit` declaration, executed while it is
   parsed: a `routine main` is not called automatically and `unit main;` without
   a block runs nothing. The specification's exactly-one-`unit main` rule and

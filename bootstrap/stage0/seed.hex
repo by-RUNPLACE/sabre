@@ -448,89 +448,93 @@ zeros 83
 ; ---- padding to parse_compare ----
 zeros 89
 
-; ---- parse_compare @0x1600: comparisons == != < <= > >= ----
-55                                               ; 0x1600 push rbp
-48 89 E5                                         ; 0x1601 mov rbp,rsp
-48 83 EC 10                                      ; 0x1604 sub rsp,16
-E8 67 FD FF FF                                   ; 0x1608 call parse_expr (0x1608)
-48 89 45 F8                                      ; 0x160D mov [rbp-8],rax
-E8 97 FC FF FF                                   ; 0x1611 call skip_ws (0x1611)
-0F B6 0B                                         ; 0x1616 movzx ecx,[rbx]
-80 F9 3D                                         ; 0x1619 cmp cl,'='
-0F 84 21 00 00 00                                ; 0x161C je 0x161C
-80 F9 21                                         ; 0x1622 cmp cl,'!'
-0F 84 41 00 00 00                                ; 0x1625 je 0x1625
-80 F9 3C                                         ; 0x162B cmp cl,'<'
-0F 84 61 00 00 00                                ; 0x162E je 0x162E
-80 F9 3E                                         ; 0x1634 cmp cl,'>'
-0F 84 9F 00 00 00                                ; 0x1637 je 0x1637
-48 8B 45 F8                                      ; 0x163D mov rax,[rbp-8]
-C9                                               ; 0x1641 leave
-C3                                               ; 0x1642 ret
-; ==
-80 7B 01 3D                                      ; 0x1643 cmp byte [rbx+1],'='
-0F 85 A4 09 00 00                                ; 0x1647 jne error_thunk (0x1647)
-48 83 C3 02                                      ; 0x164D add rbx,2
-E8 1E FD FF FF                                   ; 0x1651 call parse_expr (0x1651)
-48 8B 4D F8                                      ; 0x1656 mov rcx,[rbp-8]
-E8 AD 5E 00 00                                   ; 0x165A call values_equal (0x750C)
-48 89 45 F8                                      ; 0x165F mov [rbp-8],rax
-90 90 90 90                                      ; 0x1663 nop (layout)
-E9 A5 FF FF FF                                   ; 0x1667 jmp 0x1667
-; !=
-80 7B 01 3D                                      ; 0x166C cmp byte [rbx+1],'='
-0F 85 7B 09 00 00                                ; 0x1670 jne error_thunk (0x1670)
-48 83 C3 02                                      ; 0x1676 add rbx,2
-E8 F5 FC FF FF                                   ; 0x167A call parse_expr (0x167A)
-48 8B 4D F8                                      ; 0x167F mov rcx,[rbp-8]
-E8 84 5E 00 00                                   ; 0x1683 call values_equal (0x750C)
-83 F0 01                                         ; 0x1688 xor eax,1
-48 89 45 F8                                      ; 0x168B mov [rbp-8],rax
-90                                               ; 0x168F nop (layout)
-E9 7C FF FF FF                                   ; 0x1690 jmp 0x1690
-; <
-80 7B 01 3D                                      ; 0x1695 cmp byte [rbx+1],'='
-0F 84 1E 00 00 00                                ; 0x1699 je 0x1699
-48 FF C3                                         ; 0x169F inc rbx
-E8 CD FC FF FF                                   ; 0x16A2 call parse_expr (0x16A2)
-48 8B 4D F8                                      ; 0x16A7 mov rcx,[rbp-8]
-48 39 C1                                         ; 0x16AB cmp rcx,rax
-0F 9C C0                                         ; 0x16AE setl al
-0F B6 C0                                         ; 0x16B1 movzx eax,al
-48 89 45 F8                                      ; 0x16B4 mov [rbp-8],rax
-E9 54 FF FF FF                                   ; 0x16B8 jmp 0x16B8
-; <=
-48 83 C3 02                                      ; 0x16BD add rbx,2
-E8 AE FC FF FF                                   ; 0x16C1 call parse_expr (0x16C1)
-48 8B 4D F8                                      ; 0x16C6 mov rcx,[rbp-8]
-48 39 C1                                         ; 0x16CA cmp rcx,rax
-0F 9E C0                                         ; 0x16CD setle al
-0F B6 C0                                         ; 0x16D0 movzx eax,al
-48 89 45 F8                                      ; 0x16D3 mov [rbp-8],rax
-E9 35 FF FF FF                                   ; 0x16D7 jmp 0x16D7
-; >
-80 7B 01 3D                                      ; 0x16DC cmp byte [rbx+1],'='
-0F 84 1E 00 00 00                                ; 0x16E0 je 0x16E0
-48 FF C3                                         ; 0x16E6 inc rbx
-E8 86 FC FF FF                                   ; 0x16E9 call parse_expr (0x16E9)
-48 8B 4D F8                                      ; 0x16EE mov rcx,[rbp-8]
-48 39 C1                                         ; 0x16F2 cmp rcx,rax
-0F 9F C0                                         ; 0x16F5 setg al
-0F B6 C0                                         ; 0x16F8 movzx eax,al
-48 89 45 F8                                      ; 0x16FB mov [rbp-8],rax
-E9 0D FF FF FF                                   ; 0x16FF jmp 0x16FF
-; >=
-48 83 C3 02                                      ; 0x1704 add rbx,2
-E8 67 FC FF FF                                   ; 0x1708 call parse_expr (0x1708)
-48 8B 4D F8                                      ; 0x170D mov rcx,[rbp-8]
-48 39 C1                                         ; 0x1711 cmp rcx,rax
-0F 9D C0                                         ; 0x1714 setge al
-0F B6 C0                                         ; 0x1717 movzx eax,al
-48 89 45 F8                                      ; 0x171A mov [rbp-8],rax
-E9 EE FE FF FF                                   ; 0x171E jmp 0x171E
+; ---- parse_compare @0x1600: comparisons == != < <= > >=, Text by content ----
+; One left-associative level. Operands are parse_bit_or (the bitwise levels
+; sit between comparison and additive). == and != go through values_equal;
+; < <= > >= go through values_order, which orders two Text descriptors
+; lexicographically by content and every other pair as signed integers.
+55                                              ; 0x1600 push rbp
+48 89 E5                                        ; 0x1601 mov rbp,rsp
+48 83 EC 10                                     ; 0x1604 sub rsp,0x10
+E8 C8 62 00 00                            ; 0x1608 call parse_bit_or (cave 0x78D5)
+48 89 45 F8                                     ; 0x160D mov [rbp-8],rax
+; operator loop @0x1611
+E8 97 FC FF FF                            ; 0x1611 call skip_ws (0x12AD)
+0F B6 0B                                        ; 0x1616 movzx ecx,byte [rbx]
+80 F9 3D                                        ; 0x1619 cmp cl,'='
+75 22                                           ; 0x161C jne try_ne (0x1640)
+; == @0x161E
+80 7B 01 3D                                     ; 0x161E cmp byte [rbx+1],'='
+0F 85 CB 00 00 00                                ; 0x1622 jne error (0x16F3)
+48 83 C3 02                                     ; 0x1628 add rbx,2
+E8 A4 62 00 00                            ; 0x162C call parse_bit_or
+48 8B 4D F8                                     ; 0x1631 mov rcx,[rbp-8]
+E8 D2 5E 00 00                            ; 0x1635 call values_equal (0x750C)
+48 89 45 F8                                     ; 0x163A mov [rbp-8],rax
+EB D1                                           ; 0x163E jmp operator loop (0x1611)
+; try != @0x1640
+80 F9 21                                        ; 0x1640 cmp cl,'!'
+75 25                                           ; 0x1643 jne try_lt (0x166A)
+; != @0x1645
+80 7B 01 3D                                     ; 0x1645 cmp byte [rbx+1],'='
+0F 85 A4 00 00 00                                ; 0x1649 jne error (0x16F3)
+48 83 C3 02                                     ; 0x164F add rbx,2
+E8 7D 62 00 00                            ; 0x1653 call parse_bit_or
+48 8B 4D F8                                     ; 0x1658 mov rcx,[rbp-8]
+E8 AB 5E 00 00                            ; 0x165C call values_equal
+83 F0 01                                        ; 0x1661 xor eax,1
+48 89 45 F8                                     ; 0x1664 mov [rbp-8],rax
+EB A7                                           ; 0x1668 jmp operator loop (0x1611)
+; try < @0x166A
+80 F9 3C                                        ; 0x166A cmp cl,'<'
+75 39                                           ; 0x166D jne try_gt (0x16A8)
+; < @0x166F
+80 7B 01 3D                                     ; 0x166F cmp byte [rbx+1],'='
+74 19                                           ; 0x1673 je <= (0x168E)
+48 FF C3                                        ; 0x1675 inc rbx
+E8 58 62 00 00                            ; 0x1678 call parse_bit_or
+48 8B 4D F8                                     ; 0x167D mov rcx,[rbp-8]
+E8 C2 61 00 00                            ; 0x1681 call values_order (cave 0x7848)
+0F 9C C0                                        ; 0x1686 setl al
+E9 53 00 00 00                                  ; 0x1689 jmp store (0x16E1)
+; <= @0x168E
+48 83 C3 02                                     ; 0x168E add rbx,2
+E8 3E 62 00 00                            ; 0x1692 call parse_bit_or
+48 8B 4D F8                                     ; 0x1697 mov rcx,[rbp-8]
+E8 A8 61 00 00                            ; 0x169B call values_order
+0F 9E C0                                        ; 0x16A0 setle al
+E9 39 00 00 00                                  ; 0x16A3 jmp store (0x16E1)
+; try > @0x16A8
+80 F9 3E                                        ; 0x16A8 cmp cl,'>'
+75 40                                           ; 0x16AB jne done (0x16ED)
+; > @0x16AD
+80 7B 01 3D                                     ; 0x16AD cmp byte [rbx+1],'='
+74 19                                           ; 0x16B1 je >= (0x16CC)
+48 FF C3                                        ; 0x16B3 inc rbx
+E8 1A 62 00 00                            ; 0x16B6 call parse_bit_or
+48 8B 4D F8                                     ; 0x16BB mov rcx,[rbp-8]
+E8 84 61 00 00                            ; 0x16BF call values_order
+0F 9F C0                                        ; 0x16C4 setg al
+E9 15 00 00 00                                  ; 0x16C7 jmp store (0x16E1)
+; >= @0x16CC
+48 83 C3 02                                     ; 0x16CC add rbx,2
+E8 00 62 00 00                            ; 0x16D0 call parse_bit_or
+48 8B 4D F8                                     ; 0x16D5 mov rcx,[rbp-8]
+E8 6A 61 00 00                            ; 0x16D9 call values_order
+0F 9D C0                                        ; 0x16DE setge al
+; store @0x16E1
+0F B6 C0                                        ; 0x16E1 movzx eax,al
+48 89 45 F8                                     ; 0x16E4 mov [rbp-8],rax
+E9 24 FF FF FF                                  ; 0x16E8 jmp operator loop (0x1611)
+; done @0x16ED
+48 8B 45 F8                                     ; 0x16ED mov rax,[rbp-8]
+C9                                              ; 0x16F1 leave
+C3                                              ; 0x16F2 ret
+; error @0x16F3
+E9 F9 08 00 00                            ; 0x16F3 jmp error_thunk (0x1FF1)
 
 ; ---- padding to dispatcher ----
-zeros 29
+zeros 72
 
 ; ---- repeat_or_assignment @0x1740 ----
 55                                               ; 0x1740 push rbp
@@ -553,7 +557,7 @@ B9 06 00 00 00                                   ; 0x1777 mov ecx,6
 E8 DD FA FF FF                                   ; 0x177C call word_eq (0x125E)
 85 C0                                            ; 0x1781 test eax,eax
 0F 84 07 00 00 00                                ; 0x1783 jz 0x1790
-E8 D2 00 00 00                                   ; 0x1789 call parse_select (0x1860)
+E8 02 60 00 00                                   ; 0x1789 call parse_select2 (cave 0x7790)
 C9                                               ; 0x178E leave
 C3                                               ; 0x178F ret
 ; assignment fallback @0x1790
@@ -590,23 +594,29 @@ C3                                               ; 0x17ED ret
 zeros 66
 
 ; ---- skip_block @0x1830: rbx at '{'; advances past matching '}' ----
+; A NUL before the matching '}' is an unclosed block: report a parse error.
 31 C9                                            ; 0x1830 xor ecx,ecx
 0F B6 03                                         ; 0x1832 movzx eax,byte [rbx]
-3C 7B                                            ; 0x1835 cmp al,'{'
-75 02                                            ; 0x1837 jne 0x1837
-FF C1                                            ; 0x1839 inc ecx
-3C 7D                                            ; 0x183B cmp al,'}'
-75 04                                            ; 0x183D jne 0x183D
-FF C9                                            ; 0x183F dec ecx
-74 05                                            ; 0x1841 jz 0x1841
-48 FF C3                                         ; 0x1843 inc rbx
-EB EA                                            ; 0x1846 jmp 0x1846
-48 FF C3                                         ; 0x1848 inc rbx
-C3                                               ; 0x184B ret
+84 C0                                            ; 0x1835 test al,al
+0F 84 17 00 00 00                                ; 0x1837 jz unclosed (0x1854)
+3C 7B                                            ; 0x183D cmp al,'{'
+75 02                                            ; 0x183F jne 0x1843
+FF C1                                            ; 0x1841 inc ecx
+3C 7D                                            ; 0x1843 cmp al,'}'
+75 04                                            ; 0x1845 jne 0x184B
+FF C9                                            ; 0x1847 dec ecx
+74 05                                            ; 0x1849 jz 0x1850
+48 FF C3                                         ; 0x184B inc rbx
+EB E2                                            ; 0x184E jmp 0x1832
+48 FF C3                                         ; 0x1850 inc rbx
+C3                                               ; 0x1853 ret
+; unclosed @0x1854: realign the stack for error_thunk, then report a parse error
+48 83 EC 08                                      ; 0x1854 sub rsp,8
+E9 94 07 00 00                                   ; 0x1858 jmp error_thunk (0x1FF1)
 
 ; ---- padding to parse_select ----
-zeros 20
-; ---- parse_select @0x1860: integer patterns and wildcard ----
+zeros 3
+; ---- parse_select @0x1860 (superseded): integer patterns and wildcard ----
 55                                               ; 0x1860 push rbp
 48 89 E5                                         ; 0x1861 mov rbp,rsp
 48 83 EC 20                                      ; 0x1864 sub rsp,32
@@ -1172,10 +1182,10 @@ zeros 12
 48 83 EC 20                                      ; 0x2D04 sub rsp,0x20
 E8 A0 E5 FF FF                                   ; 0x2D08 call skip_ws (0x12AD)
 80 3B 5B                                         ; 0x2D0D cmp byte [rbx],'['
-0F 84 07 00 00 00                                ; 0x2D10 je array literal (0x2D1D)
-E8 5D 48 00 00                                   ; 0x2D16 call parse_unary (0x7578)
+90 90 90 90 90 90                                ; 0x2D10 nop (array literals go through parse_unary)
+E8 E9 4C 00 00                                   ; 0x2D16 call parse_cast (cave 0x7A04)
 EB 05                                            ; 0x2D1B jmp postfix (0x2D22)
-; array @0x2D1D
+; array @0x2D1D (superseded: parse_unary handles '[')
 E8 EE 00 00 00                                   ; 0x2D1D call parse_array_literal (0x2E10)
 ; postfix @0x2D22
 E8 89 FF FF FF                                   ; 0x2D22 call index_apply (0x2CB0)
@@ -1191,7 +1201,7 @@ E9 A4 08 00 00                                   ; 0x2D45 jmp term_op_extend (ca
 90                                               ; 0x2D4A nop
 ; multiply @0x2D4B
 48 FF C3                                         ; 0x2D4B inc rbx
-E8 25 48 00 00                                   ; 0x2D4E call parse_unary (0x7578)
+E8 B1 4C 00 00                                   ; 0x2D4E call parse_cast (cave 0x7A04)
 E8 58 FF FF FF                                   ; 0x2D53 call index_apply (0x2CB0)
 48 8B 4D F8                                      ; 0x2D58 mov rcx,[rbp-8]
 48 0F AF C8                                      ; 0x2D5C imul rcx,rax
@@ -1199,7 +1209,7 @@ E8 58 FF FF FF                                   ; 0x2D53 call index_apply (0x2C
 E9 C2 FF FF FF                                   ; 0x2D64 jmp multiply/divide loop (0x2D2B)
 ; divide @0x2D69
 48 FF C3                                         ; 0x2D69 inc rbx
-E8 07 48 00 00                                   ; 0x2D6C call parse_unary (0x7578)
+E8 93 4C 00 00                                   ; 0x2D6C call parse_cast (cave 0x7A04)
 E8 3A FF FF FF                                   ; 0x2D71 call index_apply (0x2CB0)
 48 89 C1                                         ; 0x2D76 mov rcx,rax
 48 8B 45 F8                                      ; 0x2D79 mov rax,[rbp-8]
@@ -1672,12 +1682,12 @@ CE 00 00 00 41 FF C2 41 C6 00 20 49 FF C0 41 C6  ; 0x3450
 C3                                               ; 0x3530
 
 ; ---- console_write_value @0x3531: write Text or signed integer ----
-48 83 EC 30 4C 89 F8 48 C1 E8 0C 3D 02 00 14 00  ; 0x3531
+48 83 EC 40 4C 89 F8 48 C1 E8 0C 3D 02 00 14 00  ; 0x3531
 0F 82 2D 00 00 00 3D 05 00 14 00 0F 83 22 00 00  ; 0x3541
 00 4C 89 E1 49 8B 17 4D 8B 47 08 4C 8D 4C 24 28  ; 0x3551
 48 C7 44 24 20 00 00 00 00 FF 15 D8 06 00 00 31  ; 0x3561
 C0 C9 C3 4C 89 F8 45 31 D2 48 85 C0 79 09 48 F7  ; 0x3571
-D8 41 BA 01 00 00 00 48 8D 7C 24 2F B9 0A 00 00  ; 0x3581
+D8 41 BA 01 00 00 00 48 8D 7C 24 3F B9 0A 00 00  ; 0x3581
 00 45 31 DB 48 85 C0 75 0E C6 07 30 48 FF CF 41  ; 0x3591
 FF C3 E9 16 00 00 00 48 31 D2 48 F7 F1 80 C2 30  ; 0x35A1
 88 17 48 FF CF 41 FF C3 48 85 C0 75 EA 45 85 D2  ; 0x35B1
@@ -1686,11 +1696,21 @@ FF C3 E9 16 00 00 00 48 31 D2 48 F7 F1 80 C2 30  ; 0x35A1
 00 00 00 FF 15 5E 06 00 00 31 C0 C9 C3           ; 0x35E1
 
 ; ---- term_op_extend @0x35EE: modulo (%) or fallthrough return ----
-80 F9 25 0F 85 22 00 00 00 48 FF C3 E8 3D DE FF  ; 0x35EE
-FF E8 AC F6 FF FF 48 89 C1 48 8B 45 F8 48 99 48  ; 0x35FE
-F7 F9 48 89 55 F8 E9 12 F7 FF FF 48 8B 45 F8 C9  ; 0x360E
-C3                                               ; 0x361E
-
+80 F9 25                                         ; 0x35EE cmp cl,'%'
+0F 85 22 00 00 00                                ; 0x35F1 jne done (0x3619)
+48 FF C3                                         ; 0x35F7 inc rbx
+E8 05 44 00 00                                   ; 0x35FA call parse_cast (cave 0x7A04)
+E8 AC F6 FF FF                                   ; 0x35FF call index_apply (0x2CB0)
+48 89 C1                                         ; 0x3604 mov rcx,rax
+48 8B 45 F8                                      ; 0x3607 mov rax,[rbp-8]
+48 99                                            ; 0x360B cqo
+48 F7 F9                                         ; 0x360D idiv rcx
+48 89 55 F8                                      ; 0x3610 mov [rbp-8],rdx
+E9 12 F7 FF FF                                   ; 0x3614 jmp multiply/divide loop (0x2D2B)
+; done @0x3619
+48 8B 45 F8                                      ; 0x3619 mov rax,[rbp-8]
+C9                                               ; 0x361D leave
+C3                                               ; 0x361E ret
 00                                               ; 0x361F pad
 
 ; ---- load_source_file @0x3620: load .sabre from argv via Win32, then strip comments ----
@@ -2215,5 +2235,315 @@ E8 58 FE FF FF                                   ; 0x7787 call parse_logic (0x75
 41 5F                                            ; 0x778C pop r15
 C3                                               ; 0x778E ret
 90                                               ; 0x778F pad
-; 0x7790..0x8000 spare (2160)
-zeros 2160
+; ---- parse_select2 @0x7790: first matching arm runs, remaining arms are skipped ----
+; The old parse_select @0x1860 returned to expect '}' right after the matched
+; arm, so any arm with a non-give body followed by another arm was a parse
+; error. This version keeps a matched flag and skips later arms.
+55                                              ; 0x7790 push rbp
+48 89 E5                                        ; 0x7792 mov rbp,rsp
+48 83 EC 30                                     ; 0x7795 sub rsp,0x30
+E8 47 FE FF FF                                  ; 0x7798 call parse_logic (0x75E4)
+48 89 45 F8                                     ; 0x779D mov [rbp-8],rax (select value)
+B1 7B                                           ; 0x77A1 mov cl,'{'
+E8 EF 9A FF FF                                  ; 0x77A3 call expect_char (0x1297)
+48 C7 45 E8 00 00 00 00                          ; 0x77A8 mov qword [rbp-24],0 (matched flag)
+; arm loop @0x77B0
+E8 F8 9A FF FF                                  ; 0x77B0 call skip_ws (0x12AD)
+80 3B 7D                                        ; 0x77B5 cmp byte [rbx],'}'
+0F 84 81 00 00 00                                ; 0x77B8 je done (0x783F)
+48 C7 45 E0 00 00 00 00                          ; 0x77BE mov qword [rbp-32],0 (wildcard flag)
+80 3B 5F                                        ; 0x77C6 cmp byte [rbx],'_'
+0F 85 0D 00 00 00                                ; 0x77C9 jne numeric (0x77DC)
+48 FF C3                                        ; 0x77CF inc rbx
+48 C7 45 E0 01 00 00 00                          ; 0x77D2 mov qword [rbp-32],1
+EB 09                                           ; 0x77DA jmp arrow (0x77E5)
+; numeric pattern @0x77DC
+E8 D3 9C FF FF                                  ; 0x77DC call parse_number (0x14B4)
+48 89 45 F0                                     ; 0x77E1 mov [rbp-16],rax (pattern value)
+; arrow @0x77E5
+B1 3D                                           ; 0x77E5 mov cl,'='
+E8 AB 9A FF FF                                  ; 0x77E7 call expect_char (0x1297)
+B1 3E                                           ; 0x77EC mov cl,'>'
+E8 A4 9A FF FF                                  ; 0x77EE call expect_char (0x1297)
+48 83 7D E8 00                                  ; 0x77F3 cmp qword [rbp-24],0
+0F 85 32 00 00 00                                ; 0x77F8 jne skip_arm (0x7830)
+48 83 7D E0 00                                  ; 0x77FE cmp qword [rbp-32],0
+0F 85 0E 00 00 00                                ; 0x7803 jne match (0x7817)
+48 8B 45 F8                                     ; 0x7809 mov rax,[rbp-8]
+48 3B 45 F0                                     ; 0x780D cmp rax,[rbp-16]
+0F 85 19 00 00 00                                ; 0x7811 jne skip_arm (0x7830)
+; match @0x7817: run this arm, then skip every later arm
+48 C7 45 E8 01 00 00 00                          ; 0x7817 mov qword [rbp-24],1
+B1 7B                                           ; 0x781F mov cl,'{'
+E8 71 9A FF FF                                  ; 0x7821 call expect_char (0x1297)
+E8 61 98 FF FF                                  ; 0x7826 call parse_block (0x108C)
+E9 80 FF FF FF                                  ; 0x782B jmp arm loop (0x77B0)
+; skip arm @0x7830
+E8 78 9A FF FF                                  ; 0x7830 call skip_ws (0x12AD)
+E8 F6 9F FF FF                                  ; 0x7835 call skip_block (0x1830)
+E9 71 FF FF FF                                  ; 0x783A jmp arm loop (0x77B0)
+; done @0x783F
+B1 7D                                           ; 0x783F mov cl,'}'
+E8 51 9A FF FF                                  ; 0x7841 call expect_char (0x1297)
+C9                                              ; 0x7846 leave
+C3                                              ; 0x7847 ret
+
+; ---- values_order @0x7848: order two values; eax = -1/0/1, flags = cmp eax,0 ----
+; Two Text descriptors compare lexicographically by content (shorter prefix
+; first); every other pair compares as signed 64-bit integers. The caller
+; applies setl/setle/setg/setge to the flags left by the final test.
+49 89 C8                                         ; 0x7848 mov r8,rcx
+49 C1 E8 0C                                      ; 0x784B shr r8,12
+41 81 F8 02 00 14 00                             ; 0x784F cmp r8d,0x140002 (Text range)
+72 72                                           ; 0x7856 jb int_path (0x78CA)
+41 81 F8 05 00 14 00                             ; 0x7858 cmp r8d,0x140005
+73 69                                           ; 0x785F jae int_path
+49 89 C0                                         ; 0x7861 mov r8,rax
+49 C1 E8 0C                                      ; 0x7864 shr r8,12
+41 81 F8 02 00 14 00                             ; 0x7868 cmp r8d,0x140002
+72 59                                           ; 0x786F jb int_path
+41 81 F8 05 00 14 00                             ; 0x7871 cmp r8d,0x140005
+73 50                                           ; 0x7878 jae int_path
+4C 8B 41 08                                     ; 0x787A mov r8,[rcx+8] (left length)
+4C 8B 48 08                                     ; 0x787E mov r9,[rax+8] (right length)
+4C 8B 11                                        ; 0x7882 mov r10,[rcx] (left data)
+4C 8B 18                                        ; 0x7885 mov r11,[rax] (right data)
+48 31 C9                                        ; 0x7888 xor rcx,rcx (byte index)
+4C 89 C2                                        ; 0x788B mov rdx,r8
+4C 39 CA                                        ; 0x788E cmp rdx,r9
+76 03                                           ; 0x7891 jbe 0x7896
+4C 89 CA                                        ; 0x7893 mov rdx,r9 (min length)
+; byte loop @0x7896
+48 39 D1                                        ; 0x7896 cmp rcx,rdx
+73 15                                           ; 0x7899 jae prefix (0x78B0)
+41 0F B6 34 0A                                  ; 0x789B movzx esi,byte [r10+rcx]
+41 0F B6 3C 0B                                  ; 0x78A0 movzx edi,byte [r11+rcx]
+39 FE                                           ; 0x78A5 cmp esi,edi
+72 12                                           ; 0x78A7 jb less (0x78BB)
+77 17                                           ; 0x78A9 ja greater (0x78C2)
+48 FF C1                                        ; 0x78AB inc rcx
+EB E6                                           ; 0x78AE jmp byte loop (0x7896)
+; prefix @0x78B0: all shared bytes equal; the shorter text is less
+4D 39 C8                                        ; 0x78B0 cmp r8,r9
+72 06                                           ; 0x78B3 jb less
+77 0B                                           ; 0x78B5 ja greater
+31 C0                                           ; 0x78B7 xor eax,eax
+EB 0C                                           ; 0x78B9 jmp finish (0x78C7)
+; less @0x78BB
+B8 FF FF FF FF                                  ; 0x78BB mov eax,-1
+EB 05                                           ; 0x78C0 jmp finish
+; greater @0x78C2
+B8 01 00 00 00                                  ; 0x78C2 mov eax,1
+; finish @0x78C7
+85 C0                                           ; 0x78C7 test eax,eax
+C3                                              ; 0x78C9 ret
+; int_path @0x78CA
+48 39 C1                                        ; 0x78CA cmp rcx,rax
+7C EC                                           ; 0x78CD jl less (0x78BB)
+7F F1                                           ; 0x78CF jg greater (0x78C2)
+31 C0                                           ; 0x78D1 xor eax,eax
+EB F2                                           ; 0x78D3 jmp finish (0x78C7)
+
+; ---- parse_bit_or @0x78D5: bitwise | over parse_bit_xor ('||' is excluded) ----
+55                                              ; 0x78D5 push rbp
+48 89 E5                                        ; 0x78D6 mov rbp,rsp
+48 83 EC 10                                     ; 0x78D9 sub rsp,0x10
+E8 3A 00 00 00                            ; 0x78DD call parse_bit_xor (cave 0x791C)
+48 89 45 F8                                     ; 0x78E2 mov [rbp-8],rax
+; loop @0x78E6
+E8 C2 99 FF FF                            ; 0x78E6 call skip_ws (0x12AD)
+80 3B 7C                                        ; 0x78EB cmp byte [rbx],'|'
+0F 85 22 00 00 00                                ; 0x78EE jne done (0x7916)
+80 7B 01 7C                                     ; 0x78F4 cmp byte [rbx+1],'|'
+0F 84 18 00 00 00                                ; 0x78F8 je done (0x7916)
+48 FF C3                                        ; 0x78FE inc rbx
+E8 16 00 00 00                            ; 0x7901 call parse_bit_xor
+48 89 C1                                        ; 0x7906 mov rcx,rax
+48 8B 45 F8                                     ; 0x7909 mov rax,[rbp-8]
+48 09 C8                                        ; 0x790D or rax,rcx
+48 89 45 F8                                     ; 0x7910 mov [rbp-8],rax
+EB D0                                           ; 0x7914 jmp loop (0x78E6)
+; done @0x7916
+48 8B 45 F8                                     ; 0x7916 mov rax,[rbp-8]
+C9                                              ; 0x791A leave
+C3                                              ; 0x791B ret
+
+; ---- parse_bit_xor @0x791C: bitwise ^ over parse_bit_and ----
+55                                              ; 0x791C push rbp
+48 89 E5                                        ; 0x791D mov rbp,rsp
+48 83 EC 10                                     ; 0x7920 sub rsp,0x10
+E8 30 00 00 00                            ; 0x7924 call parse_bit_and (cave 0x7959)
+48 89 45 F8                                     ; 0x7929 mov [rbp-8],rax
+; loop @0x792D
+E8 7B 99 FF FF                            ; 0x792D call skip_ws (0x12AD)
+80 3B 5E                                        ; 0x7932 cmp byte [rbx],'^'
+0F 85 18 00 00 00                                ; 0x7935 jne done (0x7953)
+48 FF C3                                        ; 0x793B inc rbx
+E8 16 00 00 00                            ; 0x793E call parse_bit_and
+48 89 C1                                        ; 0x7943 mov rcx,rax
+48 8B 45 F8                                     ; 0x7946 mov rax,[rbp-8]
+48 31 C8                                        ; 0x794A xor rax,rcx
+48 89 45 F8                                     ; 0x794D mov [rbp-8],rax
+EB DA                                           ; 0x7951 jmp loop (0x792D)
+; done @0x7953
+48 8B 45 F8                                     ; 0x7953 mov rax,[rbp-8]
+C9                                              ; 0x7957 leave
+C3                                              ; 0x7958 ret
+
+; ---- parse_bit_and @0x7959: bitwise & over parse_shift ('&&' is excluded) ----
+55                                              ; 0x7959 push rbp
+48 89 E5                                        ; 0x795A mov rbp,rsp
+48 83 EC 10                                     ; 0x795D sub rsp,0x10
+E8 3A 00 00 00                            ; 0x7961 call parse_shift (cave 0x79A0)
+48 89 45 F8                                     ; 0x7966 mov [rbp-8],rax
+; loop @0x796A
+E8 3E 99 FF FF                            ; 0x796A call skip_ws (0x12AD)
+80 3B 26                                        ; 0x796F cmp byte [rbx],'&'
+0F 85 22 00 00 00                                ; 0x7972 jne done (0x799A)
+80 7B 01 26                                     ; 0x7978 cmp byte [rbx+1],'&'
+0F 84 18 00 00 00                                ; 0x797C je done (0x799A)
+48 FF C3                                        ; 0x7982 inc rbx
+E8 16 00 00 00                            ; 0x7985 call parse_shift
+48 89 C1                                        ; 0x798A mov rcx,rax
+48 8B 45 F8                                     ; 0x798D mov rax,[rbp-8]
+48 21 C8                                        ; 0x7991 and rax,rcx
+48 89 45 F8                                     ; 0x7994 mov [rbp-8],rax
+EB D0                                           ; 0x7998 jmp loop (0x796A)
+; done @0x799A
+48 8B 45 F8                                     ; 0x799A mov rax,[rbp-8]
+C9                                              ; 0x799E leave
+C3                                              ; 0x799F ret
+
+; ---- parse_shift @0x79A0: << >> over parse_expr; >> is arithmetic ----
+55                                              ; 0x79A0 push rbp
+48 89 E5                                        ; 0x79A1 mov rbp,rsp
+48 83 EC 10                                     ; 0x79A4 sub rsp,0x10
+E8 C7 99 FF FF                            ; 0x79A8 call parse_expr (0x1374)
+48 89 45 F8                                     ; 0x79AD mov [rbp-8],rax
+; loop @0x79B1
+E8 F7 98 FF FF                            ; 0x79B1 call skip_ws (0x12AD)
+80 3B 3C                                        ; 0x79B6 cmp byte [rbx],'<'
+74 0B                                           ; 0x79B9 je left (0x79C6)
+80 3B 3E                                        ; 0x79BB cmp byte [rbx],'>'
+74 25                                           ; 0x79BE je right (0x79E5)
+; done @0x79C0
+48 8B 45 F8                                     ; 0x79C0 mov rax,[rbp-8]
+C9                                              ; 0x79C4 leave
+C3                                              ; 0x79C5 ret
+; left @0x79C6
+80 7B 01 3C                                     ; 0x79C6 cmp byte [rbx+1],'<'
+75 F4                                           ; 0x79CA jne done (0x79C0)
+48 83 C3 02                                     ; 0x79CC add rbx,2
+E8 9F 99 FF FF                            ; 0x79D0 call parse_expr
+48 89 C1                                        ; 0x79D5 mov rcx,rax
+48 8B 45 F8                                     ; 0x79D8 mov rax,[rbp-8]
+48 D3 E0                                        ; 0x79DC shl rax,cl
+48 89 45 F8                                     ; 0x79DF mov [rbp-8],rax
+EB CC                                           ; 0x79E3 jmp loop (0x79B1)
+; right @0x79E5
+80 7B 01 3E                                     ; 0x79E5 cmp byte [rbx+1],'>'
+75 D5                                           ; 0x79E9 jne done (0x79C0)
+48 83 C3 02                                     ; 0x79EB add rbx,2
+E8 80 99 FF FF                            ; 0x79EF call parse_expr
+48 89 C1                                        ; 0x79F4 mov rcx,rax
+48 8B 45 F8                                     ; 0x79F7 mov rax,[rbp-8]
+48 D3 F8                                        ; 0x79FB sar rax,cl
+48 89 45 F8                                     ; 0x79FE mov [rbp-8],rax
+EB AD                                           ; 0x7A02 jmp loop (0x79B1)
+
+; ---- parse_cast @0x7A04: unary { "as" type }; the type word is applied ----
+55                                              ; 0x7A04 push rbp
+48 89 E5                                        ; 0x7A05 mov rbp,rsp
+48 83 EC 10                                     ; 0x7A08 sub rsp,0x10
+E8 67 FB FF FF                            ; 0x7A0C call parse_unary (0x7578)
+48 89 45 F8                                     ; 0x7A11 mov [rbp-8],rax
+; loop @0x7A15
+E8 93 98 FF FF                            ; 0x7A15 call skip_ws (0x12AD)
+80 3B 61                                        ; 0x7A1A cmp byte [rbx],'a'
+0F 85 51 00 00 00                                ; 0x7A1D jne done (0x7A74)
+80 7B 01 73                                     ; 0x7A23 cmp byte [rbx+1],'s'
+0F 85 47 00 00 00                                ; 0x7A27 jne done (0x7A74)
+0F B6 4B 02                                     ; 0x7A2D movzx ecx,byte [rbx+2]
+89 CA                                           ; 0x7A31 mov edx,ecx
+83 CA 20                                        ; 0x7A33 or edx,0x20
+83 EA 61                                        ; 0x7A36 sub edx,'a'
+83 FA 19                                        ; 0x7A39 cmp edx,25
+0F 86 32 00 00 00                                ; 0x7A3C jbe done (letter: not the keyword)
+83 F9 5F                                        ; 0x7A42 cmp ecx,'_'
+0F 84 29 00 00 00                                ; 0x7A45 je done
+83 E9 30                                        ; 0x7A4B sub ecx,'0'
+83 F9 09                                        ; 0x7A4E cmp ecx,9
+0F 86 1D 00 00 00                                ; 0x7A51 jbe done (digit: not the keyword)
+48 83 C3 02                                     ; 0x7A57 add rbx,2 (past "as")
+E8 4D 98 FF FF                            ; 0x7A5B call skip_ws
+E8 95 97 FF FF                            ; 0x7A60 call read_word (0x11FA)
+48 8B 7D F8                                     ; 0x7A65 mov rdi,[rbp-8]
+E8 0C 00 00 00                            ; 0x7A69 call apply_cast (cave 0x7A7A)
+48 89 45 F8                                     ; 0x7A6E mov [rbp-8],rax
+EB A1                                           ; 0x7A72 jmp loop (0x7A15)
+; done @0x7A74
+48 8B 45 F8                                     ; 0x7A74 mov rax,[rbp-8]
+C9                                              ; 0x7A78 leave
+C3                                              ; 0x7A79 ret
+
+; ---- apply_cast @0x7A7A: integer type word in rax/rdx, value in rdi -> rax ----
+; Truncates to the target width and reinterprets in two's complement:
+; unsigned types zero-extend, signed types sign-extend. Only I8..I64 and
+; U8..U64 exist in stage0's 64-bit value model; anything else is an error.
+0F B6 08                                        ; 0x7A7A movzx ecx,byte [rax]
+45 31 D2                                        ; 0x7A7D xor r10d,r10d (signed flag)
+80 F9 55                                        ; 0x7A80 cmp cl,'U'
+74 0F                                           ; 0x7A83 je width_parse (0x7A94)
+41 BA 01 00 00 00                                ; 0x7A85 mov r10d,1
+80 F9 49                                        ; 0x7A8B cmp cl,'I'
+0F 85 89 00 00 00                                ; 0x7A8E jne cast_error (0x7B1D)
+; width_parse @0x7A94
+41 BB 01 00 00 00                                ; 0x7A94 mov r11d,1 (digit index)
+45 31 C0                                        ; 0x7A9A xor r8d,r8d (width)
+; digit loop @0x7A9D
+49 39 D3                                        ; 0x7A9D cmp r11,rdx
+0F 83 1D 00 00 00                                ; 0x7AA0 jae width_done (0x7AC3)
+42 0F B6 0C 18                                  ; 0x7AA6 movzx ecx,byte [rax+r11]
+83 E9 30                                        ; 0x7AAB sub ecx,'0'
+83 F9 09                                        ; 0x7AAE cmp ecx,9
+0F 87 66 00 00 00                                ; 0x7AB1 ja cast_error (0x7B1D)
+45 6B C0 0A                                     ; 0x7AB7 imul r8d,r8d,10
+41 01 C8                                        ; 0x7ABB add r8d,ecx
+49 FF C3                                        ; 0x7ABE inc r11
+EB DA                                           ; 0x7AC1 jmp digit loop (0x7A9D)
+; width_done @0x7AC3
+41 83 F8 08                                     ; 0x7AC3 cmp r8d,8
+74 17                                           ; 0x7AC7 je width_ok (0x7AE0)
+41 83 F8 10                                     ; 0x7AC9 cmp r8d,16
+74 11                                           ; 0x7ACD je width_ok
+41 83 F8 20                                     ; 0x7ACF cmp r8d,32
+74 0B                                           ; 0x7AD3 je width_ok
+41 83 F8 40                                     ; 0x7AD5 cmp r8d,64
+74 05                                           ; 0x7AD9 je width_ok
+E9 3D 00 00 00                                  ; 0x7ADB jmp cast_error (0x7B1D)
+; width_ok @0x7AE0
+49 C7 C1 FF FF FF FF                            ; 0x7AE0 mov r9,-1 (mask)
+41 83 F8 40                                     ; 0x7AE7 cmp r8d,64
+74 10                                           ; 0x7AEB je have_mask (0x7AFD)
+44 89 C1                                        ; 0x7AED mov ecx,r8d
+49 C7 C1 01 00 00 00                            ; 0x7AF0 mov r9,1
+49 D3 E1                                        ; 0x7AF7 shl r9,cl
+49 FF C9                                        ; 0x7AFA dec r9
+; have_mask @0x7AFD
+4C 21 CF                                        ; 0x7AFD and rdi,r9
+45 85 D2                                        ; 0x7B00 test r10d,r10d
+74 14                                           ; 0x7B03 jz cast_ret (0x7B19)
+41 83 F8 40                                     ; 0x7B05 cmp r8d,64
+74 0E                                           ; 0x7B09 je cast_ret
+B9 40 00 00 00                                  ; 0x7B0B mov ecx,64
+44 29 C1                                        ; 0x7B10 sub ecx,r8d
+48 D3 E7                                        ; 0x7B13 shl rdi,cl
+48 D3 FF                                        ; 0x7B16 sar rdi,cl
+; cast_ret @0x7B19
+48 89 F8                                        ; 0x7B19 mov rax,rdi
+C3                                              ; 0x7B1C ret
+; cast_error @0x7B1D
+48 83 EC 08                                     ; 0x7B1D sub rsp,8 (realign for error_thunk)
+E9 CB A4 FF FF                                  ; 0x7B21 jmp error_thunk (0x1FF1)
+; 0x7B26..0x8000 spare (1242)
+zeros 1242

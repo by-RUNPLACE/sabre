@@ -740,7 +740,7 @@ This section records facts. The normative rules are above.
 - `Sendable`, `Shareable` and `Releasable` do not exist in `stdlib/core`.
 - stage0 has no `Bool` type, records, variants, contracts or generics
   (`bootstrap/stage0/README.md`); the concurrency checks depend on all of them.
-- Last recorded results: 158/158 stage0 tests and 71/71 spec cases
+- Last recorded results: 215/215 stage0 tests and 76/76 spec cases
   (`STATUS.md`, `tests/spec/README.md`, 2026-12-20).
 
 ### 9.2 Compiler, runtime and SIR

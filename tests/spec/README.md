@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 ```
 
 The runner exits 0 only when every manifest case matches. Last recorded result
-(2026-12-20): **71 passed, 0 failed, 71 manifest cases run**, exit 0.
+(2026-12-20): **76 passed, 0 failed, 76 manifest cases run**, exit 0.
 
 ## Layout
 
@@ -113,13 +113,12 @@ names, multiple units (the first one runs), trailing comma in an array literal,
 and `[T]`-style unchecked indexing. Testing them as accepts would contradict the
 specification; testing them as rejects would fail on stage0.
 
-## Known stage0 defects
+## Fixed stage0 defects
 
-Found while growing the suite. They are recorded here instead of asserted: a
-conforming case cannot expect the current behavior, and `REJECT` would be a lie
-about a well-formed program.
-
-| Program shape | Current stage0 behavior |
-| --- | --- |
-| `select` arm whose body ends in a non-`give` statement (assignment, `repeat`, `console.write`, `change`, or an empty body) and is followed by another arm | parse error, exit 1. `select 2 { 2 => { score = 30; } _ => { } }` fails; the same arm ending in `give` runs. Because of this, `stop`/`skip` inside a select arm cannot be asserted: common arm shapes do not parse, and STATUS.md documents that they take effect at the end of the loop body instead of unwinding immediately. Case 61 therefore ends its forever loop with an unconditional `stop` after a bounded inner loop. |
-| routine body not closed before EOF | exits 0 silently instead of a parse error (a unit block at EOF exits 1, case 47) |
+Two defects found while growing the suite are fixed and asserted now: a
+`select` arm whose non-`give` body was followed by another arm (case 75:
+`75_select_arm_continues.sabre`) and a routine body left open before EOF
+(case 76: `76_reject_unclosed_routine.sabre`, a `REJECT`). `stop`/`skip`
+inside a select arm still take effect at the end of the loop body instead of
+unwinding immediately (see STATUS.md), so case 61 still ends its forever loop
+with an unconditional `stop` after a bounded inner loop.

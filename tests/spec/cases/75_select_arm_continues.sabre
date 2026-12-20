@@ -1,0 +1,8 @@
+unit main() -> I32 {
+    change x = 0;
+    select 1 {
+        1 => { x = 5; }
+        _ => { x = 9; }
+    }
+    give x;
+}

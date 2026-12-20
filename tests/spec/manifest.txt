@@ -75,3 +75,8 @@
 69_reject_unclosed_arm_block.sabre | REJECT | the arm block opened by 1 => { is never closed; stage0 exits 1 on the EOF path without a message
 70_reject_unknown_keyword_for.sabre | REJECT | for is not a SABRE keyword
 71_reject_give_at_module_level.sabre | REJECT | give is only valid inside a routine or unit body
+72_bitwise_precedence.sabre | EXIT 3 | bitwise levels: | below ^ below & below << below additive
+73_text_ordering.sabre | EXIT 111 | < > compare Text by content, not by descriptor address
+74_cast_integer.sabre | EXIT 88 | 300 as U8 truncates to 44 before multiplication
+75_select_arm_continues.sabre | EXIT 5 | a matched arm with a non-give body does not end the select
+76_reject_unclosed_routine.sabre | REJECT | a routine body left open at EOF is a parse error
