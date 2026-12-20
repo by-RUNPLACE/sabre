@@ -7,6 +7,13 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- specification index: `specification/README.md` now lists all 32 normative
+  documents in pipeline order. Twenty-two documents written earlier
+  (`generics`, `borrowck`, `memory-model`, `modules`, `hir`,
+  `type-inference`, `const-eval`, `macros`, `async`, `concurrency`,
+  `optimizer`, `codegen`, `mangling`, `ffi`, `runtime`, `debug-info`,
+  `lints`, `compiler-api`, `editor`, `packages`, `testing`, `incremental`)
+  were absent from the table.
 - stage0 `defer { ... }` (`defer_statement` 0x7F01, `run_defers` 0x7EBB,
   `block_init` 0x7E87 / `block_exit` 0x7EAD hooks in `parse_block`,
   `routine_body_entry` 0x7E70, `give_statement2` 0x7F6F): a block is

@@ -24,18 +24,42 @@ because it is specified.
 
 ## Documents
 
+The table follows the compiler pipeline, then the tooling documents.
+
 | File | Contents |
 | --- | --- |
 | `grammar.ebnf` | surface grammar and precedence |
 | `lexical.md` | source encoding, tokens, literals, naming |
-| `types.md` | type system, generics, contracts, conversions, numerics |
+| `types.md` | type system, contracts, conversions, numerics |
+| `generics.md` | generic parameters, contracts, monomorphization |
 | `ownership.md` | ownership, borrows, regions, initialization, cleanup, concurrency |
+| `borrowck.md` | move/initialization dataflow, loans, region inference, drops on SIR |
+| `memory-model.md` | memory model, aliasing, data races, undefined behavior |
 | `semantics.md` | declarations, statements, expressions, modules, errors, meta |
 | `patterns.md` | `select` patterns, binding modes, exhaustiveness, reachability |
-| `sir.md` | SIR: the SABRE intermediate representation between THIR and machine IR |
+| `modules.md` | module structure, naming, discovery, visibility |
+| `hir.md` | HIR: owners, node inventory, invariants, dump |
+| `type-inference.md` | inference variables, unification, checking |
+| `const-eval.md` | compile-time evaluation and constant contexts |
+| `macros.md` | the meta system, expansion, hygiene, attributes |
+| `async.md` | `async` routines, `await`, coroutines, cancellation, executor |
+| `concurrency.md` | `parallel` scopes, `within` resources, `defer`, shared state |
+| `sir.md` | SIR: the SABRE intermediate representation between THIR and XIR |
+| `optimizer.md` | SIR pass manager, dataflow framework, optimization passes |
+| `codegen.md` | XIR, instruction selection, x64 ABI lowering, register allocation, frames, object emission |
 | `abi.md` | data layout, calling conventions, symbols, targets, runtime |
+| `mangling.md` | linker-level symbol names |
+| `ffi.md` | foreign declarations, value passing, safety boundary |
+| `runtime.md` | runtime services required by generated code |
+| `debug-info.md` | emitted debug information and consumer conventions |
 | `diagnostics.md` | identifiers, content and JSON schema of compiler messages |
-| `tooling.md` | CLI, manifest, lockfile, registry, LSP, context file, docs output |
+| `lints.md` | lint catalog, levels and suppression |
+| `compiler-api.md` | machine-readable compiler interface and schemas |
+| `editor.md` | LSP 3.17 server and custom editor API |
+| `tooling.md` | CLI, manifest, lockfile, registry, context file, docs output |
+| `packages.md` | package model, resolution, lockfile, build system |
+| `testing.md` | test harness, `check` blocks, test runner |
+| `incremental.md` | queries, fingerprints, cache and invalidation |
 
 ## Versions
 
