@@ -75,8 +75,7 @@ E8 1A 02 00 00                                   ; 0x103F call word_eq (0x103F)
 85 C0                                            ; 0x1044 test eax,eax
 0F 84 A5 0F 00 00                                ; 0x1046 jz error_thunk (0x1046)
 E8 A9 01 00 00                                   ; 0x104C call read_word (0x104C)
-B1 28                                            ; 0x1051 mov cl,'('
-E8 3F 02 00 00                                   ; 0x1053 call expect_char (0x1053)
+E9 0A 28 00 00 90 90                             ; 0x1051 jmp handle_unit_ext (0x3860)
 B1 29                                            ; 0x1058 mov cl,')'
 E8 38 02 00 00                                   ; 0x105A call expect_char (0x105A)
 E8 49 02 00 00                                   ; 0x105F call skip_ws (0x105F)
@@ -674,7 +673,7 @@ B9 04 00 00 00                                   ; 0x193F mov ecx,4
 4C 89 F2                                         ; 0x1947 mov rdx,r14
 E8 0F F9 FF FF                                   ; 0x194A call word_eq (0x125E)
 85 C0                                            ; 0x194F test eax,eax
-0F 84 9A 06 00 00                                ; 0x1951 jz error_thunk (0x1FF1)
+0F 84 A9 1E 00 00                                ; 0x1951 jz module_skip_top (cave 0x3800)
 4C 89 EB                                         ; 0x1957 mov rbx,r13
 E8 CB F6 FF FF                                   ; 0x195A call parse_program (0x102A)
 EB A3                                            ; 0x195F jmp 0x1904 (loop)
@@ -843,10 +842,8 @@ E8 E4 F5 FF FF                                   ; 0x1C11 call read_word (0x11FA
 48 89 55 F0                                      ; 0x1C1A mov [rbp-16],rdx
 B1 28                                            ; 0x1C1E mov cl,'('
 E8 72 F6 FF FF                                   ; 0x1C20 call expect_char (0x1297)
-E8 D6 F9 FF FF                                   ; 0x1C25 call parse_compare (0x1600)
-49 89 C7                                         ; 0x1C2A mov r15,rax
-B1 29                                            ; 0x1C2D mov cl,')'
-E8 63 F6 FF FF                                   ; 0x1C2F call expect_char (0x1297)
+E9 36 1B 00 00                                   ; 0x1C25 jmp module_call_ext (cave 0x3760)
+90 90 90 90 90 90 90 90 90 90                    ; 0x1C2A padding
 48 8D 35 67 F9 FF FF                             ; 0x1C34 lea rsi,[rip-0x699] (kw_write 0x15A2)
 B9 05 00 00 00                                   ; 0x1C3B mov ecx,5
 48 8B 45 F8                                      ; 0x1C40 mov rax,[rbp-8]
@@ -1718,7 +1715,55 @@ B9 00 10 00 00 B8 20 00 00 00 F3 AA 48 83 EC 40  ; 0x3710
 24 05 00 00 48 8B 4D F8 FF 15 22 05 00 00 48 83  ; 0x3740
 C4 40 48 8B 5D E8 E8 45 FC FF FF C9 C3           ; 0x3750
 
-zeros 1187
+00 00 00                                         ; 0x375D pad
+
+; ---- module_call_ext @0x3760: console.write (+ 2-arg parse) ----
+E8 9B DE FF FF 49 89 C7 48 C7 45 D8 00 00 00 00  ; 0x3760
+E8 38 DB FF FF 80 3B 2C 0F 85 0C 00 00 00 48 FF  ; 0x3770
+C3 E8 7A DE FF FF 48 89 45 D8 B1 29 E8 06 DB FF  ; 0x3780
+FF 48 8D 35 0A DE FF FF B9 05 00 00 00 48 8B 45  ; 0x3790
+F8 48 8B 55 F0 E8 B4 DA FF FF 85 C0 0F 84 05 00  ; 0x37A0
+00 00 E9 7A FD FF FF E9 35 E8 FF FF 00 00 00 00  ; 0x37B0
+
+zeros 64
+
+; ---- module_skip_top @0x3800: use(len3)->skip to ';'; expose(len6)->modifier ----
+4C 89 F0                                         ; 0x3800 mov rax,r14
+48 83 F8 03                                      ; 0x3803 cmp rax,3
+75 12                                            ; 0x3807 jne check_expose (0x381B)
+80 3B 3B                                         ; 0x3809 cmp byte [rbx],';'
+74 05                                            ; 0x380C je 0x3813
+48 FF C3                                         ; 0x380E inc rbx
+EB F6                                            ; 0x3811 jmp 0x3809
+48 FF C3                                         ; 0x3813 inc rbx
+E9 E9 E0 FF FF                                   ; 0x3816 jmp 0x1904
+48 83 F8 06                                      ; 0x381B cmp rax,6
+0F 85 CC E7 FF FF                                ; 0x381F jne 0x1FF1
+E9 DA E0 FF FF                                   ; 0x3825 jmp 0x1904
+90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90  ; 0x382A pad (16)
+90 90 90 90 90 90                                ; 0x383A pad (6) total 22
+
+zeros 32
+
+; ---- handle_unit_ext @0x3860: accept 'unit dotted.name;' or normal unit(...) ----
+E8 48 DA FF FF                                   ; 0x3860 call skip_spaces (0x12AD)
+80 3B 3B                                         ; 0x3865 cmp byte [rbx], ';'
+74 1B                                            ; 0x3868 je 0x3885
+80 3B 2E                                         ; 0x386A cmp byte [rbx], '.'
+74 0C                                            ; 0x386D je 0x387B
+B1 28                                            ; 0x386F mov cl,'('
+E8 21 DA FF FF                                   ; 0x3871 call expect_char (0x1297)
+E9 DD D7 FF FF                                   ; 0x3876 jmp 0x1058
+48 FF C3                                         ; 0x387B inc rbx
+E8 77 D9 FF FF                                   ; 0x387E call read_ident (0x11FA)
+EB DB                                            ; 0x3883 jmp 0x3860
+48 FF C3                                         ; 0x3885 inc rbx
+C9                                               ; 0x3888 leave
+C3                                               ; 0x3889 ret
+90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90  ; 0x388A pad (16)
+90 90 90 90 90 90                                ; 0x389A pad (6)
+
+zeros 864
 
 ; ---- ILT @0x3C00 (KERNEL32) ----
 76 20 00 00 00 00 00 00                          ; 0x3C00 GetStdHandle
