@@ -93,6 +93,10 @@ $cases = @(
     @{ name = 'false is zero'; source = 'unit main() -> I32 { give false; }'; exit = 0 },
     @{ name = 'select on true'; source = 'unit main() -> I32 { select true { 1 => { give 7; } } give 0; }'; exit = 7 },
     @{ name = 'repeat until Bool changes'; source = 'unit main() -> I32 { change x = false; repeat x == false { x = true; } give 3; }'; exit = 3 },
+    @{ name = 'block comment'; source = 'unit main() -> I32 { /* comment */ give 7; }'; exit = 7 },
+    @{ name = 'nested block comment'; source = 'unit main() -> I32 { /* outer /* inner */ still outer */ give 9; }'; exit = 9 },
+    @{ name = 'block comment multiline'; source = "unit main() -> I32 { /* line1`nline2 */ give 3; }"; exit = 3 },
+    @{ name = 'block comment does not touch string'; source = 'unit main() -> I32 { console.write("/*ok*/"); give 0; }'; exit = 0; output = '/*ok*/' },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }

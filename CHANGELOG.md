@@ -30,6 +30,8 @@ Changelog; versions follow semantic versioning.
 - Fixed: a binding initialized from an identifier was stored under the
   identifier's name, because `resolve_name` overwrote `r13`/`r14`. The
   initializer now runs through `parse_compare_save`, which preserves them.
+- stage0 nested `/* ... */` block comments (including multi-line), handled by
+  `strip_comments2` in the cave.
 - Bootstrap stage0: hand-encoded x86-64 PE32+ seed for Windows, written in
   machine code with no assembler.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
@@ -53,12 +55,12 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 78/78 stage0 programs evaluated to the expected exit codes, including
+- 82/82 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
   arrays as call arguments, element assignment, `stop`, `skip`, `until`,
-  `repeat in`, comments, multi-line sources, `true`/`false` and bindings
-  initialized from identifiers.
+  `repeat in`, `//` and nested `/* */` comments, multi-line sources,
+  `true`/`false` and bindings initialized from identifiers.
 - 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 
