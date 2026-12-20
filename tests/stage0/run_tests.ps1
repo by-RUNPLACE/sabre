@@ -29,6 +29,18 @@ $ioNestB = Join-Path $ioDir 'nest-b.txt'
 $ioZero = Join-Path $ioDir 'zero.txt'
 $ioBig = Join-Path $ioDir 'big.txt'
 [IO.File]::WriteAllText($ioBig, ('x' * 5000))
+# SABRE Text literals use backslash escapes, so Windows paths embedded in
+# source programs must double every separator.
+$ioRoundT = $ioRound.Replace('\', '\\')
+$ioEmptyT = $ioEmpty.Replace('\', '\\')
+$ioMissingT = $ioMissing.Replace('\', '\\')
+$ioBadT = $ioBad.Replace('\', '\\')
+$ioCopyAT = $ioCopyA.Replace('\', '\\')
+$ioCopyBT = $ioCopyB.Replace('\', '\\')
+$ioNestAT = $ioNestA.Replace('\', '\\')
+$ioNestBT = $ioNestB.Replace('\', '\\')
+$ioZeroT = $ioZero.Replace('\', '\\')
+$ioBigT = $ioBig.Replace('\', '\\')
 
 # Heap literals: 512 elements need 513 words (length + elements) = 4104 bytes,
 # more than the 4096-byte heap; 511 elements need exactly 4096.
@@ -130,7 +142,7 @@ $cases = @(
     @{ name = 'heap exactly full is allowed'; source = "unit main() -> I32 { value a = [$heap511]; give len(a); }"; exit = 511 },
     @{ name = 'heap limit after exact fill'; source = "unit main() -> I32 { value a = [$heap511]; value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'heap limit in repeat'; source = 'unit main() -> I32 { change i = 0; repeat i < 200 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 6; output = 'SABRE: heap exhausted' },
-    @{ name = 'heap limit after file.read'; source = "unit main() -> I32 { value t = file.read(`"$ioBig`"); value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap limit after file.read'; source = "unit main() -> I32 { value t = file.read(`"$ioBigT`"); value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'reject immutable element assignment'; source = 'unit main() -> I32 { value a = [1]; a[0] = 2; give a[0]; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'stop exits repeat'; source = 'unit main() -> I32 { repeat 1 { stop; } give 7; }'; exit = 7 },
     @{ name = 'stop after one iteration'; source = 'unit main() -> I32 { change i = 0; repeat 1 { i = i + 1; stop; } give i; }'; exit = 1 },
@@ -258,14 +270,14 @@ $cases = @(
     @{ name = 'reject routine table overflow'; source = $routineOverflow; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unclosed routine body'; source = 'routine f() { give 1;'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unclosed routine body before unit'; source = 'routine f() { value x = 1; unit main() {}'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'file.save and file.read round trip'; source = "unit main() -> I32 { file.save(`"$ioRound`", `"hello`"); value t = file.read(`"$ioRound`"); console.write(t); give 0; }"; exit = 0; output = 'hello' },
-    @{ name = 'file.save returns zero'; source = "unit main() -> I32 { give file.save(`"$ioZero`", `"z`"); }"; exit = 0 },
-    @{ name = 'file.save empty content'; source = "unit main() -> I32 { file.save(`"$ioEmpty`", `"`"); value t = file.read(`"$ioEmpty`"); console.write(`"[`"); console.write(t); console.write(`"]`"); give 0; }"; exit = 0; output = '[]' },
-    @{ name = 'file.save content from file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyA`", `"xyz`"); value t = file.read(`"$ioCopyA`"); file.save(`"$ioCopyB`", t); value u = file.read(`"$ioCopyB`"); console.write(u); give 0; }"; exit = 0; output = 'xyz' },
-    @{ name = 'file.save with nested file.read argument'; source = "unit main() -> I32 { value a = `"$ioNestA`"; value b = `"$ioNestB`"; file.save(a, `"nested`"); file.save(b, file.read(a)); value t = file.read(b); console.write(t); give 0; }"; exit = 0; output = 'nested' },
-    @{ name = 'file.read missing file'; source = "unit main() -> I32 { file.read(`"$ioMissing`"); give 0; }"; exit = 2; output = 'SABRE: io error' },
-    @{ name = 'file.save invalid path'; source = "unit main() -> I32 { file.save(`"$ioBad`", `"x`"); give 0; }"; exit = 2; output = 'SABRE: io error' },
-    @{ name = 'file.save rejects non-Text content'; source = "unit main() -> I32 { file.save(`"$ioRound`", 42); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.save and file.read round trip'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", `"hello`"); value t = file.read(`"$ioRoundT`"); console.write(t); give 0; }"; exit = 0; output = 'hello' },
+    @{ name = 'file.save returns zero'; source = "unit main() -> I32 { give file.save(`"$ioZeroT`", `"z`"); }"; exit = 0 },
+    @{ name = 'file.save empty content'; source = "unit main() -> I32 { file.save(`"$ioEmptyT`", `"`"); value t = file.read(`"$ioEmptyT`"); console.write(`"[`"); console.write(t); console.write(`"]`"); give 0; }"; exit = 0; output = '[]' },
+    @{ name = 'file.save content from file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyAT`", `"xyz`"); value t = file.read(`"$ioCopyAT`"); file.save(`"$ioCopyBT`", t); value u = file.read(`"$ioCopyBT`"); console.write(u); give 0; }"; exit = 0; output = 'xyz' },
+    @{ name = 'file.save with nested file.read argument'; source = "unit main() -> I32 { value a = `"$ioNestAT`"; value b = `"$ioNestBT`"; file.save(a, `"nested`"); file.save(b, file.read(a)); value t = file.read(b); console.write(t); give 0; }"; exit = 0; output = 'nested' },
+    @{ name = 'file.read missing file'; source = "unit main() -> I32 { file.read(`"$ioMissingT`"); give 0; }"; exit = 2; output = 'SABRE: io error' },
+    @{ name = 'file.save invalid path'; source = "unit main() -> I32 { file.save(`"$ioBadT`", `"x`"); give 0; }"; exit = 2; output = 'SABRE: io error' },
+    @{ name = 'file.save rejects non-Text content'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", 42); give 0; }"; exit = 1; output = 'SABRE: parse error' },
     # Entry model: the unit body runs. A routine named main is not an entry
     # point, and `unit main;` (no block) declares nothing to execute.
     @{ name = 'unit body prints exact stdout'; source = 'unit main() { console.write("ABC"); }'; exit = 0; output = 'ABC' },
@@ -280,8 +292,8 @@ $cases = @(
     @{ name = 'text equality empty'; source = 'unit main() -> I32 { give "" == ""; }'; exit = 1 },
     @{ name = 'text equality binding and literal'; source = 'unit main() -> I32 { value t = "abc"; give t == "abc"; }'; exit = 1 },
     @{ name = 'text equality array element'; source = 'unit main() -> I32 { value a = ["abc"]; give a[0] == "abc"; }'; exit = 1 },
-    @{ name = 'text equality with file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyA`", `"xyz`"); value t = file.read(`"$ioCopyA`"); give t == `"xyz`"; }"; exit = 1 },
-    @{ name = 'text inequality with file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyB`", `"xyz`"); value t = file.read(`"$ioCopyB`"); give t != `"xyz`"; }"; exit = 0 },
+    @{ name = 'text equality with file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyAT`", `"xyz`"); value t = file.read(`"$ioCopyAT`"); give t == `"xyz`"; }"; exit = 1 },
+    @{ name = 'text inequality with file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyBT`", `"xyz`"); value t = file.read(`"$ioCopyBT`"); give t != `"xyz`"; }"; exit = 0 },
     @{ name = 'text equality in repeat condition'; source = 'unit main() -> I32 { repeat "a" == "a" { give 3; } give 0; }'; exit = 3 },
     # len: Text byte length, array element count.
     @{ name = 'len of text literal'; source = 'unit main() -> I32 { give len("abc"); }'; exit = 3 },
@@ -293,7 +305,7 @@ $cases = @(
     @{ name = 'len with whitespace before paren'; source = 'unit main() -> I32 { give len ("ab"); }'; exit = 2 },
     @{ name = 'len in expression'; source = 'unit main() -> I32 { give len("abc") + 1; }'; exit = 4 },
     @{ name = 'len is still a usable variable name'; source = 'unit main() -> I32 { value len = 5; give len; }'; exit = 5 },
-    @{ name = 'len of file.read text'; source = "unit main() -> I32 { file.save(`"$ioCopyB`", `"hello`"); value t = file.read(`"$ioCopyB`"); give len(t); }"; exit = 5 },
+    @{ name = 'len of file.read text'; source = "unit main() -> I32 { file.save(`"$ioCopyBT`", `"hello`"); value t = file.read(`"$ioCopyBT`"); give len(t); }"; exit = 5 },
     @{ name = 'len of integer is a parse error'; source = 'unit main() -> I32 { give len(42); }'; exit = 1; output = 'SABRE: parse error' },
     # Unary operators and logical operators.
     @{ name = 'unary minus after plus'; source = 'unit main() -> I32 { give 10 + -3; }'; exit = 7 },
@@ -360,7 +372,56 @@ $cases = @(
     @{ name = 'empty text is less'; source = 'unit main() -> I32 { give "" < "a"; }'; exit = 1 },
     @{ name = 'text ordering with logical and'; source = 'unit main() -> I32 { give "abc" < "abd" && "b" > "a"; }'; exit = 1 },
     @{ name = 'text ordering array elements'; source = 'unit main() -> I32 { value a = ["abc", "abd"]; give a[0] < a[1]; }'; exit = 1 },
-    @{ name = 'text ordering with file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyA`", `"abc`"); value t = file.read(`"$ioCopyA`"); give t < `"abd`"; }"; exit = 1 },
+    @{ name = 'text ordering with file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyAT`", `"abc`"); value t = file.read(`"$ioCopyAT`"); give t < `"abd`"; }"; exit = 1 },
+    # Text escapes decode to content bytes; escaped Text lives on the heap.
+    @{ name = 'text escape newline and tab length'; source = 'unit main() -> I32 { give len("a\nb\tc"); }'; exit = 5 },
+    @{ name = 'text escape carriage return length'; source = 'unit main() -> I32 { give len("a\rb"); }'; exit = 3 },
+    @{ name = 'text escape quote'; source = 'unit main() -> I32 { console.write("q\"b"); give 0; }'; exit = 0; output = 'q"b' },
+    @{ name = 'text escape backslash'; source = 'unit main() -> I32 { console.write("a\\b"); give 0; }'; exit = 0; output = 'a\b' },
+    @{ name = 'text escape apostrophe'; source = "unit main() -> I32 { console.write(`"it\'s`"); give 0; }"; exit = 0; output = "it's" },
+    @{ name = 'text escape NUL length'; source = 'unit main() -> I32 { give len("a\0b"); }'; exit = 3 },
+    @{ name = 'text escape NUL is not empty'; source = 'unit main() -> I32 { give "\0" == ""; }'; exit = 0 },
+    @{ name = 'text escape unicode ASCII'; source = 'unit main() -> I32 { give "\u{41}" == "A"; }'; exit = 1 },
+    @{ name = 'text escape unicode two-byte length'; source = 'unit main() -> I32 { give len("\u{20AC}"); }'; exit = 3 },
+    @{ name = 'text escape unicode four-byte length'; source = 'unit main() -> I32 { give len("\u{1F600}"); }'; exit = 4 },
+    @{ name = 'text escape unicode NUL length'; source = 'unit main() -> I32 { give len("\u{0}"); }'; exit = 1 },
+    @{ name = 'text escape unicode ordering'; source = 'unit main() -> I32 { give "\u{1F600}" > "\u{FFFF}"; }'; exit = 1 },
+    @{ name = 'reject unknown text escape'; source = 'unit main() -> I32 { console.write("\q"); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject empty unicode escape'; source = 'unit main() -> I32 { console.write("\u{}"); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject surrogate unicode escape'; source = 'unit main() -> I32 { console.write("\u{D800}"); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unicode escape above max'; source = 'unit main() -> I32 { console.write("\u{110000}"); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject seven digit unicode escape'; source = 'unit main() -> I32 { console.write("\u{1234567}"); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject non-hex unicode escape'; source = 'unit main() -> I32 { console.write("\u{1G}"); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unicode escape without brace'; source = 'unit main() -> I32 { console.write("\u41"); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'heap limit in escaped text'; source = "unit main() -> I32 { value a = [$heap511]; value t = `"a\n`"; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    # Char literals evaluate to their Unicode scalar value.
+    @{ name = 'char literal A'; source = "unit main() -> I32 { give 'A'; }"; exit = 65 },
+    @{ name = 'char literal equals integer'; source = "unit main() -> I32 { give 'A' == 65; }"; exit = 1 },
+    @{ name = 'char literal newline'; source = "unit main() -> I32 { give '\n'; }"; exit = 10 },
+    @{ name = 'char literal carriage return'; source = "unit main() -> I32 { give '\r'; }"; exit = 13 },
+    @{ name = 'char literal tab'; source = "unit main() -> I32 { give '\t'; }"; exit = 9 },
+    @{ name = 'char literal backslash'; source = "unit main() -> I32 { give '\\'; }"; exit = 92 },
+    @{ name = 'char literal apostrophe'; source = "unit main() -> I32 { give '\''; }"; exit = 39 },
+    @{ name = 'char literal quote'; source = "unit main() -> I32 { give '\`"'; }"; exit = 34 },
+    @{ name = 'char literal NUL'; source = "unit main() -> I32 { give '\0'; }"; exit = 0 },
+    @{ name = 'char literal unicode ASCII'; source = "unit main() -> I32 { give '\u{41}'; }"; exit = 65 },
+    @{ name = 'char literal unicode four-byte'; source = "unit main() -> I32 { give '\u{1F600}' == 128512; }"; exit = 1 },
+    @{ name = 'char literal arithmetic'; source = "unit main() -> I32 { give 'Z' - 'A'; }"; exit = 25 },
+    @{ name = 'char literal in expression'; source = "unit main() -> I32 { give 'A' + 1; }"; exit = 66 },
+    @{ name = 'reject empty char literal'; source = "unit main() -> I32 { give ''; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject two-character char literal'; source = "unit main() -> I32 { give 'ab'; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unclosed char literal'; source = "unit main() -> I32 { give 'a; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown char escape'; source = "unit main() -> I32 { give '\q'; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject surrogate char escape'; source = "unit main() -> I32 { give '\u{DFFF}'; }"; exit = 1; output = 'SABRE: parse error' },
+    # `unsafe` parses as a block; stage0 has no pointer or foreign operations yet.
+    @{ name = 'unsafe block runs'; source = 'unit main() -> I32 { unsafe { give 7; } }'; exit = 7 },
+    @{ name = 'unsafe empty block continues'; source = 'unit main() -> I32 { unsafe { } give 3; }'; exit = 3 },
+    @{ name = 'unsafe block runs defers'; source = 'unit main() -> I32 { change i = 0; repeat 1 { unsafe { defer { i = i + 2; } i = i + 1; } stop; } give i; }'; exit = 3 },
+    @{ name = 'unsafe is still a binding name'; source = 'unit main() -> I32 { value unsafe = 5; give unsafe; }'; exit = 5 },
+    @{ name = 'reject unsafe without a block'; source = 'unit main() -> I32 { unsafe give 1; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unclosed unsafe block'; source = 'unit main() -> I32 { unsafe { give 1; }'; exit = 1 },
+    # strip_comments must not end a Text literal at an escaped quote.
+    @{ name = 'comment stripper keeps escaped quote'; source = 'unit main() -> I32 { console.write("a\"//b"); give 0; }'; exit = 0; output = 'a"//b' },
     # `as` truncates to the target width and reinterprets two's complement.
     @{ name = 'cast to U8 truncates'; source = 'unit main() -> I32 { give 300 as U8; }'; exit = 44 },
     @{ name = 'cast to I8 sign extends'; source = 'unit main() -> I32 { give 200 as I8; }'; exit = -56 },

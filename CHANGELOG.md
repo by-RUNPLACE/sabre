@@ -7,6 +7,22 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 `Text` literals decode `\n \r \t \\ \' \" \0 \u{HEX}` escapes.
+  `\u` takes 1-6 hex digits, rejects surrogates and values above 0x10FFFF, and
+  encodes the scalar as UTF-8. A literal without escapes still points into the
+  source; escaped text is decoded into the array heap and reports heap
+  exhaustion when it does not fit.
+- stage0 `Char` literals: one printable ASCII character or an escape,
+  evaluated to the Unicode scalar as a 64-bit integer. Direct non-ASCII is
+  rejected; `\u{...}` covers every scalar.
+- stage0 `unsafe { ... }` statements: the block is parsed and run. No
+  unsafe-only operation exists yet, so it bypasses no check.
+- stage0 `strip_comments` text mode skips `\"` and `\\`, so an escaped quote no
+  longer ends a Text literal before the comment pre-pass finishes.
+- `tests/stage0`: 45 new cases for Text escapes, Char literals, `unsafe`
+  blocks and the escaped-quote comment case (333/333); file-path cases now
+  double Windows separators for SABRE Text. `tests/spec`: 5 new cases
+  (98/98).
 - stdlib `core.set` (`stdlib/core/set.sabre`): `set_size`, `set_contains`,
   `set_add`, `set_remove`. A sorted set is a caller-owned array `[count |
   ascending elements]` with capacity `len(set) - 1`; insertion shifts later
@@ -288,6 +304,10 @@ Changelog; versions follow semantic versioning.
   error when it meets the NUL byte.
 
 ### Verified
+
+- stage0 333/333, spec 98/98, e2e 12/12, unit 54/54, compile-fail 24/24;
+  linker 36/36; fuzz seed 1, 440 inputs, 0 crashes (4 accepted, 436
+  rejected). All exit 0.
 
 - 215/215 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,

@@ -20,22 +20,20 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Next areas (in order)
 
-1. stage0 seed: Text escapes, Char literals, `unsafe` blocks (`within` if the
-   grammar is clear).
-2. stage0 seed: records, variants, contracts; `expose`; modules.
-3. HIR and type checking in SABRE (compiler source, then runnable).
-4. Ownership/borrow checking and SIR lowering.
-5. Assembler/linker: wire the x86-64 encoders and PE emitter into a real
+1. stage0 seed: records, variants, contracts; `expose`; modules.
+2. HIR and type checking in SABRE (compiler source, then runnable).
+3. Ownership/borrow checking and SIR lowering.
+4. Assembler/linker: wire the x86-64 encoders and PE emitter into a real
    two-stage tool (object writer, relocation emission, separate
    `.pdata`/`.reloc` sections), then x64 lowering.
-6. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger,
+5. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger,
    package manager.
-7. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
+6. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
 
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 29184 bytes.
-- tests: stage0 288, spec 93, e2e 12, unit 54, compile-fail 24 = 471 cases,
+- tests: stage0 333, spec 98, e2e 12, unit 54, compile-fail 24 = 521 cases,
   linker 36 checks, all passing; fuzz 440 inputs (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;

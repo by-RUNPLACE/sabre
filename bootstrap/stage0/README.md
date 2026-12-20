@@ -109,6 +109,9 @@ Statements and declarations:
   first (LIFO). A deferred block runs with the scope's bindings still visible.
   The table holds 95 pending blocks; a 96th is a parse error. A `give` inside a
   deferred block replaces the returned value.
+- `unsafe { ... }`: parses and runs the block. Stage0 has no raw pointer or
+  foreign operation, so `unsafe` currently grants nothing beyond an ordinary
+  block; it does not bypass any check.
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs and every later arm is skipped
   (including arms after a matched `_`)
@@ -123,7 +126,14 @@ Expressions:
 - decimal integer literals up to I64::MAX (9223372036854775807); a larger
   literal is a parse error (the value is not wrapped)
 - `true` and `false` (pre-bound `Bool` constants, 1 and 0)
-- `Text` literals in double quotes (no escape sequences yet)
+- `Text` literals in double quotes with escapes `\n \r \t \\ \' \" \0 \u{HEX}`.
+  `\u` takes 1-6 hex digits, at most 0x10FFFF, and rejects surrogates
+  D800..DFFF; `Text` encodes the scalar as UTF-8. A literal without escapes
+  points into the source; an escaped literal is decoded into the array heap.
+- `Char` literals in single quotes: one printable ASCII character (0x20..0x7E
+  except `'` and `\`) or the same escapes. The value is the Unicode scalar as a
+  64-bit integer (`'A'` is 65); direct non-ASCII bytes are rejected, use
+  `\u{...}`.
 - identifiers
 - `( ... )`
 - `+ - * / %` with standard precedence and left associativity
@@ -186,9 +196,9 @@ Expressions:
   supported.
 
 Not supported yet: nested routine declarations, variant/record patterns,
-`within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
+`within`, `parallel`, `Bool`, records,
 variants, contracts, generics, pointers, modules, `use`,
-`expose`, meta, text escapes, text concatenation/slicing/mutation, file
+`expose`, meta, text concatenation/slicing/mutation, file
 append/delete and directory operations, and 128-bit integers (a stage0 value
 is 64 bits; `as I128`/`as U128` are parse errors).
 
@@ -208,7 +218,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 288 passed, 0 failed. The harness patches a copy of
+Last recorded result: 333 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -230,6 +240,11 @@ element index, which keeps `r15` intact. The bitwise cases cover each operator,
 the grammar's precedence, `&`/`|` disambiguation from `&&`/`||`, arithmetic
 `>>`, masked shift amounts and a negative modulo operand. The Text ordering
 cases cover content order, prefixes, array elements and a `file.read` result.
+The Text escape and Char cases cover every escape, UTF-8 lengths, NUL
+content and malformed escapes; the `unsafe` cases run empty and non-empty
+blocks, a deferred block inside `unsafe`, keep `unsafe` usable as a binding
+name, and reject a missing or unclosed block. The comment case with an escaped
+quote checks the `strip_comments` text handler.
 The cast cases cover truncation, sign extension, chained casts, precedence and
 rejected targets. The select cases cover a matched arm with a non-`give` body
 followed by more arms, wildcard continuation and skipped later arms; the
@@ -310,7 +325,7 @@ addresses are the ones the generated code actually references:
 | 0x2900 | 8 | heap cursor (holds the full address 0x140005000 at run time) |
 | 0x2908 | 8 | loop flag (0 none, 1 skip, 2 stop) |
 | 0x2940 | 0x100 | retired routine parameter tables (was 16 x 8 each; live at 0x6C08) |
-| 0x2A40 | grows | stage0 code cave, executable; free to 0x3C00 |
+| 0x2A40 | grows | stage0 code cave, executable; routines and spare gaps up to 0x3C00 |
 | 0x3C00 | 128 | ILT 0x3C00 and IAT 0x3C40 (KERNEL32, 7 entries each) |
 | 0x3C80 | 64 | hint/name strings for the added imports |
 | 0x3D00 | 4096 | source text (writable; the test harness patches it) |
@@ -327,7 +342,7 @@ addresses are the ones the generated code actually references:
 | 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
-| 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, `defer` keyword (used to 0x7FF1) |
+| 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -384,8 +399,13 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1AC0 | `resolve_name` (superseded) | dead copy; callers jump to the cave version |
 | 0x1B80 | `give_statement` (superseded) | dead copy; `parse_statement` jumps to `give_statement2` at 0x7F6F |
 | 0x1C00 | `console_write` | dotted call; `console.write` |
-| 0x1D00 | `parse_ident_or_text` | text literal or identifier word |
+| 0x1C7B | `emit_utf8_ext` | encode one Unicode scalar at `[rdi]` as UTF-8 and advance `rdi` |
+| 0x1D00 | `parse_ident_or_text` (superseded) | entry now jumps to `primary_dispatch`; the old text body at 0x1D0E is dead |
+| 0x1D6D | `esc_u_ext` | decode `\u{HEX}` after `u`; `eax` = scalar, `rsi` after `}` |
+| 0x1DDA | `primary_dispatch` | `"` to `text_literal_ext`, `'` to `char_literal_ext`, else `read_word` |
 | 0x1E00 | `assignment_or_expr` (superseded) | dead copy; repeat_or_assignment calls the cave version |
+| 0x1E2A | `char_literal_ext` | Char literal to a Unicode scalar integer |
+| 0x1EE7 | `text_literal_ext` | Text scan/decode head; registers the descriptor through 0x3B3C |
 | 0x1FE0 | `read_name` | read a word into r13/r14 |
 | 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
 | 0x2A40 | `parse_routine_decl` | parameters, routine table, body skip |
@@ -404,15 +424,20 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3300 | `maybe_read_word` | `read_word` only when the next character starts a word |
 | 0x331C | `runtime_init3` | comments, heap cursor, `true`/`false`, parses |
 | 0x3380 | `parse_compare_save` | `parse_compare` preserving `r13`/`r14` |
-| 0x33A0 | `strip_comments2` | blanks `//` and nested `/* */` comments and line endings |
+| 0x33A0 | `strip_comments2` | blanks `//` and nested `/* */` comments and line endings; text mode calls `strip_text_handler` (0x37C2) |
 | 0x3531 | `console_write_value` | writes a Text descriptor or a signed integer |
 | 0x35EE | `term_op_extend` | handles `%` (modulo); the operand is `parse_cast` |
 | 0x3620 | `load_source_file` | loads a `.sabre` file from argv (quoted or bare) or keeps built-in |
 | 0x3760 | `module_call_ext` | parses `module.method(args)` into a stack argument array |
+| 0x37C2 | `strip_text_handler` | `strip_comments` text mode: keep a quoted span across `\"` and `\\` |
+| 0x37DA | `text_err_stub` | text literal parse error |
+| 0x37DF | `text_heap_stub` | escaped Text heap exhaustion |
 | 0x38A0 | `dispatch_ext` | method-name dispatch: `save`, `read`, else parse error |
 | 0x3910 | `file_path_copy` | Text descriptor to NUL-terminated path at 0x7408 |
 | 0x3950 | `file_save` | `file.save`: CreateFileA/WriteFile/CloseHandle |
 | 0x3A20 | `file_read` | `file.read`: CreateFileA/ReadFile into heap/CloseHandle |
+| 0x3B0A | `unsafe_dispatch` | dispatch `unsafe` before `repeat_or_assignment`; run its block |
+| 0x3B3C | `text_create_desc` | register a Text descriptor from `r10`/`rax`; `rbx = r9+1` |
 | 0x3B80 | `io_error` | write `SABRE: io error`, ExitProcess(2) |
 | 0x3BB3 | `quoted_path_copy` | copy a quoted argv[1] to 0x7408 without quotes (max 259 bytes) |
 | 0x3D00 | source | program text read from `_start` |
@@ -459,7 +484,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x7EAD | `block_exit` | run the scope's deferred blocks, consume `}`, return |
 | 0x7EBB | `run_defers` | run pending deferred blocks LIFO down to a target count |
 | 0x7F01 | `defer_statement` | register `defer { ... }` and skip the block |
-| 0x7F4B | `statement_dispatch` | `defer`, else `repeat_or_assignment` |
+| 0x7F4B | `statement_dispatch` | `defer`, `unsafe`, else `repeat_or_assignment` |
 | 0x7F6F | `give_statement2` | give: run the routine's defers, restore the call record, return |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
@@ -470,7 +495,9 @@ starts are stable; addresses inside a function move when it grows.
 - Add bytes to the code cave in `.idata` (0x2A40 onward) or to the code
   spills at 0x750C, 0x7790 and 0x7B26 and wire call sites by updating their
   `rel32` displacement. Keep every instruction documented with its address.
-  `.text` is full; do not grow functions there.
+  The `.text` section size is fixed; its remaining padding is fragmented, and
+  the Text/Char/`unsafe` routines in the map already reuse some of it. Prefer
+  the cave, and update the map when a documented padding gap is reused.
 - When an address moves, recompute every displacement that crosses it. There
   is no assembler to do this; that is the main technical risk and the reason
   the SABRE-owned assembler is a required project deliverable.

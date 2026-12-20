@@ -1,0 +1,5 @@
+unit main() -> I32 {
+    unsafe {
+        give 7;
+    }
+}

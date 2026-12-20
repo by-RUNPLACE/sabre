@@ -876,12 +876,54 @@ FF 15 D9 03 00 00                                ; 0x1C71 call [rip+0x3D9] (Writ
 C9                                               ; 0x1C79 leave
 C3                                               ; 0x1C7A ret
 
-; ---- padding to parse_ident_or_text ----
-zeros 133
-; ---- parse_ident_or_text @0x1D00: text literal or identifier word ----
-80 3B 22                                         ; 0x1D00 cmp byte [rbx],'"'
-0F 84 05 00 00 00                                ; 0x1D03 je 0x1D0E
-E9 EC F4 FF FF                                   ; 0x1D09 jmp read_word (0x11FA)
+; ---- reused padding before parse_ident_or_text ----
+; ---- emit_utf8_ext @0x1C7B: encode eax scalar to UTF-8 at [rdi], advance rdi ----
+83 F8 7F                                         ; 0x1C7B cmp eax,0x7F
+77 06                                            ; 0x1C7E ja multi
+88 07                                            ; 0x1C80 mov [rdi],al
+48 FF C7                                         ; 0x1C82 inc rdi
+C3                                               ; 0x1C85 ret
+41 89 C0                                         ; 0x1C86 mov r8d,eax
+BA 06 00 00 00                                   ; 0x1C89 mov edx,6
+B0 C0                                            ; 0x1C8E mov al,0xC0
+41 81 F8 FF 07 00 00                             ; 0x1C90 cmp r8d,0x7FF
+76 17                                            ; 0x1C97 jbe lead
+BA 0C 00 00 00                                   ; 0x1C99 mov edx,12
+B0 E0                                            ; 0x1C9E mov al,0xE0
+41 81 F8 FF FF 00 00                             ; 0x1CA0 cmp r8d,0xFFFF
+76 07                                            ; 0x1CA7 jbe lead
+BA 12 00 00 00                                   ; 0x1CA9 mov edx,18
+B0 F0                                            ; 0x1CAE mov al,0xF0
+45 89 C3                                         ; 0x1CB0 mov r11d,r8d
+89 D1                                            ; 0x1CB3 mov ecx,edx
+41 D3 EB                                         ; 0x1CB5 shr r11d,cl
+44 09 D8                                         ; 0x1CB8 or eax,r11d
+88 07                                            ; 0x1CBB mov [rdi],al
+48 FF C7                                         ; 0x1CBD inc rdi
+83 EA 06                                         ; 0x1CC0 sub edx,6
+89 D1                                            ; 0x1CC3 mov ecx,edx
+45 89 C3                                         ; 0x1CC5 mov r11d,r8d
+41 D3 EB                                         ; 0x1CC8 shr r11d,cl
+41 83 E3 3F                                      ; 0x1CCB and r11d,0x3F
+41 83 CB 80                                      ; 0x1CCF or r11d,0x80
+44 88 1F                                         ; 0x1CD3 mov [rdi],r11b
+48 FF C7                                         ; 0x1CD6 inc rdi
+85 D2                                            ; 0x1CD9 test edx,edx
+75 E3                                            ; 0x1CDB jnz cont
+C3                                               ; 0x1CDD ret
+; 0x1CDE..0x1CFF spare
+zeros 34
+; ---- parse_ident_or_text @0x1D00: entry jumps to primary_dispatch; old text body below is dead ----
+E9 D5 00 00 00                                   ; 0x1D00 jmp primary_dispatch (0x1DDA)
+90                                               ; 0x1D05 nop
+90                                               ; 0x1D06 nop
+90                                               ; 0x1D07 nop
+90                                               ; 0x1D08 nop
+90                                               ; 0x1D09 nop
+90                                               ; 0x1D0A nop
+90                                               ; 0x1D0B nop
+90                                               ; 0x1D0C nop
+90                                               ; 0x1D0D nop
 48 FF C3                                         ; 0x1D0E inc rbx
 48 89 5D F8                                      ; 0x1D11 mov [rbp-8],rbx
 0F B6 0B                                         ; 0x1D15 movzx ecx,[rbx]
@@ -908,8 +950,52 @@ E9 E4 FF FF FF                                   ; 0x1D2C jmp 0x1D15
 C9                                               ; 0x1D6B leave
 C3                                               ; 0x1D6C ret
 
-; ---- padding to assignment_or_expr ----
-zeros 147
+; ---- reused padding before assignment_or_expr ----
+; ---- esc_u_ext @0x1D6D: decode \u{HEX} after "u"; eax = scalar, rsi after "}" ----
+80 3E 7B                                         ; 0x1D6D cmp byte [rsi],'{'
+0F 85 2A 00 00 00                                ; 0x1D70 jne bad
+48 FF C6                                         ; 0x1D76 inc rsi
+31 C0                                            ; 0x1D79 xor eax,eax
+45 31 C0                                         ; 0x1D7B xor r8d,r8d
+0F B6 0E                                         ; 0x1D7E movzx ecx,byte [rsi]
+80 F9 7D                                         ; 0x1D81 cmp cl,'}'
+74 36                                            ; 0x1D84 je end
+8D 51 D0                                         ; 0x1D86 lea edx,[rcx-0x30]
+83 FA 09                                         ; 0x1D89 cmp edx,9
+76 1B                                            ; 0x1D8C jbe digit
+89 CA                                            ; 0x1D8E mov edx,ecx
+83 CA 20                                         ; 0x1D90 or edx,0x20
+83 EA 61                                         ; 0x1D93 sub edx,0x61
+83 FA 05                                         ; 0x1D96 cmp edx,5
+77 05                                            ; 0x1D99 ja bad
+83 C2 0A                                         ; 0x1D9B add edx,10
+EB 09                                            ; 0x1D9E jmp digit
+48 83 E4 F0                                      ; 0x1DA0 and rsp,-16 ; keep error path 16-byte aligned
+E9 48 02 00 00                                   ; 0x1DA4 jmp 0x1FF1
+C1 E0 04                                         ; 0x1DA9 shl eax,4
+01 D0                                            ; 0x1DAC add eax,edx
+41 FF C0                                         ; 0x1DAE inc r8d
+41 83 F8 06                                      ; 0x1DB1 cmp r8d,6
+77 E9                                            ; 0x1DB5 ja bad
+48 FF C6                                         ; 0x1DB7 inc rsi
+EB C2                                            ; 0x1DBA jmp loop
+45 85 C0                                         ; 0x1DBC test r8d,r8d
+74 DF                                            ; 0x1DBF jz bad
+3D FF FF 10 00                                   ; 0x1DC1 cmp eax,0x10FFFF
+77 D8                                            ; 0x1DC6 ja bad
+8D 90 00 28 FF FF                                ; 0x1DC8 lea edx,[rax-0xD800]
+81 FA FF 07 00 00                                ; 0x1DCE cmp edx,0x7FF
+76 CA                                            ; 0x1DD4 jbe bad
+48 FF C6                                         ; 0x1DD6 inc rsi
+C3                                               ; 0x1DD9 ret
+; ---- primary_dispatch @0x1DDA: text/char literal dispatch before read_word ----
+80 3B 22                                         ; 0x1DDA cmp byte [rbx],0x22
+0F 84 04 01 00 00                                ; 0x1DDD je 0x1EE7
+80 3B 27                                         ; 0x1DE3 cmp byte [rbx],0x27
+0F 84 3E 00 00 00                                ; 0x1DE6 je 0x1E2A
+E9 09 F4 FF FF                                   ; 0x1DEC jmp 0x11FA
+; 0x1DF1..0x1DFF spare
+zeros 15
 ; ---- assignment_or_expr @0x1E00 ----
 55                                               ; 0x1E00 push rbp
 48 89 E5                                         ; 0x1E01 mov rbp,rsp
@@ -926,8 +1012,161 @@ E8 84 F3 FF FF                                   ; 0x1E23 call parse_assignment 
 C9                                               ; 0x1E28 leave
 C3                                               ; 0x1E29 ret
 
-; ---- padding to read_name ----
-zeros 438
+; ---- reused padding before read_name ----
+; ---- char_literal_ext @0x1E2A: ASCII escapes, \u{HEX}; eax = scalar ----
+48 83 EC 08                                      ; 0x1E2A sub rsp,8
+48 FF C3                                         ; 0x1E2E inc rbx
+0F B6 03                                         ; 0x1E31 movzx eax,byte [rbx]
+84 C0                                            ; 0x1E34 test al,al
+0F 84 A6 00 00 00                                ; 0x1E36 jz err
+3C 27                                            ; 0x1E3C cmp al,'\''
+0F 84 9E 00 00 00                                ; 0x1E3E je err
+3C 5C                                            ; 0x1E44 cmp al,'\\'
+74 18                                            ; 0x1E46 je escape
+3C 20                                            ; 0x1E48 cmp al,0x20
+0F 82 92 00 00 00                                ; 0x1E4A jb err
+3C 7E                                            ; 0x1E50 cmp al,0x7E
+0F 87 8A 00 00 00                                ; 0x1E52 ja err
+0F B6 C0                                         ; 0x1E58 movzx eax,al
+48 FF C3                                         ; 0x1E5B inc rbx
+EB 74                                            ; 0x1E5E jmp close
+48 FF C3                                         ; 0x1E60 inc rbx
+0F B6 03                                         ; 0x1E63 movzx eax,byte [rbx]
+84 C0                                            ; 0x1E66 test al,al
+0F 84 74 00 00 00                                ; 0x1E68 jz err
+3C 75                                            ; 0x1E6E cmp al,'u'
+74 21                                            ; 0x1E70 je esc_u
+3C 6E                                            ; 0x1E72 cmp al,'n'
+74 2D                                            ; 0x1E74 je esc_n
+3C 72                                            ; 0x1E76 cmp al,'r'
+74 30                                            ; 0x1E78 je esc_r
+3C 74                                            ; 0x1E7A cmp al,'t'
+74 33                                            ; 0x1E7C je esc_t
+3C 5C                                            ; 0x1E7E cmp al,'\\'
+74 36                                            ; 0x1E80 je esc_bs
+3C 27                                            ; 0x1E82 cmp al,'\''
+74 39                                            ; 0x1E84 je esc_sq
+3C 22                                            ; 0x1E86 cmp al,'"'
+74 3C                                            ; 0x1E88 je esc_dq
+3C 30                                            ; 0x1E8A cmp al,'0'
+74 3F                                            ; 0x1E8C je esc_zero
+E9 4F 00 00 00                                   ; 0x1E8E jmp err
+48 FF C3                                         ; 0x1E93 inc rbx
+48 89 DE                                         ; 0x1E96 mov rsi,rbx
+E8 CF FE FF FF                                   ; 0x1E99 call 0x1D6D
+48 89 F3                                         ; 0x1E9E mov rbx,rsi
+EB 31                                            ; 0x1EA1 jmp close
+B0 0A                                            ; 0x1EA3 mov al,'\n'
+48 FF C3                                         ; 0x1EA5 inc rbx
+EB 2A                                            ; 0x1EA8 jmp close
+B0 0D                                            ; 0x1EAA mov al,'\r'
+48 FF C3                                         ; 0x1EAC inc rbx
+EB 23                                            ; 0x1EAF jmp close
+B0 09                                            ; 0x1EB1 mov al,'\t'
+48 FF C3                                         ; 0x1EB3 inc rbx
+EB 1C                                            ; 0x1EB6 jmp close
+B0 5C                                            ; 0x1EB8 mov al,'\\'
+48 FF C3                                         ; 0x1EBA inc rbx
+EB 15                                            ; 0x1EBD jmp close
+B0 27                                            ; 0x1EBF mov al,'\''
+48 FF C3                                         ; 0x1EC1 inc rbx
+EB 0E                                            ; 0x1EC4 jmp close
+B0 22                                            ; 0x1EC6 mov al,'\"'
+48 FF C3                                         ; 0x1EC8 inc rbx
+EB 07                                            ; 0x1ECB jmp close
+31 C0                                            ; 0x1ECD xor eax,eax
+48 FF C3                                         ; 0x1ECF inc rbx
+EB 00                                            ; 0x1ED2 jmp close
+80 3B 27                                         ; 0x1ED4 cmp byte [rbx],'\''
+0F 85 05 00 00 00                                ; 0x1ED7 jne err
+48 FF C3                                         ; 0x1EDD inc rbx
+C9                                               ; 0x1EE0 leave
+C3                                               ; 0x1EE1 ret
+E9 0A 01 00 00                                   ; 0x1EE2 jmp 0x1FF1
+; ---- text_literal_ext @0x1EE7 (head 247 bytes; create_desc tail at 0x3B3C) ----
+48 83 EC 08                                      ; 0x1EE7 sub rsp,8
+4C 8D 43 01                                      ; 0x1EEB lea r8,[rbx+1]
+4D 89 C1                                         ; 0x1EEF mov r9,r8
+45 31 D2                                         ; 0x1EF2 xor r10d,r10d
+41 0F B6 01                                      ; 0x1EF5 movzx eax,byte [r9]
+84 C0                                            ; 0x1EF9 test al,al
+0F 84 D9 18 00 00                                ; 0x1EFB jz 0x37DA
+3C 22                                            ; 0x1F01 cmp al,'"'
+0F 84 19 00 00 00                                ; 0x1F03 je scan_done
+3C 5C                                            ; 0x1F09 cmp al,'\\'
+75 10                                            ; 0x1F0B jne scan_next
+41 B2 01                                         ; 0x1F0D mov r10b,1
+49 FF C1                                         ; 0x1F10 inc r9
+41 80 39 00                                      ; 0x1F13 cmp byte [r9],0
+0F 84 BD 18 00 00                                ; 0x1F17 je 0x37DA
+49 FF C1                                         ; 0x1F1D inc r9
+EB D3                                            ; 0x1F20 jmp scan
+45 85 D2                                         ; 0x1F22 test r10d,r10d
+75 0E                                            ; 0x1F25 jne decode
+4D 89 C2                                         ; 0x1F27 mov r10,r8
+4C 89 C8                                         ; 0x1F2A mov rax,r9
+4C 29 C0                                         ; 0x1F2D sub rax,r8
+E9 07 1C 00 00                                   ; 0x1F30 jmp 0x3B3C
+4C 89 C8                                         ; 0x1F35 mov rax,r9
+4C 29 C0                                         ; 0x1F38 sub rax,r8
+48 8B 3D BE 09 00 00                             ; 0x1F3B mov rdi,[rip+heap_ptr]
+48 8D 14 07                                      ; 0x1F42 lea rdx,[rdi+rax]
+49 BB 00 60 00 40 01 00 00 00                    ; 0x1F46 mov r11,0x140006000
+4C 39 DA                                         ; 0x1F50 cmp rdx,r11
+0F 87 86 18 00 00                                ; 0x1F53 ja 0x37DF
+49 89 FA                                         ; 0x1F59 mov r10,rdi
+4C 89 C6                                         ; 0x1F5C mov rsi,r8
+4C 39 CE                                         ; 0x1F5F cmp rsi,r9
+0F 83 64 00 00 00                                ; 0x1F62 jae decode_done
+0F B6 06                                         ; 0x1F68 movzx eax,byte [rsi]
+48 FF C6                                         ; 0x1F6B inc rsi
+3C 5C                                            ; 0x1F6E cmp al,'\\'
+75 53                                            ; 0x1F70 jne emit_char
+0F B6 06                                         ; 0x1F72 movzx eax,byte [rsi]
+48 FF C6                                         ; 0x1F75 inc rsi
+3C 6E                                            ; 0x1F78 cmp al,'n'
+74 21                                            ; 0x1F7A je esc_n
+3C 72                                            ; 0x1F7C cmp al,'r'
+74 21                                            ; 0x1F7E je esc_r
+3C 74                                            ; 0x1F80 cmp al,'t'
+74 21                                            ; 0x1F82 je esc_t
+3C 5C                                            ; 0x1F84 cmp al,'\\'
+74 21                                            ; 0x1F86 je esc_bs
+3C 27                                            ; 0x1F88 cmp al,'\''
+74 21                                            ; 0x1F8A je esc_sq
+3C 22                                            ; 0x1F8C cmp al,'"'
+74 21                                            ; 0x1F8E je esc_dq
+3C 30                                            ; 0x1F90 cmp al,'0'
+74 21                                            ; 0x1F92 je esc_zero
+3C 75                                            ; 0x1F94 cmp al,'u'
+74 21                                            ; 0x1F96 je esc_u
+E9 3D 18 00 00                                   ; 0x1F98 jmp 0x37DA
+B0 0A                                            ; 0x1F9D mov al,0x0A
+EB 24                                            ; 0x1F9F jmp emit_char
+B0 0D                                            ; 0x1FA1 mov al,0x0D
+EB 20                                            ; 0x1FA3 jmp emit_char
+B0 09                                            ; 0x1FA5 mov al,0x09
+EB 1C                                            ; 0x1FA7 jmp emit_char
+B0 5C                                            ; 0x1FA9 mov al,'\\'
+EB 18                                            ; 0x1FAB jmp emit_char
+B0 27                                            ; 0x1FAD mov al,'\''
+EB 14                                            ; 0x1FAF jmp emit_char
+B0 22                                            ; 0x1FB1 mov al,'"'
+EB 10                                            ; 0x1FB3 jmp emit_char
+31 C0                                            ; 0x1FB5 xor eax,eax
+EB 0C                                            ; 0x1FB7 jmp emit_char
+E8 AF FD FF FF                                   ; 0x1FB9 call 0x1D6D
+E8 B8 FC FF FF                                   ; 0x1FBE call 0x1C7B
+EB 9A                                            ; 0x1FC3 jmp decode_loop
+88 07                                            ; 0x1FC5 mov [rdi],al
+48 FF C7                                         ; 0x1FC7 inc rdi
+EB 93                                            ; 0x1FCA jmp decode_loop
+48 89 3D 2D 09 00 00                             ; 0x1FCC mov [rip+heap_ptr],rdi
+48 89 F8                                         ; 0x1FD3 mov rax,rdi
+4C 29 D0                                         ; 0x1FD6 sub rax,r10
+E9 5E 1B 00 00                                   ; 0x1FD9 jmp 0x3B3C
+; 0x1FDE..0x1FDF spare
+zeros 2
 ; ---- read_name @0x1FE0: read a word into r13/r14 ----
 55                                               ; 0x1FE0 push rbp
 48 89 E5                                         ; 0x1FE1 mov rbp,rsp
@@ -1664,8 +1903,8 @@ B6 48 01 80 F9 2F 0F 84 32 00 00 00 80 F9 2A 0F  ; 0x3400
 E9 ED 00 00 00 41 C6 00 20 E9 E4 00 00 00 41 BC  ; 0x3430
 01 00 00 00 41 C6 00 20 49 FF C0 41 C6 00 20 E9  ; 0x3440
 CE 00 00 00 41 FF C2 41 C6 00 20 49 FF C0 41 C6  ; 0x3450
-00 20 E9 BB 00 00 00 3C 22 0F 85 B3 00 00 00 45  ; 0x3460
-31 DB E9 AB 00 00 00 3C 0D 0F 84 11 00 00 00 3C  ; 0x3470
+00 20 E9 BB 00 00 00 E9 56 03 00 00 90 90 90 90  ; 0x3460
+90 90 90 90 90 90 90 3C 0D 0F 84 11 00 00 00 3C  ; 0x3470
 0A 0F 84 09 00 00 00 41 C6 00 20 E9 92 00 00 00  ; 0x3480
 41 C6 00 20 45 31 E4 E9 86 00 00 00 3C 2F 0F 85  ; 0x3490
 2A 00 00 00 4D 39 C8 0F 83 21 00 00 00 41 0F B6  ; 0x34A0
@@ -1756,7 +1995,21 @@ E8 AD DA FF FF                                   ; 0x37AC call word_eq (0x125E)
 4C 8B 3C 24                                      ; 0x37B9 mov r15,[rsp] (arg1)
 E9 6F FD FF FF                                   ; 0x37BD jmp console_write_value (0x3531)
 
-zeros 62
+; ---- strip_text_handler @0x37C2: skip \" and \\ in strip_comments text mode ----
+3C 22                                            ; 0x37C2 cmp al,'"'
+75 08                                            ; 0x37C4 jne not_quote
+45 31 DB                                         ; 0x37C6 xor r11d,r11d
+E9 54 FD FF FF                                   ; 0x37C9 jmp 0x3522
+3C 5C                                            ; 0x37CE cmp al,'\\'
+75 03                                            ; 0x37D0 jne out
+49 FF C0                                         ; 0x37D2 inc r8
+E9 48 FD FF FF                                   ; 0x37D5 jmp 0x3522
+; ---- text_err_stub @0x37DA: parse error for text literal ----
+E9 12 E8 FF FF                                   ; 0x37DA jmp 0x1FF1
+; ---- text_heap_stub @0x37DF: heap exhaustion for escaped text ----
+E9 C3 45 00 00                                   ; 0x37DF jmp 0x7DA7
+; 0x37E4..0x37FF spare
+zeros 28
 
 ; ---- module_skip_top @0x3800: use(len3)->skip to ';'; expose(len6)->modifier ----
 4C 89 F0                                         ; 0x3800 mov rax,r14
@@ -1943,7 +2196,38 @@ FF 15 B3 01 00 00                                ; 0x3AB7 call [rip+0x1B3] (Clos
 C9                                               ; 0x3B08 leave
 C3                                               ; 0x3B09 ret
 
-zeros 118
+; ---- unsafe_dispatch @0x3B0A: dispatch "unsafe" before repeat/assignment ----
+4C 89 E8                                         ; 0x3B0A mov rax,r13
+4C 89 F2                                         ; 0x3B0D mov rdx,r14
+48 8D 35 DA 44 00 00                             ; 0x3B10 lea rsi,[rip+"unsafe"]
+B9 06 00 00 00                                   ; 0x3B17 mov ecx,6
+E8 3D D7 FF FF                                   ; 0x3B1C call 0x125E
+85 C0                                            ; 0x3B21 test eax,eax
+75 05                                            ; 0x3B23 jne stmt
+E9 16 DC FF FF                                   ; 0x3B25 jmp 0x1740
+55                                               ; 0x3B2A push rbp
+48 89 E5                                         ; 0x3B2B mov rbp,rsp
+B1 7B                                            ; 0x3B2E mov cl,'{'
+E8 62 D7 FF FF                                   ; 0x3B30 call 0x1297
+E8 52 D5 FF FF                                   ; 0x3B35 call 0x108C
+C9                                               ; 0x3B3A leave
+C3                                               ; 0x3B3B ret
+; ---- text_create_desc @0x3B3C: register Text descriptor from r10/rax; rbx = r9+1 ----
+48 8B 0D 6D EB FF FF                             ; 0x3B3C mov rcx,[rip+text_count]
+48 8D 3D 6E EB FF FF                             ; 0x3B43 lea rdi,[rip+text_descs]
+48 89 CA                                         ; 0x3B4A mov rdx,rcx
+48 C1 E2 04                                      ; 0x3B4D shl rdx,4
+48 01 D7                                         ; 0x3B51 add rdi,rdx
+4C 89 17                                         ; 0x3B54 mov [rdi],r10
+48 89 47 08                                      ; 0x3B57 mov [rdi+8],rax
+48 FF C1                                         ; 0x3B5B inc rcx
+48 89 0D 4B EB FF FF                             ; 0x3B5E mov [rip+text_count],rcx
+48 89 F8                                         ; 0x3B65 mov rax,rdi
+49 8D 59 01                                      ; 0x3B68 lea rbx,[r9+1]
+C9                                               ; 0x3B6C leave
+C3                                               ; 0x3B6D ret
+; 0x3B6E..0x3B7F spare
+zeros 18
 
 ; ---- io_error @0x3B80: report a Win32 I/O failure and exit 2 ----
 48 83 EC 40                                      ; 0x3B80 sub rsp,0x40
@@ -2929,7 +3213,7 @@ B9 05 00 00 00                                   ; 0x7F58 mov ecx,5
 E8 FC 92 FF FF                                   ; 0x7F5D call word_eq (0x125E)
 85 C0                                            ; 0x7F62 test eax,eax
 0F 85 97 FF FF FF                                ; 0x7F64 jnz defer_statement (0x7F01)
-E9 D1 97 FF FF                                   ; 0x7F6A jmp repeat_or_assignment (0x1740)
+E9 9B BB FF FF                                   ; 0x7F6A jmp unsafe_dispatch (0x3B0A)
 
 ; ---- give_statement2 @0x7F6F: give with defer unwinding ----
 ; No frame: entered by jump from parse_statement (rsp is 16-byte aligned).
@@ -2972,5 +3256,7 @@ FF 15 64 BC FF FF                                ; 0x7FE6 call [rip-0x439C] (Exi
 ; ---- keyword bytes @0x7FEC ----
 64 65 66 65 72                                   ; 0x7FEC "defer"
 
-; 0x7FF1..0x8000 spare (15)
-zeros 15
+; ---- keyword bytes @0x7FF1 ----
+75 6E 73 61 66 65                                ; 0x7FF1 "unsafe"
+; 0x7FF7..0x7FFF spare (9)
+zeros 9

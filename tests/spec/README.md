@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 ```
 
 The runner exits 0 only when every manifest case matches. Last recorded result
-(2026-12-20): **89 passed, 0 failed, 89 manifest cases run**, exit 0.
+(2026-12-20): **98 passed, 0 failed, 98 manifest cases run**, exit 0.
 
 ## Layout
 
@@ -77,6 +77,9 @@ is reported as a failure, so the manifest cannot silently go stale.
 | select with stop/skip: unwinds the loop body at once | 88-89 |
 | file.save / file.read: round trip, missing file | 56-57 |
 | Text: literal, binding copy, empty, comment markers, equality | 30-36, 67 |
+| Text escapes, UTF-8 `\u{...}`, NUL content, unknown escape reject | 94, 97-98 |
+| Char literals: ASCII, escapes, Unicode scalar value | 95 |
+| `unsafe` block | 96 |
 | comments: line, block, nested block, multi-line, at EOF | 37-41, 66, 68 |
 | use and expose (parse only) | 42-43 |
 | Text content equality | 44 |
@@ -99,11 +102,11 @@ be added when a compiler that parses them exists.
 | generic parameters and arguments, `conforms` contract lists | rejected |
 | type forms: `[T]`, `[T; N]`, `routine(...) -> T`, `borrow T`, `mutate T`, `()`, dotted paths | rejected |
 | parameter `self`, parameter modes `borrow`/`mutate`/`take`, more than 4 parameters | rejected |
-| `defer`, `within`, `unsafe`, `parallel` statements | rejected |
+| `within`, `parallel` statements | rejected; `defer` and `unsafe` are accepted (`unsafe` runs its block) |
 | compound assignment (`+=`, `-=`, ...) and `change x: T;` without initializer | rejected |
 | unary `! ~ - +`, bitwise `& | ^ ~`, shifts `<< >>`, `&&`, `||`, `as` casts, `attempt`, named arguments, trailing comma in calls, empty tuple `()` | rejected |
 | record/variant construction, field access, user method calls, `self` | rejected |
-| literals: char, float, bytes, hex/binary/octal/underscore integers, Text escapes | rejected |
+| literals: float, bytes, hex/binary/octal/underscore integers | rejected; Char literals and Text escapes are accepted (direct non-ASCII Char is rejected) |
 | select patterns: identifier binding, `Type.Case`, payload patterns | rejected; exhaustiveness is also not checked |
 | Text operations (concatenation, slicing, mutation) | not implemented; `+` on descriptors produces garbage |
 | exit codes for `main -> Text` | stage0 exits with a descriptor address, not a meaningful code |

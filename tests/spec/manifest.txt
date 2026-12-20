@@ -97,3 +97,8 @@
 91_reject_literal_above_max.sabre | REJECT | one above I64::MAX is a parse error, not a wrap
 92_defer_lifo.sabre | EXIT 0 OUT a21 | deferred blocks run at scope exit in reverse order
 93_defer_runs_on_give.sabre | EXIT 5 OUT d | a deferred block runs when give leaves the scope
+94_text_escapes.sabre | EXIT 1 | Text escapes decode to content bytes and len counts them
+95_char_literals.sabre | EXIT 1 | Char literals evaluate to Unicode scalar values
+96_unsafe_block.sabre | EXIT 7 | an unsafe block parses and runs its statements
+97_unicode_escapes.sabre | EXIT 1 | \u{...} encodes UTF-8 and can produce NUL content
+98_reject_unknown_escape.sabre | REJECT | an unknown Text escape is a parse error
