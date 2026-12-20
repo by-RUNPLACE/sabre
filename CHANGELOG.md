@@ -24,6 +24,18 @@ Changelog; versions follow semantic versioning.
   `optimizer`, `codegen`, `mangling`, `ffi`, `runtime`, `debug-info`,
   `lints`, `compiler-api`, `editor`, `packages`, `testing`, `incremental`)
   were absent from the table.
+- `tests/fuzz/fuzz_stage0.ps1`: random-input harness for the stage0 seed
+  (parser fuzzing, exit-code classification, crash saving and minimization).
+  440 inputs (seed 1) produced 0 crashes; the harness found that quoted source
+  paths are not accepted on the command line.
+- `assembler/src/memory.sabre` and `assembler/src/memory_alu.sabre`: x86-64
+  64-bit memory-operand encoders (mov load/store, lea, ALU memory forms in
+  both operand orders, RIP-relative mov/lea, push/pop memory, SIB and
+  displacement selection). Verified by parse check with the stage0 seed and by
+  37 temporary hand-computed probe cases (exit 0) whose expected bytes were
+  decoded with objdump; not yet used by any driver.
+- `tests/README.md` now lists every suite; `docs/work-queue.md` records the
+  cancelled-subagent state, the new snapshot and the quoted-path finding.
 - stage0 `defer { ... }` (`defer_statement` 0x7F01, `run_defers` 0x7EBB,
   `block_init` 0x7E87 / `block_exit` 0x7EAD hooks in `parse_block`,
   `routine_body_entry` 0x7E70, `give_statement2` 0x7F6F): a block is

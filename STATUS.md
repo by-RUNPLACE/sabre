@@ -8,7 +8,9 @@ TESTED, STABLE. Nothing here is STABLE.
 SABRE has a working machine-code bootstrap seed and a draft language
 specification. There is no SABRE compiler, runtime or toolchain yet; the
 standard library is six core modules with 29 unit-test programs run by the
-stage0 seed, but no module build path. No self-hosting claim.
+stage0 seed, but no module build path. Prototype x86-64 encoder units and a
+PE emitter exist in SABRE source and are parse-checked by the seed, not linked
+into a tool. No self-hosting claim.
 
 ## Subsystems
 
@@ -21,7 +23,8 @@ stage0 seed, but no module build path. No self-hosting claim.
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
 | IR and optimizer | NOT STARTED | specified | `compiler/README.md` |
-| Object writer / linker | NOT STARTED | the seed contains one hand-built PE, not a linker | `specification/abi.md` |
+| Object writer / linker | IN DEVELOPMENT | `linker/src/emit.sabre` emits a runnable 1024-byte PE32+ executable from SABRE (one `.text`, ExitProcess import, entry exit 42 verified); `layout`, `imports`, `image`, `image_header`, `header_check`, `layout_check` are parse-checked units only; no object writer, relocation, checksum or general linking yet | `linker/src/`, `specification/abi.md` |
+| Assembler (x86-64 encoders) | IN DEVELOPMENT | SABRE source units `assembler/src`: `modrm` (REX/ModRM/SIB helpers), `encoder` (register move/ALU, immediate, jumps, call/ret, push/pop), `memory` and `memory_alu` (mov/lea/ALU/push/pop with memory operands including RIP-relative, SIB for RSP/R12, RBP/R13 disp0, disp8/disp32 selection); 37 hand-computed probe cases passed on the stage0 seed; no assembler driver, labels, relocations or SSE yet | `assembler/src/` |
 | Runtime | NOT STARTED | designed | `runtime/README.md` |
 | Standard library | IN DEVELOPMENT | 6 core modules in `stdlib/core`: `prelude`, `array`, `math`, `sort`, `bits`, `integer`; all 29 exposed routines have unit-test programs (29/29 passing on the stage0 seed, each embedding the routine verbatim); no compiler or runtime can build modules yet; domain layout planned in `standard/README.md` | `stdlib/core/`, `tests/unit/`, `standard/README.md` |
 | Package manager / build system | NOT STARTED | interfaces specified | `specification/tooling.md` |
@@ -119,6 +122,9 @@ stage0 seed, but no module build path. No self-hosting claim.
 - Type annotations are parsed and ignored; all values are 64-bit integers.
 - Only the Windows PE target exists. ELF is specified but not implemented.
 - The PE has a fixed image base and no relocations.
+- A source path given on the command line must be unquoted and cannot contain
+  spaces: the seed does not strip quotes, so a quoted path is ignored and the
+  built-in program runs (exit 46).
 
 ## Technical debt
 

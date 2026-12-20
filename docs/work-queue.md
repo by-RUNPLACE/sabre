@@ -9,37 +9,50 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Running
 
-- stage0 seed: Text escapes, Char literals, `unsafe` blocks (`within` if the grammar is clear)
-- assembler: memory-operand encoders
-- tests/fuzz: stage0 parser fuzzing with crash minimization
+- none. Subagents hit the free-model usage limit again and the four queued
+  agents were cancelled; the main session continues the areas directly, one
+  verified commit at a time.
 
 ## Blocked
 
-- Subagents are blocked by the free-model usage limit ("Free usage limit
-  reached", 2026-12-20). The linker imports/relocations task errored with it.
-  Resume launching waves when the limit resets or a paid plan is configured.
+- Subagent execution is blocked by the free-model usage limit (2026-12-20).
+  Direct work in the main session is not blocked.
 
 ## Next areas (in order)
 
-1. stage0 seed: program entry and `console.write` semantics; Text equality by
-   content; `len`; unary and logical operators.
-2. stage0 seed: `expose name;` export lines; module validation.
-3. HIR and type checking in SABRE (compiler source, then runnable).
-4. Ownership/borrow checking and SIR lowering.
-5. x64 lowering and the SABRE assembler/linker as real emitters.
-6. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger, package
+1. linker/src: separate `.idata`, ExitProcess + WriteFile imports, base
+   relocations, checksum, `.pdata`; keep the emitted exe runnable.
+2. stage0 seed: Text escapes, Char literals, `unsafe` blocks (`within` if the
+   grammar is clear).
+3. stage0 seed: accept quoted source paths on the command line (finding from
+   `tests/fuzz`); records, variants, contracts; `expose`; modules.
+4. stdlib collections (stack, queue, set, map, heap) with unit tests.
+5. HIR and type checking in SABRE (compiler source, then runnable).
+6. Ownership/borrow checking and SIR lowering.
+7. x64 lowering and the SABRE assembler/linker as real emitters.
+8. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger, package
    manager.
-7. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
+9. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
 
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 29184 bytes.
-- tests: stage0 285, spec 93, e2e 12, unit 16, compile-fail 24 = 430 cases,
-  all passing.
-- All commits are local (no push by request).
+- tests: stage0 285, spec 93, e2e 12, unit 29, compile-fail 24 = 443 cases,
+  all passing; fuzz 440 inputs, 0 crashes.
+- Commits up to `c2a44e8` were pushed to `origin main`.
 
 ## Done
 
+- linkers emitter: `linker/src/emit.sabre` emits a runnable 1024-byte PE32+
+  executable from SABRE (entry calls ExitProcess; exit 42 verified) (e3910d8)
+- examples: six runnable programs with recorded stdout and exit codes (85f8463)
+- stdlib: `core.bits`, `core.integer`, `core.array.array_equal`; 29 unit
+  programs covering all 29 routines (c2a44e8)
+- specification index lists all 32 normative documents (4d975cb)
+- assembler: memory-operand encoders (`memory.sabre`, `memory_alu.sabre`);
+  37 hand-checked probe cases passed
+- tests/fuzz: stage0 random-input harness with crash classification and
+  minimization; 440 inputs, 0 crashes; found quoted-path limitation
 - stage0: routine tables grown to 128 entries (208d106)
 - compiler token kinds in SABRE (ccde3ac)
 - linker PE32+ offset tables + layout unit (a85e1d6)
@@ -55,6 +68,9 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Known open defects
 
+- stage0 rejects a quoted source path on the command line: the quoted text is
+  not taken as a file and the built-in program runs (exit 46). A source path
+  containing spaces cannot be passed. Found by `tests/fuzz`.
 - console.write with a Text literal produced no visible output in a probe
   (withdrawn example 9f42c97); needs a decision: entry model or write bug.
-- git push to origin has been timing out; commits are local and intact.
+- git push to origin has been timing out; the last push (`c2a44e8`) succeeded.
