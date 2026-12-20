@@ -1,0 +1,96 @@
+// SABRE PE32+ emitter (self-hosted linker component).
+// Writes a minimal Windows x64 console executable (1024 bytes) to
+// sabre_min.exe; the entry imports ExitProcess from KERNEL32 and exits 42.
+// Layout: DOS header 0x000, PE+COFF 0x040, PE32+ optional header 0x058
+// (image base 0x140000000, import RVA 0x1040), .text header 0x148, .text raw
+// 0x200 at RVA 0x1000: entry, descriptor, ILT/IAT 0x1060/0x1080,
+// "ExitProcess" 0x10A0, KERNEL32.dll 0x10B0.
+// file.save writes Text and Text cannot be built from bytes, so the emitter
+// saves a 1024-byte carrier, reads it into the array heap and patches it
+// through bounds-checked stores: the preceding guard element (500) makes the
+// buffer a 500-element array.
+// Gaps: no relocations or ASLR, checksum or unwind data; imports share
+// .text; sabre_emit.tmp is left behind.
+
+unit sabre.linker.emit;
+
+expose routine put8(base, off, v) -> I64 {
+    change buf = base;
+    change shift = (off % 8) * 8;
+    buf[off / 8] = buf[off / 8] | (v << shift);
+    give 0;
+}
+
+expose routine put16(base, off, v) -> I64 {
+    put8(base, off, v & 255);
+    put8(base, off + 1, (v >> 8) & 255);
+    give 0;
+}
+
+expose routine put32(base, off, v) -> I64 {
+    put16(base, off, v & 65535);
+    put16(base, off + 2, (v >> 16) & 65535);
+    give 0;
+}
+
+expose routine put64(base, off, v) -> I64 {
+    put32(base, off, v & 4294967295);
+    put32(base, off + 4, (v >> 32) & 4294967295);
+    give 0;
+}
+
+unit main() -> I32 {
+    value carrier = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    file.save("sabre_emit.tmp", carrier);
+    change guard = [500];
+    change t = file.read("sabre_emit.tmp");
+    change img: I64 = guard + 8;
+    change i: I64 = 0;
+    repeat i < 128 {
+        img[i] = 0;
+        i = i + 1;
+    }
+    put16(img, 0, 23117);
+    put32(img, 60, 64);
+    put32(img, 64, 17744);
+    put16(img, 68, 34404);
+    put16(img, 70, 1);
+    put16(img, 84, 240);
+    put16(img, 86, 34);
+    put16(img, 88, 523);
+    put8(img, 90, 1);
+    put32(img, 92, 512);
+    put64(img, 104, 17592186048512);
+    put64(img, 112, 5368709120);
+    put64(img, 120, 2199023259648);
+    put16(img, 128, 6);
+    put16(img, 136, 6);
+    put32(img, 144, 8192);
+    put32(img, 148, 512);
+    put16(img, 156, 3);
+    put64(img, 160, 1048576);
+    put64(img, 168, 4096);
+    put64(img, 176, 1048576);
+    put64(img, 184, 4096);
+    put64(img, 192, 68719476736);
+    put64(img, 208, 171798696000);
+    put64(img, 328, 500236121134);
+    put64(img, 336, 17592186044928);
+    put64(img, 344, 2199023256064);
+    put32(img, 364, 1610612768);
+    put32(img, 512, 10937);
+    put32(img, 516, 3968026624);
+    put32(img, 520, 1897266984);
+    put32(img, 524, 3422552064);
+    put32(img, 576, 4192);
+    put32(img, 588, 4272);
+    put32(img, 592, 4224);
+    put64(img, 608, 4256);
+    put64(img, 640, 4256);
+    put64(img, 672, 8237211714798813184);
+    put64(img, 680, 495857263471);
+    put64(img, 688, 3617318786259109195);
+    put32(img, 696, 1819042862);
+    file.save("sabre_min.exe", t);
+    give 0;
+}
