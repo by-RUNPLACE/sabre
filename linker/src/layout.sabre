@@ -1,0 +1,24 @@
+// SABRE linker layout arithmetic (self-hosted component).
+// Kept in its own unit because the stage0 source buffer is 4 KB per file.
+
+unit sabre.linker.layout;
+
+expose routine align_up(value: I64, align: I64) -> I64 {
+    // Align is a power of two; round up to the next multiple.
+    give (value + align - 1) / align * align;
+}
+
+expose routine align_down(value: I64, align: I64) -> I64 {
+    give value / align * align;
+}
+
+expose routine is_aligned(value: I64, align: I64) -> I64 {
+    select value % align == 0 {
+        true => { give 1; }
+        false => { give 0; }
+    }
+}
+
+expose routine rva_to_offset(rva: I64, section_rva: I64, section_raw: I64) -> I64 {
+    give rva - section_rva + section_raw;
+}

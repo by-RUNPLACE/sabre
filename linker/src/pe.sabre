@@ -1,9 +1,12 @@
-﻿// SABRE PE32+ emitter (self-hosted component).
-// This module owns the layout constants and the planned API for emitting
-// Windows x64 PE executables without an external linker.
+// SABRE PE32+ emitter (self-hosted component).
+// This module owns the layout constants and helpers for emitting Windows x64
+// PE executables without an external linker.
 //
 // Stage note: full binary buffer emission requires stage1+ language/stdlib
 // support (byte buffers, file.write). This is real source, not a mock.
+//
+// All offsets below are documented relative to the structure named by the
+// routine, in bytes.
 
 unit sabre.linker.pe;
 
@@ -25,3 +28,60 @@ expose routine subsystem_console() -> I64 { give 3; }
 expose routine size_of_headers() -> I64 { give 1024; }
 expose routine text_rva() -> I64 { give 4096; }
 expose routine idata_rva() -> I64 { give 8192; }
+
+// ---------------------------------------------------------------------------
+// DOS header and PE signature.
+
+expose routine dos_magic() -> I64 { give 23117; } // DOS magic 0x5A4D
+expose routine lfanew_offset() -> I64 { give 60; } // e_lfanew in the DOS header
+expose routine pe_signature() -> I64 { give 17744; } // PE signature 0x4550
+expose routine coff_header_offset() -> I64 {
+    // COFF header starts right after the 4-byte PE signature.
+    give 4;
+}
+
+// ---------------------------------------------------------------------------
+// COFF header fields, relative to the COFF header start.
+
+expose routine coff_machine_offset() -> I64 { give 0; }
+expose routine coff_num_sections_offset() -> I64 { give 2; }
+expose routine coff_optional_size_offset() -> I64 { give 16; }
+expose routine coff_characteristics_offset() -> I64 { give 18; }
+expose routine machine_amd64() -> I64 { give 34404; } // 0x8664
+expose routine coff_size() -> I64 { give 20; }
+
+// ---------------------------------------------------------------------------
+// Optional header (PE32+) fields, relative to the optional header start.
+
+expose routine opt_magic_offset() -> I64 { give 0; }
+expose routine opt_entry_offset() -> I64 { give 16; }
+expose routine opt_image_base_offset() -> I64 { give 24; }
+expose routine opt_section_align_offset() -> I64 { give 32; }
+expose routine opt_file_align_offset() -> I64 { give 36; }
+expose routine opt_size_of_image_offset() -> I64 { give 56; }
+expose routine opt_size_of_headers_offset() -> I64 { give 60; }
+expose routine opt_subsystem_offset() -> I64 { give 68; }
+expose routine opt_num_dirs_offset() -> I64 { give 108; }
+expose routine opt_data_dirs_offset() -> I64 { give 112; }
+expose routine opt_size_pe32plus() -> I64 { give 240; }
+
+// Data directory indices and entry size (RVA + size, 8 bytes each).
+expose routine dir_import() -> I64 { give 1; }
+expose routine dir_entry_size() -> I64 { give 8; }
+
+// ---------------------------------------------------------------------------
+// Section header fields, relative to a 40-byte section header.
+
+expose routine section_header_size() -> I64 { give 40; }
+expose routine sect_virtual_size_offset() -> I64 { give 8; }
+expose routine sect_virtual_address_offset() -> I64 { give 12; }
+expose routine sect_raw_size_offset() -> I64 { give 16; }
+expose routine sect_raw_ptr_offset() -> I64 { give 20; }
+expose routine sect_characteristics_offset() -> I64 { give 36; }
+expose routine sect_code_flag() -> I64 { give 536870944; } // 0x60000020
+expose routine sect_idata_flag() -> I64 { give 1073741888; } // 0x40000040
+
+// ---------------------------------------------------------------------------
+// Layout arithmetic lives in `layout.sabre` (unit sabre.linker.layout) to stay
+// within the 4 KB stage0 source buffer.
+
