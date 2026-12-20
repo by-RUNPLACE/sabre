@@ -75,7 +75,8 @@ Expressions:
   `console.read` are also accepted.
 - line comments `//`, nested block comments `/* */` and line endings: a
   pre-pass before parsing blanks them to spaces (inside text literals they
-  are kept).
+  are kept, and quotes or backslashes inside a comment are ordinary
+  characters).
 - array literals `[a, b, c]`, indexing `value[index]` and element assignment
   `value[index] = expression` (including chained indexes); an array value is a
   pointer to its elements and the length is stored one word before them.
@@ -101,11 +102,14 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 98 passed, 0 failed. The harness patches a copy of
+Last recorded result: 103 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The file cases use a per-run scratch directory under `%TEMP%`:
 round trip, empty content, content copied from `file.read`, missing file,
-invalid path, and non-`Text` content.
+invalid path, and non-`Text` content. The comment cases cover a line comment
+with a quote and a backslash, an unmatched quote in a line comment, a block
+comment with a quote, a `Text` literal containing `//` and `/*`, and the
+`dos_magic` example from the bug report.
 
 ## File layout
 

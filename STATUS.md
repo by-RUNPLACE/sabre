@@ -15,7 +15,7 @@ toolchain yet, and no self-hosting claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 12800-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 98/98 tests in `tests/stage0/run_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 103/103 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -74,7 +74,8 @@ toolchain yet, and no self-hosting claim.
   and exit 2; the module name is not validated (`file.write`/`console.read`
   are accepted); the path scratch buffer at 0x7408 is shared and the runtime
   is single-threaded.
-- The comment pre-pass scans 767 of the 768 source bytes.
+- The comment pre-pass scans 4095 of the 4096 source bytes; the last byte is
+  left for the two-character lookahead.
 - `repeat` has no `in` form yet. `stop`/`skip` work in the loop
   body; inside a nested block (`select` arm, routine) they take effect at the
   end of the loop body instead of unwinding immediately.

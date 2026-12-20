@@ -128,6 +128,13 @@ $cases = @(
     @{ name = 'nested block comment'; source = 'unit main() -> I32 { /* outer /* inner */ still outer */ give 9; }'; exit = 9 },
     @{ name = 'block comment multiline'; source = "unit main() -> I32 { /* line1`nline2 */ give 3; }"; exit = 3 },
     @{ name = 'block comment does not touch string'; source = 'unit main() -> I32 { console.write("/*ok*/"); give 0; }'; exit = 0; output = '/*ok*/' },
+    # Comment pre-pass: quotes and backslashes are ordinary characters inside
+    # comments, and comment markers are ordinary characters inside Text literals.
+    @{ name = 'line comment with quote and backslash'; source = "unit main() -> I32 {`n    // `"MZ`" = 0x5A4D, C:\tmp\file`n    give 11;`n}"; exit = 11 },
+    @{ name = 'line comment with unmatched quote'; source = "unit main() -> I32 { // `"`n give 12; }"; exit = 12 },
+    @{ name = 'block comment with quote'; source = 'unit main() -> I32 { /* "quoted" and \ */ give 13; }'; exit = 13 },
+    @{ name = 'text literal keeps comment markers'; source = 'unit main() -> I32 { console.write("// not a comment /* nor */"); give 0; }'; exit = 0; output = '// not a comment /* nor */' },
+    @{ name = 'dos_magic comment from the bug report'; source = 'expose routine dos_magic() -> I64 { give 23117; } // "MZ" = 0x5A4D'; exit = 0 },
     @{ name = 'console.write integer'; source = 'unit main() -> I32 { console.write(42); give 0; }'; exit = 0; output = '42' },
     @{ name = 'console.write expression'; source = 'unit main() -> I32 { console.write(10 + 5); give 0; }'; exit = 0; output = '15' },
     @{ name = 'console.write negative'; source = 'unit main() -> I32 { console.write(0 - 7); give 0; }'; exit = 0; output = '-7' },

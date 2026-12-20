@@ -7,6 +7,13 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 comment pre-pass regression tests: a line comment containing a
+  double quote and a backslash, an unmatched quote in a line comment, a block
+  comment containing a quote, a `Text` literal containing `//` and `/*`, and
+  the `dos_magic` example from the bug report. The pre-pass keeps separate
+  text, line-comment and block-comment states, so quotes and backslashes are
+  ordinary inside comments and comment markers are ordinary inside `Text`
+  literals.
 - stage0 `file.save(path, content)` and `file.read(path)` builtins on the
   existing KERNEL32 imports. `save` creates or truncates the file with
   CreateFileA (CREATE_ALWAYS/GENERIC_WRITE), writes the Text content with
@@ -80,16 +87,17 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 98/98 stage0 programs evaluated to the expected exit codes, including
+- 103/103 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
   arrays as call arguments, element assignment, `stop`, `skip`, `until`,
-  `repeat in`, `//` and nested `/* */` comments, multi-line sources,
-  `true`/`false`, bindings initialized from identifiers, integer console output, modulo,
-  a 24-routine file, the routine-table overflow diagnostic, and the file
-  builtins (save/read round trip, empty content, content copied from
-  `file.read`, a nested `file.read` in the second argument, missing file,
-  invalid path).
+  `repeat in`, `//` and nested `/* */` comments (with quotes and backslashes
+  inside them), multi-line sources, `Text` literals containing comment
+  markers, `true`/`false`, bindings initialized from identifiers, integer
+  console output, modulo, a 24-routine file, the routine-table overflow
+  diagnostic, and the file builtins (save/read round trip, empty content,
+  content copied from `file.read`, a nested `file.read` in the second
+  argument, missing file, invalid path).
 - 7/7 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 
