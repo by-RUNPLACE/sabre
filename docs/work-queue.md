@@ -24,7 +24,8 @@ Every area entry: scope, status, evidence (commit / test result).
    grammar is clear).
 2. stage0 seed: accept quoted source paths on the command line (finding from
    `tests/fuzz`); records, variants, contracts; `expose`; modules.
-3. stdlib collections (stack, queue, set, map, heap) with unit tests.
+3. stdlib collections: set, map and heap modules with unit tests (stack and
+   queue done in 9ea1e7d).
 4. HIR and type checking in SABRE (compiler source, then runnable).
 5. Ownership/borrow checking and SIR lowering.
 6. Assembler/linker: wire the x86-64 encoders and PE emitter into a real
@@ -37,15 +38,18 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 29184 bytes.
-- tests: stage0 285, spec 93, e2e 12, unit 29, compile-fail 24 = 443 cases,
+- tests: stage0 285, spec 93, e2e 12, unit 40, compile-fail 24 = 454 cases,
   linker 36 checks, all passing; fuzz 440 inputs, 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
-- Commits up to `9f0dbc5` were pushed to `origin main`.
+- Commits up to `9ea1e7d` were pushed to `origin main`.
 
 ## Done
 
+- stdlib collections: `core.stack` (5 routines) and `core.queue` (6 routines)
+  on caller-owned state arrays; 11 new unit programs, all copied verbatim
+  from the library; unit suite 40/40 on the stage0 seed (9ea1e7d)
 - linker emitter v2: 1536-byte PE32+ exe from SABRE (`.text` + `.idata`;
   KERNEL32 GetStdHandle/WriteFile/ExitProcess; stdout `SABRE OK` + LF, exit
   42; computed checksum 0x7730; `.pdata` unwind for the entry; DIR64 base
@@ -82,4 +86,4 @@ Every area entry: scope, status, evidence (commit / test result).
 - console.write with a Text literal produced no visible output in a probe
   (withdrawn example 9f42c97); needs a decision: entry model or write bug.
 - git push to origin previously timed out; it now succeeds (push of
-  `9f0dbc5` completed with `$env:GIT_TERMINAL_PROMPT='0'`).
+  `9ea1e7d` completed with `$env:GIT_TERMINAL_PROMPT='0'`).
