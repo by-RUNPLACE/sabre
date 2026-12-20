@@ -139,6 +139,18 @@ $cases = @(
     @{ name = 'stop in nested select unwinds'; source = 'unit main() -> I32 { change x = 0; repeat 1 { select 1 { 1 => { select 1 { 1 => { stop; } } } } x = 9; } give x; }'; exit = 0 },
     @{ name = 'stop in select inside array repeat'; source = 'unit main() -> I32 { change total = 0; repeat a in [1, 2, 3] { select a { 2 => { skip; } } total = total + a; } give total; }'; exit = 4 },
     @{ name = 'inner repeat consumes stop before outer'; source = 'unit main() -> I32 { change i = 0; change n = 0; repeat i < 3 { i = i + 1; select i { 1 => { repeat 1 { stop; } n = n + 1; } } n = n + 10; } give n; }'; exit = 31 },
+    # A stop/skip inside a routine takes effect at the call: the rest of the
+    # calling statement is abandoned, not finished first.
+    @{ name = 'stop in routine exits loop'; source = 'routine f() { stop; } unit main() -> I32 { change i = 0; repeat i < 3 { i = i + 1; f(); } give i; }'; exit = 1 },
+    @{ name = 'stop in routine abandons call expression'; source = 'routine f() -> I32 { stop; give 1; } unit main() -> I32 { change x = 0; repeat 1 { x = f() + 10; } give x; }'; exit = 0 },
+    @{ name = 'stop in routine abandons element store'; source = 'routine f() -> I32 { stop; give 1; } unit main() -> I32 { change a = [0, 0]; repeat 1 { a[f()] = 9; } give a[0]; }'; exit = 0 },
+    @{ name = 'skip in routine starts next iteration'; source = 'routine f() { skip; } unit main() -> I32 { change n = 0; change t = 0; repeat n < 3 { n = n + 1; f(); t = t + 10; } give t; }'; exit = 0 },
+    @{ name = 'stop in nested routine call'; source = 'routine g() { stop; } routine f() { g(); console.write("x"); } unit main() -> I32 { repeat 1 { f(); } give 7; }'; exit = 7 },
+    @{ name = 'stop in routine inside select arm'; source = 'routine f() { stop; } unit main() -> I32 { change x = 0; repeat 1 { select 1 { 1 => { f(); } } x = 99; } give x; }'; exit = 0 },
+    @{ name = 'stop in routine exits inner loop only'; source = 'routine f() { stop; } unit main() -> I32 { change n = 0; repeat n < 1 { repeat 1 { f(); } n = n + 1; } give n; }'; exit = 1 },
+    @{ name = 'stop in routine inside array repeat'; source = 'routine f() { stop; } unit main() -> I32 { change n = 0; repeat x in [1, 2, 3] { f(); n = n + 1; } give n; }'; exit = 0 },
+    @{ name = 'give after stop keeps loop value'; source = 'routine f() -> I32 { stop; give 1; } unit main() -> I32 { change x = 5; repeat 1 { x = f(); } give x; }'; exit = 5 },
+    @{ name = 'stop in routine at unit level unwinds'; source = 'routine f() { stop; } unit main() -> I32 { f(); console.write("x"); give 7; }'; exit = 0; output = '' },
     @{ name = 'repeat until'; source = 'unit main() -> I32 { change i = 0; repeat { i = i + 1; } until i == 3; give i; }'; exit = 3 },
     @{ name = 'repeat condition with until'; source = 'unit main() -> I32 { change i = 0; repeat i < 10 { i = i + 1; } until i == 2; give i; }'; exit = 2 },
     @{ name = 'stop wins over until'; source = 'unit main() -> I32 { repeat { stop; } until 1; give 9; }'; exit = 9 },

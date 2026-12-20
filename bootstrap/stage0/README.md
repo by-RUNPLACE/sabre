@@ -79,7 +79,13 @@ Statements and declarations:
   on every iteration. A `stop`/`skip` inside a `select` arm (or any nested
   block) unwinds at once: `parse_block` checks the loop flag after every
   statement and skips the rest of the block, so statements after the `select`
-  in the same body do not run. The innermost loop consumes the flag.
+  in the same body do not run. The innermost loop consumes the flag. The same
+  unwinding happens at a routine call: a `stop`/`skip` inside a called routine
+  takes effect when the call returns, so the rest of the calling statement is
+  abandoned (`x = f() + 10;` leaves `x` unchanged) and the calling block
+  returns to its loop at once. A `stop` in a routine called from a loop
+  condition abandons the loop and the enclosing block: there is no loop
+  context to resume.
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs and every later arm is skipped
   (including arms after a matched `_`)
@@ -179,7 +185,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 254 passed, 0 failed. The harness patches a copy of
+Last recorded result: 264 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The file cases use a per-run scratch directory under `%TEMP%`:
 round trip, empty content, content copied from `file.read`, missing file,
@@ -216,7 +222,11 @@ operations still run. The literal cases assert that I64::MAX is accepted and
 that one above it, a 30-digit literal and the 2^64 literal (which used to wrap
 to 0) are parse errors, in an expression and as an array element. The loop-flag cases assert that `stop`/`skip` in a
 `select` arm (including nested selects and `repeat item in array`) skip the
-rest of the body at once, and that an inner loop consumes its own `stop`.
+rest of the body at once, and that an inner loop consumes its own `stop`. The
+routine-stop cases assert that a `stop`/`skip` in a called routine abandons the
+rest of the calling statement (assignment, element store), exits only the
+innermost loop, propagates through nested routine calls, and still stops the
+loop from a select arm or an array repeat.
 
 ## File layout
 
@@ -285,7 +295,7 @@ addresses are the ones the generated code actually references:
 | 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
-| 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2` (used to 0x7E1C) |
+| 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue` (used to 0x7E70) |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -407,6 +417,9 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x7D7D | `heap_prepare` | array literal allocation: trap unless it fits the heap |
 | 0x7DA7 | `heap_error` | `SABRE: heap exhausted`, exit 6 |
 | 0x7DE0 | `parse_number2` | decimal literal, rejects a value above I64::MAX |
+| 0x7E1C | `unwind_to_block` | stop/skip from a routine: leave the calling block at the call |
+| 0x7E40 | `give_return` | give return site: leave the block when stop/skip is pending |
+| 0x7E58 | `falloff_epilogue` | routine falls off its end: same pending-flag check |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

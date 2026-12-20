@@ -7,6 +7,12 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 stop/skip from a called routine now takes effect at the call
+  (`unwind_to_block` 0x7E1C, `give_return` 0x7E40, `falloff_epilogue` 0x7E58):
+  when a routine returns with the loop flag set, the interpreter finds the
+  calling block's frame on the rbp chain, restores it and jumps into the
+  brace scan, so the rest of the calling statement is abandoned and the loop
+  consumes the flag. Ten new stage0 cases: 264 stage0 cases.
 - stage0 decimal literal range check (`parse_number2` 0x7DE0, called from
   `parse_primary` and `parse_select2`; the old `parse_number` at 0x14B4 is a
   dead copy): a literal above I64::MAX is a parse error instead of silently
