@@ -1,0 +1,26 @@
+// e2e 06: a 3x3 multiplication matrix with chained element assignment.
+// Covers: nested array literals, chained indexing and assignment,
+// index expressions, nested repeat loops, console.write of integers.
+unit main() -> I32 {
+    change m = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    change i = 0;
+    change j = 0;
+    repeat i < 3 {
+        j = 0;
+        repeat j < 3 {
+            m[i][j] = (i + 1) * (j + 1);
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    change trace = 0;
+    i = 0;
+    repeat i < 3 {
+        trace = trace + m[i][i];
+        i = i + 1;
+    }
+    console.write(trace);
+    console.write(" ");
+    console.write(m[2][2]);
+    give trace + m[0][1] + m[1][0];
+}

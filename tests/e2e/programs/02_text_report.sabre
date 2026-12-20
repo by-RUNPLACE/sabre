@@ -1,0 +1,22 @@
+// e2e 02: a text report on the console, then a file save/read round trip.
+// Covers: Text literals (including multi-line), Text array, console.write,
+// file.save, file.read, saving Text read from a file.
+unit main() -> I32 {
+    value lines = ["title: stage0 report", "status: ok"];
+    console.write(lines[0]);
+    console.write("
+");
+    console.write(lines[1]);
+    console.write("
+");
+    file.save("e2e_report.txt", "body line one
+body line two");
+    value body = file.read("e2e_report.txt");
+    file.save("e2e_report_copy.txt", body);
+    value copy = file.read("e2e_report_copy.txt");
+    console.write(copy);
+    console.write("
+");
+    console.write("report complete");
+    give 0;
+}

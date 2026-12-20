@@ -1,0 +1,28 @@
+// e2e 04: nested repeat loops with stop, counting primes below 30.
+// Covers: repeat condition, nested loops, stop in the innermost loop,
+// comparison operators, %, console.write of integers.
+unit main() -> I32 {
+    change i = 2;
+    change d = 0;
+    change prime = 0;
+    change count = 0;
+    repeat i < 30 {
+        d = 2;
+        prime = 1;
+        repeat d < i {
+            repeat i % d == 0 {
+                prime = 0;
+                stop;
+            }
+            d = d + 1;
+        }
+        repeat prime == 1 {
+            count = count + 1;
+            console.write(i);
+            console.write(" ");
+            stop;
+        }
+        i = i + 1;
+    }
+    give count;
+}

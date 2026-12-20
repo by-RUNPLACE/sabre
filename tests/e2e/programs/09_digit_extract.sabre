@@ -1,0 +1,23 @@
+// e2e 09: decimal digits of 987654 extracted into an array and re-summed.
+// Covers: % and / digit extraction, array element assignment by counter,
+// repeat condition, array indexing, console.write of integers.
+unit main() -> I32 {
+    change digits = [0, 0, 0, 0, 0, 0];
+    change n = 987654;
+    change count = 0;
+    repeat n > 0 {
+        digits[count] = n % 10;
+        n = n / 10;
+        count = count + 1;
+    }
+    change sum = 0;
+    change d = 0;
+    repeat d < count {
+        console.write(digits[d]);
+        console.write(" ");
+        sum = sum + digits[d];
+        d = d + 1;
+    }
+    console.write(sum);
+    give sum;
+}

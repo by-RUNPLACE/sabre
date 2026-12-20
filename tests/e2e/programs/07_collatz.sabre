@@ -1,0 +1,20 @@
+// e2e 07: Collatz sequence length for 27 with skip/stop loops.
+// Covers: repeat condition, skip, stop, %, /, comparisons, console.write.
+unit main() -> I32 {
+    change n = 27;
+    change steps = 0;
+    repeat n != 1 {
+        repeat n % 2 == 0 {
+            n = n / 2;
+            steps = steps + 1;
+            skip;
+        }
+        repeat n != 1 {
+            n = n * 3 + 1;
+            steps = steps + 1;
+            stop;
+        }
+    }
+    console.write(steps);
+    give steps % 100;
+}

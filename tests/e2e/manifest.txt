@@ -1,0 +1,23 @@
+# SABRE end-to-end manifest for the stage0 seed.
+# Format: <program file> | <expectation> | OUT <escaped stdout>
+# Expectations: EXIT <code> | KNOWN-FAIL EXIT <code>
+# Escapes in OUT: \\ \0 \n \r \t. Everything else is literal, including
+# spaces; trailing spaces are significant. A missing OUT field means empty
+# stdout. OUT may contain | because only the first two | are separators.
+# Values were observed from real runs; see README.md.
+
+01_array_calculator.sabre | EXIT 68 | OUT 91 77 588 12 0 
+02_text_report.sabre | EXIT 0 | OUT title: stage0 report\nstatus: ok\nbody line one\nbody line two\nreport complete
+03_recursive_math.sabre | EXIT 5 | OUT 12 1024 55
+04_prime_count.sabre | EXIT 10 | OUT 2 3 5 7 11 13 17 19 23 29 
+05_select_dispatch.sabre | EXIT 4 | OUT 1580
+06_matrix.sabre | EXIT 18 | OUT 14 9
+07_collatz.sabre | EXIT 11 | OUT 111
+08_bank_ledger.sabre | EXIT 57 | OUT 1000 225 4900 -410 
+09_digit_extract.sabre | EXIT 39 | OUT 4 5 6 7 8 9 39
+10_mutual_recursion.sabre | EXIT 5 | OUT 5
+# stage0 bug: console.write of an integer with more than 4 decimal digits
+# writes NUL bytes for every digit except the last four: 12345 prints
+# NUL 2345. The exit code (45) is correct. Recorded, not blessed: the
+# runner reports this as KNOWN-FAIL and fails if the result changes.
+11_large_number_report.sabre | KNOWN-FAIL EXIT 45 | OUT n = \02345

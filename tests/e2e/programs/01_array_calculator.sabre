@@ -1,0 +1,26 @@
+// e2e 01: a calculator that applies an operator table to two operands.
+// Covers: arrays, repeat item in array, routine with parameters,
+// select with integer arms, + - * / %, console.write of integers.
+routine apply(op: I32, a: I32, b: I32) -> I32 {
+    select op {
+        0 => { give a + b; }
+        1 => { give a - b; }
+        2 => { give a * b; }
+        3 => { give a / b; }
+        4 => { give a % b; }
+        _ => { give 0; }
+    }
+}
+
+unit main() -> I32 {
+    value ops = [0, 1, 2, 3, 4];
+    value pair = [84, 7];
+    change total = 0;
+    repeat op in ops {
+        value r = apply(op, pair[0], pair[1]);
+        console.write(r);
+        console.write(" ");
+        total = total + r;
+    }
+    give total % 100;
+}

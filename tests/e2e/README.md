@@ -1,0 +1,111 @@
+# tests/e2e
+
+End-to-end tests for the stage0 seed. Each case is a complete SABRE program
+that combines several language features, run as a real process by
+`bootstrap/stage0/seed.exe`. The runner compares the exact exit code and the
+exact stdout bytes with `manifest.txt`.
+
+## Run
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1
+```
+
+The seed must exist. Generate it once with:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
+```
+
+Options:
+
+| Option | Effect |
+| --- | --- |
+| `-ScratchDir <path>` | Use `<path>` as the working directory instead of a fresh `%TEMP%` directory. The runner manages this directory: it creates it and removes it afterwards unless `-KeepScratch` is set. Do not point it at valuable data. |
+| `-KeepScratch` | Keep the scratch directory and the files the programs wrote, for debugging. The path is printed at the end. |
+
+Every program runs with the scratch directory as its working directory, so
+`file.save`/`file.read` never touch the repository. File outputs are removed
+between programs unless `-KeepScratch` is set.
+
+Last recorded result (2026-12-20): **10 passed, 0 failed, 1 known failure,
+11 programs run**, exit 0.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `programs/` | one complete `.sabre` program per case, ASCII, LF line endings, well under the seed's 4096-byte source buffer |
+| `manifest.txt` | expected exit code and exact stdout per program, observed from real runs |
+| `run_e2e_tests.ps1` | runs every manifest program in a scratch directory and compares the result |
+
+## Manifest format
+
+```
+<program file> | <expectation> | OUT <escaped stdout>
+```
+
+| Expectation | Meaning |
+| --- | --- |
+| `EXIT <code>` | the seed must exit with `<code>` and print exactly the `OUT` text |
+| `KNOWN-FAIL EXIT <code>` | a documented stage0 defect: the recorded result must still reproduce; the case is reported as `KNOWN-FAIL`, never as `PASS` |
+
+The `OUT` field is optional; a missing `OUT` field means empty stdout.
+Escapes: `\\` backslash, `\0` NUL, `\n` LF, `\r` CR, `\t` tab. Everything else
+is literal, including spaces, and trailing spaces are significant. `OUT` may
+contain `|` because only the first two `|` characters separate fields.
+
+The runner also fails when a program in `programs/` is missing from the
+manifest, or a manifest entry has no program file.
+
+## Programs
+
+Each program is a genuine program, not a single construct. Exit code and
+stdout below are the observed values in `manifest.txt`.
+
+| Program | Covers | Exit | Stdout |
+| --- | --- | --- | --- |
+| `01_array_calculator.sabre` | arrays, `repeat item in`, routine with parameters, `select` integer arms, `+ - * / %`, integer output | 68 | `91 77 588 12 0 ` |
+| `02_text_report.sabre` | Text literals including multi-line, Text array, `console.write`, `file.save`, `file.read`, saving Text read from a file | 0 | three header/body lines and `report complete` |
+| `03_recursive_math.sabre` | recursive `gcd`, `power`, `fib`, `select` arms that `give`, parameters | 5 | `12 1024 55` |
+| `04_prime_count.sabre` | nested `repeat`, `stop`, comparisons, `%`, integer output | 10 | `2 3 5 7 11 13 17 19 23 29 ` |
+| `05_select_dispatch.sabre` | `select` with integer arms and wildcard, first match, nested `select`, routine calls, array iteration | 4 | `1580` |
+| `06_matrix.sabre` | nested array literals, chained index assignment, index expressions, nested loops | 18 | `14 9` |
+| `07_collatz.sabre` | `repeat` condition, `skip`, `stop`, `%`, `/`, comparisons | 11 | `111` |
+| `08_bank_ledger.sabre` | element assignment while iterating, `select` dispatch, signed integer output | 57 | `1000 225 4900 -410 ` |
+| `09_digit_extract.sabre` | `%` and `/` digit extraction, element assignment by counter, array indexing | 39 | `4 5 6 7 8 9 39` |
+| `10_mutual_recursion.sabre` | mutual recursion, forward reference, `give` inside a loop, array iteration | 5 | `5` |
+| `11_large_number_report.sabre` | known failure: printing a 5-digit integer | 45 | `n = ` NUL `2345` (see below) |
+
+Stdout for `01`, `04` and `08` ends with a space. `02` prints
+`title: stage0 report`, `status: ok`, the two body lines read back from the
+file, and `report complete`, separated by LF and with no trailing newline.
+
+## Known failure
+
+`11_large_number_report.sabre` is a real stage0 defect, recorded as
+`KNOWN-FAIL` and not as correct behavior. It computes 12345 and prints it:
+
+- observed stdout: `n = ` followed by one NUL byte and `2345` (manifest:
+  `n = \02345`)
+- observed exit code: 45, which is correct
+- expected stdout: `n = 12345`
+
+`console.write` prints integers of up to four decimal digits correctly. From
+five digits on it writes NUL bytes for every digit except the last four
+(`10000` prints NUL `0000`, `123456789` prints five NUL bytes and `6789`). The
+runner reports `KNOWN-FAIL` while this exact result reproduces and `FAIL` if it
+changes, so a fix cannot go unnoticed.
+
+## Notes
+
+- Every expected value was observed from a real run; none was guessed. Each
+  program was run five consecutive times before its values were recorded, and
+  all runs agreed.
+- Programs are ASCII with LF line endings, so a multi-line Text literal
+  contains LF only.
+- The programs stay inside the stage0 subset. They avoid the documented
+  `select` parse defect (an arm ending in a non-`give` statement before
+  another arm) by ending arms in `give`, and they use `stop`/`skip` only
+  directly in loop bodies, where stage0 acts on them immediately. See
+  `tests/spec/README.md` and `STATUS.md` for those limitations.

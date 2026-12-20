@@ -1,0 +1,36 @@
+// e2e 05: select dispatch over a score table, with a nested select.
+// Covers: select with integer arms and a wildcard, first matching arm,
+// nested select, routine calls, repeat item in array.
+routine grade(score: I32) -> I32 {
+    select score / 10 {
+        10 => { give 4; }
+        9 => { give 4; }
+        8 => { give 3; }
+        7 => { give 2; }
+        6 => { give 1; }
+        _ => { give 0; }
+    }
+}
+
+routine bucket(n: I32) -> I32 {
+    select n {
+        0 => { give 100; }
+        _ => {
+            select n {
+                1 => { give 10; }
+                2 => { give 20; }
+                _ => { give 99; }
+            }
+        }
+    }
+}
+
+unit main() -> I32 {
+    value scores = [95, 83, 71, 64, 42, 100];
+    change total = 0;
+    repeat s in scores {
+        total = total + grade(s) * 100 + bucket(s % 3);
+    }
+    console.write(total);
+    give grade(95) + grade(42);
+}

@@ -1,0 +1,33 @@
+// e2e 03: recursive routines: gcd, power and fibonacci.
+// Covers: routine declarations, select arms that give, recursion,
+// parameters, %, console.write of integers.
+routine gcd(a: I32, b: I32) -> I32 {
+    select b {
+        0 => { give a; }
+        _ => { give gcd(b, a % b); }
+    }
+}
+
+routine power(base: I32, exp: I32) -> I32 {
+    select exp {
+        0 => { give 1; }
+        _ => { give base * power(base, exp - 1); }
+    }
+}
+
+routine fib(n: I32) -> I32 {
+    select n {
+        0 => { give 0; }
+        1 => { give 1; }
+        _ => { give fib(n - 1) + fib(n - 2); }
+    }
+}
+
+unit main() -> I32 {
+    console.write(gcd(48, 36));
+    console.write(" ");
+    console.write(power(2, 10));
+    console.write(" ");
+    console.write(fib(10));
+    give fib(10) % 10;
+}
