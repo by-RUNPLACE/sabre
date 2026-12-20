@@ -15,15 +15,16 @@ unit main() -> I32 {
 
 `main` runs on the process's first thread. Its return value is the process exit
 code when it returns `I32`; a `Unit` main exits with 0. There are no top-level
-statements: only declarations run at load time, and they are all compile-time.
+statements: only declarations. Declarations are processed at compile time; any
+module initialization runs at load time before `main`.
 
 `unit` declares an executable routine. Other units may exist in libraries and
 are invoked by name.
 
 ## Declarations
 
-- `value` / `change` at module level: constants and module state. Module-level
-  `change` is an error; mutable state must live in a type or a local.
+- `value` at module level: a constant. Module-level `change` is an error;
+  mutable state must live in a type or a local.
 - `routine`: a function. Overloading by name is not allowed; a module has one
   routine per name.
 - `record`, `variant`, `contract`, `extend`, `alias`, `use`, `foreign`,
@@ -53,8 +54,9 @@ not for value initialization; the resolver reports initialization cycles.
 ## Statements
 
 Statements execute in order inside a block. Every statement ends with `;`
-except blocks used as statements (`select`, `repeat`, `defer`, `within`,
-`unsafe`, `parallel`).
+except a block used as a statement (`select`, `defer`, `within`, `unsafe`,
+`parallel`, and `repeat` without an `until` clause). `repeat ... until cond;`
+ends with `;`.
 
 ### Bindings
 
@@ -187,7 +189,7 @@ implement the core contracts `Add`, `Subtract`, `Multiply`, `Divide`,
 `Not`, `Index`. The desugaring is fixed:
 
 ```
-a + b   ->  Add.add(a, b)     a[i]  ->  Index.at(borrow a, i)
+a + b   ->  Add.add(a, b)     a[i]  ->  Index.at(a, i)
 ```
 
 Precedence and associativity never change. A type cannot overload an operator
@@ -226,7 +228,7 @@ check "addition" {
 }
 ```
 
-`check` blocks are compiled only by `sabre test` and by `sabrec --test`. Each
+`check` blocks are compiled only by `sabre test` (`sabretest`). Each
 block is one test case; `expect` comes from `testing.expect` and fails the
 test with its source location.
 

@@ -64,6 +64,9 @@ These are deliberately unresolved and MUST NOT be assumed by implementations:
   fixed.
 - Region inference for records that store borrows (the language has no
   explicit lifetime syntax; the limits of inference are not final).
+- How a `borrow` or `mutate` value is produced for storage in a local or a
+  borrowed field. Call-site borrows are implied by the parameter mode; the
+  grammar has no borrow expression.
 - `within` syntax for resources beyond the simple binding form.
 - Whether specialization beyond monomorphization is exposed to users.
 
@@ -80,4 +83,5 @@ A specification change requires:
 4. if the ABI changed, the previous ABI version remains documented for
    compatibility.
 
-Examples in this directory are normative unless marked "illustrative".
+Examples in this directory are normative unless marked "illustrative" or
+contain `...`, which marks elided code.

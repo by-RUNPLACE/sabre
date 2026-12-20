@@ -90,7 +90,8 @@ SABRE convention internally. Both are defined per target.
 
 ### SABRE aggregate rules
 
-- Scalars of 8 bytes or less: one integer register.
+- Integer and pointer scalars of 8 bytes or less: one integer register.
+  Floating-point scalars use the target's floating-point argument registers.
 - 16-byte values (`Text`, `Bytes`, slice, two-field aggregates): two integer
   registers in declaration order.
 - Aggregates larger than 16 bytes: passed by pointer to a caller-owned copy;
@@ -131,8 +132,8 @@ The linker produces a PE32+ console or GUI image:
 - No C runtime is required. `ExitProcess` and other system functions are
   imported directly.
 - ASLR and relocations are supported by emitting base relocation entries when
-  the image is position-independent; the bootstrap seed does not, but the
-  linker does.
+  the image is position-independent. The bootstrap seed omits them; the
+  specified linker emits them.
 
 ### Linux ELF64
 
@@ -167,5 +168,5 @@ format, not an implementation language.
 
 SABRE has no exceptions. Panics abort. PE images therefore need no `.pdata`
 unwind tables for language semantics; they may be emitted for debugger
-interoperability. A `defer` runs only on normal scope exits, `give`, `stop` and
-propagated errors, not on abort.
+interoperability. A `defer` runs only on normal scope exits, `give`, `stop`,
+`skip` and propagated errors, not on abort.

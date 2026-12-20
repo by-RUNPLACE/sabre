@@ -50,6 +50,14 @@ Every diagnostic carries:
   (`{ "label", "file", "span", "replacement" }`);
 - `related`: zero or more `{ "message", "file", "span" }` locations.
 
+## Spans
+
+A span is `{ "start": position, "end": position }`; a position is
+`{ "byte": <zero-based byte offset>, "line": <one-based line>, "column":
+<one-based column> }`. The same shape is used for a diagnostic's `span` and for
+the `span` of a suggestion or related location. Line and column count Unicode
+scalar values.
+
 ## JSON output
 
 ```
@@ -72,17 +80,20 @@ Top level:
       "message": "use of moved value `buffer`",
       "file": "path/to/file.sabre",
       "span": {
-        "start": { "byte": 120, "line": 7, "column": 5 },
-        "end":   { "byte": 126, "line": 7, "column": 11 }
+        "start": { "byte": 120, "line": 7, "column": 10 },
+        "end":   { "byte": 126, "line": 7, "column": 16 }
       },
-      "snippet": "    sink(buffer);\n    ^^^^^^",
+      "snippet": "    sink(buffer);\n         ^^^^^^",
       "explanation": "`buffer` was moved into `consume` at line 5. A moved value cannot be used again until it is reassigned.",
-      "structured": { "name": "buffer", "movedAt": "path/to/file.sabre:5:5" },
+      "structured": { "name": "buffer", "movedAt": "path/to/file.sabre:5:13" },
       "suggestions": [
         {
           "label": "borrow instead of move",
           "file": "path/to/file.sabre",
-          "span": { "start": 120, "end": 126 },
+          "span": {
+            "start": { "byte": 120, "line": 7, "column": 10 },
+            "end":   { "byte": 126, "line": 7, "column": 16 }
+          },
           "replacement": "borrow buffer"
         }
       ],
@@ -90,7 +101,10 @@ Top level:
         {
           "message": "value moved here",
           "file": "path/to/file.sabre",
-          "span": { "start": 90, "end": 96 }
+          "span": {
+            "start": { "byte": 90, "line": 5, "column": 13 },
+            "end":   { "byte": 96, "line": 5, "column": 19 }
+          }
         }
       ]
     }
@@ -103,8 +117,7 @@ Rules:
 
 - `diagnostics` is ordered by file, then byte offset, then id.
 - Paths are as given on the command line, normalized to forward slashes.
-- Byte offsets are zero-based; line and column are one-based, counted in
-  Unicode scalar values.
+- Every `span` uses the shape defined in Spans.
 - Unknown optional fields are omitted, never emitted as null.
 - The schema is versioned by `schemaVersion`; consumers must ignore unknown
   fields.
@@ -113,12 +126,12 @@ Rules:
 
 ```
 error[E4001]: use of moved value `buffer`
- --> src/main.sabre:7:5
+ --> path/to/file.sabre:7:10
   |
 5 |     consume(buffer);
   |             ------ value moved here
 7 |     sink(buffer);
-  |     ^^^^^^ use after move
+  |          ^^^^^^ use after move
   |
   = help: borrow instead of move: `borrow buffer`
 ```

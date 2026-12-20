@@ -42,7 +42,7 @@ sabrec build <file.sabre> [-o <output>] [--target <triple>] [--emit <obj|exe|ir|
 sabrec check [--diagnostics=json] <path>
 sabrec run <file.sabre> [--] [args]
 sabrec explain <id|topic> [--json]
-sabrec inspect <file.sabre> [symbols|types|imports|ownership|references|signatures]
+sabrec inspect <file.sabre> [(symbols|types|imports|ownership|references|signatures)]
 sabrec symbols <file.sabre> [--json]
 sabrec ast <file.sabre> [--json]
 sabrec ir <file.sabre> [--json]
@@ -185,7 +185,8 @@ from this file without scanning the repository.
 
 ## Documentation output
 
-`sabredoc` reads real declarations from a compiled project and writes:
+`sabredoc` (also `sabre doc`) reads real declarations from a compiled project
+and writes:
 
 - human pages: one page per module and one index;
 - `--json`: `api.json` with

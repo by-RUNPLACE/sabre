@@ -44,7 +44,8 @@ not at the end of its block.
 
 ## Parameter modes
 
-Every parameter has a mode. `take` is the default.
+Every parameter has a mode. `take` is the default for ordinary parameters; the
+receiver `self` defaults to `borrow`.
 
 ```
 routine inspect(borrow item: Text) { ... }   // shared borrow for the call
@@ -54,7 +55,9 @@ routine plain(item: I32) { ... }              // take; I32 is Copy, so it copies
 ```
 
 For a `Copy` type, `take` copies and the caller keeps its value. For a
-non-`Copy` type, `take` moves: the caller loses the value.
+non-`Copy` type, `take` moves: the caller loses the value. A mode belongs to the
+callee's signature; a call site writes only the argument expression, and the
+compiler applies the declared mode.
 
 Inside `extend Type`, the receiver is implicit: `borrow self` by default.
 A method may declare `mutate self` or `take self` explicitly.
@@ -71,7 +74,8 @@ region annotations in version 0.1.
 - A record may contain borrowed fields. It is then parameterized by an
   anonymous region inferred at construction, and it may not outlive the
   borrowed value. It cannot be sent across a `parallel` boundary unless the
-  borrow is `static`.
+  borrowed value has static storage duration (for example, a module-level
+  value).
 
 ## Initialization
 
@@ -86,7 +90,7 @@ region annotations in version 0.1.
 Each scope maintains one cleanup stack. Entries are pushed when a local is
 initialized, when a `defer` block is registered, or when a `within` resource is
 acquired. On scope exit, entries run in reverse order (LIFO) whether the exit
-is normal, `give`, `stop`, or a propagated error:
+is normal, `give`, `stop`, `skip`, or a propagated error:
 
 ```
 {
@@ -96,8 +100,7 @@ is normal, `give`, `stop`, or a propagated error:
 }                           // b released, then defer, then a
 ```
 
-A process abort does not run cleanup. `panic` aborts unless a routine catches
-it through `Result`.
+A process abort does not run cleanup; `panic` aborts the process.
 
 ## Allocation
 

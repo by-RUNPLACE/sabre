@@ -84,13 +84,14 @@ Escapes: `\n \r \t \\ \' \" \0 \u{HEX}`.
 
 ### Text
 
-UTF-8 string in double quotes: `"hello"`. Same escapes as char, plus `\"`.
+UTF-8 string in double quotes: `"hello"`. Same escapes as char.
 Text literals are immutable and interned by the compiler; equality is by
 content.
 
 ### Bytes
 
-`b"..."` with the same escapes plus `\xHH`. The literal type is `Bytes`.
+`b"..."` with the same escapes plus `\xHH`. The `b` is a literal prefix, not
+an identifier. The literal type is `Bytes`.
 
 ### Array
 

@@ -62,9 +62,9 @@ variant_fields  = variant_field, { ",", variant_field } ;
 variant_field   = identifier, ":", type ;
 
 contract_decl   = "contract", identifier, [ generic_params ], "{", { contract_item }, "}" ;
-contract_item   = routine_sig | alias_sig ;
-routine_sig     = "routine", identifier, [ generic_params ], "(", [ parameters ], ")",
-                  [ "->", type ], ";" ;
+contract_item   = routine_item | alias_sig ;
+routine_item    = "routine", identifier, [ generic_params ], "(", [ parameters ], ")",
+                  [ "->", type ], ( ";" | block ) ;
 alias_sig       = "alias", identifier, [ "=", type ], ";" ;
 
 extend_decl     = "extend", type, [ "conforms", contract_list ],
@@ -90,12 +90,13 @@ statement       = binding_stmt
                 | skip_stmt
                 | expression_stmt ;
 
-binding_stmt    = ( "value" | "change" ), identifier, [ ":", type ], "=", expression, ";" ;
+binding_stmt    = ( "value" | "change" ), identifier, [ ":", type ], "=", expression, ";"
+                | "change", identifier, ":", type, ";" ;
 
 assignment_stmt = assignable, assign_op, expression, ";" ;
 assign_op       = "=" | "+=" | "-=" | "*=" | "/=" | "%="
                 | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
-assignable      = identifier, { postfix_op } ;
+assignable      = ( identifier | "self" ), { ( ".", identifier | "[", expression, "]" ) } ;
 
 give_stmt       = "give", [ expression ], ";" ;
 
@@ -103,13 +104,14 @@ select_stmt     = "select", expression, "{", select_arm, { select_arm }, "}" ;
 select_arm      = pattern, "=>", block ;
 pattern         = "_"
                 | literal
-                | identifier
-                | type_path, [ "(", [ pattern_fields ], ")" ] ;
+                | identifier, [ variant_suffix ] ;
+variant_suffix  = ".", identifier, { ".", identifier },
+                  [ "(", [ pattern_fields ], ")" ] ;
 pattern_fields  = pattern_field, { ",", pattern_field } ;
-pattern_field   = identifier
-                | identifier, ":", pattern ;
+pattern_field   = identifier, [ ":", pattern ] ;
 
-repeat_stmt     = "repeat", [ expression ], block, [ "until", expression, ";" ]
+repeat_stmt     = "repeat", block, [ "until", expression, ";" ]
+                | "repeat", expression, block
                 | "repeat", identifier, "in", expression, block ;
 defer_stmt      = "defer", block ;
 within_stmt     = "within", identifier, "=", expression, block ;
@@ -148,7 +150,7 @@ postfix         = primary, { postfix_op } ;
 postfix_op      = "(", [ argument_list ], ")"
                 | ".", identifier
                 | "[", expression, "]" ;
-argument_list   = argument, { ",", argument } ;
+argument_list   = argument, { ",", argument }, [ "," ] ;
 argument        = [ identifier, ":" ], expression ;
 
 primary         = literal
@@ -156,7 +158,12 @@ primary         = literal
                 | "self"
                 | type_path, "{", [ field_init, { ",", field_init } ], "}"
                 | type_path, ".", identifier, [ "(", [ argument_list ], ")" ]
-                | "(", expression, ")" ;
+                | "(", expression, ")"
+                | "(", ")" ;
+
+(* A dotted name is syntactically a type path. Name resolution decides whether
+ * it is a module path, a variant case or a field/method chain; the grammar
+ * does not distinguish them. *)
 
 field_init      = identifier, ":", expression ;
 
@@ -188,4 +195,11 @@ literal         = integer_literal
  * (a < b) yields a type that itself supports <, which Bool does not.
  * Assignment is a statement, not an expression, and is right associative
  * only in the sense that a = b = c is not valid SABRE.
+ *
+ * `attempt` groups with the prefix operators: its operand is a unary
+ * expression, so `attempt a + b` is `(attempt a) + b`.
+ *
+ * `repeat item in items` is the range form. The identifier is not parsed as
+ * a loop condition, even though `repeat expression block` also starts with
+ * an identifier.
  *)

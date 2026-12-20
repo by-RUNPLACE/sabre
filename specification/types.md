@@ -67,7 +67,7 @@ terminate; the compiler reports infinite monomorphization.
 Constraints are written on the parameter:
 
 ```
-routine sort<T conforms Order>(items: mutate [T]) { ... }
+routine sort<T conforms Order>(mutate items: [T]) { ... }
 ```
 
 A type argument must conform to every listed contract. Contracts may use
@@ -116,8 +116,10 @@ conversion:
 | `Char` | `U32` | scalar value |
 | `U32` | `Char` | trap if not a valid Unicode scalar |
 
-Widths are part of the numeric type; `1 as U8` is a conversion, `1` used where
-`U8` is expected is a type error.
+Widths are part of the numeric type. There is no implicit conversion between
+typed values: an `I32` value is not accepted where `U8` is expected. An integer
+literal takes its type from context, so `1` is `U8` where `U8` is expected;
+`1 as U8` is an explicit conversion.
 
 ## Numeric semantics
 
@@ -139,6 +141,6 @@ an explicitly marked standard-library routine.
 ## Truth and equality
 
 Conditions require `Bool`; there is no truthiness. `==` and `!=` require the
-operand types to conform to `Equality`. `Order` is required for `< <= > >=`.
+operand types to conform to `Equal`. `Order` is required for `< <= > >=`.
 The core library derives both for primitives and provides explicit
 implementations for aggregates; there is no implicit structural equality.
