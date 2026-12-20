@@ -1,6 +1,5 @@
-// SABRE compiler - core token kinds (bootstrap compiler source).
-// Stage0 currently crashes above 17 top-level routines per file, so token
-// kinds are split across token.sabre and token_kw.sabre.
+// SABRE compiler - token kinds (bootstrap compiler source).
+// This is real compiler source written in SABRE.
 
 unit sabre.compiler.token;
 
@@ -17,3 +16,16 @@ expose routine kw_routine() -> I64 { give 101; }
 expose routine kw_value() -> I64 { give 102; }
 expose routine kw_change() -> I64 { give 103; }
 expose routine kw_give() -> I64 { give 104; }
+expose routine kw_select() -> I64 { give 105; }
+expose routine kw_repeat() -> I64 { give 106; }
+expose routine kw_until() -> I64 { give 107; }
+expose routine kw_use() -> I64 { give 108; }
+expose routine kw_expose() -> I64 { give 109; }
+expose routine kw_record() -> I64 { give 110; }
+expose routine kw_variant() -> I64 { give 111; }
+expose routine kw_contract() -> I64 { give 112; }
+expose routine kw_extend() -> I64 { give 113; }
+expose routine kw_unsafe() -> I64 { give 114; }
+expose routine kw_defer() -> I64 { give 115; }
+expose routine kw_true() -> I64 { give 116; }
+expose routine kw_false() -> I64 { give 117; }
