@@ -88,7 +88,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 82 passed, 0 failed. The harness patches a copy of
+Last recorded result: 85 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
 the seed.
 
@@ -219,6 +219,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x331C | `runtime_init3` | comments, heap cursor, `true`/`false`, parses |
 | 0x3380 | `parse_compare_save` | `parse_compare` preserving `r13`/`r14` |
 | 0x33A0 | `strip_comments2` | blanks `//` and nested `/* */` comments and line endings |
+| 0x3531 | `console_write_value` | writes a Text descriptor or a signed integer |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function

@@ -97,6 +97,9 @@ $cases = @(
     @{ name = 'nested block comment'; source = 'unit main() -> I32 { /* outer /* inner */ still outer */ give 9; }'; exit = 9 },
     @{ name = 'block comment multiline'; source = "unit main() -> I32 { /* line1`nline2 */ give 3; }"; exit = 3 },
     @{ name = 'block comment does not touch string'; source = 'unit main() -> I32 { console.write("/*ok*/"); give 0; }'; exit = 0; output = '/*ok*/' },
+    @{ name = 'console.write integer'; source = 'unit main() -> I32 { console.write(42); give 0; }'; exit = 0; output = '42' },
+    @{ name = 'console.write expression'; source = 'unit main() -> I32 { console.write(10 + 5); give 0; }'; exit = 0; output = '15' },
+    @{ name = 'console.write negative'; source = 'unit main() -> I32 { console.write(0 - 7); give 0; }'; exit = 0; output = '-7' },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }
