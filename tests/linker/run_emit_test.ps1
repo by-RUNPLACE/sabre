@@ -10,8 +10,8 @@
 #   ... -ScratchDir C:\some\dir     use that directory as the working directory
 #   ... -KeepScratch                keep the scratch directory for debugging
 #
-# The stage0 seed does not accept quoted source paths, so this test requires
-# that the repository path contains no whitespace.
+# The emitter path is passed as a quoted argv[1], as a shell does for paths
+# containing spaces; the seed strips the quotes.
 #
 # Exit code: 0 when every check passes, 1 otherwise.
 [CmdletBinding()]
@@ -34,9 +34,6 @@ if (-not (Test-Path -LiteralPath $seed)) {
 }
 if (-not (Test-Path -LiteralPath $emitter)) {
     throw "emitter not found: $emitter"
-}
-if ($emitter -match '\s') {
-    throw "repository path contains whitespace; the stage0 seed ignores quoted source paths"
 }
 
 $createdScratch = $false
@@ -102,7 +99,7 @@ function Get-PeChecksum([byte[]]$bytes) {
 }
 
 try {
-    $emit = Invoke-Child $seed $emitter $work
+    $emit = Invoke-Child $seed ('"' + $emitter + '"') $work
     Check 'emit exit 0' ((-not $emit.TimedOut) -and ($emit.ExitCode -eq 0)) ("exit={0} timedout={1} stderr=[{2}]" -f $emit.ExitCode, $emit.TimedOut, $emit.Stderr)
     Check 'emit no diagnostics' (($emit.Stdout.Length -eq 0) -and ($emit.Stderr.Length -eq 0)) ("stdout=[{0}] stderr=[{1}]" -f $emit.Stdout, $emit.Stderr)
 

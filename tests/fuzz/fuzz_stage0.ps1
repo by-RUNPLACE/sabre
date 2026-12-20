@@ -153,9 +153,9 @@ function Invoke-SeedOnce {
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $seedExe
-    # stage0's command-line parser does not accept a quoted path; pass it bare.
-    # The temp path must therefore contain no spaces.
-    $psi.Arguments = $inFile
+    # argv[1] is passed quoted, as a shell does for a path containing spaces;
+    # the seed strips the quotes (quoted_path_copy 0x3BB3).
+    $psi.Arguments = '"' + $inFile + '"'
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true

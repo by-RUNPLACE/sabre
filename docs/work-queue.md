@@ -22,8 +22,7 @@ Every area entry: scope, status, evidence (commit / test result).
 
 1. stage0 seed: Text escapes, Char literals, `unsafe` blocks (`within` if the
    grammar is clear).
-2. stage0 seed: accept quoted source paths on the command line (finding from
-   `tests/fuzz`); records, variants, contracts; `expose`; modules.
+2. stage0 seed: records, variants, contracts; `expose`; modules.
 3. HIR and type checking in SABRE (compiler source, then runnable).
 4. Ownership/borrow checking and SIR lowering.
 5. Assembler/linker: wire the x86-64 encoders and PE emitter into a real
@@ -36,15 +35,21 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 29184 bytes.
-- tests: stage0 285, spec 93, e2e 12, unit 54, compile-fail 24 = 468 cases,
-  linker 36 checks, all passing; fuzz 440 inputs, 0 crashes.
+- tests: stage0 288, spec 93, e2e 12, unit 54, compile-fail 24 = 471 cases,
+  linker 36 checks, all passing; fuzz 440 inputs (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
-- Commits up to `9f877ae` were pushed to `origin main`.
+- Commits up to `d51d343` were pushed to `origin main`.
 
 ## Done
 
+- stage0 quoted source path: `quoted_path_copy` (0x3BB3) copies a quoted
+  argv[1] into the 0x7408 scratch buffer without quotes and points
+  `CreateFileA` at it; unquoted paths unchanged. Seed stays 29184 bytes;
+  stage0 288/288 (three new quoted-path cases), fuzz 440 inputs with quoted
+  paths 0 crashes, linker test passes the emitter path quoted and no longer
+  rejects whitespace repository paths.
 - stdlib collections completed: `core.set` (4 routines, sorted array with
   shifts), `core.map` (6 routines, ordered pairs, in-place update, find
   composition), `core.heap` (4 routines, binary min-heap sift up/down); 14 new
@@ -83,9 +88,6 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Known open defects
 
-- stage0 rejects a quoted source path on the command line: the quoted text is
-  not taken as a file and the built-in program runs (exit 46). A source path
-  containing spaces cannot be passed. Found by `tests/fuzz`.
 - console.write with a Text literal produced no visible output in a probe
   (withdrawn example 9f42c97); needs a decision: entry model or write bug.
 - git push to origin previously timed out; it now succeeds (push of

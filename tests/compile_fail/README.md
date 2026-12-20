@@ -55,9 +55,9 @@ the seed's built-in program, which it runs when the source file cannot be
 loaded, so it must never be mistaken for a rejection).
 
 Each case is copied into a per-run scratch directory and run as
-`seed.exe <case name>`. This keeps `file.save`/`file.read` cases away from the
-repository, and it avoids the seed's command-line handling, which does not
-accept quoted paths containing spaces.
+`seed.exe <case name>`; this keeps `file.save`/`file.read` cases away from the
+repository. The case file name contains no spaces, so the path is passed
+unquoted.
 
 ## Expected file format
 

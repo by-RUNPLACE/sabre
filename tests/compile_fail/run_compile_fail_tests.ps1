@@ -14,10 +14,9 @@
 # Blessing never turns a case that exits 0 into a passing case.
 #
 # Each case is copied into a per-run scratch directory and run as
-# `seed.exe <case name>`: the seed's command-line handling does not accept
-# quoted paths containing spaces, and a scratch working directory keeps file
-# builtins from touching the repository. Captured output is stdout followed by
-# stderr; the seed writes diagnostics to stdout.
+# `seed.exe <case name>`: the file name has no spaces, and a scratch working
+# directory keeps file builtins from touching the repository. Captured output
+# is stdout followed by stderr; the seed writes diagnostics to stdout.
 param(
     [switch]$Bless
 )

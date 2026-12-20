@@ -407,6 +407,49 @@ foreach ($case in $cases) {
         Write-Output "FAIL  $($case.name): expected exit $($case.exit), got $code; output [$output]"
     }
 }
+# Quoted source path: argv[1] arrives with surrounding double quotes. The seed
+# copies the quoted path into the 0x7408 scratch buffer without the quotes
+# (quoted_path_copy 0x3BB3) and loads the file, including a directory with spaces.
+$quotedDir = Join-Path $ioDir 'quoted path dir'
+New-Item -ItemType Directory -Path $quotedDir -Force | Out-Null
+$quotedFile = Join-Path $quotedDir 'program.sabre'
+$plainFile = Join-Path $ioDir 'plain.sabre'
+$quotedOut = Join-Path $ioDir 'quoted-missing.sabre'
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+[IO.File]::WriteAllText($quotedFile, 'unit main() -> I32 { give 37; }', $utf8)
+[IO.File]::WriteAllText($plainFile, 'unit main() -> I32 { give 38; }', $utf8)
+
+function Invoke-SeedWithArgs {
+    param([string]$ArgumentLine)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $seed
+    $psi.Arguments = $ArgumentLine
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $out = $p.StandardOutput.ReadToEnd()
+    $err = $p.StandardError.ReadToEnd()
+    $p.WaitForExit(15000) | Out-Null
+    return [pscustomobject]@{ Exit = $p.ExitCode; Output = $out + $err }
+}
+
+$quotedCases = @(
+    @{ name = 'quoted source path with spaces'; arg = '"' + $quotedFile + '"'; exit = 37 },
+    @{ name = 'quoted source path without spaces'; arg = '"' + $plainFile + '"'; exit = 38 },
+    @{ name = 'quoted missing source path falls back'; arg = '"' + $quotedOut + '"'; exit = 46 }
+)
+foreach ($case in $quotedCases) {
+    $r = Invoke-SeedWithArgs $case.arg
+    $ok = ($r.Exit -eq $case.exit) -and ($r.Output -eq '')
+    if ($ok) {
+        $passed++
+        Write-Output "PASS  $($case.name)"
+    } else {
+        $failed++
+        Write-Output "FAIL  $($case.name): expected exit $($case.exit), got $($r.Exit); output [$($r.Output)]"
+    }
+}
 Remove-Item $tmp -Force -ErrorAction SilentlyContinue
 Remove-Item $ioDir -Recurse -Force -ErrorAction SilentlyContinue
 Write-Output "$passed passed, $failed failed"

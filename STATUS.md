@@ -19,7 +19,7 @@ claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 29184-byte (0x7200) hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals, `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 285/285 tests in `tests/stage0/run_tests.ps1`; 93/93 spec cases in `tests/spec/run_spec_tests.ps1`; 12/12 programs in `tests/e2e/run_e2e_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals, `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads a `.sabre` source file from argv (4 KB buffer; a quoted path is copied without its quotes, so paths with spaces load) or uses the built-in source. | 288/288 tests in `tests/stage0/run_tests.ps1`; 93/93 spec cases in `tests/spec/run_spec_tests.ps1`; 12/12 programs in `tests/e2e/run_e2e_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -90,8 +90,8 @@ claim.
   error); `file.read` takes at most the remaining 4 KB heap and truncates a
   larger file without a diagnostic; Win32 failures print `SABRE: io error`
   and exit 2; the module name is not validated (`file.write`/`console.read`
-  are accepted); the path scratch buffer at 0x7408 is shared and the runtime
-  is single-threaded.
+  are accepted); the path scratch buffer at 0x7408 is shared with
+  `quoted_path_copy` (quoted source paths) and the runtime is single-threaded.
 - The comment pre-pass scans 4095 of the 4096 source bytes; the last byte is
   left for the two-character lookahead.
 - `stop`/`skip` unwind immediately out of `select` arms, nested blocks and routine calls (the calling statement is abandoned when the call returns). A `stop` in a routine called from a loop condition abandons the loop and the enclosing block instead of resuming it.
@@ -123,9 +123,11 @@ claim.
 - Type annotations are parsed and ignored; all values are 64-bit integers.
 - Only the Windows PE target exists. ELF is specified but not implemented.
 - The PE has a fixed image base and no relocations.
-- A source path given on the command line must be unquoted and cannot contain
-  spaces: the seed does not strip quotes, so a quoted path is ignored and the
-  built-in program runs (exit 46).
+- A quoted source path is copied to the 0x7408 scratch buffer without its
+  quotes and is limited to 259 bytes (a longer path is truncated, fails to
+  open and falls back to the built-in program, exit 46). An unquoted path
+  containing spaces is split by Windows command-line parsing and also falls
+  back to the built-in program; quote paths with spaces.
 
 ## Technical debt
 

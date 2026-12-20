@@ -30,6 +30,24 @@ unit main() -> I32 {
 
 It evaluates to 46.
 
+## Command line
+
+`_start` reads the raw command line with `GetCommandLineA`, skips the program
+path (quoted or not), skips spaces and tabs, and takes the next token as the
+source path. If there is no token or the file cannot be opened, the built-in
+program stays loaded; if `ReadFile` fails or reads zero bytes, `io_error`
+exits 2.
+
+- Unquoted path: `load_source_file` (0x3620) passes the command-line pointer
+  directly to `CreateFileA`.
+- Quoted path: at 0x36B7 `load_source_file` jumps to `quoted_path_copy`
+  (0x3BB3), which skips the opening `"`, copies at most 259 bytes into the
+  scratch buffer at 0x7408 (shared with `file.save`/`file.read`), stops
+  before the closing `"` or NUL, writes a NUL terminator, and points `rbx` at
+  the copy before `CreateFileA`. A quoted path containing spaces therefore
+  loads; one longer than 259 bytes is truncated, fails to open and runs the
+  built-in program (exit 46).
+
 ## Exit codes
 
 | Code | Meaning |
@@ -190,9 +208,12 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 285 passed, 0 failed. The harness patches a copy of
+Last recorded result: 288 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
-the seed. The file cases use a per-run scratch directory under `%TEMP%`:
+the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
+path containing spaces (exit 37), a quoted path without spaces (exit 38) and
+a quoted missing path falling back to the built-in program (exit 46). The
+file cases use a per-run scratch directory under `%TEMP%`:
 round trip, empty content, content copied from `file.read`, missing file,
 invalid path, and non-`Text` content. The comment cases cover a line comment
 with a quote and a backslash, an unmatched quote in a line comment, a block
@@ -386,13 +407,14 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x33A0 | `strip_comments2` | blanks `//` and nested `/* */` comments and line endings |
 | 0x3531 | `console_write_value` | writes a Text descriptor or a signed integer |
 | 0x35EE | `term_op_extend` | handles `%` (modulo); the operand is `parse_cast` |
-| 0x3620 | `load_source_file` | loads a `.sabre` file from argv (or keeps built-in) |
+| 0x3620 | `load_source_file` | loads a `.sabre` file from argv (quoted or bare) or keeps built-in |
 | 0x3760 | `module_call_ext` | parses `module.method(args)` into a stack argument array |
 | 0x38A0 | `dispatch_ext` | method-name dispatch: `save`, `read`, else parse error |
 | 0x3910 | `file_path_copy` | Text descriptor to NUL-terminated path at 0x7408 |
 | 0x3950 | `file_save` | `file.save`: CreateFileA/WriteFile/CloseHandle |
 | 0x3A20 | `file_read` | `file.read`: CreateFileA/ReadFile into heap/CloseHandle |
 | 0x3B80 | `io_error` | write `SABRE: io error`, ExitProcess(2) |
+| 0x3BB3 | `quoted_path_copy` | copy a quoted argv[1] to 0x7408 without quotes (max 259 bytes) |
 | 0x3D00 | source | program text read from `_start` |
 | 0x750C | `values_equal` | content equality for `Text` descriptors, else integer equality |
 | 0x7578 | `parse_unary` | prefix `- + ! ~`, then postfix indexing |

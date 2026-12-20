@@ -58,23 +58,14 @@ repro command. Exit 0 means no crash was found in that run.
 
 ## Recorded runs
 
-2026-12-20, seed 29.184 bytes (`bootstrap/stage0/seed.hex`):
+2026-12-20, seed 29184 bytes (`bootstrap/stage0/seed.hex`), after the
+quoted-path fix (argv[1] is passed as `"path"`):
 
 ```
-fuzz stage0: seed=1 iterations=40 timeout_ms=3000
-iterations: 40
-accepted:   0
-rejected:   40
-runtime:    0
-timeout:    0
-crashes:    0
-```
-
-```
-fuzz stage0: seed=1 iterations=400 timeout_ms=3000
-iterations: 400
+fuzz stage0: seed=1 iterations=440 timeout_ms=3000
+iterations: 440
 accepted:   4
-rejected:   396
+rejected:   436
 runtime:    0
 timeout:    0
 crashes:    0
@@ -84,17 +75,28 @@ No crash was found in 440 inputs. `crashes/` is empty. The 4 accepted inputs
 were token streams that happened to parse; all other inputs were rejected with
 the documented parse error.
 
-## Finding: quoted source path
+Earlier runs on the same seed, before the fix, passed argv[1] unquoted:
+40 iterations (0 accepted, 40 rejected) and 400 iterations (4 accepted, 396
+rejected); both had 0 crashes.
 
-While validating the harness, a direct run against the seed showed that the
-seed does not accept a quoted source path on the command line:
+## Finding: quoted source path (fixed)
+
+While validating the harness, a direct run against the original seed showed
+that it did not accept a quoted source path on the command line:
 
 ```
 arg=C:\Users\0fxff\AppData\Local\Temp\fztest.sabre   -> exit 1, SABRE: parse error
 arg="C:\Users\0fxff\AppData\Local\Temp\fztest.sabre" -> exit 46, no output
 ```
 
-With quotes the seed falls back to the built-in program (exit 46) instead of
-reading the file. The harness therefore passes the temp path unquoted and
-requires a temp directory without spaces. A source path containing spaces
-cannot currently be passed to the seed at all.
+With quotes the original seed fell back to the built-in program (exit 46)
+instead of reading the file, so a source path containing spaces could not be
+passed.
+
+Fixed in `bootstrap/stage0/seed.hex`: `load_source_file` jumps to
+`quoted_path_copy` (0x3BB3) when argv[1] starts with `"`, copying the path
+without the quotes into the 0x7408 scratch buffer (at most 259 bytes) before
+`CreateFileA`. The harness now passes argv[1] quoted. Regression cases in
+`tests/stage0/run_tests.ps1`: quoted path with spaces (exit 37), quoted path
+without spaces (exit 38), quoted missing path (built-in fallback, exit 46).
+The seed size stays 29184 bytes.

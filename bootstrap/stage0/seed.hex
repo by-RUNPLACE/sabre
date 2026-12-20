@@ -1717,8 +1717,8 @@ C3 80 3B 00 0F 84 11 00 00 00 80 3B 22 0F 84 08  ; 0x3640
 09 0F 84 08 00 00 00 48 FF C3 E9 DD FF FF FF 80  ; 0x3680
 3B 20 0F 84 0E 00 00 00 80 3B 09 0F 84 05 00 00  ; 0x3690
 00 E9 08 00 00 00 48 FF C3 E9 E1 FF FF FF 80 3B  ; 0x36A0
-00 0F 84 9B 00 00 00 80 3B 22 0F 85 03 00 00 00  ; 0x36B0
-48 FF C3 48 83 EC 40 48 89 D9 BA 00 00 00 80 41  ; 0x36C0
+00 0F 84 9B 00 00 00 E9 F7 04 00 00 90 90 90 90  ; 0x36B0 ... 0x36B7 jmp 0x3BB3 quoted_path_copy; nop x4
+90 90 90 48 83 EC 40 48 89 D9 BA 00 00 00 80 41  ; 0x36C0 nop x3 (patch tail); 0x36C3 sub rsp,0x40
 B8 01 00 00 00 45 31 C9 C7 44 24 20 03 00 00 00  ; 0x36D0
 C7 44 24 28 80 00 00 00 48 C7 44 24 30 00 00 00  ; 0x36E0
 00 FF 15 69 05 00 00 48 83 C4 40 48 83 F8 FF 0F  ; 0x36F0
@@ -1956,7 +1956,34 @@ FF 15 A0 00 00 00                                ; 0x3BA2 call [rip+0xA0] (Write
 B9 02 00 00 00                                   ; 0x3BA8 mov ecx,2
 FF 15 9D 00 00 00                                ; 0x3BAD call [rip+0x9D] (ExitProcess IAT 0x3C50)
 
-zeros 77
+; ---- quoted_path_copy @0x3BB3: copy a quoted argv[1] to the path buffer without quotes ----
+; Reached from 0x36B7. Unquoted arguments keep pointing into the command line
+; (jne 0x36C3). Quoted arguments are copied to 0x7408 with the opening and
+; closing quote removed and a NUL terminator, bounded to 259 bytes (the
+; scratch buffer holds 260 bytes including the terminator).
+80 3B 22                                         ; 0x3BB3 cmp byte [rbx],'"'
+0F 85 07 FB FF FF                                ; 0x3BB6 jne 0x36C3 (unquoted path passes through)
+48 FF C3                                         ; 0x3BBC inc rbx (skip opening quote)
+48 89 D9                                         ; 0x3BBF mov rcx,rbx (source)
+48 8D 3D 3F 38 00 00                             ; 0x3BC2 lea rdi,[rip+0x383F] (path scratch 0x7408)
+BA 03 01 00 00                                   ; 0x3BC9 mov edx,259 (max bytes copied)
+85 D2                                            ; 0x3BCE test edx,edx (copy loop)
+74 16                                            ; 0x3BD0 jz done (0x3BE8)
+8A 01                                            ; 0x3BD2 mov al,[rcx]
+84 C0                                            ; 0x3BD4 test al,al
+74 10                                            ; 0x3BD6 jz done (0x3BE8)
+3C 22                                            ; 0x3BD8 cmp al,'"'
+74 0C                                            ; 0x3BDA je done (0x3BE8)
+88 07                                            ; 0x3BDC mov [rdi],al
+48 FF C1                                         ; 0x3BDE inc rcx
+48 FF C7                                         ; 0x3BE1 inc rdi
+FF CA                                            ; 0x3BE4 dec edx
+EB E6                                            ; 0x3BE6 jmp 0x3BCE (copy loop)
+C6 07 00                                         ; 0x3BE8 mov byte [rdi],0 (terminator; done)
+48 8D 1D 16 38 00 00                             ; 0x3BEB lea rbx,[rip+0x3816] (let CreateFileA use 0x7408)
+E9 CC FA FF FF                                   ; 0x3BF2 jmp 0x36C3 (CreateFileA setup)
+
+zeros 9
 
 ; ---- ILT @0x3C00 (KERNEL32) ----
 76 20 00 00 00 00 00 00                          ; 0x3C00 GetStdHandle

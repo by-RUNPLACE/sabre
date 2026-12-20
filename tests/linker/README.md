@@ -24,5 +24,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_emit_test.p
 ```
 
 Options: `-ScratchDir <dir>` uses that working directory instead of a fresh
-temp directory; `-KeepScratch` keeps it. The seed ignores quoted source paths,
-so the test throws when the repository path contains whitespace.
+temp directory; `-KeepScratch` keeps it. The emitter source path is passed
+quoted as argv[1], so a repository path containing spaces works.

@@ -83,8 +83,8 @@ Changelog; versions follow semantic versioning.
   were absent from the table.
 - `tests/fuzz/fuzz_stage0.ps1`: random-input harness for the stage0 seed
   (parser fuzzing, exit-code classification, crash saving and minimization).
-  440 inputs (seed 1) produced 0 crashes; the harness found that quoted source
-  paths are not accepted on the command line.
+  440 inputs (seed 1) produced 0 crashes; the harness found a quoted-source-path
+  defect (fixed under Fixed).
 - `assembler/src/memory.sabre` and `assembler/src/memory_alu.sabre`: x86-64
   64-bit memory-operand encoders (mov load/store, lea, ALU memory forms in
   both operand orders, RIP-relative mov/lea, push/pop memory, SIB and
@@ -92,7 +92,8 @@ Changelog; versions follow semantic versioning.
   37 temporary hand-computed probe cases (exit 0) whose expected bytes were
   decoded with objdump; not yet used by any driver.
 - `tests/README.md` now lists every suite; `docs/work-queue.md` records the
-  cancelled-subagent state, the new snapshot and the quoted-path finding.
+  cancelled-subagent state, the new snapshot and the quoted-path finding
+  (fixed under Fixed).
 - stage0 `defer { ... }` (`defer_statement` 0x7F01, `run_defers` 0x7EBB,
   `block_init` 0x7E87 / `block_exit` 0x7EAD hooks in `parse_block`,
   `routine_body_entry` 0x7E70, `give_statement2` 0x7F6F): a block is
@@ -261,6 +262,18 @@ Changelog; versions follow semantic versioning.
 
 ### Fixed
 
+- stage0 quoted source path: `load_source_file` (0x36B7) now jumps to
+  `quoted_path_copy` (0x3BB3, in the `.idata` code cave) when argv[1] starts
+  with `"`. It copies the path without the opening and closing quote into the
+  scratch buffer at 0x7408 (at most 259 bytes plus NUL), points `CreateFileA`
+  at the copy and returns to the setup at 0x36C3; unquoted paths still use the
+  command-line pointer directly. A quoted path containing spaces now loads;
+  a quoted missing path falls back to the built-in program (exit 46). Seed
+  size stays 29184 bytes. `tests/fuzz/fuzz_stage0.ps1` now passes argv[1]
+  quoted (440 inputs, seed 1: 4 accepted, 436 rejected, 0 runtime, 0 crashes);
+  `tests/stage0/run_tests.ps1` adds three quoted-path cases (288/288);
+  `tests/linker/run_emit_test.ps1` passes the emitter path quoted and no
+  longer rejects repositories whose path contains spaces.
 - stage0 `console.write` of an integer with five or more decimal digits wrote
   NUL bytes for every digit except the last four: the digit buffer grew down
   from `[rsp+0x2F]` over the `WriteFile` byte-count slot at `[rsp+0x28]`. The
