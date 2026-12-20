@@ -24,29 +24,32 @@ Every area entry: scope, status, evidence (commit / test result).
    grammar is clear).
 2. stage0 seed: accept quoted source paths on the command line (finding from
    `tests/fuzz`); records, variants, contracts; `expose`; modules.
-3. stdlib collections: set, map and heap modules with unit tests (stack and
-   queue done in 9ea1e7d).
-4. HIR and type checking in SABRE (compiler source, then runnable).
-5. Ownership/borrow checking and SIR lowering.
-6. Assembler/linker: wire the x86-64 encoders and PE emitter into a real
+3. HIR and type checking in SABRE (compiler source, then runnable).
+4. Ownership/borrow checking and SIR lowering.
+5. Assembler/linker: wire the x86-64 encoders and PE emitter into a real
    two-stage tool (object writer, relocation emission, separate
    `.pdata`/`.reloc` sections), then x64 lowering.
-7. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger,
+6. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger,
    package manager.
-8. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
+7. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
 
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 29184 bytes.
-- tests: stage0 285, spec 93, e2e 12, unit 40, compile-fail 24 = 454 cases,
+- tests: stage0 285, spec 93, e2e 12, unit 54, compile-fail 24 = 468 cases,
   linker 36 checks, all passing; fuzz 440 inputs, 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
-- Commits up to `9ea1e7d` were pushed to `origin main`.
+- Commits up to `9f877ae` were pushed to `origin main`.
 
 ## Done
 
+- stdlib collections completed: `core.set` (4 routines, sorted array with
+  shifts), `core.map` (6 routines, ordered pairs, in-place update, find
+  composition), `core.heap` (4 routines, binary min-heap sift up/down); 14 new
+  unit programs copied verbatim, unit suite 54/54 on the stage0 seed; one
+  flipped expectation in a temporary `set_add` copy exited 1 (9f877ae)
 - stdlib collections: `core.stack` (5 routines) and `core.queue` (6 routines)
   on caller-owned state arrays; 11 new unit programs, all copied verbatim
   from the library; unit suite 40/40 on the stage0 seed (9ea1e7d)
@@ -86,4 +89,4 @@ Every area entry: scope, status, evidence (commit / test result).
 - console.write with a Text literal produced no visible output in a probe
   (withdrawn example 9f42c97); needs a decision: entry model or write bug.
 - git push to origin previously timed out; it now succeeds (push of
-  `9ea1e7d` completed with `$env:GIT_TERMINAL_PROMPT='0'`).
+  `9f877ae` completed with `$env:GIT_TERMINAL_PROMPT='0'`).
