@@ -112,9 +112,10 @@ claim.
 - Eight `.text` routine header comments in `seed.hex` name an address 12 bytes
   below the first instruction (for example `parse_block @0x1080`, first
   instruction at 0x108C), the `data` header is at 0x150A while its content
-  starts at 0x1569, and one comment reads `sub rsp,0x1004` for bytes that
-  encode `sub rsp,0x50`. The routine map in `bootstrap/stage0/README.md` lists
-  the real addresses.
+  starts at 0x1569, one comment reads `sub rsp,0x1004` for bytes that encode
+  `sub rsp,0x50`, and the source-text header labels the 4096-byte region 768
+  bytes. The routine map in `bootstrap/stage0/README.md` lists the real
+  addresses.
 - `.text` is full, so stage0 now grows into an executable code cave inside
   `.idata` (0x2A40). This mixes code and data in one section until the
   SABRE-owned linker manages sections.
