@@ -1,0 +1,97 @@
+// SABRE core binary min-heap.
+// A heap lives in one caller-owned I64 array: slot 0 holds the element count
+// and slots 1..count hold a binary min-heap with the root at slot 1: the
+// children of slot i are slots 2*i and 2*i+1, and every parent is <= both of
+// its children. The remaining slots are capacity: capacity = len(heap) - 1.
+// An array of length 1 is empty with capacity 0. Callers initialize slot 0
+// to 0 and treat it as private state; equal keys may appear in any order.
+// Stage0 notes: no module imports; array parameters are aliased into change
+// bindings before stores; loops call no routines.
+
+unit core.heap;
+
+// Number of elements in the heap.
+expose routine heap_size(h) -> I64 {
+    change work: I64 = h;
+    give work[0];
+}
+
+// Give the minimum element without removing it. An empty heap gives 0; use
+// heap_size to distinguish an empty heap from a stored zero.
+expose routine heap_peek(h) -> I64 {
+    change work: I64 = h;
+    select work[0] <= 0 {
+        1 => { give 0; }
+    }
+    give work[1];
+}
+
+// Insert value and restore the heap property upward. Gives 1 when stored, or
+// 0 when the heap is full (count == len(heap) - 1) or the count is negative.
+// A rejected push changes nothing.
+expose routine heap_push(h, value) -> I64 {
+    change work: I64 = h;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    change index: I64 = count + 1;
+    change parent: I64 = 0;
+    change swap: I64 = 0;
+    work[index] = value;
+    repeat index > 1 {
+        parent = index / 2;
+        select work[parent] <= work[index] {
+            1 => { stop; }
+        }
+        swap = work[parent];
+        work[parent] = work[index];
+        work[index] = swap;
+        index = parent;
+    }
+    work[0] = count + 1;
+    give 1;
+}
+
+// Remove and give the minimum element, moving the last element to the root
+// and restoring the heap property downward. An empty heap gives 0 and
+// changes nothing.
+expose routine heap_pop(h) -> I64 {
+    change work: I64 = h;
+    change count: I64 = work[0];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change root: I64 = work[1];
+    change last: I64 = work[count];
+    work[0] = count - 1;
+    select count <= 1 {
+        1 => { give root; }
+    }
+    work[1] = last;
+    change index: I64 = 1;
+    change child: I64 = 0;
+    change swap: I64 = 0;
+    repeat index * 2 <= count - 1 {
+        child = index * 2;
+        select child + 1 <= count - 1 {
+            1 => {
+                select work[child + 1] < work[child] {
+                    1 => { child = child + 1; }
+                }
+            }
+        }
+        select work[index] <= work[child] {
+            1 => { stop; }
+        }
+        swap = work[index];
+        work[index] = work[child];
+        work[child] = swap;
+        index = child;
+    }
+    give root;
+}

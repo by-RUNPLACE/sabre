@@ -1,0 +1,95 @@
+// Unit test: core.map map_put.
+// Routine copied verbatim from stdlib/core/map.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine map_put(m, key, value) -> I64 {
+    change work: I64 = m;
+    change count: I64 = work[0];
+    select count < 0 {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < count {
+        select work[1 + index * 2] == key {
+            1 => {
+                work[2 + index * 2] = value;
+                give 1;
+            }
+        }
+        index = index + 1;
+    }
+    change capacity: I64 = (len(work) - 1) / 2;
+    select capacity <= 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    work[1 + count * 2] = key;
+    work[2 + count * 2] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change m: I64 = [0, 0, 0, 0, 0];
+    change e: I64 = [0, 0, 0, 0];
+    change z: I64 = [0];
+    change n: I64 = [0, 0, 0, 0, 0];
+    change bad: I64 = [0 - 1, 0, 0];
+
+    // Capacity 2: two inserts, an in-place update, then full rejection.
+    got = map_put(m, 10, 100); want = 1; chk = chk + (got != want);
+    got = m[0]; want = 1; chk = chk + (got != want);
+    got = m[1]; want = 10; chk = chk + (got != want);
+    got = m[2]; want = 100; chk = chk + (got != want);
+    got = map_put(m, 20, 200); want = 1; chk = chk + (got != want);
+    got = m[0]; want = 2; chk = chk + (got != want);
+    got = m[3]; want = 20; chk = chk + (got != want);
+    got = m[4]; want = 200; chk = chk + (got != want);
+    got = map_put(m, 10, 111); want = 1; chk = chk + (got != want);
+    got = m[0]; want = 2; chk = chk + (got != want);
+    got = m[2]; want = 111; chk = chk + (got != want);
+    got = map_put(m, 30, 300); want = 0; chk = chk + (got != want);
+    got = m[0]; want = 2; chk = chk + (got != want);
+    got = m[1]; want = 10; chk = chk + (got != want);
+    got = m[3]; want = 20; chk = chk + (got != want);
+    got = map_put(m, 20, 222); want = 1; chk = chk + (got != want);
+    got = m[4]; want = 222; chk = chk + (got != want);
+    got = map_put(m, 99, 999); want = 0; chk = chk + (got != want);
+    got = m[0]; want = 2; chk = chk + (got != want);
+
+    // Even length 4 holds floor((4 - 1) / 2) = 1 pair.
+    got = map_put(e, 1, 10); want = 1; chk = chk + (got != want);
+    got = map_put(e, 2, 20); want = 0; chk = chk + (got != want);
+    got = map_put(e, 1, 11); want = 1; chk = chk + (got != want);
+    got = e[0]; want = 1; chk = chk + (got != want);
+    got = e[1]; want = 1; chk = chk + (got != want);
+    got = e[2]; want = 11; chk = chk + (got != want);
+
+    // Capacity 0 and negative counts.
+    got = map_put(z, 1, 2); want = 0; chk = chk + (got != want);
+    got = z[0]; want = 0; chk = chk + (got != want);
+    got = map_put(bad, 1, 2); want = 0; chk = chk + (got != want);
+    got = bad[0]; want = 0 - 1; chk = chk + (got != want);
+    got = bad[1]; want = 0; chk = chk + (got != want);
+
+    // Negative and zero keys and values.
+    got = map_put(n, 0 - 4, 0); want = 1; chk = chk + (got != want);
+    got = map_put(n, 0, 0 - 4); want = 1; chk = chk + (got != want);
+    got = n[0]; want = 2; chk = chk + (got != want);
+    got = n[1]; want = 0 - 4; chk = chk + (got != want);
+    got = n[2]; want = 0; chk = chk + (got != want);
+    got = n[3]; want = 0; chk = chk + (got != want);
+    got = n[4]; want = 0 - 4; chk = chk + (got != want);
+    got = map_put(n, 0 - 4, 77); want = 1; chk = chk + (got != want);
+    got = n[2]; want = 77; chk = chk + (got != want);
+    got = map_put(n, 0, 88); want = 1; chk = chk + (got != want);
+    got = n[4]; want = 88; chk = chk + (got != want);
+
+    give chk;
+}

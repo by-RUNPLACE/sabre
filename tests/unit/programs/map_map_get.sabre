@@ -1,0 +1,51 @@
+// Unit test: core.map map_get.
+// Routine copied verbatim from stdlib/core/map.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// map_find is also copied because this routine calls it.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine map_find(m, key) -> I64 {
+    change work: I64 = m;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        select work[1 + index * 2] == key {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+expose routine map_get(m, key, fallback) -> I64 {
+    change work: I64 = m;
+    change pos: I64 = map_find(work, key);
+    select pos >= 0 {
+        1 => { give work[2 + pos * 2]; }
+    }
+    give fallback;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change m: I64 = [2, 0 - 5, 42, 7, 0 - 9];
+
+    got = map_get(m, 0 - 5, 0); want = 42; chk = chk + (got != want);
+    got = map_get(m, 7, 0); want = 0 - 9; chk = chk + (got != want);
+    got = map_get(m, 8, 123); want = 123; chk = chk + (got != want);
+    got = map_get(m, 5, 99); want = 99; chk = chk + (got != want);
+    got = map_get(m, 0 - 5, 0); want = 42; chk = chk + (got != want);
+
+    // Stored zero is returned instead of the fallback.
+    got = map_get([1, 0, 0], 0, 55); want = 0; chk = chk + (got != want);
+    got = map_get([1, 4, 0], 4, 99); want = 0; chk = chk + (got != want);
+    got = map_get([0, 0, 0], 1, 7); want = 7; chk = chk + (got != want);
+
+    // Fallback may be negative; negative count is treated as absent.
+    got = map_get([0, 0, 0], 1, 0 - 7); want = 0 - 7; chk = chk + (got != want);
+    got = map_get([0 - 1, 5, 6], 5, 8); want = 8; chk = chk + (got != want);
+
+    give chk;
+}

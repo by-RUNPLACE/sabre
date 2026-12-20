@@ -36,14 +36,19 @@ echo $LASTEXITCODE
 `bootstrap/stage0/seed.exe`:
 
 ```
-40 passed, 0 failed, 40 programs run
+54 passed, 0 failed, 54 programs run
 ```
 
-Exit code 0. The 11 `stack_*` and `queue_*` programs were run individually
-and as part of this suite; each embedded routine text was checked to contain
-the library routine verbatim. Earlier recorded evidence, 29 programs at the
-time: the suite was run twice consecutively and every run agreed. A
-deliberately failing program added to `programs/` was reported
+Exit code 0. The 14 `set_*`, `map_*` and `heap_*` programs were run
+individually and as part of this suite; each embedded routine text
+(including `map_find` inside `map_contains` and `map_get`) was checked to
+contain the library routine verbatim. A temporary copy of
+`set_set_add.sabre` with one expectation changed from 1 to 0 exited 1, so the
+new checks are not vacuous. Earlier, the 11 `stack_*` and `queue_*` programs
+were run individually and as part of this suite with the same verbatim check.
+Earlier recorded evidence, 29 programs at the time: the suite was run twice
+consecutively and every run agreed. A deliberately failing program added to
+`programs/` was reported
 `FAIL  zz_sanity_fail.sabre  exit 1 (1 failed checks)` with runner exit 1, and
 the runner returned to exit 0 after it was removed. Mutating the routines under
 test (min returning the wrong operand, pow starting from 2, max_array adding 1,
@@ -102,12 +107,27 @@ corrected against the documented ring layout and both programs now exit 0.
 | `queue_pop` | `stdlib/core/queue.sabre` | `programs/queue_queue_pop.sabre` |
 | `queue_peek` | `stdlib/core/queue.sabre` | `programs/queue_queue_peek.sabre` |
 | `queue_clear` | `stdlib/core/queue.sabre` | `programs/queue_queue_clear.sabre` |
+| `set_size` | `stdlib/core/set.sabre` | `programs/set_set_size.sabre` |
+| `set_contains` | `stdlib/core/set.sabre` | `programs/set_set_contains.sabre` |
+| `set_add` | `stdlib/core/set.sabre` | `programs/set_set_add.sabre` |
+| `set_remove` | `stdlib/core/set.sabre` | `programs/set_set_remove.sabre` |
+| `map_size` | `stdlib/core/map.sabre` | `programs/map_map_size.sabre` |
+| `map_find` | `stdlib/core/map.sabre` | `programs/map_map_find.sabre` |
+| `map_contains` | `stdlib/core/map.sabre` | `programs/map_map_contains.sabre` |
+| `map_get` | `stdlib/core/map.sabre` | `programs/map_map_get.sabre` |
+| `map_put` | `stdlib/core/map.sabre` | `programs/map_map_put.sabre` |
+| `map_remove` | `stdlib/core/map.sabre` | `programs/map_map_remove.sabre` |
+| `heap_size` | `stdlib/core/heap.sabre` | `programs/heap_heap_size.sabre` |
+| `heap_peek` | `stdlib/core/heap.sabre` | `programs/heap_heap_peek.sabre` |
+| `heap_push` | `stdlib/core/heap.sabre` | `programs/heap_heap_push.sabre` |
+| `heap_pop` | `stdlib/core/heap.sabre` | `programs/heap_heap_pop.sabre` |
 
-All 40 exposed routines are covered. `prelude_clamp.sabre` also embeds `min`
+All 54 exposed routines are covered. `prelude_clamp.sabre` also embeds `min`
 and `max` because `clamp` calls them; `math_lcm.sabre` also embeds `gcd`
 because `lcm` calls it; `sort_sort_array.sabre` also embeds `insertion_sort`
 because `sort_array` calls it; `queue_queue_clear.sabre` also embeds
-`queue_push` because its test pushes after clearing.
+`queue_push` because its test pushes after clearing; `map_map_contains.sabre`
+and `map_map_get.sabre` also embed `map_find` because those routines call it.
 
 Edge cases covered across the suite: zero, positive and negative values, equal
 arguments, mixed signs, bounds exactly at the lower and upper limit, empty
@@ -117,8 +137,20 @@ layouts (length-1 stacks of capacity 0, length-2 queues of capacity 0),
 capacity-1 rings, full-push rejection leaving the state unchanged, empty pops
 and peeks that leave state unchanged, ring wrap-around, stale slots after
 `queue_clear`, stored zero and negative values, and negative or oversized
-counts treated as empty without being repaired. Overflow edges are not tested:
-the sources state that arithmetic is 64-bit without overflow checks and that
+counts treated as empty without being repaired. Set tests cover sorted
+insertion at the start, middle and end, duplicate rejection, full-set
+rejection leaving order unchanged, removal shifting later elements,
+absent-value no-ops, negative counts and zero/negative elements. Map tests
+cover insertion order, in-place update of an existing key (including when at
+capacity), full rejection for new keys, pair shifting on removal, absent keys
+where a stored value equals the searched key, fallback values including
+negative ones and stored zeros, even-length arrays using
+`(len(map) - 1) / 2`, capacity 0 and negative counts. Heap tests cover
+upward sift across several levels, downward sift with both children and with
+only a left child, choosing the smaller right child, repeated pop down to
+empty, equal keys and duplicates, zero and negative keys, empty peek/pop, and
+capacity-0 or negative-count rejection. Overflow edges are not tested: the
+sources state that arithmetic is 64-bit without overflow checks and that
 negating the minimum `I64` wraps.
 
 ## How a program is written
@@ -175,9 +207,9 @@ Documented in `bootstrap/stage0/README.md` and `STATUS.md`:
 - At most 4 parameters per routine, 8 arguments per call, 128 routines and 32
   live bindings in one flat table. Bindings are not lexically scoped: lookup
   scans newest first and a call restores the binding count on return.
-- The source text is read into a 4096-byte buffer. Every program here is well
-  under it (largest: `queue_queue_push.sabre`, 3565 bytes; then
-  `integer_pow_mod.sabre`, 3512 bytes).
+- The source text is read into a 4096-byte buffer. Every program here fits
+  (largest: `heap_heap_pop.sabre`, 4067 bytes; then `heap_heap_push.sabre`,
+  3945 bytes).
 - Arrays live on a 4096-byte bump-allocated heap; every array literal in a
   program consumes part of it.
 - Text values are limited to 32 descriptors.

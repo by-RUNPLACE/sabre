@@ -1,0 +1,79 @@
+// Unit test: core.map map_remove.
+// Routine copied verbatim from stdlib/core/map.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine map_remove(m, key) -> I64 {
+    change work: I64 = m;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    change j: I64 = 0;
+    repeat index < count {
+        select work[1 + index * 2] == key {
+            1 => {
+                j = index;
+                repeat j < count - 1 {
+                    work[1 + j * 2] = work[1 + (j + 1) * 2];
+                    work[2 + j * 2] = work[2 + (j + 1) * 2];
+                    j = j + 1;
+                }
+                work[0] = count - 1;
+                give 1;
+            }
+        }
+        index = index + 1;
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change m: I64 = [3, 10, 100, 20, 200, 30, 300, 0];
+    change z: I64 = [2, 0, 5, 0 - 1, 6];
+    change n: I64 = [0 - 1, 5, 6];
+
+    // Middle removal shifts later pairs left.
+    got = map_remove(m, 20); want = 1; chk = chk + (got != want);
+    got = m[0]; want = 2; chk = chk + (got != want);
+    got = m[1]; want = 10; chk = chk + (got != want);
+    got = m[2]; want = 100; chk = chk + (got != want);
+    got = m[3]; want = 30; chk = chk + (got != want);
+    got = m[4]; want = 300; chk = chk + (got != want);
+
+    // First removal shifts the remaining pair into slots 1 and 2.
+    got = map_remove(m, 10); want = 1; chk = chk + (got != want);
+    got = m[0]; want = 1; chk = chk + (got != want);
+    got = m[1]; want = 30; chk = chk + (got != want);
+    got = m[2]; want = 300; chk = chk + (got != want);
+
+    // Absent key (a value is not matched as a key).
+    got = map_remove(m, 100); want = 0; chk = chk + (got != want);
+    got = m[0]; want = 1; chk = chk + (got != want);
+    got = m[1]; want = 30; chk = chk + (got != want);
+
+    got = map_remove(m, 30); want = 1; chk = chk + (got != want);
+    got = m[0]; want = 0; chk = chk + (got != want);
+    got = map_remove(m, 30); want = 0; chk = chk + (got != want);
+    got = m[0]; want = 0; chk = chk + (got != want);
+    got = map_remove([0, 0, 0], 1); want = 0; chk = chk + (got != want);
+
+    // Zero and negative keys and values.
+    got = map_remove(z, 0); want = 1; chk = chk + (got != want);
+    got = z[0]; want = 1; chk = chk + (got != want);
+    got = z[1]; want = 0 - 1; chk = chk + (got != want);
+    got = z[2]; want = 6; chk = chk + (got != want);
+    got = map_remove(z, 0 - 1); want = 1; chk = chk + (got != want);
+    got = z[0]; want = 0; chk = chk + (got != want);
+
+    // A stored zero value is ignored when matching a key.
+    got = map_remove([1, 0, 0], 0); want = 1; chk = chk + (got != want);
+
+    // Negative count is not repaired.
+    got = map_remove(n, 5); want = 0; chk = chk + (got != want);
+    got = n[0]; want = 0 - 1; chk = chk + (got != want);
+    got = n[1]; want = 5; chk = chk + (got != want);
+
+    give chk;
+}

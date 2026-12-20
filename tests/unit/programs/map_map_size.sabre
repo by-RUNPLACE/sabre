@@ -1,0 +1,24 @@
+// Unit test: core.map map_size.
+// Routine copied verbatim from stdlib/core/map.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine map_size(m) -> I64 {
+    change work: I64 = m;
+    give work[0];
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+
+    got = map_size([0, 0, 0, 0, 0]); want = 0; chk = chk + (got != want);
+    got = map_size([2, 10, 100, 20, 200]); want = 2; chk = chk + (got != want);
+    got = map_size([1, 0]); want = 1; chk = chk + (got != want);
+    got = map_size([0]); want = 0; chk = chk + (got != want);
+    got = map_size([3, 1, 2, 3, 4, 5, 6, 7]); want = 3; chk = chk + (got != want);
+    got = map_size([0 - 1, 0]); want = 0 - 1; chk = chk + (got != want);
+
+    give chk;
+}

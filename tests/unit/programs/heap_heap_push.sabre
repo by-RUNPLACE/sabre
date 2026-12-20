@@ -1,0 +1,96 @@
+// Unit test: core.heap heap_push.
+// Routine copied verbatim from stdlib/core/heap.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine heap_push(h, value) -> I64 {
+    change work: I64 = h;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    change index: I64 = count + 1;
+    change parent: I64 = 0;
+    change swap: I64 = 0;
+    work[index] = value;
+    repeat index > 1 {
+        parent = index / 2;
+        select work[parent] <= work[index] {
+            1 => { stop; }
+        }
+        swap = work[parent];
+        work[parent] = work[index];
+        work[index] = swap;
+        index = parent;
+    }
+    work[0] = count + 1;
+    give 1;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change h: I64 = [0, 0, 0, 0, 0, 0];
+    change t: I64 = [0, 0, 0];
+    change v: I64 = [0];
+    change n: I64 = [0 - 1, 0, 0];
+    change d: I64 = [0, 0, 0, 0];
+
+    // Capacity 5: upward sift across several levels.
+    got = heap_push(h, 10); want = 1; chk = chk + (got != want);
+    got = h[0]; want = 1; chk = chk + (got != want);
+    got = h[1]; want = 10; chk = chk + (got != want);
+    got = heap_push(h, 20); want = 1; chk = chk + (got != want);
+    got = h[1]; want = 10; chk = chk + (got != want);
+    got = h[2]; want = 20; chk = chk + (got != want);
+    got = heap_push(h, 5); want = 1; chk = chk + (got != want);
+    got = h[1]; want = 5; chk = chk + (got != want);
+    got = h[2]; want = 20; chk = chk + (got != want);
+    got = h[3]; want = 10; chk = chk + (got != want);
+    got = heap_push(h, 7); want = 1; chk = chk + (got != want);
+    got = h[1]; want = 5; chk = chk + (got != want);
+    got = h[2]; want = 7; chk = chk + (got != want);
+    got = h[3]; want = 10; chk = chk + (got != want);
+    got = h[4]; want = 20; chk = chk + (got != want);
+    got = heap_push(h, 3); want = 1; chk = chk + (got != want);
+    got = h[0]; want = 5; chk = chk + (got != want);
+    got = h[1]; want = 3; chk = chk + (got != want);
+    got = h[2]; want = 5; chk = chk + (got != want);
+    got = h[3]; want = 10; chk = chk + (got != want);
+    got = h[4]; want = 20; chk = chk + (got != want);
+    got = h[5]; want = 7; chk = chk + (got != want);
+    got = heap_push(h, 1); want = 0; chk = chk + (got != want);
+    got = h[0]; want = 5; chk = chk + (got != want);
+    got = h[1]; want = 3; chk = chk + (got != want);
+
+    // Capacity 2 with zero and negative values.
+    got = heap_push(t, 0); want = 1; chk = chk + (got != want);
+    got = heap_push(t, 0 - 1); want = 1; chk = chk + (got != want);
+    got = t[0]; want = 2; chk = chk + (got != want);
+    got = t[1]; want = 0 - 1; chk = chk + (got != want);
+    got = t[2]; want = 0; chk = chk + (got != want);
+    got = heap_push(t, 5); want = 0; chk = chk + (got != want);
+    got = t[0]; want = 2; chk = chk + (got != want);
+    got = t[1]; want = 0 - 1; chk = chk + (got != want);
+
+    // Capacity 0, negative count and duplicate values.
+    got = heap_push(v, 1); want = 0; chk = chk + (got != want);
+    got = v[0]; want = 0; chk = chk + (got != want);
+    got = heap_push(n, 5); want = 0; chk = chk + (got != want);
+    got = n[0]; want = 0 - 1; chk = chk + (got != want);
+    got = n[1]; want = 0; chk = chk + (got != want);
+    got = heap_push(d, 4); want = 1; chk = chk + (got != want);
+    got = heap_push(d, 4); want = 1; chk = chk + (got != want);
+    got = heap_push(d, 2); want = 1; chk = chk + (got != want);
+    got = d[1]; want = 2; chk = chk + (got != want);
+    got = d[2]; want = 4; chk = chk + (got != want);
+    got = d[3]; want = 4; chk = chk + (got != want);
+    got = heap_push(d, 1); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

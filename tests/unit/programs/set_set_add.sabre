@@ -1,0 +1,99 @@
+// Unit test: core.set set_add.
+// Routine copied verbatim from stdlib/core/set.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine set_add(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    change pos: I64 = count;
+    change index: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => { give 0; }
+        }
+        select work[index + 1] > value {
+            1 => {
+                pos = index;
+                stop;
+            }
+        }
+        index = index + 1;
+    }
+    index = count;
+    repeat index > pos {
+        work[index + 1] = work[index];
+        index = index - 1;
+    }
+    work[pos + 1] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change s: I64 = [0, 0, 0, 0, 0, 0];
+    change t: I64 = [0, 0, 0, 0];
+    change u: I64 = [0, 0, 0];
+    change v: I64 = [0];
+    change n: I64 = [0 - 1, 9, 0];
+
+    // Capacity 5: inserts in the middle, at both ends, then rejection.
+    got = set_add(s, 5); want = 1; chk = chk + (got != want);
+    got = s[1]; want = 5; chk = chk + (got != want);
+    got = set_add(s, 2); want = 1; chk = chk + (got != want);
+    got = s[2]; want = 5; chk = chk + (got != want);
+    got = set_add(s, 4); want = 1; chk = chk + (got != want);
+    got = s[3]; want = 5; chk = chk + (got != want);
+    got = set_add(s, 9); want = 1; chk = chk + (got != want);
+    got = s[0]; want = 4; chk = chk + (got != want);
+    got = set_add(s, 1); want = 1; chk = chk + (got != want);
+    got = s[0]; want = 5; chk = chk + (got != want);
+    got = s[1]; want = 1; chk = chk + (got != want);
+    got = s[2]; want = 2; chk = chk + (got != want);
+    got = s[4]; want = 5; chk = chk + (got != want);
+    got = set_add(s, 3); want = 0; chk = chk + (got != want);
+    got = s[0]; want = 5; chk = chk + (got != want);
+    got = s[5]; want = 9; chk = chk + (got != want);
+    got = set_add(s, 9); want = 0; chk = chk + (got != want);
+    got = s[0]; want = 5; chk = chk + (got != want);
+
+    // Capacity 3: duplicates are rejected without moving elements.
+    got = set_add(t, 7); want = 1; chk = chk + (got != want);
+    got = set_add(t, 3); want = 1; chk = chk + (got != want);
+    got = t[1]; want = 3; chk = chk + (got != want);
+    got = t[2]; want = 7; chk = chk + (got != want);
+    got = set_add(t, 7); want = 0; chk = chk + (got != want);
+    got = t[0]; want = 2; chk = chk + (got != want);
+    got = set_add(t, 0 - 2); want = 1; chk = chk + (got != want);
+    got = t[0]; want = 3; chk = chk + (got != want);
+    got = t[1]; want = 0 - 2; chk = chk + (got != want);
+    got = set_add(t, 0); want = 0; chk = chk + (got != want);
+    got = t[0]; want = 3; chk = chk + (got != want);
+
+    // Zero and negative values in a capacity-2 set.
+    got = set_add(u, 0); want = 1; chk = chk + (got != want);
+    got = set_add(u, 0); want = 0; chk = chk + (got != want);
+    got = set_add(u, 0 - 1); want = 1; chk = chk + (got != want);
+    got = u[0]; want = 2; chk = chk + (got != want);
+    got = u[1]; want = 0 - 1; chk = chk + (got != want);
+    got = u[2]; want = 0; chk = chk + (got != want);
+
+    // Capacity 0 and negative counts reject and stay unchanged.
+    got = set_add(v, 1); want = 0; chk = chk + (got != want);
+    got = v[0]; want = 0; chk = chk + (got != want);
+    got = set_add(n, 1); want = 0; chk = chk + (got != want);
+    got = n[0]; want = 0 - 1; chk = chk + (got != want);
+    got = n[1]; want = 9; chk = chk + (got != want);
+
+    give chk;
+}

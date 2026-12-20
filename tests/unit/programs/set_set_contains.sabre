@@ -1,0 +1,51 @@
+// Unit test: core.set set_contains.
+// Routine copied verbatim from stdlib/core/set.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine set_contains(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => { give 1; }
+        }
+        index = index + 1;
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change s: I64 = [4, 0 - 5, 0 - 2, 7, 10, 0];
+    change stale: I64 = [2, 1, 2, 0, 9, 8];
+    change zero: I64 = [1, 0];
+
+    got = set_contains([0, 0], 5); want = 0; chk = chk + (got != want);
+    got = set_contains([0, 0], 0); want = 0; chk = chk + (got != want);
+
+    got = set_contains(s, 0 - 5); want = 1; chk = chk + (got != want);
+    got = set_contains(s, 0 - 2); want = 1; chk = chk + (got != want);
+    got = set_contains(s, 7); want = 1; chk = chk + (got != want);
+    got = set_contains(s, 10); want = 1; chk = chk + (got != want);
+    got = set_contains(s, 4); want = 0; chk = chk + (got != want);
+    got = set_contains(s, 0 - 6); want = 0; chk = chk + (got != want);
+    got = set_contains(s, 11); want = 0; chk = chk + (got != want);
+    got = set_contains(s, 0); want = 0; chk = chk + (got != want);
+
+    // Slots past the count are ignored even when they hold equal values.
+    got = set_contains(stale, 1); want = 1; chk = chk + (got != want);
+    got = set_contains(stale, 2); want = 1; chk = chk + (got != want);
+    got = set_contains(stale, 0); want = 0; chk = chk + (got != want);
+    got = set_contains(stale, 9); want = 0; chk = chk + (got != want);
+    got = set_contains(stale, 8); want = 0; chk = chk + (got != want);
+
+    got = set_contains(zero, 0); want = 1; chk = chk + (got != want);
+    got = set_contains(zero, 1); want = 0; chk = chk + (got != want);
+    got = set_contains([0 - 1, 5, 0], 5); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

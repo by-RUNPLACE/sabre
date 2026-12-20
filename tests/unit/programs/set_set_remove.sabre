@@ -1,0 +1,88 @@
+// Unit test: core.set set_remove.
+// Routine copied verbatim from stdlib/core/set.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine set_remove(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    change j: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => {
+                j = index;
+                repeat j < count - 1 {
+                    work[j + 1] = work[j + 2];
+                    j = j + 1;
+                }
+                work[0] = count - 1;
+                give 1;
+            }
+        }
+        index = index + 1;
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change s: I64 = [5, 0 - 5, 0 - 2, 7, 10, 20];
+    change one: I64 = [1, 42];
+    change z: I64 = [2, 0 - 3, 0];
+    change n: I64 = [0 - 1, 5, 6];
+
+    // Middle removal shifts later elements left.
+    got = set_remove(s, 7); want = 1; chk = chk + (got != want);
+    got = s[0]; want = 4; chk = chk + (got != want);
+    got = s[1]; want = 0 - 5; chk = chk + (got != want);
+    got = s[2]; want = 0 - 2; chk = chk + (got != want);
+    got = s[3]; want = 10; chk = chk + (got != want);
+    got = s[4]; want = 20; chk = chk + (got != want);
+
+    // First removal shifts everything left.
+    got = set_remove(s, 0 - 5); want = 1; chk = chk + (got != want);
+    got = s[0]; want = 3; chk = chk + (got != want);
+    got = s[1]; want = 0 - 2; chk = chk + (got != want);
+    got = s[2]; want = 10; chk = chk + (got != want);
+    got = s[3]; want = 20; chk = chk + (got != want);
+
+    // Absent value changes nothing.
+    got = set_remove(s, 5); want = 0; chk = chk + (got != want);
+    got = s[0]; want = 3; chk = chk + (got != want);
+    got = s[1]; want = 0 - 2; chk = chk + (got != want);
+
+    // Last removal only decrements the count.
+    got = set_remove(s, 20); want = 1; chk = chk + (got != want);
+    got = s[0]; want = 2; chk = chk + (got != want);
+    got = s[1]; want = 0 - 2; chk = chk + (got != want);
+    got = s[2]; want = 10; chk = chk + (got != want);
+
+    got = set_remove(s, 10); want = 1; chk = chk + (got != want);
+    got = s[0]; want = 1; chk = chk + (got != want);
+    got = s[1]; want = 0 - 2; chk = chk + (got != want);
+    got = set_remove(s, 0 - 2); want = 1; chk = chk + (got != want);
+    got = s[0]; want = 0; chk = chk + (got != want);
+    got = set_remove(s, 0 - 2); want = 0; chk = chk + (got != want);
+    got = s[0]; want = 0; chk = chk + (got != want);
+
+    // Singleton and zero-valued elements.
+    got = set_remove(one, 41); want = 0; chk = chk + (got != want);
+    got = one[0]; want = 1; chk = chk + (got != want);
+    got = set_remove(one, 42); want = 1; chk = chk + (got != want);
+    got = one[0]; want = 0; chk = chk + (got != want);
+    got = set_remove(z, 0); want = 1; chk = chk + (got != want);
+    got = z[0]; want = 1; chk = chk + (got != want);
+    got = z[1]; want = 0 - 3; chk = chk + (got != want);
+    got = set_remove(z, 0 - 3); want = 1; chk = chk + (got != want);
+    got = z[0]; want = 0; chk = chk + (got != want);
+
+    // Negative count is not treated as a match and is not repaired.
+    got = set_remove(n, 5); want = 0; chk = chk + (got != want);
+    got = n[0]; want = 0 - 1; chk = chk + (got != want);
+    got = n[1]; want = 5; chk = chk + (got != want);
+
+    give chk;
+}

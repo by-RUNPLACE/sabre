@@ -1,0 +1,41 @@
+// Unit test: core.map map_find.
+// Routine copied verbatim from stdlib/core/map.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine map_find(m, key) -> I64 {
+    change work: I64 = m;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        select work[1 + index * 2] == key {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change m: I64 = [3, 10, 100, 0 - 5, 500, 7, 700];
+
+    got = map_find([0, 0], 5); want = 0 - 1; chk = chk + (got != want);
+    got = map_find([0, 0], 0); want = 0 - 1; chk = chk + (got != want);
+
+    got = map_find(m, 10); want = 0; chk = chk + (got != want);
+    got = map_find(m, 0 - 5); want = 1; chk = chk + (got != want);
+    got = map_find(m, 7); want = 2; chk = chk + (got != want);
+    got = map_find(m, 9); want = 0 - 1; chk = chk + (got != want);
+    got = map_find(m, 100); want = 0 - 1; chk = chk + (got != want);
+    got = map_find(m, 700); want = 0 - 1; chk = chk + (got != want);
+    got = map_find(m, 5); want = 0 - 1; chk = chk + (got != want);
+
+    got = map_find([1, 0, 9], 0); want = 0; chk = chk + (got != want);
+    got = map_find([1, 0, 9], 9); want = 0 - 1; chk = chk + (got != want);
+    got = map_find([0 - 1, 5, 6], 5); want = 0 - 1; chk = chk + (got != want);
+
+    give chk;
+}

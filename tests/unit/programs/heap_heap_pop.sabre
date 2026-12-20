@@ -1,0 +1,105 @@
+// Unit test: core.heap heap_pop.
+// Routine copied verbatim from stdlib/core/heap.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine heap_pop(h) -> I64 {
+    change work: I64 = h;
+    change count: I64 = work[0];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change root: I64 = work[1];
+    change last: I64 = work[count];
+    work[0] = count - 1;
+    select count <= 1 {
+        1 => { give root; }
+    }
+    work[1] = last;
+    change index: I64 = 1;
+    change child: I64 = 0;
+    change swap: I64 = 0;
+    repeat index * 2 <= count - 1 {
+        child = index * 2;
+        select child + 1 <= count - 1 {
+            1 => {
+                select work[child + 1] < work[child] {
+                    1 => { child = child + 1; }
+                }
+            }
+        }
+        select work[index] <= work[child] {
+            1 => { stop; }
+        }
+        swap = work[index];
+        work[index] = work[child];
+        work[child] = swap;
+        index = child;
+    }
+    give root;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change h: I64 = [5, 2, 3, 9, 5, 7, 99];
+    change r: I64 = [4, 1, 9, 2, 8];
+    change z: I64 = [3, 0 - 3, 0, 0 - 1];
+    change d: I64 = [4, 2, 2, 5, 2];
+    change n: I64 = [0 - 1, 5, 6];
+
+    // Repeated pop chooses the smaller child and sifts down.
+    got = heap_pop(h); want = 2; chk = chk + (got != want);
+    got = h[0]; want = 4; chk = chk + (got != want);
+    got = h[1]; want = 3; chk = chk + (got != want);
+    got = h[3]; want = 9; chk = chk + (got != want);
+    got = h[4]; want = 7; chk = chk + (got != want);
+    got = heap_pop(h); want = 3; chk = chk + (got != want);
+    got = h[0]; want = 3; chk = chk + (got != want);
+    got = h[1]; want = 5; chk = chk + (got != want);
+    got = h[2]; want = 7; chk = chk + (got != want);
+    got = heap_pop(h); want = 5; chk = chk + (got != want);
+    got = h[0]; want = 2; chk = chk + (got != want);
+    got = h[1]; want = 7; chk = chk + (got != want);
+    got = h[2]; want = 9; chk = chk + (got != want);
+    got = heap_pop(h); want = 7; chk = chk + (got != want);
+    got = h[0]; want = 1; chk = chk + (got != want);
+    got = h[1]; want = 9; chk = chk + (got != want);
+    got = heap_pop(h); want = 9; chk = chk + (got != want);
+    got = h[0]; want = 0; chk = chk + (got != want);
+    got = heap_pop(h); want = 0; chk = chk + (got != want);
+    got = h[0]; want = 0; chk = chk + (got != want);
+
+    // Right child smaller than left child: 2 is promoted over 9.
+    got = heap_pop(r); want = 1; chk = chk + (got != want);
+    got = r[0]; want = 3; chk = chk + (got != want);
+    got = r[1]; want = 2; chk = chk + (got != want);
+    got = r[2]; want = 9; chk = chk + (got != want);
+    got = heap_pop(r); want = 2; chk = chk + (got != want);
+    got = r[0]; want = 2; chk = chk + (got != want);
+    got = r[1]; want = 8; chk = chk + (got != want);
+    got = r[2]; want = 9; chk = chk + (got != want);
+
+    // Negative and zero values.
+    got = heap_pop(z); want = 0 - 3; chk = chk + (got != want);
+    got = z[0]; want = 2; chk = chk + (got != want);
+    got = z[1]; want = 0 - 1; chk = chk + (got != want);
+    got = z[2]; want = 0; chk = chk + (got != want);
+    got = heap_pop(z); want = 0 - 1; chk = chk + (got != want);
+    got = z[0]; want = 1; chk = chk + (got != want);
+    got = z[1]; want = 0; chk = chk + (got != want);
+
+    // Duplicate values are allowed and returned one at a time.
+    got = heap_pop(d); want = 2; chk = chk + (got != want);
+    got = d[0]; want = 3; chk = chk + (got != want);
+    got = d[1]; want = 2; chk = chk + (got != want);
+    got = d[3]; want = 5; chk = chk + (got != want);
+
+    // Negative count is treated as empty and not repaired.
+    got = heap_pop(n); want = 0; chk = chk + (got != want);
+    got = n[0]; want = 0 - 1; chk = chk + (got != want);
+    got = n[1]; want = 5; chk = chk + (got != want);
+
+    give chk;
+}

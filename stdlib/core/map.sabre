@@ -1,0 +1,111 @@
+// SABRE core map.
+// A map lives in one caller-owned I64 array of key/value pairs in insertion
+// order: slot 0 holds the pair count; for pair i (0..count-1) the key is at
+// slot 1 + 2*i and the value at slot 2 + 2*i. Capacity is
+// (len(map) - 1) / 2, so an array of length 1 + 2*capacity holds capacity
+// pairs; an array of length 1 is empty with capacity 0. Callers initialize
+// slot 0 to 0 and keep the key/value slots private. A negative count is
+// treated as empty. Keys are I64 values compared with ==; duplicate keys are
+// rejected on insertion and updated in place by map_put.
+// Stage0 notes: no module imports; array parameters are aliased into change
+// bindings before stores; loops call no routines.
+
+unit core.map;
+
+// Number of key/value pairs in the map.
+expose routine map_size(m) -> I64 {
+    change work: I64 = m;
+    give work[0];
+}
+
+// Pair index of key in 0..count-1, or -1 when absent.
+expose routine map_find(m, key) -> I64 {
+    change work: I64 = m;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        select work[1 + index * 2] == key {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+// 1 when key is present, otherwise 0.
+expose routine map_contains(m, key) -> I64 {
+    change work: I64 = m;
+    change pos: I64 = map_find(work, key);
+    select pos >= 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// Value stored for key, or fallback when key is absent.
+expose routine map_get(m, key, fallback) -> I64 {
+    change work: I64 = m;
+    change pos: I64 = map_find(work, key);
+    select pos >= 0 {
+        1 => { give work[2 + pos * 2]; }
+    }
+    give fallback;
+}
+
+// Store value for key. An existing key is updated in place and gives 1; a
+// new key is appended when there is capacity (count < (len(map)-1)/2) and
+// gives 1. A new key with no capacity, or a negative count, gives 0 and
+// changes nothing.
+expose routine map_put(m, key, value) -> I64 {
+    change work: I64 = m;
+    change count: I64 = work[0];
+    select count < 0 {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < count {
+        select work[1 + index * 2] == key {
+            1 => {
+                work[2 + index * 2] = value;
+                give 1;
+            }
+        }
+        index = index + 1;
+    }
+    change capacity: I64 = (len(work) - 1) / 2;
+    select capacity <= 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    work[1 + count * 2] = key;
+    work[2 + count * 2] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+// Remove the pair for key keeping the order of the remaining pairs. Gives 1
+// when removed, or 0 when key is absent; an absent removal changes nothing.
+expose routine map_remove(m, key) -> I64 {
+    change work: I64 = m;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    change j: I64 = 0;
+    repeat index < count {
+        select work[1 + index * 2] == key {
+            1 => {
+                j = index;
+                repeat j < count - 1 {
+                    work[1 + j * 2] = work[1 + (j + 1) * 2];
+                    work[2 + j * 2] = work[2 + (j + 1) * 2];
+                    j = j + 1;
+                }
+                work[0] = count - 1;
+                give 1;
+            }
+        }
+        index = index + 1;
+    }
+    give 0;
+}

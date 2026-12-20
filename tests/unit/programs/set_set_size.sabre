@@ -1,0 +1,24 @@
+// Unit test: core.set set_size.
+// Routine copied verbatim from stdlib/core/set.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine set_size(items) -> I64 {
+    change work: I64 = items;
+    give work[0];
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+
+    got = set_size([0, 0, 0, 0]); want = 0; chk = chk + (got != want);
+    got = set_size([3, 0 - 2, 5, 9]); want = 3; chk = chk + (got != want);
+    got = set_size([1]); want = 1; chk = chk + (got != want);
+    got = set_size([0, 7]); want = 0; chk = chk + (got != want);
+    got = set_size([2, 0 - 9, 0 - 1]); want = 2; chk = chk + (got != want);
+    got = set_size([4, 1, 2, 3, 4, 5]); want = 4; chk = chk + (got != want);
+
+    give chk;
+}

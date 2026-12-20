@@ -1,0 +1,91 @@
+// SABRE core sorted set.
+// A set lives in one caller-owned I64 array: slot 0 holds the element count
+// and slots 1..count hold distinct elements in strictly ascending order. The
+// remaining slots are capacity: capacity = len(set) - 1. An array of length
+// 1 is an empty set with capacity 0. Callers initialize slot 0 to 0 and keep
+// the sorted invariant; metadata counts outside 0..capacity are invalid.
+// Stage0 notes: no module imports; array parameters are aliased into change
+// bindings before stores; loops call no routines.
+
+unit core.set;
+
+// Number of elements in the set.
+expose routine set_size(items) -> I64 {
+    change work: I64 = items;
+    give work[0];
+}
+
+// 1 when value is in the set, otherwise 0.
+expose routine set_contains(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => { give 1; }
+        }
+        index = index + 1;
+    }
+    give 0;
+}
+
+// Insert value keeping ascending order. Gives 1 when inserted, or 0 when
+// value is already present, the set is full (count == capacity) or the count
+// is negative. A rejected add changes nothing.
+expose routine set_add(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    change pos: I64 = count;
+    change index: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => { give 0; }
+        }
+        select work[index + 1] > value {
+            1 => {
+                pos = index;
+                stop;
+            }
+        }
+        index = index + 1;
+    }
+    index = count;
+    repeat index > pos {
+        work[index + 1] = work[index];
+        index = index - 1;
+    }
+    work[pos + 1] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+// Remove value keeping ascending order. Gives 1 when removed, or 0 when
+// value is absent; an absent removal changes nothing.
+expose routine set_remove(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    change j: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => {
+                j = index;
+                repeat j < count - 1 {
+                    work[j + 1] = work[j + 2];
+                    j = j + 1;
+                }
+                work[0] = count - 1;
+                give 1;
+            }
+        }
+        index = index + 1;
+    }
+    give 0;
+}

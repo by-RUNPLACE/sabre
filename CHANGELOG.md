@@ -7,6 +7,30 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stdlib `core.set` (`stdlib/core/set.sabre`): `set_size`, `set_contains`,
+  `set_add`, `set_remove`. A sorted set is a caller-owned array `[count |
+  ascending elements]` with capacity `len(set) - 1`; insertion shifts later
+  elements right and rejects duplicates or a full set unchanged (negative
+  counts rejected), removal shifts later elements left and gives 0 when
+  absent.
+- stdlib `core.map` (`stdlib/core/map.sabre`): `map_size`, `map_find`,
+  `map_contains`, `map_get`, `map_put`, `map_remove`. A map is one
+  caller-owned array `[count | key, value pairs in insertion order]` with
+  capacity `(len(map) - 1) / 2`; `map_put` updates an existing key in place
+  (also at capacity) or appends, rejects new keys with no capacity, and
+  `map_remove` shifts later pairs left; `map_contains` and `map_get` call
+  `map_find`.
+- stdlib `core.heap` (`stdlib/core/heap.sabre`): `heap_size`, `heap_peek`,
+  `heap_push`, `heap_pop`. A binary min-heap is a caller-owned array
+  `[count | slots 1..count]` with children of slot `i` at `2*i` and `2*i+1`,
+  capacity `len(heap) - 1`; push sifts up, pop moves the last element to the
+  root and sifts down choosing the smaller child, duplicates are allowed, and
+  an empty peek/pop gives 0.
+- `tests/unit`: 14 new programs (`set_*`, `map_*`, `heap_*`) embedding each
+  routine verbatim (plus `map_find` in the `map_contains` and `map_get`
+  tests); suite passes 54/54 on the stage0 seed. A temporary copy with one
+  `set_add` expectation flipped exited 1. `tests/unit/README.md` records the
+  coverage table, edge cases and source sizes (largest 4067 bytes).
 - stdlib `core.stack` (`stdlib/core/stack.sabre`): `stack_size`,
   `stack_is_empty`, `stack_push`, `stack_pop`, `stack_peek`. A stack is a
   caller-owned `I64` array with count in slot 0 and elements bottom-to-top in
