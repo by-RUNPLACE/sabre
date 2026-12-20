@@ -1,0 +1,2 @@
+change g: I32 = 1;
+unit main() { give g; }

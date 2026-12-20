@@ -1,0 +1,4 @@
+unit main() {
+    value a: I32 = 1;
+    a = 2;
+}

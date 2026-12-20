@@ -1,0 +1,4 @@
+unit main() {
+    change a: [I32] = [1, 2];
+    a[] = 3;
+}

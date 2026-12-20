@@ -1,0 +1,1 @@
+unit main() { select 1 { 1 => give 1; } }

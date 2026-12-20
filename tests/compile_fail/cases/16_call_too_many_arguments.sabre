@@ -1,0 +1,2 @@
+routine f(a: I32) -> I32 { give a; }
+unit main() -> I32 { give f(1, 2); }
