@@ -229,7 +229,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 362 passed, 0 failed. The harness patches a copy of
+Last recorded result: 367 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -468,7 +468,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x768E | `skip_expression` | scan (without evaluating) the operand short-circuited away |
 | 0x7701 | `len_hook` | `len(value)` builtin, reached from `resolve_name` |
 | 0x7785 | `parse_logic_keep_r15` | `parse_logic` preserving `r15` across an assignment RHS or index |
-| 0x7790 | `parse_select2` | first matching arm runs, later arms are skipped |
+| 0x7790 | `parse_select2` | first matching arm runs, later arms are skipped; patterns are parsed by `parse_primary` |
 | 0x7848 | `values_order` | Text content ordering, else signed integer; `eax` = -1/0/1 |
 | 0x78D5 | `parse_bit_or` | `|` over `parse_bit_xor`, excluding `||` |
 | 0x791C | `parse_bit_xor` | `^` over `parse_bit_and` |
@@ -518,6 +518,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x85FE | `record_store_ext` | direct `.field = expression` store on a mutable record binding |
 | 0x86C0 | `private_check_ext` | parse and ignore a `private` visibility prefix |
 | 0x86F0 | `unit_paren_ext` | `()` evaluates to 0; otherwise call `parse_logic` for `(expr)` |
+| 0x8710 | `match_literal_ext` | compare select scrutinee and pattern with `values_equal` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

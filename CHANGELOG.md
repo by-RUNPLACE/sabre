@@ -7,6 +7,8 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 select literal patterns: Text, Char and `true`/`false` now parse through `parse_primary` and compare with `values_equal`; identifier binding patterns remain unsupported.
+
 - stage0 visibility: `private` before a top-level declaration is parsed and
   ignored, like `expose`; visibility is not enforced.
 - stage0 records: `record Name { field: Type; ... }` declarations before the
@@ -315,7 +317,7 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- stage0 362/362, spec 108/108, e2e 12/12, unit 54/54, compile-fail
+- stage0 367/367, spec 110/110, e2e 12/12, unit 54/54, compile-fail
   24/24; linker 36/36; fuzz seed 1, 440 inputs, 0 crashes (4 accepted, 436
   rejected). All exit 0.
 

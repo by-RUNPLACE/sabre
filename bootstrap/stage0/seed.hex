@@ -2575,7 +2575,7 @@ E8 F8 9A FF FF                                  ; 0x77B0 call skip_ws (0x12AD)
 48 C7 45 E0 01 00 00 00                          ; 0x77D2 mov qword [rbp-32],1
 EB 09                                           ; 0x77DA jmp arrow (0x77E5)
 ; numeric pattern @0x77DC
-E8 FF 05 00 00                                  ; 0x77DC call parse_number2 (0x7DE0)
+E8 5B 9C FF FF                                  ; 0x77DC call parse_primary (0x143C)
 48 89 45 F0                                     ; 0x77E1 mov [rbp-16],rax (pattern value)
 ; arrow @0x77E5
 B1 3D                                           ; 0x77E5 mov cl,'='
@@ -2586,9 +2586,16 @@ E8 A4 9A FF FF                                  ; 0x77EE call expect_char (0x129
 0F 85 32 00 00 00                                ; 0x77F8 jne skip_arm (0x7830)
 48 83 7D E0 00                                  ; 0x77FE cmp qword [rbp-32],0
 0F 85 0E 00 00 00                                ; 0x7803 jne match (0x7817)
-48 8B 45 F8                                     ; 0x7809 mov rax,[rbp-8]
-48 3B 45 F0                                     ; 0x780D cmp rax,[rbp-16]
-0F 85 19 00 00 00                                ; 0x7811 jne skip_arm (0x7830)
+E9 02 0F 00 00                                   ; 0x7809 jmp match_literal_ext (0x8710)
+90                                               ; 0x780E nop
+90                                               ; 0x780F nop
+90                                               ; 0x7810 nop
+90                                               ; 0x7811 nop
+90                                               ; 0x7812 nop
+90                                               ; 0x7813 nop
+90                                               ; 0x7814 nop
+90                                               ; 0x7815 nop
+90                                               ; 0x7816 nop
 ; match @0x7817: run this arm, then skip every later arm
 48 C7 45 E8 01 00 00 00                          ; 0x7817 mov qword [rbp-24],1
 B1 7B                                           ; 0x781F mov cl,'{'
@@ -3627,5 +3634,14 @@ C9                                               ; 0x86FA leave
 C3                                               ; 0x86FB ret
 E8 E3 EE FF FF                                   ; 0x86FC call parse_logic (0x75E4)
 E9 89 8D FF FF                                   ; 0x8701 jmp 0x148F
-; 0x8706..0xBFFF spare
-zeros 14586
+; 0x8706..0x870F spare
+zeros 10
+; ---- match_literal_ext @0x8710: pattern equality for Text and integers ----
+48 8B 45 F8                                      ; 0x8710 mov rax,[rbp-8]
+48 8B 4D F0                                      ; 0x8714 mov rcx,[rbp-16]
+E8 EF ED FF FF                                   ; 0x8718 call values_equal (0x750C)
+85 C0                                            ; 0x871D test eax,eax
+0F 84 0B F1 FF FF                                ; 0x871F je skip_arm (0x7830)
+E9 ED F0 FF FF                                   ; 0x8725 jmp match (0x7817)
+; 0x872A..0xBFFF spare
+zeros 14550

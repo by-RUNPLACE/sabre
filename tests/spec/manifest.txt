@@ -112,3 +112,5 @@
 106_reject_immutable_field_assignment.sabre | REJECT | a field of an immutable record binding cannot be assigned
 107_parse_private_visibility.sabre | EXIT 13 | private visibility prefixes are parsed and ignored
 108_parse_unit_literal.sabre | EXIT 6 | the unit literal () parses as a value
+109_text_pattern.sabre | EXIT 7 | a Text literal is a select pattern
+110_char_pattern.sabre | EXIT 9 | a Char literal is a select pattern
