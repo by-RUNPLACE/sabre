@@ -40,7 +40,7 @@ Every area entry: scope, status, evidence (commit / test result).
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
-- Commits up to `d51d343` were pushed to `origin main`.
+- Commits up to `7aef987` were pushed to `origin main`.
 
 ## Done
 
@@ -49,7 +49,7 @@ Every area entry: scope, status, evidence (commit / test result).
   `CreateFileA` at it; unquoted paths unchanged. Seed stays 29184 bytes;
   stage0 288/288 (three new quoted-path cases), fuzz 440 inputs with quoted
   paths 0 crashes, linker test passes the emitter path quoted and no longer
-  rejects whitespace repository paths.
+  rejects whitespace repository paths (7aef987).
 - stdlib collections completed: `core.set` (4 routines, sorted array with
   shifts), `core.map` (6 routines, ordered pairs, in-place update, find
   composition), `core.heap` (4 routines, binary min-heap sift up/down); 14 new
