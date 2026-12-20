@@ -46,6 +46,8 @@ $ioBigT = $ioBig.Replace('\', '\\')
 # more than the 4096-byte heap; 511 elements need exactly 4096.
 $heap512 = (('1, ' * 511) + '1')
 $heap511 = (('1, ' * 510) + '1')
+$fiveRecords = 'record A { } record B { } record C { } record D { } record E { } unit main() -> I32 { give 1; }'
+$seventeenFields = 'record R { a: I32; b: I32; c: I32; d: I32; e: I32; f: I32; g: I32; h: I32; i: I32; j: I32; k: I32; l: I32; m: I32; n: I32; o: I32; p: I32; q: I32; } unit main() -> I32 { give 1; }'
 
 # More routines than the old 16-entry table held. Each routine takes a parameter,
 # so this also exercises the parameter tables at high indices.
@@ -422,6 +424,26 @@ $cases = @(
     @{ name = 'reject unclosed unsafe block'; source = 'unit main() -> I32 { unsafe { give 1; }'; exit = 1 },
     # strip_comments must not end a Text literal at an escaped quote.
     @{ name = 'comment stripper keeps escaped quote'; source = 'unit main() -> I32 { console.write("a\"//b"); give 0; }'; exit = 0; output = 'a"//b' },
+    # Records: declarations, literals and field reads.
+    @{ name = 'record declaration runs'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { give 5; }'; exit = 5 },
+    @{ name = 'record literal and field read'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value p = Point { x: 3, y: 4 }; give p.x + p.y; }'; exit = 7 },
+    @{ name = 'record fields in any order'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value p = Point { y: 4, x: 3 }; give p.x * 10 + p.y; }'; exit = 34 },
+    @{ name = 'record text field'; source = 'record Person { name: Text; age: I32; } unit main() -> I32 { value p = Person { age: 40, name: "Ada" }; console.write(p.name); give p.age + 2; }'; exit = 42; output = 'Ada' },
+    @{ name = 'record in array'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value a = [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }]; give a[1].x + a[0].y; }'; exit = 5 },
+    @{ name = 'record field is record expression'; source = 'record Inner { v: I32; } record Outer { n: I32; } unit main() -> I32 { value o = Outer { n: Inner { v: 6 }.v }; give o.n + 1; }'; exit = 7 },
+    @{ name = 'empty record'; source = 'record Empty { } unit main() -> I32 { value e = Empty { }; give 9; }'; exit = 9 },
+    @{ name = 'two record types'; source = 'record Point { x: I32; y: I32; } record Pair { a: I32; b: I32; } unit main() -> I32 { value p = Point { x: 7, y: 8 }; value q = Pair { a: 2, b: 3 }; give p.x + q.b; }'; exit = 10 },
+    @{ name = 'record field type is skipped'; source = 'record R { a: [I32; 2]; b: routine(I32) -> I32; } unit main() -> I32 { give 3; }'; exit = 3 },
+    @{ name = 'record literal after parentheses'; source = 'record Point { x: I32; } unit main() -> I32 { give (Point { x: 6 }).x; }'; exit = 6 },
+    @{ name = 'record binding reassignment'; source = 'record Point { x: I32; } unit main() -> I32 { change p = Point { x: 1 }; p = Point { x: 8 }; give p.x; }'; exit = 8 },
+    @{ name = 'reject fifth record'; source = $fiveRecords; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject seventeenth record field'; source = $seventeenFields; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown record literal'; source = 'unit main() -> I32 { value p = Missing { x: 1 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject duplicate record field'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value p = Point { x: 1, x: 2 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject missing record field'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value p = Point { x: 1 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown record field in literal'; source = 'record Point { x: I32; } unit main() -> I32 { value p = Point { z: 1 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown record field access'; source = 'record Point { x: I32; } unit main() -> I32 { value p = Point { x: 1 }; give p.z; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject trailing comma in record literal'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value p = Point { x: 1, y: 2, }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
     # `as` truncates to the target width and reinterprets two's complement.
     @{ name = 'cast to U8 truncates'; source = 'unit main() -> I32 { give 300 as U8; }'; exit = 44 },
     @{ name = 'cast to I8 sign extends'; source = 'unit main() -> I32 { give 200 as I8; }'; exit = -56 },

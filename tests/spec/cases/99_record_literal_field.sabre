@@ -1,0 +1,6 @@
+record Point { x: I32; y: I32; }
+
+unit main() -> I32 {
+    value p = Point { x: 2, y: 3 };
+    give p.x + p.y;
+}

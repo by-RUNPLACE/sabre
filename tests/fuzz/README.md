@@ -59,8 +59,8 @@ repro command. Exit 0 means no crash was found in that run.
 ## Recorded runs
 
 2026-12-20, seed 45568 bytes (`bootstrap/stage0/seed.hex`), after the
-quoted-path fix (argv[1] is passed as `"path"`) and the Text/Char/`unsafe`
-extension:
+quoted-path fix (argv[1] is passed as `"path"`) and the Text/Char/`unsafe`/
+record extension:
 
 ```
 fuzz stage0: seed=1 iterations=440 timeout_ms=3000

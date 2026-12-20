@@ -87,6 +87,9 @@ Statements and declarations:
 
 - `unit <name>()` or `unit <name>() -> <type>` followed by a block.
   The unit name is not required to be `main` yet.
+- `record Name { field: Type; ... }` declarations before the unit; up to 4
+  record types and 16 fields total. Field types are skipped with balanced
+  brackets and parentheses, not checked.
 - `value name[: Type] = expression;`
 - `change name[: Type] = expression;`
 - `name = expression;` (only `change` bindings may be assigned)
@@ -134,6 +137,10 @@ Expressions:
   except `'` and `\`) or the same escapes. The value is the Unicode scalar as a
   64-bit integer (`'A'` is 65); direct non-ASCII bytes are rejected, use
   `\u{...}`.
+- record construction `Name { field: expression, ... }` and postfix field reads
+  `value.field`. Every declared field is required exactly once, in any order;
+  values are heap arrays tagged with the record type. There is no field
+  assignment, record pattern, structural equality or nominal type checking.
 - identifiers
 - `( ... )`
 - `+ - * / %` with standard precedence and left associativity
@@ -196,7 +203,7 @@ Expressions:
   supported.
 
 Not supported yet: nested routine declarations, variant/record patterns,
-`within`, `parallel`, `Bool`, records,
+`within`, `parallel`, `Bool`,
 variants, contracts, generics, pointers, modules, `use`,
 `expose`, meta, text concatenation/slicing/mutation, file
 append/delete and directory operations, and 128-bit integers (a stage0 value
@@ -218,7 +225,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 333 passed, 0 failed. The harness patches a copy of
+Last recorded result: 352 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -244,7 +251,12 @@ The Text escape and Char cases cover every escape, UTF-8 lengths, NUL
 content and malformed escapes; the `unsafe` cases run empty and non-empty
 blocks, a deferred block inside `unsafe`, keep `unsafe` usable as a binding
 name, and reject a missing or unclosed block. The comment case with an escaped
-quote checks the `strip_comments` text handler.
+quote checks the `strip_comments` text handler. The record cases cover
+declarations, literals with fields in any order, Text fields, records in arrays,
+a record-valued field expression, empty records, two record types, a skipped
+complex field type, parenthesized literals, binding reassignment, and rejected
+capacity overflow, unknown types, duplicate/missing/unknown fields and a
+trailing comma.
 The cast cases cover truncation, sign extension, chained casts, precedence and
 rejected targets. The select cases cover a matched arm with a non-`give` body
 followed by more arms, wildcard continuation and skipped later arms; the
@@ -343,7 +355,7 @@ addresses are the ones the generated code actually references:
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
 | 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
-| 0x8000 | 0x4000 | extended stage0 code space, executable and writable; unused |
+| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, record support code at 0x8200..0x85DC, spare after |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -384,7 +396,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1337 | `add_var` | append to the symbol table |
 | 0x1374 | `parse_expr` | `+ -` |
 | 0x13D5 | `parse_term` (superseded) | dead copy; `parse_expr` calls the cave version |
-| 0x143C | `parse_primary` | number, text, identifier, parentheses |
+| 0x143C | `parse_primary` | number, text, Char, identifier (record literal or `resolve_name`), parentheses |
 | 0x14B4 | `parse_number` (superseded) | dead copy; callers call `parse_number2` at 0x7DE0 |
 | 0x14DF | `parse_error` | write `SABRE: parse error`, exit 1 |
 | 0x1516 | data | source text, keywords, error text |
@@ -393,7 +405,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x17A0 | `parse_repeat` (superseded) | dead copy; repeat_or_assignment calls the cave version |
 | 0x1830 | `skip_block` | brace matching; a NUL before the matching `}` is a parse error |
 | 0x1860 | `parse_select` (superseded) | dead copy; `repeat_or_assignment` calls `parse_select2` |
-| 0x1900 | `parse_top` | declarations before the unit |
+| 0x1900 | `parse_top` | declarations before the unit; `top_dispatch_ext` handles routine/record/unit |
 | 0x1980 | `parse_routine_decl` (superseded) | dead copy; parse_top calls the cave version |
 | 0x19F0 | `add_routine` | append to the routine table |
 | 0x1A40 | `find_routine` | linear routine lookup |
@@ -463,7 +475,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x7B7D | `overflow_error` | `SABRE: integer overflow`, exit 5 |
 | 0x7B95 | messages | the three stable diagnostic strings |
 | 0x7BE0 | `bounds_check` | array base in heap, 0 <= index < length, element in heap |
-| 0x7C38 | `index_apply` body | bounds-checked indexing (entry 0x2CB0) |
+| 0x7C38 | `index_apply` body | bounds-checked indexing (entry 0x2CB0); 0x7C78 dispatches `.field` to `postfix_ext` |
 | 0x7C7E | `bounds_descend` | chained assignment: check then descend |
 | 0x7C94 | `bounds_store` | element assignment: check then store |
 | 0x7CA9 | `add_store` | checked `+`, trap on overflow |
@@ -487,6 +499,14 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x7F01 | `defer_statement` | register `defer { ... }` and skip the block |
 | 0x7F4B | `statement_dispatch` | `defer`, `unsafe`, else `repeat_or_assignment` |
 | 0x7F6F | `give_statement2` | give: run the routine's defers, restore the call record, return |
+| 0x8200 | `record_find` | record type name lookup |
+| 0x8251 | `field_find` | field name lookup within a record type |
+| 0x82C2 | `skip_type_to_semicolon` | skip a field type with bracket/parenthesis depth |
+| 0x8301 | `parse_record_decl` | `record Name { field: Type; ... }` |
+| 0x83E5 | `top_dispatch_ext` | routine/record/unit dispatch from `parse_top` |
+| 0x841B | `record_or_resolve` | record literal if the name is a declared record, else `resolve_name` |
+| 0x8453 | `record_literal_ext` | allocate a tagged record on the heap and fill its fields |
+| 0x8566 | `postfix_ext` | `.field` postfix or plain return from the index body |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

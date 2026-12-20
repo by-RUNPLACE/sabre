@@ -1,0 +1,7 @@
+record Person { name: Text; age: I32; }
+
+unit main() -> I32 {
+    value p = Person { age: 40, name: "Ada" };
+    console.write(p.name);
+    give p.age + 2;
+}

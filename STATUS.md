@@ -19,7 +19,7 @@ claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 45568-byte (0xB200) hand-encoded PE, image 0xC000; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads a `.sabre` source file from argv (4 KB buffer; a quoted path is copied without its quotes, so paths with spaces load) or uses the built-in source. | 333/333 tests in `tests/stage0/run_tests.ps1`; 98/98 spec cases in `tests/spec/run_spec_tests.ps1`; 12/12 programs in `tests/e2e/run_e2e_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads; up to 4 types and 16 fields), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads a `.sabre` source file from argv (4 KB buffer; a quoted path is copied without its quotes, so paths with spaces load) or uses the built-in source. | 352/352 tests in `tests/stage0/run_tests.ps1`; 104/104 spec cases in `tests/spec/run_spec_tests.ps1`; 12/12 programs in `tests/e2e/run_e2e_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -63,7 +63,7 @@ claim.
 
 ## Known limitations of stage0
 
-- Only the listed subset: no records, variants, contracts, generics, pointers,
+- Only the listed subset: no variants, contracts, generics, pointers,
   modules, `within`, `parallel` or meta.
 - Arrays are literals, indexing and element assignment only: indexing and
   element assignment are bounds checked against the array heap (a base outside
@@ -84,6 +84,15 @@ claim.
 - `unsafe { ... }` parses and runs as an ordinary block. Stage0 has no raw
   pointer, foreign call or other unsafe-only operation, so it bypasses no
   check yet.
+- Records are limited to declarations before the unit, tagged heap literals and
+  postfix field reads: up to 4 record types and 16 fields total; every field is
+  required exactly once, in any order. Field types are skipped, not checked;
+  duplicate field declarations are not rejected. There are no generics,
+  record patterns, field assignment, structural equality, nominal type
+  checking or contract conformance. A record is a heap array tagged
+  `0x10000000 + type`, so `len`, indexing and equality still treat it as an
+  array or integer; field access on a plain array carrying the same tag would
+  be misread.
 - `len(value)` is a stage0 builtin, not yet a specified standard-library
   routine: a text descriptor yields its byte length, a pointer in the array
   heap yields its element count, and any other value is a parse error. The

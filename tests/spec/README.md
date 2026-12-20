@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 ```
 
 The runner exits 0 only when every manifest case matches. Last recorded result
-(2026-12-20): **98 passed, 0 failed, 98 manifest cases run**, exit 0.
+(2026-12-20): **104 passed, 0 failed, 104 manifest cases run**, exit 0.
 
 ## Layout
 
@@ -80,6 +80,7 @@ is reported as a failure, so the manifest cannot silently go stale.
 | Text escapes, UTF-8 `\u{...}`, NUL content, unknown escape reject | 94, 97-98 |
 | Char literals: ASCII, escapes, Unicode scalar value | 95 |
 | `unsafe` block | 96 |
+| records: declaration, literal, field order, Text field, array element field, reject missing/unknown field | 99-104 |
 | comments: line, block, nested block, multi-line, at EOF | 37-41, 66, 68 |
 | use and expose (parse only) | 42-43 |
 | Text content equality | 44 |
@@ -95,17 +96,17 @@ be added when a compiler that parses them exists.
 
 | Specified construct | stage0 behavior |
 | --- | --- |
-| `record`, `variant`, `contract`, `extend`, `alias`, `foreign`, `check`, `meta` declarations | rejected |
+| `variant`, `contract`, `extend`, `alias`, `foreign`, `check`, `meta` declarations | rejected; basic `record` declarations are accepted |
 | module-level `value` constant | rejected (module-level `change` is covered as a reject) |
 | `private` visibility | rejected; `expose` is parsed but visibility is not implemented (case 43) |
 | `use` module resolution | declaration is skipped, no resolution (case 42) |
 | generic parameters and arguments, `conforms` contract lists | rejected |
-| type forms: `[T]`, `[T; N]`, `routine(...) -> T`, `borrow T`, `mutate T`, `()`, dotted paths | rejected |
+| type forms: `[T]`, `[T; N]`, `routine(...) -> T`, `borrow T`, `mutate T`, `()`, dotted paths | rejected outside a record field type, which is skipped |
 | parameter `self`, parameter modes `borrow`/`mutate`/`take`, more than 4 parameters | rejected |
 | `within`, `parallel` statements | rejected; `defer` and `unsafe` are accepted (`unsafe` runs its block) |
 | compound assignment (`+=`, `-=`, ...) and `change x: T;` without initializer | rejected |
 | unary `! ~ - +`, bitwise `& | ^ ~`, shifts `<< >>`, `&&`, `||`, `as` casts, `attempt`, named arguments, trailing comma in calls, empty tuple `()` | rejected |
-| record/variant construction, field access, user method calls, `self` | rejected |
+| variant construction, record patterns, user method calls, `self` | rejected; basic record construction and field reads work |
 | literals: float, bytes, hex/binary/octal/underscore integers | rejected; Char literals and Text escapes are accepted (direct non-ASCII Char is rejected) |
 | select patterns: identifier binding, `Type.Case`, payload patterns | rejected; exhaustiveness is also not checked |
 | Text operations (concatenation, slicing, mutation) | not implemented; `+` on descriptors produces garbage |

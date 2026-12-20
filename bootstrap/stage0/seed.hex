@@ -380,7 +380,7 @@ E8 64 FE FF FF                                   ; 0x1444 call skip_ws (0x1444)
 83 FA 09                                         ; 0x145A cmp edx,9
 0F 86 4A 00 00 00                                ; 0x145D jbe 0x145D
 E8 98 08 00 00                                   ; 0x1463 call parse_ident_or_text (0x1D00)
-E9 A3 16 00 00                                   ; 0x1468 jmp resolve_name (0x2B10)
+E9 AE 6F 00 00                                   ; 0x1468 jmp record_or_resolve (0x841B)
 48 83 F8 FF                                      ; 0x146D cmp rax,-1
 0F 84 7A 0B 00 00                                ; 0x1471 je error_thunk (0x1471)
 48 8D 3D 96 0E 00 00                             ; 0x1477 lea rdi,[rip+0x1477] (var_values 0x1477)
@@ -675,7 +675,8 @@ E8 E1 F8 FF FF                                   ; 0x1914 call read_word (0x11FA
 B9 07 00 00 00                                   ; 0x1926 mov ecx,7
 E8 2E F9 FF FF                                   ; 0x192B call word_eq (0x125E)
 85 C0                                            ; 0x1930 test eax,eax
-0F 85 29 00 00 00                                ; 0x1932 jnz 0x1961
+E9 AE 6A 00 00                                   ; 0x1932 jmp top_dispatch_ext (0x83E5)
+90                                               ; 0x1937 nop
 48 8D 35 2A FC FF FF                             ; 0x1938 lea rsi,[rip-0x3D6] (kw_unit 0x1569)
 B9 04 00 00 00                                   ; 0x193F mov ecx,4
 4C 89 E8                                         ; 0x1944 mov rax,r13
@@ -2946,9 +2947,8 @@ E8 72 FF FF FF                                   ; 0x7C69 call bounds_check (0x7
 48 89 45 F8                                      ; 0x7C72 mov [rbp-8],rax
 EB CC                                            ; 0x7C76 jmp index loop (0x7C44)
 ; done @0x7C78
-48 8B 45 F8                                      ; 0x7C78 mov rax,[rbp-8]
-C9                                               ; 0x7C7C leave
-C3                                               ; 0x7C7D ret
+E9 E9 08 00 00                                   ; 0x7C78 jmp postfix_ext (0x8566)
+90                                               ; 0x7C7D nop
 
 ; ---- bounds_descend @0x7C7E: chained assignment descent in parse_assignment2 ----
 ; [rbp-16] = current base, [rbp-8] = index. Checks, loads the element and makes
@@ -3262,4 +3262,287 @@ FF 15 64 BC FF FF                                ; 0x7FE6 call [rip-0x439C] (Exi
 zeros 9
 
 ; ---- extended stage0 code space @0x8000..0xBFFF (0x4000 bytes) ----
-zeros 16384
+; =====================================================================
+; Record support: metadata at 0x8000, hand-encoded code at 0x8200.
+; =====================================================================
+; ---- record_count @0x8000: declared record types ----
+zeros 8
+; ---- record_names @0x8008: 4 x 8 name pointers ----
+zeros 32
+; ---- record_name_lens @0x8028: 4 x 8 name lengths ----
+zeros 32
+; ---- record_field_starts @0x8048: 4 x 8 first global field index ----
+zeros 32
+; ---- record_field_counts @0x8068: 4 x 8 field counts ----
+zeros 32
+; ---- field_total @0x8088: global field count (max 16) ----
+zeros 8
+; ---- field_names @0x8090: 16 x 8 name pointers ----
+zeros 128
+; ---- field_name_lens @0x8110: 16 x 8 name lengths ----
+zeros 128
+; ---- kw_record @0x8190: keyword bytes ----
+72 65 63 6F 72 64                                ; 0x8190 "record"
+; 0x8196..0x81FF spare
+zeros 106
+; ---- record support code @0x8200 ----
+49 89 C2                                         ; 0x8200 mov r10,rax
+49 89 D3                                         ; 0x8203 mov r11,rdx
+45 31 C9                                         ; 0x8206 xor r9d,r9d
+48 8B 05 F0 FD FF FF                             ; 0x8209 mov rax,[rip+record_count]
+49 39 C1                                         ; 0x8210 cmp r9,rax
+0F 83 32 00 00 00                                ; 0x8213 jae rf_not_found
+48 8D 3D 08 FE FF FF                             ; 0x8219 lea rdi,[rip+record_name_lens]
+4A 8B 0C CF                                      ; 0x8220 mov rcx,[rdi+r9*8]
+48 8D 3D DD FD FF FF                             ; 0x8224 lea rdi,[rip+record_names]
+4A 8B 34 CF                                      ; 0x822B mov rsi,[rdi+r9*8]
+4C 89 D0                                         ; 0x822F mov rax,r10
+4C 89 DA                                         ; 0x8232 mov rdx,r11
+E8 24 90 FF FF                                   ; 0x8235 call 0x125E
+85 C0                                            ; 0x823A test eax,eax
+0F 85 05 00 00 00                                ; 0x823C jne rf_found
+49 FF C1                                         ; 0x8242 inc r9
+EB C2                                            ; 0x8245 jmp rf_loop
+44 89 C8                                         ; 0x8247 mov eax,r9d
+C3                                               ; 0x824A ret
+B8 FF FF FF FF                                   ; 0x824B mov eax,-1
+C3                                               ; 0x8250 ret
+49 89 C3                                         ; 0x8251 mov r11,rax
+49 89 D5                                         ; 0x8254 mov r13,rdx
+48 8D 3D EA FD FF FF                             ; 0x8257 lea rdi,[rip+record_field_starts]
+4E 8B 0C D7                                      ; 0x825E mov r9,[rdi+r10*8]
+48 8D 3D FF FD FF FF                             ; 0x8262 lea rdi,[rip+record_field_counts]
+4A 8B 04 D7                                      ; 0x8269 mov rax,[rdi+r10*8]
+4D 8D 34 01                                      ; 0x826D lea r14,[r9+rax]
+4D 39 F1                                         ; 0x8271 cmp r9,r14
+0F 83 42 00 00 00                                ; 0x8274 jae ff_not_found
+48 8D 3D 8F FE FF FF                             ; 0x827A lea rdi,[rip+field_name_lens]
+4A 8B 0C CF                                      ; 0x8281 mov rcx,[rdi+r9*8]
+48 8D 3D 04 FE FF FF                             ; 0x8285 lea rdi,[rip+field_names]
+4A 8B 34 CF                                      ; 0x828C mov rsi,[rdi+r9*8]
+4C 89 D8                                         ; 0x8290 mov rax,r11
+4C 89 EA                                         ; 0x8293 mov rdx,r13
+E8 C3 8F FF FF                                   ; 0x8296 call 0x125E
+85 C0                                            ; 0x829B test eax,eax
+0F 85 05 00 00 00                                ; 0x829D jne ff_found
+49 FF C1                                         ; 0x82A3 inc r9
+EB C9                                            ; 0x82A6 jmp ff_loop
+48 8D 3D 99 FD FF FF                             ; 0x82A8 lea rdi,[rip+record_field_starts]
+4A 8B 04 D7                                      ; 0x82AF mov rax,[rdi+r10*8]
+4C 89 C9                                         ; 0x82B3 mov rcx,r9
+48 29 C1                                         ; 0x82B6 sub rcx,rax
+89 C8                                            ; 0x82B9 mov eax,ecx
+C3                                               ; 0x82BB ret
+B8 FF FF FF FF                                   ; 0x82BC mov eax,-1
+C3                                               ; 0x82C1 ret
+31 C9                                            ; 0x82C2 xor ecx,ecx
+0F B6 03                                         ; 0x82C4 movzx eax,byte [rbx]
+84 C0                                            ; 0x82C7 test al,al
+74 2D                                            ; 0x82C9 jz st_err
+3C 5B                                            ; 0x82CB cmp al,'['
+74 16                                            ; 0x82CD je st_open
+3C 28                                            ; 0x82CF cmp al,'('
+74 12                                            ; 0x82D1 je st_open
+3C 5D                                            ; 0x82D3 cmp al,']'
+74 12                                            ; 0x82D5 je st_close
+3C 29                                            ; 0x82D7 cmp al,')'
+74 0E                                            ; 0x82D9 je st_close
+3C 3B                                            ; 0x82DB cmp al,';'
+75 10                                            ; 0x82DD jne st_next
+85 C9                                            ; 0x82DF test ecx,ecx
+74 11                                            ; 0x82E1 jz st_done
+EB 0A                                            ; 0x82E3 jmp st_next
+FF C1                                            ; 0x82E5 inc ecx
+EB 06                                            ; 0x82E7 jmp st_next
+85 C9                                            ; 0x82E9 test ecx,ecx
+74 0B                                            ; 0x82EB jz st_err
+FF C9                                            ; 0x82ED dec ecx
+48 FF C3                                         ; 0x82EF inc rbx
+EB D0                                            ; 0x82F2 jmp st_loop
+48 FF C3                                         ; 0x82F4 inc rbx
+C3                                               ; 0x82F7 ret
+48 83 E4 F0                                      ; 0x82F8 and rsp,-16
+E9 F0 9C FF FF                                   ; 0x82FC jmp 0x1FF1
+55                                               ; 0x8301 push rbp
+48 89 E5                                         ; 0x8302 mov rbp,rsp
+48 83 EC 20                                      ; 0x8305 sub rsp,0x20
+E8 9F 8F FF FF                                   ; 0x8309 call 0x12AD
+E8 E7 8E FF FF                                   ; 0x830E call 0x11FA
+48 8B 0D E6 FC FF FF                             ; 0x8313 mov rcx,[rip+record_count]
+48 83 F9 04                                      ; 0x831A cmp rcx,4
+0F 83 BC 00 00 00                                ; 0x831E jae prd_err
+48 89 4D F8                                      ; 0x8324 mov [rbp-8],rcx
+48 8D 3D D9 FC FF FF                             ; 0x8328 lea rdi,[rip+record_names]
+48 89 04 CF                                      ; 0x832F mov [rdi+rcx*8],rax
+48 8D 3D EE FC FF FF                             ; 0x8333 lea rdi,[rip+record_name_lens]
+48 89 14 CF                                      ; 0x833A mov [rdi+rcx*8],rdx
+48 8B 05 43 FD FF FF                             ; 0x833E mov rax,[rip+field_total]
+48 89 45 F0                                      ; 0x8345 mov [rbp-16],rax
+48 8D 3D F8 FC FF FF                             ; 0x8349 lea rdi,[rip+record_field_starts]
+48 89 04 CF                                      ; 0x8350 mov [rdi+rcx*8],rax
+B1 7B                                            ; 0x8354 mov cl,'{'
+E8 3C 8F FF FF                                   ; 0x8356 call 0x1297
+E8 4D 8F FF FF                                   ; 0x835B call 0x12AD
+80 3B 7D                                         ; 0x8360 cmp byte [rbx],'}'
+0F 84 44 00 00 00                                ; 0x8363 je prd_done
+E8 8C 8E FF FF                                   ; 0x8369 call 0x11FA
+48 8B 0D 13 FD FF FF                             ; 0x836E mov rcx,[rip+field_total]
+48 83 F9 10                                      ; 0x8375 cmp rcx,16
+0F 83 61 00 00 00                                ; 0x8379 jae prd_err
+48 8D 3D 0A FD FF FF                             ; 0x837F lea rdi,[rip+field_names]
+48 89 04 CF                                      ; 0x8386 mov [rdi+rcx*8],rax
+48 8D 3D 7F FD FF FF                             ; 0x838A lea rdi,[rip+field_name_lens]
+48 89 14 CF                                      ; 0x8391 mov [rdi+rcx*8],rdx
+48 FF C1                                         ; 0x8395 inc rcx
+48 89 0D E9 FC FF FF                             ; 0x8398 mov [rip+field_total],rcx
+B1 3A                                            ; 0x839F mov cl,':'
+E8 F1 8E FF FF                                   ; 0x83A1 call 0x1297
+E8 17 FF FF FF                                   ; 0x83A6 call skip_type_to_semicolon
+EB AE                                            ; 0x83AB jmp prd_field_loop
+48 FF C3                                         ; 0x83AD inc rbx
+48 8B 05 D1 FC FF FF                             ; 0x83B0 mov rax,[rip+field_total]
+48 8B 4D F0                                      ; 0x83B7 mov rcx,[rbp-16]
+48 29 C8                                         ; 0x83BB sub rax,rcx
+48 8B 4D F8                                      ; 0x83BE mov rcx,[rbp-8]
+48 8D 3D 9F FC FF FF                             ; 0x83C2 lea rdi,[rip+record_field_counts]
+48 89 04 CF                                      ; 0x83C9 mov [rdi+rcx*8],rax
+48 8B 05 2C FC FF FF                             ; 0x83CD mov rax,[rip+record_count]
+48 FF C0                                         ; 0x83D4 inc rax
+48 89 05 22 FC FF FF                             ; 0x83D7 mov [rip+record_count],rax
+C9                                               ; 0x83DE leave
+C3                                               ; 0x83DF ret
+E9 0C 9C FF FF                                   ; 0x83E0 jmp 0x1FF1
+85 C0                                            ; 0x83E5 test eax,eax
+0F 85 74 95 FF FF                                ; 0x83E7 jne 0x1961
+4C 89 E8                                         ; 0x83ED mov rax,r13
+4C 89 F2                                         ; 0x83F0 mov rdx,r14
+48 8D 35 96 FD FF FF                             ; 0x83F3 lea rsi,[rip+"record"]
+B9 06 00 00 00                                   ; 0x83FA mov ecx,6
+E8 5A 8E FF FF                                   ; 0x83FF call 0x125E
+85 C0                                            ; 0x8404 test eax,eax
+0F 85 05 00 00 00                                ; 0x8406 jne tde_record
+E9 27 95 FF FF                                   ; 0x840C jmp 0x1938
+E8 EB FE FF FF                                   ; 0x8411 call parse_record_decl
+E9 E9 94 FF FF                                   ; 0x8416 jmp 0x1904
+49 89 C5                                         ; 0x841B mov r13,rax
+49 89 D6                                         ; 0x841E mov r14,rdx
+48 83 EC 08                                      ; 0x8421 sub rsp,8
+E8 83 8E FF FF                                   ; 0x8425 call 0x12AD
+80 3B 7B                                         ; 0x842A cmp byte [rbx],'{'
+75 15                                            ; 0x842D jne ror_not_record
+4C 89 E8                                         ; 0x842F mov rax,r13
+4C 89 F2                                         ; 0x8432 mov rdx,r14
+E8 C6 FD FF FF                                   ; 0x8435 call record_find
+83 F8 FF                                         ; 0x843A cmp eax,-1
+74 05                                            ; 0x843D je ror_not_record
+E9 0F 00 00 00                                   ; 0x843F jmp record_literal_ext
+48 83 C4 08                                      ; 0x8444 add rsp,8
+4C 89 E8                                         ; 0x8448 mov rax,r13
+4C 89 F2                                         ; 0x844B mov rdx,r14
+E9 BD A6 FF FF                                   ; 0x844E jmp 0x2B10
+48 83 E4 F0                                      ; 0x8453 and rsp,-16
+48 83 EC 30                                      ; 0x8457 sub rsp,0x30
+4C 89 E8                                         ; 0x845B mov rax,r13
+4C 89 F2                                         ; 0x845E mov rdx,r14
+E8 9A FD FF FF                                   ; 0x8461 call record_find
+83 F8 FF                                         ; 0x8466 cmp eax,-1
+0F 84 F2 00 00 00                                ; 0x8469 je rle_err
+48 89 45 E0                                      ; 0x846F mov [rbp-0x20],rax
+48 8B 4D E0                                      ; 0x8473 mov rcx,[rbp-0x20]
+48 8D 3D EA FB FF FF                             ; 0x8477 lea rdi,[rip+record_field_counts]
+48 8B 04 CF                                      ; 0x847E mov rax,[rdi+rcx*8]
+48 89 45 C0                                      ; 0x8482 mov [rbp-0x40],rax
+48 FF C3                                         ; 0x8486 inc rbx
+48 8B 4D C0                                      ; 0x8489 mov rcx,[rbp-0x40]
+48 FF C1                                         ; 0x848D inc rcx
+48 89 4D B8                                      ; 0x8490 mov [rbp-0x48],rcx
+48 89 4D F8                                      ; 0x8494 mov [rbp-8],rcx
+E8 E0 F8 FF FF                                   ; 0x8498 call 0x7D7D
+48 8B 4D B8                                      ; 0x849D mov rcx,[rbp-0x48]
+48 89 0F                                         ; 0x84A1 mov [rdi],rcx
+48 8D 51 01                                      ; 0x84A4 lea rdx,[rcx+1]
+48 C1 E2 03                                      ; 0x84A8 shl rdx,3
+48 01 15 4D A4 FF FF                             ; 0x84AC add [rip+heap_ptr],rdx
+48 8D 47 08                                      ; 0x84B3 lea rax,[rdi+8]
+48 89 45 D0                                      ; 0x84B7 mov [rbp-0x30],rax
+48 8B 4D E0                                      ; 0x84BB mov rcx,[rbp-0x20]
+81 C9 00 00 00 10                                ; 0x84BF or ecx,0x10000000
+48 89 4F 08                                      ; 0x84C5 mov [rdi+8],rcx
+48 C7 45 D8 00 00 00 00                          ; 0x84C9 mov qword [rbp-0x28],0
+E8 D7 8D FF FF                                   ; 0x84D1 call 0x12AD
+80 3B 7D                                         ; 0x84D6 cmp byte [rbx],'}'
+0F 84 60 00 00 00                                ; 0x84D9 je rle_done
+E8 16 8D FF FF                                   ; 0x84DF call 0x11FA
+4C 8B 55 E0                                      ; 0x84E4 mov r10,[rbp-0x20]
+E8 64 FD FF FF                                   ; 0x84E8 call field_find
+83 F8 FF                                         ; 0x84ED cmp eax,-1
+0F 84 6B 00 00 00                                ; 0x84F0 je rle_err
+48 89 45 C8                                      ; 0x84F6 mov [rbp-0x38],rax
+48 89 C1                                         ; 0x84FA mov rcx,rax
+48 0F AB 4D D8                                   ; 0x84FD bts [rbp-0x28],rcx
+72 5D                                            ; 0x8502 jc rle_err
+B1 3A                                            ; 0x8504 mov cl,':'
+E8 8C 8D FF FF                                   ; 0x8506 call 0x1297
+E8 D4 F0 FF FF                                   ; 0x850B call 0x75E4
+48 8B 4D C8                                      ; 0x8510 mov rcx,[rbp-0x38]
+48 8B 7D D0                                      ; 0x8514 mov rdi,[rbp-0x30]
+48 89 44 CF 08                                   ; 0x8518 mov [rdi+rcx*8+8],rax
+E8 8B 8D FF FF                                   ; 0x851D call 0x12AD
+80 3B 2C                                         ; 0x8522 cmp byte [rbx],','
+75 13                                            ; 0x8525 jne rle_after_comma
+48 FF C3                                         ; 0x8527 inc rbx
+E8 7E 8D FF FF                                   ; 0x852A call 0x12AD
+80 3B 7D                                         ; 0x852F cmp byte [rbx],'}'
+0F 84 29 00 00 00                                ; 0x8532 je rle_err
+EB 97                                            ; 0x8538 jmp rle_field_loop
+80 3B 7D                                         ; 0x853A cmp byte [rbx],'}'
+75 22                                            ; 0x853D jne rle_err
+48 FF C3                                         ; 0x853F inc rbx
+48 8B 4D C0                                      ; 0x8542 mov rcx,[rbp-0x40]
+B8 01 00 00 00                                   ; 0x8546 mov eax,1
+48 D3 E0                                         ; 0x854B shl rax,cl
+48 FF C8                                         ; 0x854E dec rax
+48 39 45 D8                                      ; 0x8551 cmp [rbp-0x28],rax
+0F 85 06 00 00 00                                ; 0x8555 jne rle_err
+48 8B 45 D0                                      ; 0x855B mov rax,[rbp-0x30]
+C9                                               ; 0x855F leave
+C3                                               ; 0x8560 ret
+E9 8B 9A FF FF                                   ; 0x8561 jmp 0x1FF1
+80 3B 2E                                         ; 0x8566 cmp byte [rbx],'.'
+75 62                                            ; 0x8569 jne pfe_plain
+48 FF C3                                         ; 0x856B inc rbx
+41 55                                            ; 0x856E push r13
+41 56                                            ; 0x8570 push r14
+E8 36 8D FF FF                                   ; 0x8572 call 0x12AD
+E8 7E 8C FF FF                                   ; 0x8577 call 0x11FA
+49 89 C3                                         ; 0x857C mov r11,rax
+49 89 D5                                         ; 0x857F mov r13,rdx
+48 8B 45 F8                                      ; 0x8582 mov rax,[rbp-8]
+31 C9                                            ; 0x8586 xor ecx,ecx
+E8 53 F6 FF FF                                   ; 0x8588 call 0x7BE0
+44 8B 10                                         ; 0x858D mov r10d,[rax]
+41 81 EA 00 00 00 10                             ; 0x8590 sub r10d,0x10000000
+41 83 FA 04                                      ; 0x8597 cmp r10d,4
+73 36                                            ; 0x859B jae pfe_err
+4C 89 D8                                         ; 0x859D mov rax,r11
+4C 89 EA                                         ; 0x85A0 mov rdx,r13
+E8 A9 FC FF FF                                   ; 0x85A3 call field_find
+83 F8 FF                                         ; 0x85A8 cmp eax,-1
+74 26                                            ; 0x85AB je pfe_err
+48 89 C1                                         ; 0x85AD mov rcx,rax
+48 FF C1                                         ; 0x85B0 inc rcx
+48 8B 45 F8                                      ; 0x85B3 mov rax,[rbp-8]
+E8 24 F6 FF FF                                   ; 0x85B7 call 0x7BE0
+48 8B 04 C8                                      ; 0x85BC mov rax,[rax+rcx*8]
+48 89 45 F8                                      ; 0x85C0 mov [rbp-8],rax
+41 5E                                            ; 0x85C4 pop r14
+41 5D                                            ; 0x85C6 pop r13
+E9 77 F6 FF FF                                   ; 0x85C8 jmp 0x7C44
+48 8B 45 F8                                      ; 0x85CD mov rax,[rbp-8]
+C9                                               ; 0x85D1 leave
+C3                                               ; 0x85D2 ret
+41 5E                                            ; 0x85D3 pop r14
+41 5D                                            ; 0x85D5 pop r13
+E9 15 9A FF FF                                   ; 0x85D7 jmp 0x1FF1
+; 0x85DC..0xBFFF spare
+zeros 14884
