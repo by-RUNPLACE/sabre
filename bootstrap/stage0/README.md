@@ -30,6 +30,22 @@ unit main() -> I32 {
 
 It evaluates to 46.
 
+## Entry model
+
+The seed runs the body of a `unit` declaration while it parses it, in source
+order. The executable form is the unit with a block:
+
+```
+unit main() { console.write("ABC"); }
+unit main() -> I32 { console.write("ABC"); give 0; }
+```
+
+A `routine main` declared in the file is not an entry point: it runs only when
+something calls it. `unit name;` without a parameter list or block is accepted
+as a bodyless unit declaration (the module-path form) and runs nothing. The
+first `give` at unit level exits the process with that value. The specification
+requires exactly one `unit main`; stage0 does not enforce the name or the count.
+
 ## Supported subset
 
 Statements and declarations:
@@ -43,8 +59,7 @@ Statements and declarations:
 - `repeat condition { ... }`, `repeat { ... } until condition;`,
   `repeat { ... }` (forever) and `repeat item in array { ... }`, with
   `stop;` (leave the loop) and `skip;` (next iteration); the body is re-parsed
-  on every iteration. A routine call inside the body is not evaluated (known
-  bug recorded in `STATUS.md`).
+  on every iteration.
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs
 - `routine name(params) [-> Type] { ... }` declarations before the unit, and
@@ -61,7 +76,19 @@ Expressions:
 - identifiers
 - `( ... )`
 - `+ - * / %` with standard precedence and left associativity
-- `== != < <= > >=` returning 0 or 1
+- unary `- + ! ~` (prefix, right associative, binds tighter than `* /`)
+- `== != < <= > >=` returning 0 or 1; `==` and `!=` compare `Text`
+  descriptors by content (length and bytes) and every other value by its
+  64-bit integer value
+- `&&` and `||` at the grammar's precedence (`&&` tighter than `||`, both
+  looser than comparisons) with short-circuit evaluation: the right operand of
+  `0 && rhs` and of `1 || rhs` is skipped without being evaluated. Stage0 has no
+  `Bool` type, so any non-zero value is true; `&&` and `||` always yield 0 or 1.
+  The skipped operand is scanned, not parsed, so a syntax error inside it is
+  not diagnosed.
+- `len(value)`: byte length of a `Text` (a text descriptor), or element count
+  of an array (a pointer into the array heap); any other value is a parse
+  error. A binding named `len` still shadows the builtin.
 - `console.write(value)` where `value` is a `Text` value or a signed integer
   (`true`/`false` print as 1/0)
 - `file.save(path, content)` and `file.read(path)`: file I/O through the
@@ -89,8 +116,8 @@ Expressions:
 Not supported yet: nested routine declarations, variant/record patterns,
 `defer`, `within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
 variants, contracts, generics, pointers, modules, `use`,
-`expose`, meta, text escapes, text operations, file append/delete and
-directory operations.
+`expose`, meta, text escapes, text concatenation/slicing/mutation, file
+append/delete and directory operations.
 
 Integer semantics are 64-bit machine arithmetic without overflow checks.
 Division by zero faults in the CPU. Type annotations are parsed and ignored:
@@ -104,14 +131,22 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 103 passed, 0 failed. The harness patches a copy of
+Last recorded result: 158 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The file cases use a per-run scratch directory under `%TEMP%`:
 round trip, empty content, content copied from `file.read`, missing file,
 invalid path, and non-`Text` content. The comment cases cover a line comment
 with a quote and a backslash, an unmatched quote in a line comment, a block
 comment with a quote, a `Text` literal containing `//` and `/*`, and the
-`dos_magic` example from the bug report.
+`dos_magic` example from the bug report. The entry cases assert exact stdout
+for the unit body and record that `routine main` is not an entry point. The
+equality cases compare literals, bindings, array elements and `file.read`
+results by content. The `len` cases cover text, arrays, whitespace before the
+parenthesis, a binding named `len` and a non-text argument. The unary and logic
+cases cover precedence, `&&`/`||` short-circuit (division and `console.write`
+side effects), truthiness normalization and `!`. The assignment cases store a
+routine-call result and `len` into a binding and use a routine call as an
+element index, which keeps `r15` intact.
 
 ## File layout
 
@@ -177,7 +212,8 @@ addresses are the ones the generated code actually references:
 | 0x6C08 | 1024 | routine parameter text pointers (128 x 8) |
 | 0x7008 | 1024 | routine parameter counts (128 x 8) |
 | 0x7408 | 260 | file path scratch (NUL-terminated copy for `file.save`/`file.read`) |
-| 0x750C | 2804 | spare to 0x8000 |
+| 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
+| 0x7790 | 0x870 | spare to 0x8000 |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -222,7 +258,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x14B4 | `parse_number` | decimal literal |
 | 0x14DF | `parse_error` | write `SABRE: parse error`, exit 1 |
 | 0x1516 | data | source text, keywords, error text |
-| 0x1600 | `parse_compare` | `== != < <= > >=` |
+| 0x1600 | `parse_compare` | `== != < <= > >=`; `==`/`!=` call `values_equal` |
 | 0x1740 | `repeat_or_assignment` | dispatch `repeat` and `select` |
 | 0x17A0 | `parse_repeat` (superseded) | dead copy; repeat_or_assignment calls the cave version |
 | 0x1830 | `skip_block` | brace matching |
@@ -239,9 +275,9 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1FE0 | `read_name` | read a word into r13/r14 |
 | 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
 | 0x2A40 | `parse_routine_decl` | parameters, routine table, body skip |
-| 0x2B10 | `resolve_name` | variable load or routine call with arguments |
+| 0x2B10 | `resolve_name` | variable load, `len` builtin or routine call with arguments |
 | 0x2CB0 | `index_apply` | zero or more `[expr]` postfixes on a value in rax |
-| 0x2D00 | `parse_term` | array literal or primary, indexing, `* /` |
+| 0x2D00 | `parse_term` | array literal or unary/primary, indexing, `* / %` |
 | 0x2DFD | `runtime_init` (superseded) | dead copy; `_start` calls runtime_init3 at 0x331C |
 | 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
 | 0x2EA0 | `assignment_or_expr2` | `=` or `[` dispatch to assignment, else expression |
@@ -265,15 +301,23 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3A20 | `file_read` | `file.read`: CreateFileA/ReadFile into heap/CloseHandle |
 | 0x3B80 | `io_error` | write `SABRE: io error`, ExitProcess(2) |
 | 0x3D00 | source | program text read from `_start` |
+| 0x750C | `values_equal` | content equality for `Text` descriptors, else integer equality |
+| 0x7578 | `parse_unary` | prefix `- + ! ~`, then postfix indexing |
+| 0x75E4 | `parse_logic` | `||` with short-circuit |
+| 0x7639 | `parse_logic_and` | `&&` with short-circuit |
+| 0x768E | `skip_expression` | scan (without evaluating) the operand short-circuited away |
+| 0x7701 | `len_hook` | `len(value)` builtin, reached from `resolve_name` |
+| 0x7785 | `parse_logic_keep_r15` | `parse_logic` preserving `r15` across an assignment RHS or index |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.
 
 ## Extending
 
-- Add bytes to the code cave in `.idata` (0x2A40 onward) and wire call sites
-  by updating their `rel32` displacement. Keep every instruction documented
-  with its address. `.text` is full; do not grow functions there.
+- Add bytes to the code cave in `.idata` (0x2A40 onward) or to the code spill
+  at 0x750C and wire call sites by updating their `rel32` displacement. Keep
+  every instruction documented with its address. `.text` is full; do not grow
+  functions there.
 - When an address moves, recompute every displacement that crosses it. There
   is no assembler to do this; that is the main technical risk and the reason
   the SABRE-owned assembler is a required project deliverable.

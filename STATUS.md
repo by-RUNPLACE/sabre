@@ -16,7 +16,7 @@ claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 29184-byte (0x7200) hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 103/103 tests in `tests/stage0/run_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared by content; short-circuiting `&&`/`||`; `Text` literals, `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 158/158 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -62,12 +62,21 @@ claim.
 - Only the listed subset: no records, variants, contracts, generics, pointers,
   modules, `defer`, `within`, `unsafe`, `parallel` or meta.
 - Arrays are literals, indexing and element assignment only: no bounds
-  check, no length query and no heap reclamation; the 4096-byte heap is not
-  guarded.
-- `Text` supports literals, bindings, `console.write`, `file.save` content
-  and `file.read` results only: no escapes, concatenation, slicing or
-  mutation. `==` compares the text descriptor address, not the content, so
-  `"abc" == "abc"` is 0 unless both sides are the same literal or binding.
+  check and no heap reclamation; the 4096-byte heap is not guarded.
+- `Text` supports literals, bindings, `console.write`, `file.save` content,
+  `file.read` results, `==`/`!=` by content and `len` only: no escapes,
+  concatenation, slicing or mutation. Equality compares descriptor contents
+  (length and bytes); a value outside the text descriptor range compares as an
+  integer.
+- `len(value)` is a stage0 builtin, not yet a specified standard-library
+  routine: a text descriptor yields its byte length, a pointer in the array
+  heap yields its element count, and any other value is a parse error. The
+  classification is by pointer range (text descriptors
+  0x140002000..0x140005000, array heap 0x140005000..0x140006000).
+- `&&`/`||` use truthiness (any non-zero value is true) because stage0 has no
+  `Bool` type or type checker; the specification requires `Bool` conditions.
+  A short-circuited operand is scanned, not parsed, so a syntax error inside it
+  is not diagnosed.
 - `file.save`/`file.read` have no append, delete, exists or directory
   operations; paths are limited to 259 bytes (a longer path is a parse
   error); `file.read` takes at most the remaining 4 KB heap and truncates a
@@ -80,13 +89,12 @@ claim.
 - `stop`/`skip` work in the loop body; inside a nested block (`select` arm,
   routine) they take effect at the end of the loop body instead of unwinding
   immediately.
-- Routine calls inside `repeat` bodies are not evaluated: the call is skipped
-  and the target binding keeps its previous value. Assignment and
-  `console.write` in the same body work. `stdlib/core/array.sabre` avoids
-  calls in loop bodies for this reason.
 - `select` supports only integer literals and `_`; there is no exhaustiveness
   check and no payload binding.
-- The unit name is not required to be `main`.
+- The entry point is the body of the `unit` declaration, executed while it is
+  parsed: a `routine main` is not called automatically and `unit main;` without
+  a block runs nothing. The specification's exactly-one-`unit main` rule and
+  the unit name are not enforced.
 - Integer arithmetic is 64-bit machine arithmetic; no overflow checks.
 - Division by zero faults in the CPU instead of producing a SABRE diagnostic.
 - At most 32 live bindings, 128 routines, 4 parameters per routine, 8
@@ -125,17 +133,7 @@ claim.
 
 ## Known bugs
 
-- Routine calls inside `repeat` bodies produce a silent wrong value (the
-  `repeat x in array` form too). Probed 2026-12-20:
-
-  ```
-  routine f() -> I32 { give 7; }
-  unit main() -> I32 { change r = 0; repeat 1 { r = f(); stop; } give r; }
-  ```
-
-  This exits 0 instead of 7. The parser accepts the call; evaluation inside
-  the loop body is missing. Plain assignment and `console.write` in the same
-  body work.
+No known defects in the tested subset. Coverage is narrow; see the limitations.
 
 ## Release checklist
 

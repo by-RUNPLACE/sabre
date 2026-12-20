@@ -387,7 +387,7 @@ E9 A3 16 00 00                                   ; 0x1468 jmp resolve_name (0x2B
 48 8B 04 C7                                      ; 0x147E mov rax,[rdi+rax*8]
 E9 2B 00 00 00                                   ; 0x1482 jmp 0x1482
 48 FF C3                                         ; 0x1487 inc rbx
-E8 71 01 00 00                                   ; 0x148A call parse_compare (0x148A)
+E8 55 61 00 00                                   ; 0x148A call parse_logic (0x75E4)
 48 89 45 F8                                      ; 0x148F mov [rbp-8],rax
 E8 15 FE FF FF                                   ; 0x1493 call skip_ws (0x1493)
 80 3B 29                                         ; 0x1498 cmp byte [rbx],')'
@@ -473,10 +473,9 @@ C3                                               ; 0x1642 ret
 48 83 C3 02                                      ; 0x164D add rbx,2
 E8 1E FD FF FF                                   ; 0x1651 call parse_expr (0x1651)
 48 8B 4D F8                                      ; 0x1656 mov rcx,[rbp-8]
-48 39 C1                                         ; 0x165A cmp rcx,rax
-0F 94 C0                                         ; 0x165D sete al
-0F B6 C0                                         ; 0x1660 movzx eax,al
-48 89 45 F8                                      ; 0x1663 mov [rbp-8],rax
+E8 AD 5E 00 00                                   ; 0x165A call values_equal (0x750C)
+48 89 45 F8                                      ; 0x165F mov [rbp-8],rax
+90 90 90 90                                      ; 0x1663 nop (layout)
 E9 A5 FF FF FF                                   ; 0x1667 jmp 0x1667
 ; !=
 80 7B 01 3D                                      ; 0x166C cmp byte [rbx+1],'='
@@ -484,10 +483,10 @@ E9 A5 FF FF FF                                   ; 0x1667 jmp 0x1667
 48 83 C3 02                                      ; 0x1676 add rbx,2
 E8 F5 FC FF FF                                   ; 0x167A call parse_expr (0x167A)
 48 8B 4D F8                                      ; 0x167F mov rcx,[rbp-8]
-48 39 C1                                         ; 0x1683 cmp rcx,rax
-0F 95 C0                                         ; 0x1686 setne al
-0F B6 C0                                         ; 0x1689 movzx eax,al
-48 89 45 F8                                      ; 0x168C mov [rbp-8],rax
+E8 84 5E 00 00                                   ; 0x1683 call values_equal (0x750C)
+83 F0 01                                         ; 0x1688 xor eax,1
+48 89 45 F8                                      ; 0x168B mov [rbp-8],rax
+90                                               ; 0x168F nop (layout)
 E9 7C FF FF FF                                   ; 0x1690 jmp 0x1690
 ; <
 80 7B 01 3D                                      ; 0x1695 cmp byte [rbx+1],'='
@@ -611,7 +610,7 @@ zeros 20
 55                                               ; 0x1860 push rbp
 48 89 E5                                         ; 0x1861 mov rbp,rsp
 48 83 EC 20                                      ; 0x1864 sub rsp,32
-E8 93 FD FF FF                                   ; 0x1868 call parse_compare (0x1600)
+E8 77 5D 00 00                                   ; 0x1868 call parse_logic (0x75E4)
 48 89 45 F8                                      ; 0x186D mov [rbp-8],rax
 B1 7B                                            ; 0x1871 mov cl,'{'
 E8 1F FA FF FF                                   ; 0x1873 call expect_char (0x1297)
@@ -815,7 +814,7 @@ E8 24 F7 FF FF                                   ; 0x1B84 call skip_ws (0x12AD)
 75 04                                            ; 0x1B8C jne 0x1B92
 31 C0                                            ; 0x1B8E xor eax,eax (give; yields 0)
 EB 05                                            ; 0x1B90 jmp 0x1B97
-E8 69 FA FF FF                                   ; 0x1B92 call parse_compare (0x1600)
+E8 4D 5A 00 00                                   ; 0x1B92 call parse_logic (0x75E4)
 49 89 C7                                         ; 0x1B97 mov r15,rax
 B1 3B                                            ; 0x1B9A mov cl,';'
 E8 F6 F6 FF FF                                   ; 0x1B9C call expect_char (0x1297)
@@ -1036,8 +1035,8 @@ E8 B1 E7 FF FF                                   ; 0x2B16 call find_var (0x12CC)
 48 83 F8 FF                                      ; 0x2B1B cmp rax,-1
 0F 85 7E 01 00 00                                ; 0x2B1F jne 0x2CA3
 E8 83 E7 FF FF                                   ; 0x2B25 call skip_ws (0x12AD)
-80 3B 28                                         ; 0x2B2A cmp byte [rbx],'('
-0F 85 CD F0 FF FF                                ; 0x2B2D jne console_write (0x1C00)
+E9 D2 4B 00 00                                   ; 0x2B2A jmp len_hook (0x7701)
+90 90 90 90                                      ; 0x2B2F nop (layout)
 48 FF C3                                         ; 0x2B33 inc rbx
 48 83 EC 60                                      ; 0x2B36 sub rsp,0x60 (call window)
 4C 89 6C 24 48                                   ; 0x2B3A mov [rsp+0x48],r13 (name ptr)
@@ -1047,7 +1046,7 @@ E8 83 E7 FF FF                                   ; 0x2B25 call skip_ws (0x12AD)
 E8 5B E7 FF FF                                   ; 0x2B4D call skip_ws (0x12AD)
 80 3B 29                                         ; 0x2B52 cmp byte [rbx],')'
 0F 84 3F 00 00 00                                ; 0x2B55 je 0x2B9A
-E8 A0 EA FF FF                                   ; 0x2B5B call parse_compare (0x1600)
+E8 84 4A 00 00                                   ; 0x2B5B call parse_logic (0x75E4)
 48 8B 4C 24 40                                   ; 0x2B60 mov rcx,[rsp+0x40]
 48 83 F9 08                                      ; 0x2B65 cmp rcx,8
 0F 83 82 F4 FF FF                                ; 0x2B69 jae error_thunk (0x1FF1)
@@ -1151,7 +1150,7 @@ E8 EC E5 FF FF                                   ; 0x2CBC call skip_ws (0x12AD)
 80 3B 5B                                         ; 0x2CC1 cmp byte [rbx],'['
 75 28                                            ; 0x2CC4 jne done (0x2CEE)
 48 FF C3                                         ; 0x2CC6 inc rbx
-E8 A6 E6 FF FF                                   ; 0x2CC9 call parse_expr (0x1374)
+E8 16 49 00 00                                   ; 0x2CC9 call parse_logic (0x75E4)
 48 89 45 F0                                      ; 0x2CCE mov [rbp-16],rax (index)
 B1 5D                                            ; 0x2CD2 mov cl,']'
 E8 BE E5 FF FF                                   ; 0x2CD4 call expect_char (0x1297)
@@ -1174,7 +1173,7 @@ zeros 12
 E8 A0 E5 FF FF                                   ; 0x2D08 call skip_ws (0x12AD)
 80 3B 5B                                         ; 0x2D0D cmp byte [rbx],'['
 0F 84 07 00 00 00                                ; 0x2D10 je array literal (0x2D1D)
-E8 21 E7 FF FF                                   ; 0x2D16 call parse_primary (0x143C)
+E8 5D 48 00 00                                   ; 0x2D16 call parse_unary (0x7578)
 EB 05                                            ; 0x2D1B jmp postfix (0x2D22)
 ; array @0x2D1D
 E8 EE 00 00 00                                   ; 0x2D1D call parse_array_literal (0x2E10)
@@ -1192,7 +1191,7 @@ E9 A4 08 00 00                                   ; 0x2D45 jmp term_op_extend (ca
 90                                               ; 0x2D4A nop
 ; multiply @0x2D4B
 48 FF C3                                         ; 0x2D4B inc rbx
-E8 E9 E6 FF FF                                   ; 0x2D4E call parse_primary (0x143C)
+E8 25 48 00 00                                   ; 0x2D4E call parse_unary (0x7578)
 E8 58 FF FF FF                                   ; 0x2D53 call index_apply (0x2CB0)
 48 8B 4D F8                                      ; 0x2D58 mov rcx,[rbp-8]
 48 0F AF C8                                      ; 0x2D5C imul rcx,rax
@@ -1200,7 +1199,7 @@ E8 58 FF FF FF                                   ; 0x2D53 call index_apply (0x2C
 E9 C2 FF FF FF                                   ; 0x2D64 jmp multiply/divide loop (0x2D2B)
 ; divide @0x2D69
 48 FF C3                                         ; 0x2D69 inc rbx
-E8 CB E6 FF FF                                   ; 0x2D6C call parse_primary (0x143C)
+E8 07 48 00 00                                   ; 0x2D6C call parse_unary (0x7578)
 E8 3A FF FF FF                                   ; 0x2D71 call index_apply (0x2CB0)
 48 89 C1                                         ; 0x2D76 mov rcx,rax
 48 8B 45 F8                                      ; 0x2D79 mov rax,[rbp-8]
@@ -1226,7 +1225,7 @@ E9 F0 EA FF FF                                   ; 0x2E0B jmp parse_top (0x1900)
 E8 85 E4 FF FF                                   ; 0x2E23 call skip_ws (0x12AD)
 80 3B 5D                                         ; 0x2E28 cmp byte [rbx],']'
 74 25                                            ; 0x2E2B je literal done (0x2E52)
-E8 CE E7 FF FF                                   ; 0x2E2D call parse_compare (0x1600)
+E8 B2 47 00 00                                   ; 0x2E2D call parse_logic (0x75E4)
 50                                               ; 0x2E32 push rax (element kept on the stack)
 48 FF 45 F8                                      ; 0x2E33 inc qword [rbp-8]
 E8 71 E4 FF FF                                   ; 0x2E37 call skip_ws (0x12AD)
@@ -1272,7 +1271,7 @@ E8 04 E4 FF FF                                   ; 0x2EA4 call skip_ws (0x12AD)
 80 F9 5B                                         ; 0x2EB5 cmp cl,'['
 0F 84 11 00 00 00                                ; 0x2EB8 je assignment (0x2ECF)
 4C 89 EB                                         ; 0x2EBE mov rbx,r13 (rewind to the name)
-E8 3A E7 FF FF                                   ; 0x2EC1 call parse_compare (0x1600)
+E8 1E 47 00 00                                   ; 0x2EC1 call parse_logic (0x75E4)
 B1 3B                                            ; 0x2EC6 mov cl,';'
 E8 CA E3 FF FF                                   ; 0x2EC8 call expect_char (0x1297)
 C9                                               ; 0x2ECD leave
@@ -1300,7 +1299,7 @@ E8 D9 E3 FF FF                                   ; 0x2EEE call find_var (0x12CC)
 80 3B 5B                                         ; 0x2F12 cmp byte [rbx],'['
 0F 85 75 00 00 00                                ; 0x2F15 jne simple (0x2F90)
 48 FF C3                                         ; 0x2F1B inc rbx
-E8 51 E4 FF FF                                   ; 0x2F1E call parse_expr (0x1374)
+E8 62 48 00 00                                   ; 0x2F1E call parse_logic_keep_r15 (0x7785)
 48 89 45 F8                                      ; 0x2F23 mov [rbp-8],rax (index)
 B1 5D                                            ; 0x2F27 mov cl,']'
 E8 69 E3 FF FF                                   ; 0x2F29 call expect_char (0x1297)
@@ -1316,7 +1315,7 @@ E8 6B E3 FF FF                                   ; 0x2F3D call skip_ws (0x12AD)
 48 8B 04 C8                                      ; 0x2F4F mov rax,[rax+rcx*8] (descend)
 48 89 45 F0                                      ; 0x2F53 mov [rbp-16],rax
 48 FF C3                                         ; 0x2F57 inc rbx
-E8 15 E4 FF FF                                   ; 0x2F5A call parse_expr (0x1374)
+E8 85 46 00 00                                   ; 0x2F5A call parse_logic (0x75E4)
 48 89 45 F8                                      ; 0x2F5F mov [rbp-8],rax
 B1 5D                                            ; 0x2F63 mov cl,']'
 E8 2D E3 FF FF                                   ; 0x2F65 call expect_char (0x1297)
@@ -1324,7 +1323,7 @@ E9 CE FF FF FF                                   ; 0x2F6A jmp chain loop (0x2F3D
 ; store @0x2F6F
 B1 3D                                            ; 0x2F6F mov cl,'='
 E8 21 E3 FF FF                                   ; 0x2F71 call expect_char (0x1297)
-E8 85 E6 FF FF                                   ; 0x2F76 call parse_compare (0x1600)
+E8 69 46 00 00                                   ; 0x2F76 call parse_logic (0x75E4)
 48 8B 4D F0                                      ; 0x2F7B mov rcx,[rbp-16] (base)
 48 8B 55 F8                                      ; 0x2F7F mov rdx,[rbp-8] (index)
 48 89 04 D1                                      ; 0x2F83 mov [rcx+rdx*8],rax (store element)
@@ -1335,7 +1334,7 @@ C3                                               ; 0x2F8F ret
 ; simple @0x2F90
 B1 3D                                            ; 0x2F90 mov cl,'='
 E8 00 E3 FF FF                                   ; 0x2F92 call expect_char (0x1297)
-E8 64 E6 FF FF                                   ; 0x2F97 call parse_compare (0x1600)
+E8 E9 47 00 00                                   ; 0x2F97 call parse_logic_keep_r15 (0x7785)
 48 8D 3D 71 F3 FF FF                             ; 0x2F9C lea rdi,[rip-0xC8F] (var_values 0x2314)
 4A 89 04 FF                                      ; 0x2FA3 mov [rdi+r15*8],rax
 B1 3B                                            ; 0x2FA7 mov cl,';'
@@ -1398,7 +1397,7 @@ C3                                               ; 0x3030 ret
 E8 5C E2 FF FF                                   ; 0x304C call skip_ws (0x12AD)
 80 3B 7B                                         ; 0x3051 cmp byte [rbx],'{'
 0F 84 0E 00 00 00                                ; 0x3054 je body (0x3068, post-test form)
-E8 A1 E5 FF FF                                   ; 0x305A call parse_compare (0x1600)
+E8 85 45 00 00                                   ; 0x305A call parse_logic (0x75E4)
 48 85 C0                                         ; 0x305F test rax,rax
 0F 84 93 00 00 00                                ; 0x3062 jz exit (0x30FB)
 ; body @0x3068
@@ -1422,7 +1421,7 @@ E8 01 E2 FF FF                                   ; 0x30A7 call skip_ws (0x12AD)
 80 7B 04 6C                                      ; 0x30B4 cmp byte [rbx+4],'l'
 75 21                                            ; 0x30B8 jne loop (0x30DB)
 48 83 C3 05                                      ; 0x30BA add rbx,5
-E8 3D E5 FF FF                                   ; 0x30BE call parse_compare (0x1600)
+E8 21 45 00 00                                   ; 0x30BE call parse_logic (0x75E4)
 48 89 45 F0                                      ; 0x30C3 mov [rbp-16],rax
 B1 3B                                            ; 0x30C7 mov cl,';'
 E8 C9 E1 FF FF                                   ; 0x30C9 call expect_char (0x1297)
@@ -1549,7 +1548,7 @@ C9                                               ; 0x3239 leave
 E9 F2 FD FF FF                                   ; 0x323A jmp parse_repeat2 (0x3031)
 ; in form @0x323F
 48 83 C3 02                                      ; 0x323F add rbx,2 (past 'in')
-E8 2C E1 FF FF                                   ; 0x3243 call parse_expr (0x1374)
+E8 9C 43 00 00                                   ; 0x3243 call parse_logic (0x75E4)
 48 89 45 D8                                      ; 0x3248 mov [rbp-40],rax (array base)
 48 89 5D F0                                      ; 0x324C mov [rbp-16],rbx (body start)
 48 C7 45 D0 00 00 00 00                          ; 0x3250 mov qword [rbp-48],0 (index)
@@ -1636,7 +1635,7 @@ zeros 3
 48 83 EC 10                                      ; 0x3384 sub rsp,0x10
 4C 89 6D F8                                      ; 0x3388 mov [rbp-8],r13
 4C 89 75 F0                                      ; 0x338C mov [rbp-16],r14
-E8 6B E2 FF FF                                   ; 0x3390 call parse_compare (0x1600)
+E8 4F 42 00 00                                   ; 0x3390 call parse_logic (0x75E4)
 4C 8B 6D F8                                      ; 0x3395 mov r13,[rbp-8]
 4C 8B 75 F0                                      ; 0x3399 mov r14,[rbp-16]
 C9                                               ; 0x339D leave
@@ -1721,7 +1720,7 @@ C4 40 48 8B 5D E8 E8 45 FC FF FF C9 C3           ; 0x3750
 ; ---- module_call_ext @0x3760: parse module.method(args) and dispatch ----
 ; Argument values live in a 16-byte stack array ([rsp] arg1, [rsp+8] arg2)
 ; so a nested call in a later argument cannot clobber an earlier argument.
-E8 9B DE FF FF                                   ; 0x3760 call parse_compare (0x1600)
+E8 7F 3E 00 00                                   ; 0x3760 call parse_logic (0x75E4)
 48 83 EC 10                                      ; 0x3765 sub rsp,0x10 (argument array)
 48 89 04 24                                      ; 0x3769 mov [rsp],rax (arg1)
 48 C7 44 24 08 00 00 00 00                        ; 0x376D mov qword [rsp+8],0 (arg2)
@@ -1729,7 +1728,7 @@ E8 32 DB FF FF                                   ; 0x3776 call skip_ws (0x12AD)
 80 3B 2C                                         ; 0x377B cmp byte [rbx],','
 0F 85 0D 00 00 00                                ; 0x377E jne 0x3791 (no second argument)
 48 FF C3                                         ; 0x3784 inc rbx
-E8 74 DE FF FF                                   ; 0x3787 call parse_compare (0x1600)
+E8 58 3E 00 00                                   ; 0x3787 call parse_logic (0x75E4)
 48 89 44 24 08                                   ; 0x378C mov [rsp+8],rax (arg2)
 B1 29                                            ; 0x3791 mov cl,')'
 E8 FF DA FF FF                                   ; 0x3793 call expect_char (0x1297)
@@ -1994,4 +1993,227 @@ zeros 1024
 ; 0x7008 routine_param_counts[128] (1024)
 zeros 1024
 ; 0x7408..0x8000 spare (3064)
-zeros 3064
+; 0x7408 path scratch (260, NUL-terminated file path)
+zeros 260
+; 0x750C stage0 code spill: values_equal, parse_unary, parse_logic,
+; parse_logic_and, skip_expression, len_hook
+49 89 C8                                             ; 0x750C mov r8,rcx
+49 C1 E8 0C                                          ; 0x750F shr r8,12
+41 81 F8 02 00 14 00                                 ; 0x7513 cmp r8d,0x140002
+72 52                                                ; 0x751A jb plain
+41 81 F8 05 00 14 00                                 ; 0x751C cmp r8d,0x140005
+73 49                                                ; 0x7523 jae plain
+49 89 C0                                             ; 0x7525 mov r8,rax
+49 C1 E8 0C                                          ; 0x7528 shr r8,12
+41 81 F8 02 00 14 00                                 ; 0x752C cmp r8d,0x140002
+72 39                                                ; 0x7533 jb plain
+41 81 F8 05 00 14 00                                 ; 0x7535 cmp r8d,0x140005
+73 30                                                ; 0x753C jae plain
+4C 8B 41 08                                          ; 0x753E mov r8,[rcx+8]
+4C 3B 40 08                                          ; 0x7542 cmp r8,[rax+8]
+75 23                                                ; 0x7546 jne false
+4C 8B 09                                             ; 0x7548 mov r9,[rcx]
+4C 8B 10                                             ; 0x754B mov r10,[rax]
+45 31 DB                                             ; 0x754E xor r11d,r11d
+4D 39 C3                                             ; 0x7551 cmp r11,r8
+73 0F                                                ; 0x7554 jae true
+43 8A 14 19                                          ; 0x7556 mov dl,[r9+r11]
+43 3A 14 1A                                          ; 0x755A cmp dl,[r10+r11]
+75 0B                                                ; 0x755E jne false
+49 FF C3                                             ; 0x7560 inc r11
+EB EC                                                ; jmp value loop (0x7551)
+B8 01 00 00 00                                       ; 0x7565 mov eax,1
+C3                                                   ; 0x756A ret
+31 C0                                                ; 0x756B xor eax,eax
+C3                                                   ; 0x756D ret
+48 39 C1                                             ; 0x756E cmp rcx,rax
+0F 94 C0                                             ; 0x7571 sete al
+0F B6 C0                                             ; 0x7574 movzx eax,al
+C3                                                   ; 0x7577 ret
+48 83 EC 08                                          ; 0x7578 sub rsp,8 (align; op slot at [rsp])
+E8 2C 9D FF FF                                       ; call skip_ws (0x12AD)
+0F B6 03                                             ; 0x7581 movzx eax,[rbx]
+3C 2D                                                ; 0x7584 cmp al,'-'
+74 26                                                ; 0x7586 je have
+3C 21                                                ; 0x7588 cmp al,'!'
+74 22                                                ; 0x758A je have
+3C 7E                                                ; 0x758C cmp al,'~'
+74 1E                                                ; 0x758E je have
+3C 2B                                                ; 0x7590 cmp al,'+'
+74 1A                                                ; 0x7592 je have
+80 3B 5B                                             ; 0x7594 cmp byte [rbx],'['
+75 07                                                ; 0x7597 jne primary
+E8 72 B8 FF FF                                       ; call parse_array_literal (0x2E10)
+EB 05                                                ; jmp postfix (0x75A5)
+E8 97 9E FF FF                                       ; call parse_primary (0x143C)
+48 83 C4 08                                          ; 0x75A5 add rsp,8
+E9 02 B7 FF FF                                       ; jmp index_apply (0x2CB0)
+48 89 04 24                                          ; 0x75AE mov [rsp],rax (operator)
+48 FF C3                                             ; 0x75B2 inc rbx
+E8 BE FF FF FF                                       ; call parse_unary (0x7578)
+48 8B 0C 24                                          ; 0x75BA mov rcx,[rsp]
+48 83 C4 08                                          ; 0x75BE add rsp,8
+80 F9 2D                                             ; 0x75C2 cmp cl,'-'
+74 0B                                                ; 0x75C5 je neg
+80 F9 21                                             ; 0x75C7 cmp cl,'!'
+74 0A                                                ; 0x75CA je not
+80 F9 7E                                             ; 0x75CC cmp cl,'~'
+74 0F                                                ; 0x75CF je bnot
+C3                                                   ; 0x75D1 ret (+)
+48 F7 D8                                             ; 0x75D2 neg rax
+C3                                                   ; 0x75D5 ret
+48 85 C0                                             ; 0x75D6 test rax,rax
+0F 94 C0                                             ; 0x75D9 sete al
+0F B6 C0                                             ; 0x75DC movzx eax,al
+C3                                                   ; 0x75DF ret
+48 F7 D0                                             ; 0x75E0 not rax
+C3                                                   ; 0x75E3 ret
+55                                                   ; 0x75E4 push rbp
+48 89 E5                                             ; 0x75E5 mov rbp,rsp
+48 83 EC 10                                          ; 0x75E8 sub rsp,0x10
+E8 48 00 00 00                                       ; call parse_logic_and (0x7639)
+48 89 45 F8                                          ; 0x75F1 mov [rbp-8],rax
+E8 B3 9C FF FF                                       ; call skip_ws (0x12AD)
+80 3B 7C                                             ; 0x75FA cmp byte [rbx],'|'
+75 34                                                ; 0x75FD jne done
+80 7B 01 7C                                          ; 0x75FF cmp byte [rbx+1],'|'
+75 2E                                                ; 0x7603 jne done
+48 83 C3 02                                          ; 0x7605 add rbx,2
+48 83 7D F8 00                                       ; 0x7609 cmp qword [rbp-8],0
+75 14                                                ; 0x760E jne skip rhs
+E8 24 00 00 00                                       ; call parse_logic_and (0x7639)
+48 85 C0                                             ; 0x7615 test rax,rax
+0F 95 C0                                             ; 0x7618 setne al
+0F B6 C0                                             ; 0x761B movzx eax,al
+48 89 45 F8                                          ; 0x761E mov [rbp-8],rax
+EB D1                                                ; jmp or loop (0x75F5)
+E8 65 00 00 00                                       ; call skip_expression (0x768E)
+48 C7 45 F8 01 00 00 00                              ; 0x7629 mov qword [rbp-8],1
+EB C2                                                ; jmp or loop (0x75F5)
+48 8B 45 F8                                          ; 0x7633 mov rax,[rbp-8]
+C9                                                   ; 0x7637 leave
+C3                                                   ; 0x7638 ret
+55                                                   ; 0x7639 push rbp
+48 89 E5                                             ; 0x763A mov rbp,rsp
+48 83 EC 10                                          ; 0x763D sub rsp,0x10
+E8 BA 9F FF FF                                       ; call parse_compare (0x1600)
+48 89 45 F8                                          ; 0x7646 mov [rbp-8],rax
+E8 5E 9C FF FF                                       ; call skip_ws (0x12AD)
+80 3B 26                                             ; 0x764F cmp byte [rbx],'&'
+75 34                                                ; 0x7652 jne done
+80 7B 01 26                                          ; 0x7654 cmp byte [rbx+1],'&'
+75 2E                                                ; 0x7658 jne done
+48 83 C3 02                                          ; 0x765A add rbx,2
+48 83 7D F8 00                                       ; 0x765E cmp qword [rbp-8],0
+74 14                                                ; 0x7663 je skip rhs
+E8 96 9F FF FF                                       ; call parse_compare (0x1600)
+48 85 C0                                             ; 0x766A test rax,rax
+0F 95 C0                                             ; 0x766D setne al
+0F B6 C0                                             ; 0x7670 movzx eax,al
+48 89 45 F8                                          ; 0x7673 mov [rbp-8],rax
+EB D1                                                ; jmp and loop (0x764A)
+E8 10 00 00 00                                       ; call skip_expression (0x768E)
+48 C7 45 F8 00 00 00 00                              ; 0x767E mov qword [rbp-8],0
+EB C2                                                ; jmp and loop (0x764A)
+48 8B 45 F8                                          ; 0x7688 mov rax,[rbp-8]
+C9                                                   ; 0x768C leave
+C3                                                   ; 0x768D ret
+31 C9                                                ; 0x768E xor ecx,ecx (nesting depth)
+0F B6 03                                             ; 0x7690 movzx eax,[rbx]
+84 C0                                                ; 0x7693 test al,al
+74 69                                                ; 0x7695 jz done
+3C 22                                                ; 0x7697 cmp al,'"'
+74 4D                                                ; 0x7699 je string
+3C 28                                                ; 0x769B cmp al,'('
+74 2D                                                ; 0x769D je open
+3C 5B                                                ; 0x769F cmp al,'['
+74 29                                                ; 0x76A1 je open
+3C 7B                                                ; 0x76A3 cmp al,'{'
+74 25                                                ; 0x76A5 je open
+3C 29                                                ; 0x76A7 cmp al,')'
+74 28                                                ; 0x76A9 je close
+3C 5D                                                ; 0x76AB cmp al,']'
+74 24                                                ; 0x76AD je close
+3C 7D                                                ; 0x76AF cmp al,'}'
+74 20                                                ; 0x76B1 je close
+85 C9                                                ; 0x76B3 test ecx,ecx
+75 10                                                ; 0x76B5 jnz next
+3C 3B                                                ; 0x76B7 cmp al,';'
+74 45                                                ; 0x76B9 je done
+3C 2C                                                ; 0x76BB cmp al,','
+74 41                                                ; 0x76BD je done
+3C 26                                                ; 0x76BF cmp al,'&'
+74 1B                                                ; 0x76C1 je maybe
+3C 7C                                                ; 0x76C3 cmp al,'|'
+74 17                                                ; 0x76C5 je maybe
+48 FF C3                                             ; 0x76C7 inc rbx
+EB C4                                                ; jmp loop (0x7690)
+FF C1                                                ; 0x76CC inc ecx
+48 FF C3                                             ; 0x76CE inc rbx
+EB BD                                                ; jmp loop (0x7690)
+85 C9                                                ; 0x76D3 test ecx,ecx
+74 29                                                ; 0x76D5 jz done
+FF C9                                                ; 0x76D7 dec ecx
+48 FF C3                                             ; 0x76D9 inc rbx
+EB B2                                                ; jmp loop (0x7690)
+38 43 01                                             ; 0x76DE cmp [rbx+1],al
+74 1D                                                ; 0x76E1 je done (&& or ||)
+48 FF C3                                             ; 0x76E3 inc rbx
+EB A8                                                ; jmp loop (0x7690)
+48 FF C3                                             ; 0x76E8 inc rbx (past quote)
+0F B6 03                                             ; 0x76EB movzx eax,[rbx]
+84 C0                                                ; 0x76EE test al,al
+74 0E                                                ; 0x76F0 jz done
+3C 22                                                ; 0x76F2 cmp al,'"'
+74 05                                                ; 0x76F4 je end
+48 FF C3                                             ; 0x76F6 inc rbx
+EB F0                                                ; jmp string loop (0x76EB)
+48 FF C3                                             ; 0x76FB inc rbx
+EB 90                                                ; jmp loop (0x7690)
+C3                                                   ; 0x7700 ret
+80 3B 28                                             ; 0x7701 cmp byte [rbx],'('
+0F 85 F6 A4 FF FF                                    ; 0x7704 jne console_write
+49 83 FE 03                                          ; 0x770A cmp r14,3
+75 70                                                ; 0x770E jne normal call
+41 80 7D 00 6C                                       ; 0x7710 cmp byte [r13],'l'
+75 69                                                ; 0x7715 jne normal call
+41 80 7D 01 65                                       ; 0x7717 cmp byte [r13+1],'e'
+75 62                                                ; 0x771C jne normal call
+41 80 7D 02 6E                                       ; 0x771E cmp byte [r13+2],'n'
+75 5B                                                ; 0x7723 jne normal call
+48 FF C3                                             ; 0x7725 inc rbx (past open paren)
+E8 B7 FE FF FF                                       ; call parse_logic (0x75E4)
+49 89 C3                                             ; 0x772D mov r11,rax (value)
+B1 29                                                ; 0x7730 mov cl,')'
+E8 60 9B FF FF                                       ; call expect_char (0x1297)
+4C 89 D8                                             ; 0x7737 mov rax,r11
+48 89 C1                                             ; 0x773A mov rcx,rax
+48 C1 E9 0C                                          ; 0x773D shr rcx,12
+81 F9 02 00 14 00                                    ; 0x7741 cmp ecx,0x140002
+72 0E                                                ; 0x7747 jb not a Text descriptor
+81 F9 05 00 14 00                                    ; 0x7749 cmp ecx,0x140005
+73 06                                                ; 0x774F jae not a Text descriptor
+48 8B 40 08                                          ; 0x7751 mov rax,[rax+8] (Text length)
+C9                                                   ; 0x7755 leave
+C3                                                   ; 0x7756 ret
+48 B9 00 50 00 40 01 00 00 00                        ; 0x7757 mov rcx,0x140005000 (heap start)
+48 39 C8                                             ; 0x7761 cmp rax,rcx
+72 15                                                ; 0x7764 jb error
+48 B9 00 60 00 40 01 00 00 00                        ; 0x7766 mov rcx,0x140006000 (heap end)
+48 39 C8                                             ; 0x7770 cmp rax,rcx
+73 06                                                ; 0x7773 jae error
+48 8B 40 F8                                          ; 0x7775 mov rax,[rax-8] (array length)
+C9                                                   ; 0x7779 leave
+C3                                                   ; 0x777A ret
+E9 71 A8 FF FF                                       ; jmp error_thunk (0x1FF1)
+E9 AE B3 FF FF                                       ; jmp resolve_name continuation (0x2B33)
+; ---- parse_logic_keep_r15 @0x7785: parse an expression, preserve r15 ----
+; parse_assignment2 keeps a binding index in r15 across the RHS; a routine
+; call on the RHS uses r15 internally.
+41 57                                            ; 0x7785 push r15
+E8 58 FE FF FF                                   ; 0x7787 call parse_logic (0x75E4)
+41 5F                                            ; 0x778C pop r15
+C3                                               ; 0x778E ret
+90                                               ; 0x778F pad
+; 0x7790..0x8000 spare (2160)
+zeros 2160

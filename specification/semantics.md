@@ -168,6 +168,10 @@ attempt     attempt expression
 `attempt e` requires `e: Result<T, E>` in a routine returning
 `Result<U, E>`; it evaluates to `T` or returns `Err(error)` immediately.
 
+`len(value)` is a core routine: for a `Text` it returns the length in bytes,
+and for an array it returns the number of elements. It is not a keyword, so a
+binding named `len` shadows it. Other value types do not define `len`.
+
 ## Error handling
 
 Errors are values. The core library defines:

@@ -7,6 +7,28 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 `Text` equality by content for `==` and `!=` (`values_equal` in the
+  code spill at 0x750C): two text descriptors compare by length and bytes,
+  any other value by its 64-bit integer value. A `file.read` result now equals
+  an equal literal.
+- stage0 `len(value)` builtin (0x7701, reached from `resolve_name`): byte
+  length for a `Text` descriptor and element count for an array. A value that
+  is neither is a parse error. `len` still works as a variable name when a
+  binding shadows it.
+- stage0 unary `- + ! ~` (`parse_unary` at 0x7578) and short-circuiting
+  `&&`/`||` (`parse_logic` at 0x75E4, `parse_logic_and` at 0x7639,
+  `skip_expression` at 0x768E), at the grammar's precedence: postfix, then
+  prefix, then `* / %`, then `+ -`, then comparisons, then `&&`, then `||`.
+  The short-circuited operand is scanned without being evaluated.
+- stage0 entry-model tests: the unit body is the entry point and its stdout is
+  asserted exactly. `routine main` is not called automatically, and
+  `unit main;` (no block) declares a bodyless unit that runs nothing.
+- Fixed: assignment stored into the wrong binding when the right-hand side or
+  an index expression called a routine, because `parse_assignment2` keeps the
+  binding index in `r15` and the call reused `r15`. The RHS and index parses
+  now go through `parse_logic_keep_r15` (0x7785) and `len_hook` keeps its
+  value in `r11`. This also fixes routine calls in `repeat` bodies.
+
 - stage0 comment pre-pass regression tests: a line comment containing a
   double quote and a backslash, an unmatched quote in a line comment, a block
   comment containing a quote, a `Text` literal containing `//` and `/*`, and
@@ -90,7 +112,7 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 103/103 stage0 programs evaluated to the expected exit codes, including
+- 158/158 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
   arrays as call arguments, element assignment, `stop`, `skip`, `until`,
@@ -100,8 +122,13 @@ Changelog; versions follow semantic versioning.
   console output, modulo, a 24-routine file, the routine-table overflow
   diagnostic, and the file builtins (save/read round trip, empty content,
   content copied from `file.read`, a nested `file.read` in the second
-  argument, missing file, invalid path).
-- 7/7 invalid programs rejected with `SABRE: parse error` and exit code 1.
+  argument, missing file, invalid path). The new cases cover exact unit-body
+  stdout, Text equality (literals, bindings, array elements, `file.read`),
+  `len` (Text, arrays, whitespace, shadowing, non-text argument), unary
+  operators, `&&`/`||` precedence and short-circuit (division and
+  `console.write`), truthiness normalization, and assignment of a routine
+  result or `len` value.
+- 8/8 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 
 ### Known limitations
