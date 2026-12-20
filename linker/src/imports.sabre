@@ -1,0 +1,27 @@
+// SABRE PE32+ import directory layout (self-hosted component).
+// Constants and arithmetic for emitting the import descriptor, the import
+// lookup table (ILT), the import address table (IAT) and hint/name entries.
+
+unit sabre.linker.imports;
+
+// One IMAGE_IMPORT_DESCRIPTOR is 20 bytes.
+expose routine descriptor_size() -> I64 { give 20; }
+expose routine oft_offset() -> I64 { give 0; }  // OriginalFirstThunk (ILT RVA)
+expose routine timestamp_offset() -> I64 { give 4; }
+expose routine forwarder_offset() -> I64 { give 8; }
+expose routine name_offset() -> I64 { give 12; } // DLL name RVA
+expose routine ft_offset() -> I64 { give 16; }    // FirstThunk (IAT RVA)
+
+// A thunk (ILT or IAT entry) is a pointer-sized RVA in PE32+.
+expose routine thunk_size() -> I64 { give 8; }
+
+// Hint/name entries: u16 hint, then a NUL-terminated ASCII name.
+expose routine hint_size() -> I64 { give 2; }
+expose routine hint_name_size(name_len: I64) -> I64 {
+    // hint (2 bytes) + name + terminating NUL
+    give name_len + 3;
+}
+expose routine hint_name_align() -> I64 { give 2; }
+
+// Ordinal imports set the high bit of the thunk.
+expose routine ordinal_flag_high() -> I64 { give 2147483648; } // 0x80000000
