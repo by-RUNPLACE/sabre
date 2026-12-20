@@ -1,0 +1,29 @@
+unit sabre.assembler.memory_alu;
+
+// ALU memory-operand wrappers for the encoders in memory.sabre.
+// ALU op ids match encoder.sabre: add 0, or 1, and 2, sub 3, xor 4, cmp 5,
+// test 6 (opcode 85 /r in both directions). Out-of-range ids are not
+// checked. Results are byte arrays, lowest address first.
+// encodeAluMemReg(op, base, disp, reg): op [base+disp], reg
+// encodeAluRegMem(op, reg, base, disp): op reg, [base+disp]
+// Requires encMem and the register helpers from memory.sabre.
+
+// r/m64, r64 opcodes: add 01, or 09, and 21, sub 29, xor 31, cmp 39, test 85.
+expose routine aluMemOpcode(op: I64) -> I64 {
+    value table = [1, 9, 33, 41, 49, 57, 133];
+    give table[op];
+}
+
+// r64, r/m64 opcodes: add 03, or 0B, and 23, sub 2B, xor 33, cmp 3B, test 85.
+expose routine aluRegOpcode(op: I64) -> I64 {
+    value table = [3, 11, 35, 43, 51, 59, 133];
+    give table[op];
+}
+
+expose routine encodeAluMemReg(op: I64, base: I64, disp: I64, reg: I64) -> I64 {
+    give encMem(aluMemOpcode(op), reg, base, disp);
+}
+
+expose routine encodeAluRegMem(op: I64, reg: I64, base: I64, disp: I64) -> I64 {
+    give encMem(aluRegOpcode(op), reg, base, disp);
+}

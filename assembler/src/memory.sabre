@@ -1,0 +1,113 @@
+unit sabre.assembler.memory;
+
+// x86-64 64-bit memory-operand encoders. A result is an array of I64 byte
+// values, lowest address first, like encoder.sabre. Helpers are repeated
+// because stage0 has no module linking. Registers: RAX=0..RDI=7, R8..R15=8..15.
+//
+// Forms: mov r64,[base+disp] 8B /r; mov [base+disp],r64 89 /r;
+// lea r64,[base+disp] 8D /r; mov/lea r64,[rip+disp32] 8B/8D /r (rm 101);
+// mov [rip+disp32],r64 89 /r; push [base+disp] FF /6; pop [base+disp] 8F /0.
+// ALU memory forms: memory_alu.sabre.
+// Addressing: base RSP/R12 adds a SIB byte (scale 0, index 4); base RBP/R13
+// with disp 0 uses mod 01, disp8 0; disp in -128..127 is disp8, otherwise
+// disp32; disp 0 elsewhere uses mod 00 with no disp bytes. REX is
+// 0x40|W<<3|R<<2|B (R = reg field, B = base). push/pop carry REX.W (valid,
+// 64-bit default unchanged). RIP-relative uses mod 00, rm 101, disp32.
+// Not supported: indexed addressing, 32-bit operand size, segment or
+// address-size overrides.
+
+expose routine regLow(reg: I64) -> I64 { give reg % 8; }
+expose routine regHigh(reg: I64) -> I64 { give reg / 8; }
+
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+
+expose routine fitsI8(n: I64) -> I64 { give (n + 128 >= 0) * (n < 128); }
+
+expose routine memMod(disp: I64, baseLow: I64) -> I64 {
+    value zero = (disp == 0) * (baseLow != 5);
+    give (1 - zero) * (2 - fitsI8(disp));
+}
+
+expose routine lowByte(n: I64) -> I64 {
+    value r = n - (n / 256) * 256;
+    select r < 0 {
+        1 => { give r + 256; }
+        _ => { give r; }
+    }
+    give r;
+}
+
+expose routine highByte(n: I64) -> I64 { give (n - lowByte(n)) / 256; }
+
+expose routine byteAt(n: I64, index: I64) -> I64 {
+    select index {
+        0 => { give lowByte(n); }
+        _ => { give byteAt(highByte(n), index - 1); }
+    }
+}
+
+// Core memory form: REX.W + opcode + ModRM(regField, base) + optional SIB
+// + optional displacement. regField is the ModRM reg or an opcode
+// extension (/0 pop, /6 push).
+expose routine encMem(opcode: I64, regField: I64, base: I64, disp: I64) -> I64 {
+    value low = regLow(base);
+    value rexByte = rex(1, regHigh(regField), 0, regHigh(base));
+    value mod = memMod(disp, low);
+    value mrm = mod * 64 + regLow(regField) * 8 + low;
+    value sibByte = 32 + low;
+    select low == 4 {
+        1 => {
+            select mod {
+                0 => { give [rexByte, opcode, mrm, sibByte]; }
+                1 => { give [rexByte, opcode, mrm, sibByte, lowByte(disp)]; }
+                _ => { give [rexByte, opcode, mrm, sibByte, byteAt(disp, 0), byteAt(disp, 1), byteAt(disp, 2), byteAt(disp, 3)]; }
+            }
+        }
+        _ => {
+            select mod {
+                0 => { give [rexByte, opcode, mrm]; }
+                1 => { give [rexByte, opcode, mrm, lowByte(disp)]; }
+                _ => { give [rexByte, opcode, mrm, byteAt(disp, 0), byteAt(disp, 1), byteAt(disp, 2), byteAt(disp, 3)]; }
+            }
+        }
+    }
+}
+
+// RIP-relative: REX.W + opcode + ModRM(mod 00, reg, rm 101) + disp32.
+expose routine encRip(opcode: I64, reg: I64, disp: I64) -> I64 {
+    give [rex(1, regHigh(reg), 0, 0), opcode, regLow(reg) * 8 + 5, byteAt(disp, 0), byteAt(disp, 1), byteAt(disp, 2), byteAt(disp, 3)];
+}
+
+expose routine encodeMovLoad(reg: I64, base: I64, disp: I64) -> I64 {
+    give encMem(139, reg, base, disp);
+}
+
+expose routine encodeMovStore(base: I64, disp: I64, reg: I64) -> I64 {
+    give encMem(137, reg, base, disp);
+}
+
+expose routine encodeLea(reg: I64, base: I64, disp: I64) -> I64 {
+    give encMem(141, reg, base, disp);
+}
+
+expose routine encodeMovLoadRip(reg: I64, disp: I64) -> I64 {
+    give encRip(139, reg, disp);
+}
+
+expose routine encodeMovStoreRip(disp: I64, reg: I64) -> I64 {
+    give encRip(137, reg, disp);
+}
+
+expose routine encodeLeaRip(reg: I64, disp: I64) -> I64 {
+    give encRip(141, reg, disp);
+}
+
+expose routine encodePushMem(base: I64, disp: I64) -> I64 {
+    give encMem(255, 6, base, disp);
+}
+
+expose routine encodePopMem(base: I64, disp: I64) -> I64 {
+    give encMem(143, 0, base, disp);
+}
