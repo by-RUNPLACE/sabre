@@ -81,6 +81,8 @@ $cases = @(
     @{ name = 'mixed bindings'; source = 'unit main() -> I32 { value a: I32 = 40; change b: I32 = 2; b = b * 3; give a + b; }'; exit = 46 },
     @{ name = 'precedence'; source = 'unit main() -> I32 { give 2 * 3 + 4 * 5; }'; exit = 26 },
     @{ name = 'parentheses'; source = 'unit main() -> I32 { value a = (10 + 2) * 3; give a / 4; }'; exit = 9 },
+    @{ name = 'unit literal'; source = 'unit main() -> I32 { value u = (); give 9; }'; exit = 9 },
+    @{ name = 'unit literal from give'; source = 'unit main() -> I32 { give (); }'; exit = 0 },
     @{ name = 'left associative'; source = 'unit main() -> I32 { give 10 - 2 - 3; }'; exit = 5 },
     @{ name = 'less than'; source = 'unit main() -> I32 { give 3 < 5; }'; exit = 1 },
     @{ name = 'less than false'; source = 'unit main() -> I32 { give 5 < 3; }'; exit = 0 },

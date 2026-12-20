@@ -111,3 +111,4 @@
 105_record_field_assignment.sabre | EXIT 92 | a field of a mutable record binding can be assigned
 106_reject_immutable_field_assignment.sabre | REJECT | a field of an immutable record binding cannot be assigned
 107_parse_private_visibility.sabre | EXIT 13 | private visibility prefixes are parsed and ignored
+108_parse_unit_literal.sabre | EXIT 6 | the unit literal () parses as a value

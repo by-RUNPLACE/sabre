@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 ```
 
 The runner exits 0 only when every manifest case matches. Last recorded result
-(2026-12-20): **107 passed, 0 failed, 107 manifest cases run**, exit 0.
+(2026-12-20): **108 passed, 0 failed, 108 manifest cases run**, exit 0.
 
 ## Layout
 
@@ -68,7 +68,7 @@ is reported as a failure, so the manifest cannot silently go stale.
 | unit and routine declarations, calls, parameters, recursion | 01-05, 12, 58-60 |
 | value and change bindings, assignment, type annotations | 06-09 |
 | give with and without an expression | 02, 10-12 |
-| expressions: precedence, `%`, comparisons | 10, 54, 55 |
+| expressions: precedence, `%`, comparisons, unit literal | 10, 54-55, 108 |
 | select: literal arm, wildcard, arm order, fallthrough, nesting | 13-17, 65 |
 | repeat: forever, condition, until, item in, skip, nested stop | 18-23, 61-64 |
 | arrays: literal, index, sum, element assignment, nested, empty, Text elements | 24-30 |
@@ -105,7 +105,7 @@ be added when a compiler that parses them exists.
 | parameter `self`, parameter modes `borrow`/`mutate`/`take`, more than 4 parameters | rejected |
 | `within`, `parallel` statements | rejected; `defer` and `unsafe` are accepted (`unsafe` runs its block) |
 | compound assignment (`+=`, `-=`, ...) and `change x: T;` without initializer | rejected |
-| unary `! ~ - +`, bitwise `& | ^ ~`, shifts `<< >>`, `&&`, `||`, `as` casts, `attempt`, named arguments, trailing comma in calls, empty tuple `()` | rejected |
+| unary `! ~ - +`, bitwise `& | ^ ~`, shifts `<< >>`, `&&`, `||`, `as` casts, `attempt`, named arguments, trailing comma in calls | rejected |
 | variant construction, record patterns, user method calls, `self` | rejected; basic record construction and field reads work |
 | literals: float, bytes, hex/binary/octal/underscore integers | rejected; Char literals and Text escapes are accepted (direct non-ASCII Char is rejected) |
 | select patterns: identifier binding, `Type.Case`, payload patterns | rejected; exhaustiveness is also not checked |

@@ -387,7 +387,7 @@ E9 AE 6F 00 00                                   ; 0x1468 jmp record_or_resolve 
 48 8B 04 C7                                      ; 0x147E mov rax,[rdi+rax*8]
 E9 2B 00 00 00                                   ; 0x1482 jmp 0x1482
 48 FF C3                                         ; 0x1487 inc rbx
-E8 55 61 00 00                                   ; 0x148A call parse_logic (0x75E4)
+E9 61 72 00 00                                   ; 0x148A jmp unit_paren_ext (0x86F0)
 48 89 45 F8                                      ; 0x148F mov [rbp-8],rax
 E8 15 FE FF FF                                   ; 0x1493 call skip_ws (0x1493)
 80 3B 29                                         ; 0x1498 cmp byte [rbx],')'
@@ -3616,4 +3616,16 @@ E8 87 8B FF FF                                   ; 0x86D2 call word_eq (0x125E)
 E9 58 92 FF FF                                   ; 0x86DB jmp 0x1938
 E9 1F 92 FF FF                                   ; 0x86E0 jmp 0x1904
 ; 0x86E5..0xBFFF spare
-zeros 14619
+; 0x86E5..0x86EF spare
+zeros 11
+; ---- unit_paren_ext @0x86F0: `()` evaluates to 0, `(expr)` unchanged ----
+80 3B 29                                         ; 0x86F0 cmp byte [rbx],')'
+75 07                                            ; 0x86F3 jne unit_expr
+48 FF C3                                         ; 0x86F5 inc rbx
+31 C0                                            ; 0x86F8 xor eax,eax
+C9                                               ; 0x86FA leave
+C3                                               ; 0x86FB ret
+E8 E3 EE FF FF                                   ; 0x86FC call parse_logic (0x75E4)
+E9 89 8D FF FF                                   ; 0x8701 jmp 0x148F
+; 0x8706..0xBFFF spare
+zeros 14586

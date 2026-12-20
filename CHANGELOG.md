@@ -315,7 +315,7 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- stage0 360/360, spec 107/107, e2e 12/12, unit 54/54, compile-fail
+- stage0 362/362, spec 108/108, e2e 12/12, unit 54/54, compile-fail
   24/24; linker 36/36; fuzz seed 1, 440 inputs, 0 crashes (4 accepted, 436
   rejected). All exit 0.
 

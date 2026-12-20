@@ -1,0 +1,4 @@
+unit main() -> I32 {
+    value u = ();
+    give 6;
+}
