@@ -31,6 +31,13 @@ Every area entry: scope, status, evidence (commit / test result).
    manager.
 7. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
 
+## Snapshot (2026-12-20, verified after the last merge)
+
+- seed: exit 46; 29184 bytes.
+- tests: stage0 285, spec 93, e2e 12, unit 16, compile-fail 24 = 430 cases,
+  all passing.
+- All commits are local (no push by request).
+
 ## Done
 
 - stage0: routine tables grown to 128 entries (208d106)
