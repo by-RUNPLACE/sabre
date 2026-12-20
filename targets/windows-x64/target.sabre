@@ -1,0 +1,35 @@
+// windows-x64 target facts in the stage0 SABRE subset.
+// target.md is normative; this file is the bootstrap-readable mirror.
+// Integer facts are zero-parameter routines; main gives 0 when the mirror is self-consistent.
+
+routine targetName() -> Text { give "windows-x64"; }
+routine targetTriple() -> Text { give "x86_64-windows"; }
+routine objectFormat() -> Text { give "COFF"; }
+routine imageFormat() -> Text { give "PE32+"; }
+routine dataLayout() -> Text { give "e-p64:64-i8:8-i16:16-i32:32-i64:64-i128:128-f16:16-f32:32-f64:64-a16-s16"; }
+
+routine pointerWidth() -> U64 { give 64; }
+routine pointerAlignment() -> U64 { give 8; }
+routine littleEndian() -> U64 { give 1; }
+routine charSize() -> U64 { give 4; }
+routine textSize() -> U64 { give 16; }
+
+routine pageSize() -> U64 { give 4096; }
+routine fileAlignment() -> U64 { give 512; }
+routine imageBase() -> U64 { give 5368709120; }
+routine subsystemConsole() -> U64 { give 3; }
+routine stackReserve() -> U64 { give 1048576; }
+routine stackCommit() -> U64 { give 4096; }
+
+routine integerArgumentRegisters() -> U64 { give 4; }
+routine floatArgumentRegisters() -> U64 { give 4; }
+routine shadowSpace() -> U64 { give 32; }
+routine stackAlignment() -> U64 { give 16; }
+routine redZoneSize() -> U64 { give 0; }
+routine aggregateRegisterLimit() -> U64 { give 16; }
+routine unwindTable() -> Text { give ".pdata"; }
+routine unwindData() -> Text { give ".xdata"; }
+
+unit main() -> I32 {
+    give pointerWidth() - 64 + littleEndian() - 1 + pageSize() - 4096 + fileAlignment() - 512 + imageBase() / 4096 - 1310720 + subsystemConsole() - 3 + stackReserve() / 4096 - 256 + stackCommit() / 4096 - 1 + shadowSpace() - 32 + stackAlignment() - 16 + redZoneSize();
+}
