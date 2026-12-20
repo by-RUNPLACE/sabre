@@ -1,0 +1,117 @@
+// SABRE core integer math.
+// Self-contained: stage0 has no module imports, so this file repeats small
+// comparisons instead of calling core.prelude.
+// Integer semantics are 64-bit machine arithmetic without overflow checks.
+// select arms use the integer patterns the stage0 parser accepts (1), not
+// true/false.
+
+unit core.math;
+
+// 1 when value is 0, otherwise 0.
+expose routine is_zero(value: I64) -> I64 {
+    select value == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// -1 for negative values, 1 for positive values, 0 for zero.
+expose routine sign(value: I64) -> I64 {
+    select value < 0 {
+        1 => { give 0 - 1; }
+    }
+    select value > 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// Smallest of three values.
+expose routine min3(a: I64, b: I64, c: I64) -> I64 {
+    change result: I64 = a;
+    select b < result {
+        1 => { result = b; }
+    }
+    select c < result {
+        1 => { result = c; }
+    }
+    give result;
+}
+
+// Largest of three values.
+expose routine max3(a: I64, b: I64, c: I64) -> I64 {
+    change result: I64 = a;
+    select b > result {
+        1 => { result = b; }
+    }
+    select c > result {
+        1 => { result = c; }
+    }
+    give result;
+}
+
+// Non-negative distance between two values. The difference must fit in I64;
+// abs_diff(-9223372036854775808, 9223372036854775807) overflows.
+expose routine abs_diff(left: I64, right: I64) -> I64 {
+    select left > right {
+        1 => { give left - right; }
+    }
+    give right - left;
+}
+
+// Greatest common divisor of the magnitudes. gcd(0, 0) is 0.
+// Euclidean algorithm, iterative so recursion depth is never a factor.
+// Negating the minimum I64 wraps: |minimum I64| does not fit in I64.
+expose routine gcd(left: I64, right: I64) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    select a < 0 {
+        1 => { a = 0 - a; }
+    }
+    select b < 0 {
+        1 => { b = 0 - b; }
+    }
+    change remainder: I64 = 0;
+    repeat b != 0 {
+        remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    give a;
+}
+
+// Least common multiple of the magnitudes. lcm(x, 0) and lcm(0, x) are 0.
+// Divides before multiplying to keep the intermediate product smaller.
+expose routine lcm(left: I64, right: I64) -> I64 {
+    select left == 0 {
+        1 => { give 0; }
+    }
+    select right == 0 {
+        1 => { give 0; }
+    }
+    change divisor: I64 = gcd(left, right);
+    change result: I64 = left / divisor * right;
+    select result < 0 {
+        1 => { give 0 - result; }
+    }
+    give result;
+}
+
+// base raised to exponent by repeated squaring.
+// A negative exponent gives 0. pow(x, 0) is 1, including pow(0, 0).
+expose routine pow(base: I64, exponent: I64) -> I64 {
+    select exponent < 0 {
+        1 => { give 0; }
+    }
+    change result: I64 = 1;
+    change factor: I64 = base;
+    change remaining: I64 = exponent;
+    repeat remaining > 0 {
+        select remaining % 2 {
+            1 => { result = result * factor; }
+        }
+        factor = factor * factor;
+        remaining = remaining / 2;
+    }
+    give result;
+}

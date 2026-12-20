@@ -1,0 +1,53 @@
+// SABRE core array routines.
+// An array value is a pointer to its elements; the length sits one word
+// before them and is not readable from the language yet, so every routine
+// here works by iterating elements.
+// Loop bodies call no routines: stage0 does not evaluate routine calls
+// inside repeat bodies.
+
+unit core.array;
+
+// Sum of the elements. An empty array gives 0.
+expose routine sum_array(items) -> I64 {
+    change total: I64 = 0;
+    repeat item in items {
+        total = total + item;
+    }
+    give total;
+}
+
+// Largest element. An empty array gives 0.
+// A seen flag handles all-negative arrays instead of seeding with 0.
+expose routine max_array(items) -> I64 {
+    change best: I64 = 0;
+    change seen: I64 = 0;
+    repeat item in items {
+        change take: I64 = item > best;
+        select seen == 0 {
+            1 => { take = 1; }
+        }
+        select take {
+            1 => { best = item; }
+        }
+        seen = 1;
+    }
+    give best;
+}
+
+// Smallest element. An empty array gives 0.
+// A seen flag handles all-positive arrays instead of seeding with 0.
+expose routine min_array(items) -> I64 {
+    change best: I64 = 0;
+    change seen: I64 = 0;
+    repeat item in items {
+        change take: I64 = item < best;
+        select seen == 0 {
+            1 => { take = 1; }
+        }
+        select take {
+            1 => { best = item; }
+        }
+        seen = 1;
+    }
+    give best;
+}

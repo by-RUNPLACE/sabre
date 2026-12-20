@@ -2,34 +2,41 @@
 // This module defines the basic contracts and routines that every SABRE
 // program can rely on. It is written in SABRE and is part of the
 // self-hosted standard library.
+// Comparisons give 0 or 1, so select arms match the integer literals 1 and 0;
+// a bare identifier arm would bind instead of compare.
 
 unit core.prelude;
 
+// The argument unchanged.
 expose routine identity(value: I64) -> I64 {
     give value;
 }
 
+// The smaller argument.
 expose routine min(left: I64, right: I64) -> I64 {
     select left < right {
-        true => { give left; }
-        false => { give right; }
+        1 => { give left; }
+        0 => { give right; }
     }
 }
 
+// The larger argument.
 expose routine max(left: I64, right: I64) -> I64 {
     select left > right {
-        true => { give left; }
-        false => { give right; }
+        1 => { give left; }
+        0 => { give right; }
     }
 }
 
+// value limited to [lower, upper].
 expose routine clamp(value: I64, lower: I64, upper: I64) -> I64 {
     give min(max(value, lower), upper);
 }
 
+// The magnitude of value. Negating the minimum I64 wraps.
 expose routine abs(value: I64) -> I64 {
     select value < 0 {
-        true => { give 0 - value; }
-        false => { give value; }
+        1 => { give 0 - value; }
+        0 => { give value; }
     }
 }
