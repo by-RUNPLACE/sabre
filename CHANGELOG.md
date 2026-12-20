@@ -7,6 +7,14 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 decimal literal range check (`parse_number2` 0x7DE0, called from
+  `parse_primary` and `parse_select2`; the old `parse_number` at 0x14B4 is a
+  dead copy): a literal above I64::MAX is a parse error instead of silently
+  wrapping. 9223372036854775807 is accepted; 9223372036854775808, a 30-digit
+  literal and 18446744073709551616 (which wrapped to 0) are rejected. The
+  stage0 subtract-overflow case and spec case 84 now write the minimum integer
+  as `0 - 9223372036854775807 - 1`-style expressions. Six new stage0 cases and
+  two spec cases: 254 stage0 cases, 91 spec cases.
 - stage0 heap limit check (`heap_prepare` 0x7D7D, `heap_error` 0x7DA7): an
   array literal allocation that would pass the 4096-byte heap end prints
   `SABRE: heap exhausted` and exits 6 instead of writing past the heap. An

@@ -197,13 +197,20 @@ $cases = @(
     # Checked arithmetic: overflow prints a stable diagnostic and exits 5
     # (specification/types.md: + - * and negation trap by default).
     @{ name = 'add overflow'; source = 'unit main() -> I32 { give 9223372036854775807 + 1; }'; exit = 5; output = 'SABRE: integer overflow' },
-    @{ name = 'subtract overflow'; source = 'unit main() -> I32 { give 0 - 9223372036854775808; }'; exit = 5; output = 'SABRE: integer overflow' },
+    @{ name = 'subtract overflow'; source = 'unit main() -> I32 { give (0 - 9223372036854775807) - 2; }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'multiply overflow'; source = 'unit main() -> I32 { give 4000000000 * 4000000000; }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'divide overflow'; source = 'unit main() -> I32 { give (0 - 9223372036854775807 - 1) / -1; }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'modulo overflow'; source = 'unit main() -> I32 { give (0 - 9223372036854775807 - 1) % -1; }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'multiply by minus one overflow'; source = 'unit main() -> I32 { give (0 - 9223372036854775807 - 1) * -1; }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'unary minus overflow'; source = 'unit main() -> I32 { give -(0 - 9223372036854775807 - 1); }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'max plus zero does not overflow'; source = 'unit main() -> I32 { give 9223372036854775807 + 0 == 9223372036854775807; }'; exit = 1 },
+    # The decimal literal reader rejects anything above I64::MAX instead of wrapping.
+    @{ name = 'max literal accepted'; source = 'unit main() -> I32 { give 9223372036854775807 == 9223372036854775807; }'; exit = 1 },
+    @{ name = 'max literal arithmetic'; source = 'unit main() -> I32 { give 9223372036854775807 / 9223372036854775807; }'; exit = 1 },
+    @{ name = 'literal above max rejected'; source = 'unit main() -> I32 { give 9223372036854775808; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'huge literal rejected'; source = 'unit main() -> I32 { give 123456789012345678901234567890; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'wrapped literal is not zero'; source = 'unit main() -> I32 { give 18446744073709551616 == 0; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'literal above max in array rejected'; source = 'unit main() -> I32 { value a = [9223372036854775808]; give a[0]; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'multiply without overflow'; source = 'unit main() -> I32 { give 1000 * 1000; }'; exit = 1000000 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },

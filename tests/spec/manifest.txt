@@ -93,3 +93,5 @@
 87_overflow_negate.sabre | EXIT 5 OUT SABRE: integer overflow | negation of the minimum integer traps
 88_select_stop_unwinds.sabre | EXIT 0 | stop in a select arm leaves the loop body immediately
 89_select_skip_unwinds.sabre | EXIT 20 | skip in a select arm starts the next iteration immediately
+90_max_integer_literal.sabre | EXIT 1 | I64::MAX is accepted and is the largest decimal literal
+91_reject_literal_above_max.sabre | REJECT | one above I64::MAX is a parse error, not a wrap

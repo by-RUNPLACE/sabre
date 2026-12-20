@@ -91,7 +91,8 @@ Statements and declarations:
 
 Expressions:
 
-- decimal integer literals
+- decimal integer literals up to I64::MAX (9223372036854775807); a larger
+  literal is a parse error (the value is not wrapped)
 - `true` and `false` (pre-bound `Bool` constants, 1 and 0)
 - `Text` literals in double quotes (no escape sequences yet)
 - identifiers
@@ -178,7 +179,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 248 passed, 0 failed. The harness patches a copy of
+Last recorded result: 254 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The file cases use a per-run scratch directory under `%TEMP%`:
 round trip, empty content, content copied from `file.read`, missing file,
@@ -211,7 +212,9 @@ after a 5000-byte `file.read` filled the heap, and that a 511-element literal
 from a binding, plus truncation toward zero and the dividend sign of `%`. The
 overflow cases assert exit 5 for `MAX + 1`, `0 - MIN`, a big product,
 `MIN / -1`, `MIN % -1`, `MIN * -1` and `-MIN`, and that non-overflowing
-operations still run. The loop-flag cases assert that `stop`/`skip` in a
+operations still run. The literal cases assert that I64::MAX is accepted and
+that one above it, a 30-digit literal and the 2^64 literal (which used to wrap
+to 0) are parse errors, in an expression and as an array element. The loop-flag cases assert that `stop`/`skip` in a
 `select` arm (including nested selects and `repeat item in array`) skip the
 rest of the body at once, and that an inner loop consumes its own `stop`.
 
@@ -282,7 +285,7 @@ addresses are the ones the generated code actually references:
 | 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
-| 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted` (used to 0x7DD5) |
+| 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2` (used to 0x7E1C) |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -324,7 +327,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1374 | `parse_expr` | `+ -` |
 | 0x13D5 | `parse_term` (superseded) | dead copy; `parse_expr` calls the cave version |
 | 0x143C | `parse_primary` | number, text, identifier, parentheses |
-| 0x14B4 | `parse_number` | decimal literal |
+| 0x14B4 | `parse_number` (superseded) | dead copy; callers call `parse_number2` at 0x7DE0 |
 | 0x14DF | `parse_error` | write `SABRE: parse error`, exit 1 |
 | 0x1516 | data | source text, keywords, error text |
 | 0x1600 | `parse_compare` | `== != < <= > >=` over `parse_bit_or`; `==`/`!=` call `values_equal`, ordering calls `values_order` |
@@ -403,6 +406,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x7D4C | `unwind_check` | after each statement: skip the block if stop/skip is pending |
 | 0x7D7D | `heap_prepare` | array literal allocation: trap unless it fits the heap |
 | 0x7DA7 | `heap_error` | `SABRE: heap exhausted`, exit 6 |
+| 0x7DE0 | `parse_number2` | decimal literal, rejects a value above I64::MAX |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.
