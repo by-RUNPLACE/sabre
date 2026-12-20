@@ -1,0 +1,17 @@
+// Sum and maximum of a literal array, swept 4000 times.
+// The element sum is 136 and the maximum is 29, so one sweep reports
+// 136 * 1000 + 29. Exit code: sum * 1000 + max.
+unit main() -> I32 {
+    value data = [17, 4, 29, 8, 13, 2, 21, 11, 6, 25];
+    change sum = 0;
+    change max = 0;
+    change round = 0;
+    repeat round < 4000 {
+        repeat x in data {
+            sum = sum + x;
+            max = max + (x - max) * (x > max);
+        }
+        round = round + 1;
+    }
+    give (sum * 1000) + max;
+}

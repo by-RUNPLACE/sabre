@@ -1,0 +1,22 @@
+// Recursive Fibonacci: fib(20) = 6765, computed 8 times.
+// Exercises routine declarations, recursion, parameters and select.
+// Recursion depth is 20, well under the 32-entry binding table.
+routine fib(n: I32) -> I32 {
+    select n {
+        0 => { give 0; }
+        1 => { give 1; }
+        _ => { }
+    }
+    give fib(n - 1) + fib(n - 2);
+}
+
+unit main() -> I32 {
+    change total = 0;
+    change round = 0;
+    repeat round < 8 {
+        change f = fib(20);
+        total = total + f;
+        round = round + 1;
+    }
+    give total;
+}

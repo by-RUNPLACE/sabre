@@ -1,0 +1,27 @@
+// Iterative Euclidean gcd over a few pairs, swept 1000 times.
+// Exercises routines with two parameters, repeat conditions, %, nested
+// indexing and nested loops. Exit code: sum of the gcds, 50 per sweep.
+routine gcd(a: I32, b: I32) -> I32 {
+    change x = a;
+    change y = b;
+    repeat y > 0 {
+        change t = y;
+        y = x % y;
+        x = t;
+    }
+    give x;
+}
+
+unit main() -> I32 {
+    value pairs = [[1071, 462], [270, 192], [462, 1071], [17, 5], [1836311903, 1134903170]];
+    change total = 0;
+    change round = 0;
+    repeat round < 1000 {
+        repeat p in pairs {
+            change g = gcd(p[0], p[1]);
+            total = total + g;
+        }
+        round = round + 1;
+    }
+    give total;
+}
