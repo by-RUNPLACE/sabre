@@ -7,6 +7,12 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 heap limit check (`heap_prepare` 0x7D7D, `heap_error` 0x7DA7): an
+  array literal allocation that would pass the 4096-byte heap end prints
+  `SABRE: heap exhausted` and exits 6 instead of writing past the heap. An
+  allocation that exactly fills the heap is allowed. Five new stage0 cases
+  (512-element literal, exact fill, second allocation, allocation in a repeat,
+  allocation after `file.read` filled the heap): 248 stage0 cases.
 - stage0 bounds checks for array indexing and chained element assignment
   (`bounds_check` 0x7BE0, used by the rewritten `index_apply` body at 0x7C38
   and by `bounds_descend` 0x7C7E / `bounds_store` 0x7C94 in

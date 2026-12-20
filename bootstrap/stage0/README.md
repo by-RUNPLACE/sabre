@@ -40,10 +40,11 @@ It evaluates to 46.
 | 3 | index out of bounds: `SABRE: index out of bounds` |
 | 4 | division or remainder by zero: `SABRE: division by zero` |
 | 5 | integer overflow: `SABRE: integer overflow` |
+| 6 | heap exhausted: `SABRE: heap exhausted` |
 
 `give expression;` at unit level makes the low 32 bits of the value the process
 exit code, so other values are possible for a successful program. The trap
-codes 3-5 are checked at run time: the diagnostic is written to stdout and the
+codes 3-6 are checked at run time: the diagnostic is written to stdout and the
 process exits immediately.
 
 ## Entry model
@@ -144,7 +145,10 @@ Expressions:
   `value[index] = expression` (including chained indexes); an array value is a
   pointer to its elements and the length is stored one word before them.
   Arrays are allocated by a bump allocator on a 4096-byte heap at RVA 0x5000
-  (heap cursor at 0x2900). Every index read and write is bounds checked
+  (heap cursor at 0x2900). An allocation (length word plus elements) that would
+  pass the heap end prints `SABRE: heap exhausted` and exits with code 6
+  (`heap_prepare` 0x7D7D); an array that exactly fills the heap is allowed.
+  Every index read and write is bounds checked
   (`bounds_check` 0x7BE0): the base must be inside the array heap, the index
   must be unsigned-below the stored length (so negative and huge indexes fail)
   and the element address must stay inside the heap. A violation prints
@@ -174,7 +178,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 243 passed, 0 failed. The harness patches a copy of
+Last recorded result: 248 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The file cases use a per-run scratch directory under `%TEMP%`:
 round trip, empty content, content copied from `file.read`, missing file,
@@ -200,7 +204,10 @@ routine cases cover an unclosed body at EOF. The bounds cases assert the
 stable diagnostic and exit 3 for index equal to the length, a negative index,
 a huge index, an empty array, a nested read, a plain element store, a negative
 store index and a chained store descent, and exit 30 for the valid last
-element. The division cases assert exit 4 for `/ 0`, `% 0` and a zero divisor
+element. The heap cases assert exit 6 and `SABRE: heap exhausted` for a
+512-element literal, a second allocation after an exact fill and an allocation
+after a 5000-byte `file.read` filled the heap, and that a 511-element literal
+(4096 bytes exactly) still runs. The division cases assert exit 4 for `/ 0`, `% 0` and a zero divisor
 from a binding, plus truncation toward zero and the dividend sign of `%`. The
 overflow cases assert exit 5 for `MAX + 1`, `0 - MIN`, a big product,
 `MIN / -1`, `MIN % -1`, `MIN * -1` and `-MIN`, and that non-overflowing
@@ -275,7 +282,7 @@ addresses are the ones the generated code actually references:
 | 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
-| 0x7D7D | 0x283 | spare to 0x8000 |
+| 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted` (used to 0x7DD5) |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -394,6 +401,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x7D0B | `mod_store` | checked `%`: zero divisor and `MIN % -1` |
 | 0x7D42 | `neg_check` | checked unary minus |
 | 0x7D4C | `unwind_check` | after each statement: skip the block if stop/skip is pending |
+| 0x7D7D | `heap_prepare` | array literal allocation: trap unless it fits the heap |
+| 0x7DA7 | `heap_error` | `SABRE: heap exhausted`, exit 6 |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

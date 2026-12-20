@@ -1249,8 +1249,8 @@ E9 DA FF FF FF                                   ; 0x2E44 jmp element loop (0x2E
 0F 85 9F F1 FF FF                                ; 0x2E4C jne error_thunk (0x1FF1)
 ; literal done @0x2E52
 48 FF C3                                         ; 0x2E52 inc rbx
-48 8B 4D F8                                      ; 0x2E55 mov rcx,[rbp-8] (n)
-48 8B 3D A0 FA FF FF                             ; 0x2E59 mov rdi,[rip-0x560] (heap_ptr 0x2900)
+E8 23 4F 00 00                                   ; 0x2E55 call heap_prepare (0x7D7D)
+90 90 90 90 90 90                                ; 0x2E5A nop (layout: heap check moved to the spill)
 48 89 0F                                         ; 0x2E60 mov [rdi],rcx (length)
 48 8D 47 08                                      ; 0x2E63 lea rax,[rdi+8] (result = elements)
 48 8D 34 C8                                      ; 0x2E67 lea rsi,[rax+rcx*8] (one past last)
@@ -2726,5 +2726,33 @@ FF C9                                            ; 0x7D6F dec ecx
 EB EA                                            ; 0x7D76 jmp scan loop (0x7D62)
 E9 2B 93 FF FF                                   ; 0x7D78 jmp 0x10A8 (consume '}' and return)
 
-; 0x7D7D..0x8000 spare (643)
-zeros 643
+; ---- code spill 4: heap limit check ----
+; parse_array_literal (0x2E55) calls heap_prepare before it writes the length
+; word and the elements. The bump allocator must not pass the 4096-byte heap
+; end: SABRE: heap exhausted, exit 6.
+
+; ---- heap_prepare @0x7D7D: trap unless the pending array fits the heap ----
+; rbp is parse_array_literal's frame: [rbp-8] = element count. Leaves
+; rcx = element count and rdi = heap cursor for the caller. Clobbers rax, rdx.
+48 8B 4D F8                                      ; 0x7D7D mov rcx,[rbp-8] (element count)
+48 8B 3D 78 AB FF FF                             ; 0x7D81 mov rdi,[rip-0x5488] (heap_ptr 0x2900)
+48 8D 41 01                                      ; 0x7D88 lea rax,[rcx+1] (length word + elements)
+48 C1 E0 03                                      ; 0x7D8C shl rax,3
+48 01 F8                                         ; 0x7D90 add rax,rdi (new cursor)
+48 BA 00 60 00 40 01 00 00 00                    ; 0x7D93 mov rdx,0x140006000 (heap end)
+48 39 D0                                         ; 0x7D9D cmp rax,rdx
+0F 87 01 00 00 00                                ; 0x7DA0 ja heap_error (0x7DA7)
+C3                                               ; 0x7DA6 ret
+
+; ---- heap_error @0x7DA7: SABRE: heap exhausted, exit 6 ----
+48 8D 15 11 00 00 00                             ; 0x7DA7 lea rdx,[rip+0x11] (heap message 0x7DBF)
+41 B8 16 00 00 00                                ; 0x7DAE mov r8d,22
+41 BF 06 00 00 00                                ; 0x7DB4 mov r15d,6
+E9 67 FD FF FF                                   ; 0x7DBA jmp error_write (0x7B26)
+
+; ---- stable diagnostic text ----
+53 41 42 52 45 3A 20 68 65 61 70 20 65 78 68 61  ; 0x7DBF "SABRE: heap exha"
+75 73 74 65 64 0A                                ; 0x7DCF "usted\n"
+
+; 0x7DD5..0x8000 spare (555)
+zeros 555

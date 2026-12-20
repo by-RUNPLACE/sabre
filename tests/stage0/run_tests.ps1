@@ -27,6 +27,13 @@ $ioCopyB = Join-Path $ioDir 'copy-b.txt'
 $ioNestA = Join-Path $ioDir 'nest-a.txt'
 $ioNestB = Join-Path $ioDir 'nest-b.txt'
 $ioZero = Join-Path $ioDir 'zero.txt'
+$ioBig = Join-Path $ioDir 'big.txt'
+[IO.File]::WriteAllText($ioBig, ('x' * 5000))
+
+# Heap literals: 512 elements need 513 words (length + elements) = 4104 bytes,
+# more than the 4096-byte heap; 511 elements need exactly 4096.
+$heap512 = (('1, ' * 511) + '1')
+$heap511 = (('1, ' * 510) + '1')
 
 # More routines than the old 16-entry table held. Each routine takes a parameter,
 # so this also exercises the parameter tables at high indices.
@@ -113,6 +120,13 @@ $cases = @(
     @{ name = 'bounds check element assignment'; source = 'unit main() -> I32 { change a = [1, 2]; a[2] = 5; give 0; }'; exit = 3; output = 'SABRE: index out of bounds' },
     @{ name = 'bounds check negative assignment index'; source = 'unit main() -> I32 { change a = [1, 2]; a[0 - 1] = 5; give 0; }'; exit = 3; output = 'SABRE: index out of bounds' },
     @{ name = 'bounds check chained assignment descent'; source = 'unit main() -> I32 { change a = [[1, 2]]; a[0][2] = 5; give 0; }'; exit = 3; output = 'SABRE: index out of bounds' },
+    # Heap limit: the bump allocator traps instead of passing the 4096-byte
+    # heap end. 511 elements plus the length word fill it exactly.
+    @{ name = 'heap limit array literal'; source = "unit main() -> I32 { value a = [$heap512]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap exactly full is allowed'; source = "unit main() -> I32 { value a = [$heap511]; give len(a); }"; exit = 511 },
+    @{ name = 'heap limit after exact fill'; source = "unit main() -> I32 { value a = [$heap511]; value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap limit in repeat'; source = 'unit main() -> I32 { change i = 0; repeat i < 200 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap limit after file.read'; source = "unit main() -> I32 { value t = file.read(`"$ioBig`"); value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'reject immutable element assignment'; source = 'unit main() -> I32 { value a = [1]; a[0] = 2; give a[0]; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'stop exits repeat'; source = 'unit main() -> I32 { repeat 1 { stop; } give 7; }'; exit = 7 },
     @{ name = 'stop after one iteration'; source = 'unit main() -> I32 { change i = 0; repeat 1 { i = i + 1; stop; } give i; }'; exit = 1 },
