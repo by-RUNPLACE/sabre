@@ -15,7 +15,7 @@ toolchain yet, and no self-hosting claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 12800-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters, block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals, `console.write` (Text or signed integer), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 88/88 tests in `tests/stage0/run_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals, `console.write` (Text or signed integer), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 90/90 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -76,9 +76,9 @@ toolchain yet, and no self-hosting claim.
 - The unit name is not required to be `main`.
 - Integer arithmetic is 64-bit machine arithmetic; no overflow checks.
 - Division by zero faults in the CPU instead of producing a SABRE diagnostic.
-- At most 32 live bindings, 16 routines (measured: 17 top-level routines
-  parse, 18 crash the seed), 4 parameters per routine, 8 arguments
-  per call and 32 `Text` literals. Exceeding a table is not diagnosed.
+- At most 32 live bindings, 128 routines, 4 parameters per routine, 8
+  arguments per call and 32 `Text` literals. Routine-table overflow is
+  diagnosed as a parse error; exceeding the other tables is not diagnosed.
 - Bindings are not lexically scoped: lookup scans newest first, and a call
   restores the binding count on return. Duplicate names are allowed.
 - Type annotations are parsed and ignored; all values are 64-bit integers.
@@ -98,6 +98,9 @@ toolchain yet, and no self-hosting claim.
 - `.text` is full, so stage0 now grows into an executable code cave inside
   `.idata` (0x2A40). This mixes code and data in one section until the
   SABRE-owned linker manages sections.
+- The retired 16-entry routine and parameter tables at 0x2518 and 0x2940
+  still occupy 0x288 bytes of `.idata`; they are unused but were left in
+  place to avoid moving the call stack and text tables again.
 
 ## Known bugs
 

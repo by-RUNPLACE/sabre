@@ -20,10 +20,10 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
 
 ; ---- Optional header, PE32+ fixed fields (112 bytes) ----
-0B 02 00 00 00 10 00 00 00 30 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0x3000
+0B 02 00 00 00 10 00 00 00 60 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0x6000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
-06 00 00 00 00 00 00 00 00 60 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x6000, headers 0x200
+06 00 00 00 00 00 00 00 00 80 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x8000, headers 0x200
 00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
 00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
 00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
@@ -42,7 +42,7 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 2E 74 65 78 74 00 00 00 00 10 00 00 00 10 00 00  ; 0x148 .text vsize 0x1000 RVA 0x1000
 00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x1000 at file 0x200
 00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
-00 40 00 00 00 20 00 00 00 40 00 00 00 12 00 00  ; 0x178 vsize 0x4000 RVA 0x2000 raw 0x4000 at 0x1200
+00 60 00 00 00 20 00 00 00 60 00 00 00 12 00 00  ; 0x178 vsize 0x6000 RVA 0x2000 raw 0x6000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
 ; ---- Header padding to 0x200 ----
@@ -714,24 +714,29 @@ C3                                               ; 0x19DD ret
 
 zeros 18
 ; ---- add_routine @0x19F0: rax name, rdx len, rsi body ----
-48 8D 3D 29 0B 00 00                             ; 0x19F0 lea rdi,[rip+0xB29] (routine_names 0x2520)
-48 8B 0D 1A 0B 00 00                             ; 0x19F7 mov rcx,[rip+0xB1A] (routine_count 0x2518)
-48 89 04 CF                                      ; 0x19FE mov [rdi+rcx*8],rax
-48 8D 3D 97 0B 00 00                             ; 0x1A02 lea rdi,[rip+0xB97] (routine_lens 0x25A0)
-48 89 14 CF                                      ; 0x1A09 mov [rdi+rcx*8],rdx
-48 8D 3D 0C 0C 00 00                             ; 0x1A0D lea rdi,[rip+0xC0C] (routine_bodies 0x2620)
-48 89 34 CF                                      ; 0x1A14 mov [rdi+rcx*8],rsi
-48 FF C1                                         ; 0x1A18 inc rcx
-48 89 0D F6 0A 00 00                             ; 0x1A1B mov [rip+0xAF6],rcx (routine_count 0x2518)
-48 89 C8                                         ; 0x1A22 mov rax,rcx
-48 FF C8                                         ; 0x1A25 dec rax
-C3                                               ; 0x1A28 ret
+48 8D 3D 11 46 00 00                             ; 0x19F0 lea rdi,[rip+0x4611] (routine_names 0x6008)
+48 8B 0D 02 46 00 00                             ; 0x19F7 mov rcx,[rip+0x4602] (routine_count 0x6000)
+48 81 F9 80 00 00 00                             ; 0x19FE cmp rcx,128 (routine table capacity)
+0F 83 2B 00 00 00                                ; 0x1A05 jae overflow (0x1A36)
+48 89 04 CF                                      ; 0x1A0B mov [rdi+rcx*8],rax
+48 8D 3D F2 49 00 00                             ; 0x1A0F lea rdi,[rip+0x49F2] (routine_lens 0x6408)
+48 89 14 CF                                      ; 0x1A16 mov [rdi+rcx*8],rdx
+48 8D 3D E7 4D 00 00                             ; 0x1A1A lea rdi,[rip+0x4DE7] (routine_bodies 0x6808)
+48 89 34 CF                                      ; 0x1A21 mov [rdi+rcx*8],rsi
+48 FF C1                                         ; 0x1A25 inc rcx
+48 89 0D D1 45 00 00                             ; 0x1A28 mov [rip+0x45D1],rcx (routine_count 0x6000)
+48 89 C8                                         ; 0x1A2F mov rax,rcx
+48 FF C8                                         ; 0x1A32 dec rax
+C3                                               ; 0x1A35 ret
+; overflow @0x1A36: realign the stack for error_thunk, then report a parse error
+48 83 EC 08                                      ; 0x1A36 sub rsp,8
+E9 B2 05 00 00                                   ; 0x1A3A jmp error_thunk (0x1FF1)
+00                                               ; 0x1A3F pad
 
-zeros 23
 ; ---- find_routine @0x1A40 ----
-48 8D 3D D9 0A 00 00                             ; 0x1A40 lea rdi,[rip+0xAD9] (routine_names 0x2520)
-48 8D 35 52 0B 00 00                             ; 0x1A47 lea rsi,[rip+0xB52] (routine_lens 0x25A0)
-48 8B 0D C3 0A 00 00                             ; 0x1A4E mov rcx,[rip+0xAC3] (routine_count 0x2518)
+48 8D 3D C1 45 00 00                             ; 0x1A40 lea rdi,[rip+0x45C1] (routine_names 0x6008)
+48 8D 35 BA 49 00 00                             ; 0x1A47 lea rsi,[rip+0x49BA] (routine_lens 0x6408)
+48 8B 0D AB 45 00 00                             ; 0x1A4E mov rcx,[rip+0x45AB] (routine_count 0x6000)
 45 31 C0                                         ; 0x1A55 xor r8d,r8d
 49 39 C8                                         ; 0x1A58 cmp r8,rcx
 0F 83 40 00 00 00                                ; 0x1A5B jae 0x1AA1
@@ -773,7 +778,7 @@ E8 AA F7 FF FF                                   ; 0x1AE8 call expect_char (0x12
 E8 48 FF FF FF                                   ; 0x1AF3 call find_routine (0x1A40)
 48 83 F8 FF                                      ; 0x1AF8 cmp rax,-1
 0F 84 EF 04 00 00                                ; 0x1AFC je error_thunk (0x1FF1)
-48 8D 3D 17 0B 00 00                             ; 0x1B02 lea rdi,[rip+0xB17] (routine_bodies 0x2620)
+48 8D 3D FF 4C 00 00                             ; 0x1B02 lea rdi,[rip+0x4CFF] (routine_bodies 0x6808)
 48 8B 14 C7                                      ; 0x1B09 mov rdx,[rdi+rax*8]
 48 8B 05 8C 0B 00 00                             ; 0x1B0D mov rax,[rip+0xB8C] (call_stack_top 0x26A0)
 50                                               ; 0x1B14 push rax
@@ -945,21 +950,17 @@ zeros 10
 ;   0x2214 var_lens[32]  (256)
 ;   0x2314 var_values[32](256)
 ;   0x2414 var_mut[32]   (256)
-;   0x2518 routine_count (8)
-;   0x2520 routine_names[16] (128)
-;   0x25A0 routine_lens[16]  (128)
-;   0x2620 routine_bodies[16](128)
+;   0x2518 retired routine table (was 16 entries; the live table is at 0x6000)
 ;   0x26A0 call_stack_top (8)
 ;   0x26A8 return_value (8)
 ;   0x26B0 text_count (8)
 ;   0x26B8 text_descs[32] (512, cap 32)
-;   0x2900 heap_ptr (8, bump allocator cursor; heap at 0x3000)
+;   0x2900 heap_ptr (8, bump allocator cursor; heap at 0x5000)
 ;   0x2908 loop flag (8: 0 none, 1 skip, 2 stop)
-;   0x2940 routine_param_ptrs[16] (128)
-;   0x29C0 routine_param_counts[16] (128)
+;   0x2940 retired parameter table (was 16 entries; the live table is at 0x6C08)
 ;   0x2A40 stage0 code cave (executable .idata tail)
 zeros 2144
-00 40 00 00 00 00 00 00                          ; 0x2900 heap_ptr = 0x4000 (heap start)
+00 40 00 00 00 00 00 00                          ; 0x2900 heap_ptr static init (runtime_init3 stores heap 0x5000)
 ; 0x2908 loop flag (8: 0 none, 1 skip, 2 stop) is the first word of the zeros
 zeros 312
 
@@ -1017,10 +1018,10 @@ E8 D7 E7 FF FF                                   ; 0x2AD1 call skip_ws (0x12AD)
 4C 89 E8                                         ; 0x2AE3 mov rax,r13
 4C 89 F2                                         ; 0x2AE6 mov rdx,r14
 E8 02 EF FF FF                                   ; 0x2AE9 call add_routine (0x19F0)
-48 8D 3D 4B FE FF FF                             ; 0x2AEE lea rdi,[rip-0x1B5] (param_ptrs 0x2940)
+48 8D 3D 13 41 00 00                             ; 0x2AEE lea rdi,[rip+0x4113] (param_ptrs 0x6C08)
 48 8B 55 F8                                      ; 0x2AF5 mov rdx,[rbp-8]
 48 89 14 C7                                      ; 0x2AF9 mov [rdi+rax*8],rdx
-48 8D 3D BC FE FF FF                             ; 0x2AFD lea rdi,[rip-0x144] (param_counts 0x29C0)
+48 8D 3D 04 45 00 00                             ; 0x2AFD lea rdi,[rip+0x4504] (param_counts 0x7008)
 4C 89 3C C7                                      ; 0x2B04 mov [rdi+rax*8],r15
 E8 23 ED FF FF                                   ; 0x2B08 call skip_block (0x1830)
 C9                                               ; 0x2B0D leave
@@ -1072,12 +1073,12 @@ E8 8B EE FF FF                                   ; 0x2BB0 call find_routine (0x1
 0F 84 32 F4 FF FF                                ; 0x2BB9 je error_thunk (0x1FF1)
 48 89 44 24 48                                   ; 0x2BBF mov [rsp+0x48],rax (routine index)
 48 8B 4C 24 40                                   ; 0x2BC4 mov rcx,[rsp+0x40]
-48 8D 3D F0 FD FF FF                             ; 0x2BC9 lea rdi,[rip-0x210] (param_counts 0x29C0)
+48 8D 3D 38 44 00 00                             ; 0x2BC9 lea rdi,[rip+0x4438] (param_counts 0x7008)
 48 3B 0C C7                                      ; 0x2BD0 cmp rcx,[rdi+rax*8]
 0F 85 17 F4 FF FF                                ; 0x2BD4 jne error_thunk (0x1FF1)
 48 8B 15 2B F5 FF FF                             ; 0x2BDA mov rdx,[rip-0xAD5] (var_count 0x210C)
 48 89 54 24 50                                   ; 0x2BE1 mov [rsp+0x50],rdx (pre-call count)
-48 8D 3D 53 FD FF FF                             ; 0x2BE6 lea rdi,[rip-0x2AD] (param_ptrs 0x2940)
+48 8D 3D 1B 40 00 00                             ; 0x2BE6 lea rdi,[rip+0x401B] (param_ptrs 0x6C08)
 48 8B 1C C7                                      ; 0x2BED mov rbx,[rdi+rax*8] (parameter text)
 49 89 CE                                         ; 0x2BF1 mov r14,rcx
 45 31 FF                                         ; 0x2BF4 xor r15d,r15d
@@ -1106,7 +1107,7 @@ E9 B9 FF FF FF                                   ; 0x2C39 jmp 0x2BF7
 48 8B 44 24 50                                   ; 0x2C3E mov rax,[rsp+0x50] (pre-call count)
 48 8B 4C 24 58                                   ; 0x2C43 mov rcx,[rsp+0x58] (cursor)
 48 8B 54 24 48                                   ; 0x2C48 mov rdx,[rsp+0x48] (routine index)
-48 8D 35 CC F9 FF FF                             ; 0x2C4D lea rsi,[rip-0x634] (routine_bodies 0x2620)
+48 8D 35 B4 3B 00 00                             ; 0x2C4D lea rsi,[rip+0x3BB4] (routine_bodies 0x6808)
 48 8B 34 D6                                      ; 0x2C54 mov rsi,[rsi+rdx*8]
 6A 00                                            ; 0x2C58 push 0 (alignment pad)
 50                                               ; 0x2C5A push rax (binding count)
@@ -1800,3 +1801,18 @@ zeros 71
 zeros 685
 ; ---- heap and spare pages: RVA 0x4000..0x6000 ----
 zeros 8192
+; ---- routine and parameter tables at RVA 0x6000 (capacity 128 each) ----
+; 0x6000 routine_count (8)
+zeros 8
+; 0x6008 routine_names[128] (1024)
+zeros 1024
+; 0x6408 routine_lens[128] (1024)
+zeros 1024
+; 0x6808 routine_bodies[128] (1024)
+zeros 1024
+; 0x6C08 routine_param_ptrs[128] (1024)
+zeros 1024
+; 0x7008 routine_param_counts[128] (1024)
+zeros 1024
+; 0x7408..0x8000 spare (3064)
+zeros 3064

@@ -12,6 +12,21 @@ $injector = Join-Path $root 'bootstrap\stage0\inject.ps1'
 $sourceOffset = 0x2F00
 $sourceCapacity = 4096
 
+# More routines than the old 16-entry table held. Each routine takes a parameter,
+# so this also exercises the parameter tables at high indices.
+$manyRoutines = ''
+for ($i = 0; $i -lt 24; $i++) {
+    $manyRoutines += "routine r$i(x: I32) -> I32 { give x + $i; }`n"
+}
+$manyRoutines += 'unit main() -> I32 { give r0(1) + r12(2) + r23(3); }'
+
+# One routine past the 128-entry capacity must be diagnosed, not crash.
+$routineOverflow = ''
+for ($i = 0; $i -lt 129; $i++) {
+    $routineOverflow += "routine r$i(){}`n"
+}
+$routineOverflow += 'unit main() { }'
+
 if (-not (Test-Path $seed)) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File $injector
     if (-not (Test-Path $seed)) { throw 'seed.exe was not generated' }
@@ -105,7 +120,9 @@ $cases = @(
     @{ name = 'modulo in expression'; source = 'unit main() -> I32 { give 1 + 10 % 4; }'; exit = 3 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'routine table beyond 16 entries'; source = $manyRoutines; exit = 41 },
+    @{ name = 'reject routine table overflow'; source = $routineOverflow; exit = 1; output = 'SABRE: parse error' }
 )
 
 $tmp = Join-Path $PSScriptRoot 'stage0-test.exe'

@@ -49,7 +49,8 @@ Statements and declarations:
 - `routine name(params) [-> Type] { ... }` declarations before the unit, and
   calls `name(args)`; up to 4 comma-separated parameters written `name: Type`
   (the type is parsed and ignored), arguments by value; recursion works;
-  `give` returns to the caller, and a routine that falls off its end returns 0
+  `give` returns to the caller, and a routine that falls off its end returns 0.
+  Up to 128 routines may be declared; a 129th is a parse error.
 
 Expressions:
 
@@ -67,7 +68,7 @@ Expressions:
 - array literals `[a, b, c]`, indexing `value[index]` and element assignment
   `value[index] = expression` (including chained indexes); an array value is a
   pointer to its elements and the length is stored one word before them.
-  Arrays are allocated by a bump allocator on a 3328-byte heap at RVA 0x3000
+  Arrays are allocated by a bump allocator on a 4096-byte heap at RVA 0x5000
   (heap cursor at 0x2900). There is no bounds check; nested literals are
   supported.
 
@@ -88,8 +89,8 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 88 passed, 0 failed. The harness patches a copy of
-`seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
+Last recorded result: 90 passed, 0 failed. The harness patches a copy of
+`seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed.
 
 ## File layout
@@ -102,11 +103,11 @@ the seed.
 | 0x0148 | 0x50 | section headers (`.text`, `.idata`) |
 | 0x0198 | 0x68 | zero padding to `SizeOfHeaders = 0x200` |
 | 0x0200 | 0x1000 | `.text`, RVA 0x1000 |
-| 0x1200 | 0x3000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source, heap |
+| 0x1200 | 0x6000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source, heap, routine tables |
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. Section alignment 0x1000, file alignment 0x200,
-`SizeOfImage` 0x6000. ASLR is disabled and there are no base relocations.
+`SizeOfImage` 0x8000. ASLR is disabled and there are no base relocations.
 
 ## Imports
 
@@ -131,27 +132,35 @@ addresses are the ones the generated code actually references:
 | 0x2214 | 256 | name lengths (32 x 8) |
 | 0x2314 | 256 | values (32 x 8) |
 | 0x2414 | 256 | mutable flags (32 x 8) |
-| 0x2518 | 8 | routine count |
-| 0x2520 | 128 | routine name pointers (16 x 8) |
-| 0x25A0 | 128 | routine name lengths (16 x 8) |
-| 0x2620 | 128 | routine body pointers (16 x 8) |
+| 0x2518 | 0x188 | retired routine table (was 16 x 8 name/length/body; live table at 0x6000) |
 | 0x26A0 | 8 | call stack top |
 | 0x26A8 | 8 | last return value |
 | 0x26B0 | 8 | text descriptor count |
 | 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32) |
 | 0x2900 | 8 | heap cursor (holds the full address 0x140005000 at run time) |
 | 0x2908 | 8 | loop flag (0 none, 1 skip, 2 stop) |
-| 0x2940 | 128 | routine parameter text pointers (16 x 8) |
-| 0x29C0 | 128 | routine parameter counts (16 x 8) |
-| 0x2A40 | grows | stage0 code cave, executable; free to 0x3D00 |
+| 0x2940 | 0x100 | retired routine parameter tables (was 16 x 8 each; live at 0x6C08) |
+| 0x2A40 | grows | stage0 code cave, executable; free to 0x3C00 |
 | 0x3C00 | 128 | ILT/IAT (KERNEL32) |
 | 0x3C80 | 64 | hint/name strings for added imports |
 | 0x3D00 | 4096 | source text (writable; the test harness patches it) |
+| 0x4000 | 4096 | spare (unused) |
 | 0x5000 | 4096 | array heap (bump allocator, grows upward) |
+| 0x6000 | 8 | routine count (capacity 128) |
+| 0x6008 | 1024 | routine name pointers (128 x 8) |
+| 0x6408 | 1024 | routine name lengths (128 x 8) |
+| 0x6808 | 1024 | routine body pointers (128 x 8) |
+| 0x6C08 | 1024 | routine parameter text pointers (128 x 8) |
+| 0x7008 | 1024 | routine parameter counts (128 x 8) |
+| 0x7408 | 3064 | spare to 0x8000 |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
 consistent; the gap is unused. This is recorded technical debt in STATUS.md.
+The routine and parameter tables moved to 0x6000 when `.idata` grew a second
+time; the old 16-entry slots at 0x2518 and 0x2940 are retired and unused.
+`add_routine` compares the routine count with 128 before storing and reports a
+parse error on overflow.
 
 `.idata` is marked executable so the cave can extend the code without moving
 existing `.text` addresses. New logic goes into the cave; `.text` stays frozen

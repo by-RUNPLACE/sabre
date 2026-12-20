@@ -7,10 +7,15 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 routine and parameter tables moved to RVA 0x6000 and grown from 16
+  to 128 entries (five 1 KiB tables); `.idata` grew to 24 KiB and
+  `SizeOfImage` to 0x8000. `add_routine` now reports a parse error when the
+  table is full instead of overwriting the call stack. Regression tests cover
+  24 routines in one file (with parameters at low, middle and high indices)
+  and the 129-routine overflow diagnostic.
 - SABRE-written compiler token kinds in `compiler/src/token.sabre` and
-  `compiler/src/token_kw.sabre`, split across two files because the stage0
-  routine table crashes above 17 top-level routines (17 parse, 18 crash;
-  recorded in `STATUS.md`).
+  `compiler/src/token_kw.sabre`, split across two files while the stage0
+  routine table was limited to 16 entries.
 - stage0 arrays: literals `[a, b, c]`, indexing `value[i]`, element assignment
   `value[i] = x` with chained indexes, nested literals and a bump-allocated
   heap (3328 bytes at RVA 0x3000, cursor at 0x2900). Array values are pointers
@@ -62,12 +67,13 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 88/88 stage0 programs evaluated to the expected exit codes, including
+- 90/90 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
   arrays as call arguments, element assignment, `stop`, `skip`, `until`,
   `repeat in`, `//` and nested `/* */` comments, multi-line sources,
-  `true`/`false`, bindings initialized from identifiers, integer console output, and modulo.
+  `true`/`false`, bindings initialized from identifiers, integer console output, modulo,
+  a 24-routine file, and the routine-table overflow diagnostic.
 - 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 
