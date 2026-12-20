@@ -7,6 +7,10 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- SABRE-written compiler token kinds in `compiler/src/token.sabre` and
+  `compiler/src/token_kw.sabre`, split across two files because the stage0
+  routine table crashes above 17 top-level routines (17 parse, 18 crash;
+  recorded in `STATUS.md`).
 - stage0 arrays: literals `[a, b, c]`, indexing `value[i]`, element assignment
   `value[i] = x` with chained indexes, nested literals and a bump-allocated
   heap (3328 bytes at RVA 0x3000, cursor at 0x2900). Array values are pointers

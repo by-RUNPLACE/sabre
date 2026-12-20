@@ -76,7 +76,8 @@ toolchain yet, and no self-hosting claim.
 - The unit name is not required to be `main`.
 - Integer arithmetic is 64-bit machine arithmetic; no overflow checks.
 - Division by zero faults in the CPU instead of producing a SABRE diagnostic.
-- At most 32 live bindings, 16 routines, 4 parameters per routine, 8 arguments
+- At most 32 live bindings, 16 routines (measured: 17 top-level routines
+  parse, 18 crash the seed), 4 parameters per routine, 8 arguments
   per call and 32 `Text` literals. Exceeding a table is not diagnosed.
 - Bindings are not lexically scoped: lookup scans newest first, and a call
   restores the binding count on return. Duplicate names are allowed.
