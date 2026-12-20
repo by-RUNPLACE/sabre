@@ -8,9 +8,10 @@ TESTED, STABLE. Nothing here is STABLE.
 SABRE has a working machine-code bootstrap seed and a draft language
 specification. There is no SABRE compiler, runtime or toolchain yet; the
 standard library is six core modules with 29 unit-test programs run by the
-stage0 seed, but no module build path. Prototype x86-64 encoder units and a
-PE emitter exist in SABRE source and are parse-checked by the seed, not linked
-into a tool. No self-hosting claim.
+stage0 seed, but no module build path. Prototype x86-64 encoder units are
+parse-checked by the seed; the PE emitter `linker/src/emit.sabre` runs on the
+seed and writes a 1536-byte Windows x64 console executable. No self-hosting
+claim.
 
 ## Subsystems
 
@@ -23,7 +24,7 @@ into a tool. No self-hosting claim.
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
 | IR and optimizer | NOT STARTED | specified | `compiler/README.md` |
-| Object writer / linker | IN DEVELOPMENT | `linker/src/emit.sabre` emits a runnable 1024-byte PE32+ executable from SABRE (one `.text`, ExitProcess import, entry exit 42 verified); `layout`, `imports`, `image`, `image_header`, `header_check`, `layout_check` are parse-checked units only; no object writer, relocation, checksum or general linking yet | `linker/src/`, `specification/abi.md` |
+| Object writer / linker | IN DEVELOPMENT | `linker/src/emit.sabre` emits a 1536-byte Windows x64 console PE32+ executable from SABRE: `.text` and `.idata` sections, KERNEL32 `GetStdHandle`/`WriteFile`/`ExitProcess` imports, writes `SABRE OK` + LF and exits 42, computed PE checksum, one `RUNTIME_FUNCTION` + `UNWIND_INFO`, one DIR64 base relocation with `DYNAMIC_BASE` and `NX_COMPAT`; verified byte-identical against an inspected reference, run under ASLR at a randomized base and covered by `tests/linker/run_emit_test.ps1` (36 checks); `layout`, `imports`, `image`, `image_header`, `pe`, `header_check`, `layout_check` are parse-checked units only; no object writer or general linking yet | `linker/README.md`, `tests/linker/` |
 | Assembler (x86-64 encoders) | IN DEVELOPMENT | SABRE source units `assembler/src`: `modrm` (REX/ModRM/SIB helpers), `encoder` (register move/ALU, immediate, jumps, call/ret, push/pop), `memory` and `memory_alu` (mov/lea/ALU/push/pop with memory operands including RIP-relative, SIB for RSP/R12, RBP/R13 disp0, disp8/disp32 selection); 37 hand-computed probe cases passed on the stage0 seed; no assembler driver, labels, relocations or SSE yet | `assembler/src/` |
 | Runtime | NOT STARTED | designed | `runtime/README.md` |
 | Standard library | IN DEVELOPMENT | 6 core modules in `stdlib/core`: `prelude`, `array`, `math`, `sort`, `bits`, `integer`; all 29 exposed routines have unit-test programs (29/29 passing on the stage0 seed, each embedding the routine verbatim); no compiler or runtime can build modules yet; domain layout planned in `standard/README.md` | `stdlib/core/`, `tests/unit/`, `standard/README.md` |

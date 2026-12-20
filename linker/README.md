@@ -1,0 +1,124 @@
+# linker
+
+Prototype PE32+ emitter written in SABRE. There is no general linker,
+object reader or symbol resolver.
+
+## Emitter: `src/emit.sabre`
+
+`emit.sabre` runs directly on the stage0 seed (source size 4073 bytes, under
+the 4096-byte source limit; parse exit 0). Running it in a working directory:
+
+```
+bootstrap/stage0/seed.exe linker/src/emit.sabre
+```
+
+writes `sabre_min.exe` (1536 bytes) and leaves `emit.tmp` (the 1536-byte
+carrier) in the working directory. The emitter's `main` returns 0.
+
+The emitted program calls `GetStdHandle(STD_OUTPUT_HANDLE)`, then
+`WriteFile(handle, msg, 9, &written, NULL)` with the message `SABRE OK\n`,
+then `ExitProcess(42)`. Observed: stdout `SABRE OK` plus LF, exit code 42.
+
+### Image layout
+
+- PE32+ console executable (subsystem 3), `ImageBase` 0x140000000,
+  `SectionAlignment` 0x1000, `FileAlignment` 0x200, `SizeOfImage` 0x3000,
+  `SizeOfHeaders` 0x200, COFF characteristics 0x22, `DllCharacteristics`
+  0x140 (`DYNAMIC_BASE | NX_COMPAT`), 16 data directories.
+- Headers occupy file 0x000-0x1FF with a trimmed DOS header (`MZ`,
+  `e_lfanew` 0x40), followed by the PE/COFF headers and two section headers.
+- `.text`: RVA 0x1000, raw 0x200, raw size 0x200, characteristics
+  0x60000020. Entry at RVA 0x1000: 64 bytes of code (0x1000-0x103F), `int3`
+  at 0x1040, message at RVA 0x1041.
+- `.idata`: RVA 0x2000, raw 0x400, raw size 0x200, characteristics
+  0xC0000040 (read/write data; the loader patches the IAT there).
+
+`.idata` contents (RVAs):
+
+| RVA | Bytes | Meaning |
+| --- | --- | --- |
+| 0x2000 | 20 | import descriptor: ILT 0x2028, name 0x2092, IAT 0x2048 |
+| 0x2014 | 20 | null import descriptor (import directory size 0x28) |
+| 0x2028 | 32 | ILT: 0x2068, 0x2078, 0x2084, 0 (OriginalFirstThunk) |
+| 0x2048 | 32 | IAT: same four entries; data directory [12] RVA 0x2048 size 0x20 |
+| 0x2068 | 16 | hint 0 + `GetStdHandle` + NUL + pad |
+| 0x2078 | 12 | hint 0 + `WriteFile` + NUL |
+| 0x2084 | 14 | hint 0 + `ExitProcess` + NUL |
+| 0x2092 | 13 | `KERNEL32.dll` + NUL |
+| 0x20A0 | 8 | writable `lpNumberOfBytesWritten` slot (zero) |
+| 0x20A8 | 8 | absolute message pointer 0x140001041, relocated by DIR64 |
+| 0x20B0 | 12 | `RUNTIME_FUNCTION`: begin 0x1000, end 0x1040, unwind 0x20C0 |
+| 0x20C0 | 8 | `UNWIND_INFO`: version 1, prolog 4, 1 code, frame 0; `UWOP_ALLOC_SMALL` 0x28 at offset 4, 2 pad bytes |
+| 0x20D0 | 12 | base relocation block: page 0x2000, size 12, entry 0xA0A8 (`IMAGE_REL_BASED_DIR64`, offset 0xA8), 2 pad bytes |
+| 0x20DC | 292 | zero |
+
+Data directories: import [1] RVA 0x2000 size 0x28, exception [3] RVA 0x20B0
+size 12, base relocation [5] RVA 0x20D0 size 12, IAT [12] RVA 0x2048 size
+0x20.
+
+`AddressOfEntryPoint` 0x1000, `BaseOfCode` 0x1000, `CheckSum` at file 0x98
+(optional header offset 0x40). The checksum is computed in SABRE over the
+finished 1536-byte image with the checksum field zero (folded 16-bit sum plus
+file length); for this image it is 0x7730 (30512).
+
+### How the SABRE source emits bytes
+
+- The carrier is a 1536-character `Text` literal (`'A'` repeated), saved to
+  `emit.tmp` with `file.save`.
+- `guard = [500]` allocates 16 bytes on the array heap (length word plus one
+  element holding 500). `t = file.read("emit.tmp")` loads the 1536 bytes at
+  the heap cursor after it. `b = guard + 8` points at the loaded bytes while
+  the length word in front of `b` is the guard element 500, so `b` is a
+  500-element (4000-byte) array over the buffer.
+- The first loop zeroes 192 eight-byte words (`b[z] = 0`). Two helpers patch
+  the image: `p3` ORs a 32-bit value into the aligned word at byte offset `o`
+  (`(o % 8) * 8` shift), `p6` stores a 64-bit value as two `p3` calls. All
+  header fields, strings and code bytes are written as decimal constants
+  through 61 `p3`/`p6` calls (stage0 has no hex literals and no routine calls
+  inside loop bodies).
+- The second loop folds the 768 16-bit words of the image into `s`, adds the
+  image length, and `p3` stores the checksum at file 0x98. `file.save` writes
+  the patched buffer as `sabre_min.exe`.
+
+### Verification
+
+- `powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_emit_test.ps1`
+  runs the emitter on the seed, checks sizes, SHA-256, PE fields, relocation
+  and unwind bytes, recomputes the checksum independently, and runs the
+  emitted executable (stdout `SABRE OK\n`, exit 42).
+- SHA-256 of the emitted `sabre_min.exe`:
+  `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`.
+- Disassembly (`objdump -D -M intel -j .text`) shows the expected sequence:
+  `sub rsp,0x28`, `mov ecx,0xfffffff5`, `call [rip+0x1039]` (IAT 0x2048),
+  `mov rcx,rax`, `mov rdx,[rip+0x108f]` (pointer slot 0x20A8),
+  `mov r8d,9`, `lea r9,[rip+0x107a]` (written slot 0x20A0),
+  `mov qword [rsp+0x20],0`, `call [rip+0x101b]` (IAT 0x2050),
+  `mov ecx,0x2a`, `call [rip+0x1018]` (IAT 0x2058), `int3`, message bytes.
+- Relocation check: a copy of the emitted executable with the entry patched
+  to an infinite loop (`jmp $`) was launched three times; the loader placed
+  it at base 0x7FF69B270000 (not 0x140000000), so ASLR relocation was active
+  and the DIR64 entry was applied. The unpatched executable still prints
+  `SABRE OK\n` and exits 42, so the relocated message pointer resolves.
+- `objdump -p` reports CheckSum 0x7730, DllCharacteristics DYNAMIC_BASE and
+  NX_COMPAT, import directory 0x2000/0x28, exception directory 0x20B0/0x0C,
+  base relocation directory 0x20D0/0x0C, IAT 0x2048/0x20, and KERNEL32.dll
+  imports `GetStdHandle`, `WriteFile`, `ExitProcess`.
+
+### Limits
+
+- Fixed single input: no object writer, symbol table, section merging, COFF
+  input, or configurable output.
+- The image carries one function's unwind info and one base relocation; the
+  checksum is for this image only.
+- The relocation, unwind and import data share the `.idata` section; there
+  are no separate `.pdata`/`.reloc` sections.
+- `emit.tmp` is left behind.
+
+## Other units (parse-checked only)
+
+`src/layout.sabre` (alignment and RVA helpers), `src/imports.sabre` (import
+descriptor offsets and sizes), `src/image.sabre` / `src/image_header.sabre`
+(section layout arithmetic as arrays), `src/pe.sabre`, and the self-check
+programs `src/header_check.sabre` / `src/layout_check.sabre` are stage0
+parse-checked source units. Stage0 has no module linking, so they are not
+called by `emit.sabre` and are not a build path.

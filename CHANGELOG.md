@@ -7,6 +7,22 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- linker emitter: `linker/src/emit.sabre` now writes a 1536-byte Windows x64
+  console PE32+ executable instead of the 1024-byte ExitProcess-only image.
+  Two sections: `.text` (entry calls `GetStdHandle` and `WriteFile` to print
+  `SABRE OK` + LF, then `ExitProcess(42)`) and `.idata` (import descriptor,
+  ILT, IAT, three hint/name entries for KERNEL32 `GetStdHandle`, `WriteFile`,
+  `ExitProcess`, `KERNEL32.dll`, writable written-count slot, relocated
+  message pointer, `RUNTIME_FUNCTION`/`UNWIND_INFO` for the entry and a DIR64
+  base relocation block; `DllCharacteristics` DYNAMIC_BASE|NX_COMPAT; IAT data
+  directory; PE checksum computed in SABRE over the final image, 0x7730).
+  Verified by a reference builder (byte-identical SHA-256
+  `939BB7CA...A546160`), objdump, a spin-entry variant loaded at
+  0x7FF69B270000 (ASLR relocation active) and `tests/linker/run_emit_test.ps1`
+  (36 checks). `linker/README.md` documents the layout and limits.
+- linker emitter: 64-bit stores come from two helpers `p3`/`p6`; the emitter
+  is 4073 source bytes (the stage0 4096-byte source limit) and writes 61
+  decimal field stores after zeroing the carrier buffer on the array heap.
 - stdlib `core.bits` (`stdlib/core/bits.sabre`): `popcount`,
   `leading_zeros`, `trailing_zeros`, `bit_length`, `is_power_of_two`.
 - stdlib `core.integer` (`stdlib/core/integer.sabre`): `isqrt` (binary search
