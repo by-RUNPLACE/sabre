@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 ```
 
 The runner exits 0 only when every manifest case matches. Last recorded result
-(2026-12-20): **76 passed, 0 failed, 76 manifest cases run**, exit 0.
+(2026-12-20): **89 passed, 0 failed, 89 manifest cases run**, exit 0.
 
 ## Layout
 
@@ -72,6 +72,9 @@ is reported as a failure, so the manifest cannot silently go stale.
 | select: literal arm, wildcard, arm order, fallthrough, nesting | 13-17, 65 |
 | repeat: forever, condition, until, item in, skip, nested stop | 18-23, 61-64 |
 | arrays: literal, index, sum, element assignment, nested, empty, Text elements | 24-30 |
+| array bounds: index equal to length, negative, huge, last valid element | 77-80 |
+| integer traps: division and remainder by zero, overflow of `+ - * / %` and negation | 81-87 |
+| select with stop/skip: unwinds the loop body at once | 88-89 |
 | file.save / file.read: round trip, missing file | 56-57 |
 | Text: literal, binding copy, empty, comment markers, equality | 30-36, 67 |
 | comments: line, block, nested block, multi-line, at EOF | 37-41, 66, 68 |
@@ -103,8 +106,6 @@ be added when a compiler that parses them exists.
 | literals: char, float, bytes, hex/binary/octal/underscore integers, Text escapes | rejected |
 | select patterns: identifier binding, `Type.Case`, payload patterns | rejected; exhaustiveness is also not checked |
 | Text operations (concatenation, slicing, mutation) | not implemented; `+` on descriptors produces garbage |
-| bounds-checked indexing | no bounds check, so out-of-range results are unspecified |
-| division by zero diagnostic | CPU fault |
 | exit codes for `main -> Text` | stage0 exits with a descriptor address, not a meaningful code |
 
 Where stage0 accepts more than the specification, the extra programs are also
@@ -115,10 +116,9 @@ specification; testing them as rejects would fail on stage0.
 
 ## Fixed stage0 defects
 
-Two defects found while growing the suite are fixed and asserted now: a
-`select` arm whose non-`give` body was followed by another arm (case 75:
-`75_select_arm_continues.sabre`) and a routine body left open before EOF
-(case 76: `76_reject_unclosed_routine.sabre`, a `REJECT`). `stop`/`skip`
-inside a select arm still take effect at the end of the loop body instead of
-unwinding immediately (see STATUS.md), so case 61 still ends its forever loop
-with an unconditional `stop` after a bounded inner loop.
+Defects found while growing the suite are fixed and asserted now: a `select`
+arm whose non-`give` body was followed by another arm (case 75:
+`75_select_arm_continues.sabre`), a routine body left open before EOF (case 76:
+`76_reject_unclosed_routine.sabre`, a `REJECT`), and `stop`/`skip` inside a
+select arm taking effect only at the end of the loop body (cases 88-89:
+`88_select_stop_unwinds.sabre`, `89_select_skip_unwinds.sabre`).

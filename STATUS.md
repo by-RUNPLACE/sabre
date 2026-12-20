@@ -16,7 +16,7 @@ claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 29184-byte (0x7200) hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select` (first matching arm runs, later arms are skipped); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals, `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 215/215 tests in `tests/stage0/run_tests.ps1`; 76/76 spec cases in `tests/spec/run_spec_tests.ps1`; 12/12 programs in `tests/e2e/run_e2e_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals, `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4) or `SABRE: integer overflow` (5). Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 243/243 tests in `tests/stage0/run_tests.ps1`; 89/89 spec cases in `tests/spec/run_spec_tests.ps1`; 12/12 programs in `tests/e2e/run_e2e_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -61,8 +61,10 @@ claim.
 
 - Only the listed subset: no records, variants, contracts, generics, pointers,
   modules, `defer`, `within`, `unsafe`, `parallel` or meta.
-- Arrays are literals, indexing and element assignment only: no bounds
-  check and no heap reclamation; the 4096-byte heap is not guarded.
+- Arrays are literals, indexing and element assignment only: indexing and
+  element assignment are bounds checked against the array heap (a base outside
+  it is rejected), but there is no heap reclamation and allocation does not
+  check the 4096-byte heap limit.
 - `Text` supports literals, bindings, `console.write`, `file.save` content,
   `file.read` results, `==`/`!=` and `< <= > >=` by content and `len` only: no
   escapes, concatenation, slicing or mutation. Equality and ordering compare
@@ -87,9 +89,9 @@ claim.
   is single-threaded.
 - The comment pre-pass scans 4095 of the 4096 source bytes; the last byte is
   left for the two-character lookahead.
-- `stop`/`skip` work in the loop body; inside a nested block (`select` arm,
-  routine) they take effect at the end of the loop body instead of unwinding
-  immediately.
+- `stop`/`skip` unwind immediately out of `select` arms and other nested
+  blocks, but a `stop`/`skip` inside a routine called from a loop body only
+  takes effect after the calling statement finishes.
 - `select` supports only integer literals and `_`; there is no exhaustiveness
   check and no payload binding.
 - `as` casts accept only the integer type names `I8 I16 I32 I64 U8 U16 U32 U64`
@@ -100,8 +102,9 @@ claim.
   parsed: a `routine main` is not called automatically and `unit main;` without
   a block runs nothing. The specification's exactly-one-`unit main` rule and
   the unit name are not enforced.
-- Integer arithmetic is 64-bit machine arithmetic; no overflow checks.
-- Division by zero faults in the CPU instead of producing a SABRE diagnostic.
+- Integer arithmetic is 64-bit and checked for `+ - *`, unary minus, `/`, `%`
+  and zero divisors; numeric literals are parsed without a range check, so a
+  literal above I64::MAX wraps.
 - At most 32 live bindings, 128 routines, 4 parameters per routine, 8
   arguments per call and 32 `Text` values (literals and `file.read`
   results). Routine-table overflow is
@@ -132,6 +135,9 @@ claim.
 - `.text` is full, so stage0 now grows into an executable code cave inside
   `.idata` (0x2A40). This mixes code and data in one section until the
   SABRE-owned linker manages sections.
+- `index_apply` at 0x2CB0 is a trampoline to the bounds-checked body at
+  0x7C38; its old body at 0x2CB5 is dead but stays in place so following
+  addresses do not move.
 - The retired 16-entry routine and parameter tables at 0x2518 and 0x2940
   still occupy 0x288 bytes of `.idata`; they are unused but were left in
   place to avoid moving the call stack and text tables again.

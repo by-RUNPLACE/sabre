@@ -99,7 +99,7 @@ E8 18 02 00 00                                   ; 0x1090 call skip_ws (0x1090)
 80 3B 7D                                         ; 0x1095 cmp byte [rbx],'}'
 0F 84 0A 00 00 00                                ; 0x1098 je 0x1098
 E8 0A 00 00 00                                   ; 0x109E call parse_statement (0x109E)
-E9 E8 FF FF FF                                   ; 0x10A3 jmp 0x10A3
+E9 A4 6C 00 00                                   ; 0x10A3 jmp unwind_check (0x7D4C)
 48 FF C3                                         ; 0x10A8 inc rbx
 C9                                               ; 0x10AB leave
 C3                                               ; 0x10AC ret
@@ -327,15 +327,17 @@ C3                                               ; 0x13A4 ret
 48 FF C3                                         ; 0x13A5 inc rbx
 E8 53 19 00 00                                   ; 0x13A8 call parse_term (cave 0x2D00)
 48 8B 4D F8                                      ; 0x13AD mov rcx,[rbp-8]
-48 01 C1                                         ; 0x13B1 add rcx,rax
-48 89 4D F8                                      ; 0x13B4 mov [rbp-8],rcx
-E9 C8 FF FF FF                                   ; 0x13B8 jmp 0x13B8
+E8 F3 68 00 00                                   ; 0x13B1 call add_store (0x7CA9) traps on overflow
+90 90                                            ; 0x13B6 nop x2 (layout)
+EB CB                                            ; 0x13B8 jmp 0x1385 (skip_ws)
+90 90 90                                         ; 0x13BA nop x3 (layout)
 48 FF C3                                         ; 0x13BD inc rbx
 E8 3B 19 00 00                                   ; 0x13C0 call parse_term (cave 0x2D00)
 48 8B 4D F8                                      ; 0x13C5 mov rcx,[rbp-8]
-48 29 C1                                         ; 0x13C9 sub rcx,rax
-48 89 4D F8                                      ; 0x13CC mov [rbp-8],rcx
-E9 B0 FF FF FF                                   ; 0x13D0 jmp 0x13D0
+E8 E9 68 00 00                                   ; 0x13C9 call sub_store (0x7CB7) traps on overflow
+90 90                                            ; 0x13CE nop x2 (layout)
+EB B3                                            ; 0x13D0 jmp 0x1385 (skip_ws)
+90 90 90                                         ; 0x13D2 nop x3 (layout)
 
 ; ---- parse_term @0x13C9 ----
 55                                               ; 0x13D5 push rbp
@@ -1151,9 +1153,10 @@ C9                                               ; 0x2CAD leave
 C3                                               ; 0x2CAE ret
 
 ; ---- index_apply @0x2CB0: rax = base; parses zero or more [expr]; rax = element ----
-55                                               ; 0x2CB0 push rbp
-48 89 E5                                         ; 0x2CB1 mov rbp,rsp
-48 83 EC 10                                      ; 0x2CB4 sub rsp,0x10
+; 0x2CB0 jumps to the bounds-checked body at 0x7C38. The old body below is
+; dead: kept only so following addresses do not move.
+E9 83 4F 00 00                                   ; 0x2CB0 jmp index_apply (0x7C38)
+83 EC 10                                         ; 0x2CB5 dead tail of 'sub rsp,0x10'
 48 89 45 F8                                      ; 0x2CB8 mov [rbp-8],rax (base)
 ; index loop @0x2CBC
 E8 EC E5 FF FF                                   ; 0x2CBC call skip_ws (0x12AD)
@@ -1204,19 +1207,17 @@ E9 A4 08 00 00                                   ; 0x2D45 jmp term_op_extend (ca
 E8 B1 4C 00 00                                   ; 0x2D4E call parse_cast (cave 0x7A04)
 E8 58 FF FF FF                                   ; 0x2D53 call index_apply (0x2CB0)
 48 8B 4D F8                                      ; 0x2D58 mov rcx,[rbp-8]
-48 0F AF C8                                      ; 0x2D5C imul rcx,rax
-48 89 4D F8                                      ; 0x2D60 mov [rbp-8],rcx
-E9 C2 FF FF FF                                   ; 0x2D64 jmp multiply/divide loop (0x2D2B)
+E8 64 4F 00 00                                   ; 0x2D5C call mul_store (0x7CC5) traps on overflow
+90 90 90                                         ; 0x2D61 nop x3 (layout)
+EB C5                                            ; 0x2D64 jmp multiply/divide loop (0x2D2B)
+90 90 90                                         ; 0x2D66 nop x3 (layout)
 ; divide @0x2D69
 48 FF C3                                         ; 0x2D69 inc rbx
 E8 93 4C 00 00                                   ; 0x2D6C call parse_cast (cave 0x7A04)
 E8 3A FF FF FF                                   ; 0x2D71 call index_apply (0x2CB0)
-48 89 C1                                         ; 0x2D76 mov rcx,rax
-48 8B 45 F8                                      ; 0x2D79 mov rax,[rbp-8]
-48 99                                            ; 0x2D7D cqo
-48 F7 F9                                         ; 0x2D7F idiv rcx
-48 89 45 F8                                      ; 0x2D82 mov [rbp-8],rax
-E9 A0 FF FF FF                                   ; 0x2D86 jmp multiply/divide loop (0x2D2B)
+E8 59 4F 00 00                                   ; 0x2D76 call div_store (0x7CD4)
+EB AE                                            ; 0x2D7B jmp multiply/divide loop (0x2D2B)
+90 90 90 90 90 90 90 90 90 90 90 90 90 90           ; 0x2D7D nop x14 (layout)
 
 zeros 114
 
@@ -1320,10 +1321,8 @@ E8 69 E3 FF FF                                   ; 0x2F29 call expect_char (0x12
 E8 6B E3 FF FF                                   ; 0x2F3D call skip_ws (0x12AD)
 80 3B 5B                                         ; 0x2F42 cmp byte [rbx],'['
 75 28                                            ; 0x2F45 jne store (0x2F6F)
-48 8B 45 F0                                      ; 0x2F47 mov rax,[rbp-16]
-48 8B 4D F8                                      ; 0x2F4B mov rcx,[rbp-8]
-48 8B 04 C8                                      ; 0x2F4F mov rax,[rax+rcx*8] (descend)
-48 89 45 F0                                      ; 0x2F53 mov [rbp-16],rax
+E8 32 4D 00 00                                   ; 0x2F47 call bounds_descend (0x7C7E)
+90 90 90 90 90 90 90 90 90 90 90                    ; 0x2F4C nop x11 (layout)
 48 FF C3                                         ; 0x2F57 inc rbx
 E8 85 46 00 00                                   ; 0x2F5A call parse_logic (0x75E4)
 48 89 45 F8                                      ; 0x2F5F mov [rbp-8],rax
@@ -1334,9 +1333,8 @@ E9 CE FF FF FF                                   ; 0x2F6A jmp chain loop (0x2F3D
 B1 3D                                            ; 0x2F6F mov cl,'='
 E8 21 E3 FF FF                                   ; 0x2F71 call expect_char (0x1297)
 E8 69 46 00 00                                   ; 0x2F76 call parse_logic (0x75E4)
-48 8B 4D F0                                      ; 0x2F7B mov rcx,[rbp-16] (base)
-48 8B 55 F8                                      ; 0x2F7F mov rdx,[rbp-8] (index)
-48 89 04 D1                                      ; 0x2F83 mov [rcx+rdx*8],rax (store element)
+E8 14 4D 00 00                                   ; 0x2F7B call bounds_store (0x7C94)
+90 90 90 90 90 90 90                              ; 0x2F80 nop x7 (layout)
 B1 3B                                            ; 0x2F87 mov cl,';'
 E8 09 E3 FF FF                                   ; 0x2F89 call expect_char (0x1297)
 C9                                               ; 0x2F8E leave
@@ -1701,18 +1699,14 @@ FF C3 E9 16 00 00 00 48 31 D2 48 F7 F1 80 C2 30  ; 0x35A1
 48 FF C3                                         ; 0x35F7 inc rbx
 E8 05 44 00 00                                   ; 0x35FA call parse_cast (cave 0x7A04)
 E8 AC F6 FF FF                                   ; 0x35FF call index_apply (0x2CB0)
-48 89 C1                                         ; 0x3604 mov rcx,rax
-48 8B 45 F8                                      ; 0x3607 mov rax,[rbp-8]
-48 99                                            ; 0x360B cqo
-48 F7 F9                                         ; 0x360D idiv rcx
-48 89 55 F8                                      ; 0x3610 mov [rbp-8],rdx
-E9 12 F7 FF FF                                   ; 0x3614 jmp multiply/divide loop (0x2D2B)
+E8 02 47 00 00                                   ; 0x3604 call mod_store (0x7D0B)
+E9 1D F7 FF FF                                   ; 0x3609 jmp multiply/divide loop (0x2D2B)
+90 90 90 90 90 90 90 90 90 90 90                    ; 0x360E nop x11 (layout)
 ; done @0x3619
 48 8B 45 F8                                      ; 0x3619 mov rax,[rbp-8]
 C9                                               ; 0x361D leave
 C3                                               ; 0x361E ret
 00                                               ; 0x361F pad
-
 ; ---- load_source_file @0x3620: load .sabre from argv via Win32, then strip comments ----
 55 48 89 E5 48 83 EC 58 48 89 5D E8 FF 15 26 06  ; 0x3620
 00 00 48 89 C3 80 3B 22 0F 85 2E 00 00 00 48 FF  ; 0x3630
@@ -2074,17 +2068,17 @@ E8 BE FF FF FF                                       ; call parse_unary (0x7578)
 48 8B 0C 24                                          ; 0x75BA mov rcx,[rsp]
 48 83 C4 08                                          ; 0x75BE add rsp,8
 80 F9 2D                                             ; 0x75C2 cmp cl,'-'
-74 0B                                                ; 0x75C5 je neg
+74 0B                                                ; 0x75C5 je neg (0x75D2)
 80 F9 21                                             ; 0x75C7 cmp cl,'!'
-74 0A                                                ; 0x75CA je not
+74 0C                                                ; 0x75CA je not (0x75D8)
 80 F9 7E                                             ; 0x75CC cmp cl,'~'
-74 0F                                                ; 0x75CF je bnot
+74 0F                                                ; 0x75CF je bnot (0x75E0)
 C3                                                   ; 0x75D1 ret (+)
-48 F7 D8                                             ; 0x75D2 neg rax
-C3                                                   ; 0x75D5 ret
-48 85 C0                                             ; 0x75D6 test rax,rax
-0F 94 C0                                             ; 0x75D9 sete al
-0F B6 C0                                             ; 0x75DC movzx eax,al
+E8 6B 07 00 00                                       ; 0x75D2 call neg_check (0x7D42) traps on overflow
+C3                                                   ; 0x75D7 ret
+48 F7 D8                                             ; 0x75D8 neg rax
+19 C0                                                ; 0x75DB sbb eax,eax
+FF C0                                                ; 0x75DD inc eax
 C3                                                   ; 0x75DF ret
 48 F7 D0                                             ; 0x75E0 not rax
 C3                                                   ; 0x75E3 ret
@@ -2545,5 +2539,192 @@ C3                                              ; 0x7B1C ret
 ; cast_error @0x7B1D
 48 83 EC 08                                     ; 0x7B1D sub rsp,8 (realign for error_thunk)
 E9 CB A4 FF FF                                  ; 0x7B21 jmp error_thunk (0x1FF1)
-; 0x7B26..0x8000 spare (1242)
-zeros 1242
+; ---- runtime check helpers @0x7B26..0x7D7C (spare) ----
+; Traps print one stable line to stdout and exit with a documented code:
+; 3 bounds, 4 division by zero, 5 integer overflow. The error writer realigns
+; the stack itself because trap paths are reached by jump or call from
+; routines with different frame alignment; it never returns.
+
+; ---- error_write @0x7B26: rdx = message, r8d = length, r15d = exit code ----
+48 83 E4 F0                                      ; 0x7B26 and rsp,-16
+48 83 EC 30                                      ; 0x7B2A sub rsp,0x30
+4C 89 E1                                         ; 0x7B2E mov rcx,r12 (stdout)
+4C 8D 4C 24 28                                   ; 0x7B31 lea r9,[rsp+0x28] (bytes written)
+31 C0                                            ; 0x7B36 xor eax,eax
+48 89 44 24 20                                   ; 0x7B38 mov [rsp+0x20],rax (overlapped)
+90                                               ; 0x7B3D nop (layout: error_write stays 39 bytes)
+FF 15 04 C1 FF FF                                ; 0x7B3E call [rip-0x3EFC] (WriteFile IAT 0x3C48)
+44 89 F9                                         ; 0x7B44 mov ecx,r15d (exit code)
+FF 15 03 C1 FF FF                                ; 0x7B47 call [rip-0x3EFD] (ExitProcess IAT 0x3C50)
+
+; ---- bounds_error @0x7B4D: index out of bounds, exit 3 ----
+48 8D 15 41 00 00 00                             ; 0x7B4D lea rdx,[rip+0x41] (msg_bounds 0x7B95)
+41 B8 1B 00 00 00                                ; 0x7B54 mov r8d,27
+41 BF 03 00 00 00                                ; 0x7B5A mov r15d,3
+E9 C1 FF FF FF                                   ; 0x7B60 jmp error_write (0x7B26)
+
+; ---- div_zero_error @0x7B65: division by zero, exit 4 ----
+48 8D 15 44 00 00 00                             ; 0x7B65 lea rdx,[rip+0x44] (msg_div 0x7BB0)
+41 B8 18 00 00 00                                ; 0x7B6C mov r8d,24
+41 BF 04 00 00 00                                ; 0x7B72 mov r15d,4
+E9 A9 FF FF FF                                   ; 0x7B78 jmp error_write (0x7B26)
+
+; ---- overflow_error @0x7B7D: integer overflow, exit 5 ----
+48 8D 15 44 00 00 00                             ; 0x7B7D lea rdx,[rip+0x44] (msg_overflow 0x7BC8)
+41 B8 18 00 00 00                                ; 0x7B84 mov r8d,24
+41 BF 05 00 00 00                                ; 0x7B8A mov r15d,5
+E9 91 FF FF FF                                   ; 0x7B90 jmp error_write (0x7B26)
+
+; ---- stable diagnostic text ----
+53 41 42 52 45 3A 20 69 6E 64 65 78 20 6F 75 74  ; 0x7B95 "SABRE: index out"
+20 6F 66 20 62 6F 75 6E 64 73 0A                    ; 0x7BA5 " of bounds\n"
+53 41 42 52 45 3A 20 64 69 76 69 73 69 6F 6E 20  ; 0x7BB0 "SABRE: division "
+62 79 20 7A 65 72 6F 0A                             ; 0x7BC0 "by zero\n"
+53 41 42 52 45 3A 20 69 6E 74 65 67 65 72 20 6F  ; 0x7BC8 "SABRE: integer o"
+76 65 72 66 6C 6F 77 0A                             ; 0x7BD8 "verflow\n"
+
+; ---- bounds_check @0x7BE0: rax = array base, rcx = index; trap unless valid ----
+; An array is a pointer into the 4096-byte heap with its element count in the
+; word before the elements. The index must be unsigned-below the length and the
+; element address inside the heap. Clobbers rdx and r8 only.
+48 BA 00 50 00 40 01 00 00 00                    ; 0x7BE0 mov rdx,0x140005000 (heap start)
+48 39 D0                                         ; 0x7BEA cmp rax,rdx
+0F 82 5A FF FF FF                                ; 0x7BED jb bounds_error (0x7B4D)
+48 BA 00 60 00 40 01 00 00 00                    ; 0x7BF3 mov rdx,0x140006000 (heap end)
+48 39 D0                                         ; 0x7BFD cmp rax,rdx
+0F 83 47 FF FF FF                                ; 0x7C00 jae bounds_error
+48 8B 50 F8                                      ; 0x7C06 mov rdx,[rax-8] (length)
+48 81 FA 00 02 00 00                             ; 0x7C0A cmp rdx,512 (heap words)
+0F 83 36 FF FF FF                                ; 0x7C11 jae bounds_error
+48 39 D1                                         ; 0x7C17 cmp rcx,rdx
+0F 83 2D FF FF FF                                ; 0x7C1A jae bounds_error
+48 8D 14 C8                                      ; 0x7C20 lea rdx,[rax+rcx*8]
+49 B8 00 60 00 40 01 00 00 00                    ; 0x7C24 mov r8,0x140006000
+4C 39 C2                                         ; 0x7C2E cmp rdx,r8
+0F 83 16 FF FF FF                                ; 0x7C31 jae bounds_error
+C3                                               ; 0x7C37 ret
+
+; ---- index_apply @0x7C38: rax = base; parses zero or more [expr] with bounds checks ----
+; The entry at 0x2CB0 jumps here. Same register contract as the old body:
+; base lives in [rbp-8], the parsed index in [rbp-16].
+55                                               ; 0x7C38 push rbp
+48 89 E5                                         ; 0x7C39 mov rbp,rsp
+48 83 EC 20                                      ; 0x7C3C sub rsp,0x20
+48 89 45 F8                                      ; 0x7C40 mov [rbp-8],rax (base)
+; index loop @0x7C44
+E8 64 96 FF FF                                   ; 0x7C44 call skip_ws (0x12AD)
+80 3B 5B                                         ; 0x7C49 cmp byte [rbx],'['
+75 2A                                            ; 0x7C4C jne done (0x7C78)
+48 FF C3                                         ; 0x7C4E inc rbx
+E8 8E F9 FF FF                                   ; 0x7C51 call parse_logic (0x75E4)
+48 89 45 F0                                      ; 0x7C56 mov [rbp-16],rax (index)
+B1 5D                                            ; 0x7C5A mov cl,']'
+E8 36 96 FF FF                                   ; 0x7C5C call expect_char (0x1297)
+48 8B 45 F8                                      ; 0x7C61 mov rax,[rbp-8]
+48 8B 4D F0                                      ; 0x7C65 mov rcx,[rbp-16]
+E8 72 FF FF FF                                   ; 0x7C69 call bounds_check (0x7BE0)
+48 8B 04 C8                                      ; 0x7C6E mov rax,[rax+rcx*8] (element)
+48 89 45 F8                                      ; 0x7C72 mov [rbp-8],rax
+EB CC                                            ; 0x7C76 jmp index loop (0x7C44)
+; done @0x7C78
+48 8B 45 F8                                      ; 0x7C78 mov rax,[rbp-8]
+C9                                               ; 0x7C7C leave
+C3                                               ; 0x7C7D ret
+
+; ---- bounds_descend @0x7C7E: chained assignment descent in parse_assignment2 ----
+; [rbp-16] = current base, [rbp-8] = index. Checks, loads the element and makes
+; it the new base.
+48 8B 45 F0                                      ; 0x7C7E mov rax,[rbp-16]
+48 8B 4D F8                                      ; 0x7C82 mov rcx,[rbp-8]
+E8 55 FF FF FF                                   ; 0x7C86 call bounds_check (0x7BE0)
+48 8B 04 C8                                      ; 0x7C8B mov rax,[rax+rcx*8]
+48 89 45 F0                                      ; 0x7C8F mov [rbp-16],rax
+C3                                               ; 0x7C93 ret
+
+; ---- bounds_store @0x7C94: element store in parse_assignment2 ----
+; rax = value, [rbp-16] = base, [rbp-8] = index.
+49 89 C1                                         ; 0x7C94 mov r9,rax (value)
+48 8B 45 F0                                      ; 0x7C97 mov rax,[rbp-16]
+48 8B 4D F8                                      ; 0x7C9B mov rcx,[rbp-8]
+E8 3C FF FF FF                                   ; 0x7C9F call bounds_check (0x7BE0)
+4C 89 0C C8                                      ; 0x7CA4 mov [rax+rcx*8],r9
+C3                                               ; 0x7CA8 ret
+
+; ---- add_store @0x7CA9: rcx + rax, trap on overflow, store to [rbp-8] ----
+48 01 C1                                         ; 0x7CA9 add rcx,rax
+0F 80 CB FE FF FF                                ; 0x7CAC jo overflow_error (0x7B7D)
+48 89 4D F8                                      ; 0x7CB2 mov [rbp-8],rcx
+C3                                               ; 0x7CB6 ret
+
+; ---- sub_store @0x7CB7: rcx - rax, trap on overflow, store to [rbp-8] ----
+48 29 C1                                         ; 0x7CB7 sub rcx,rax
+0F 80 BD FE FF FF                                ; 0x7CBA jo overflow_error (0x7B7D)
+48 89 4D F8                                      ; 0x7CC0 mov [rbp-8],rcx
+C3                                               ; 0x7CC4 ret
+
+; ---- mul_store @0x7CC5: rcx * rax, trap on overflow, store to [rbp-8] ----
+48 0F AF C8                                      ; 0x7CC5 imul rcx,rax
+0F 80 AE FE FF FF                                ; 0x7CC9 jo overflow_error (0x7B7D)
+48 89 4D F8                                      ; 0x7CCF mov [rbp-8],rcx
+C3                                               ; 0x7CD3 ret
+
+; ---- div_store @0x7CD4: rax = divisor, [rbp-8] = dividend; quotient back ----
+48 89 C1                                         ; 0x7CD4 mov rcx,rax (divisor)
+48 8B 45 F8                                      ; 0x7CD7 mov rax,[rbp-8] (dividend)
+48 85 C9                                         ; 0x7CDB test rcx,rcx
+0F 84 81 FE FF FF                                ; 0x7CDE jz div_zero_error (0x7B65)
+48 BA 00 00 00 00 00 00 00 80                    ; 0x7CE4 mov rdx,0x8000000000000000 (MIN)
+48 39 D0                                         ; 0x7CEE cmp rax,rdx
+0F 85 0A 00 00 00                                ; 0x7CF1 jne safe (0x7D01)
+48 83 F9 FF                                      ; 0x7CF7 cmp rcx,-1
+0F 84 7C FE FF FF                                ; 0x7CFB je overflow_error (0x7B7D)
+48 99                                            ; 0x7D01 cqo
+48 F7 F9                                         ; 0x7D03 idiv rcx
+48 89 45 F8                                      ; 0x7D06 mov [rbp-8],rax
+C3                                               ; 0x7D0A ret
+
+; ---- mod_store @0x7D0B: rax = divisor, [rbp-8] = dividend; remainder back ----
+48 89 C1                                         ; 0x7D0B mov rcx,rax (divisor)
+48 8B 45 F8                                      ; 0x7D0E mov rax,[rbp-8] (dividend)
+48 85 C9                                         ; 0x7D12 test rcx,rcx
+0F 84 4A FE FF FF                                ; 0x7D15 jz div_zero_error (0x7B65)
+48 BA 00 00 00 00 00 00 00 80                    ; 0x7D1B mov rdx,0x8000000000000000 (MIN)
+48 39 D0                                         ; 0x7D25 cmp rax,rdx
+0F 85 0A 00 00 00                                ; 0x7D28 jne safe (0x7D38)
+48 83 F9 FF                                      ; 0x7D2E cmp rcx,-1
+0F 84 45 FE FF FF                                ; 0x7D32 je overflow_error (0x7B7D)
+48 99                                            ; 0x7D38 cqo
+48 F7 F9                                         ; 0x7D3A idiv rcx
+48 89 55 F8                                      ; 0x7D3D mov [rbp-8],rdx
+C3                                               ; 0x7D41 ret
+
+; ---- neg_check @0x7D42: rax = -rax, trap on the minimum integer ----
+48 F7 D8                                         ; 0x7D42 neg rax
+0F 80 32 FE FF FF                                ; 0x7D45 jo overflow_error (0x7B7D)
+C3                                               ; 0x7D4B ret
+
+; ---- unwind_check @0x7D4C: honour a pending stop/skip between statements ----
+; Reached by jump from parse_block after each statement (0x10A3). If the loop
+; flag is clear, resume the statement loop at 0x1090. If it is set, advance to
+; this block's closing '}' (depth 1) and return through parse_block's epilogue
+; at 0x10A8, so a stop/skip inside a select arm leaves the loop body at once.
+48 8B 05 B5 AB FF FF                             ; 0x7D4C mov rax,[rip-0x544B] (loop flag 0x2908)
+48 85 C0                                         ; 0x7D53 test rax,rax
+75 05                                            ; 0x7D56 jnz scan (0x7D5D)
+E9 33 93 FF FF                                   ; 0x7D58 jmp 0x1090 (parse_block statement loop)
+B9 01 00 00 00                                   ; 0x7D5D mov ecx,1
+; scan loop @0x7D62
+0F B6 03                                         ; 0x7D62 movzx eax,[rbx]
+3C 7B                                            ; 0x7D65 cmp al,'{'
+75 02                                            ; 0x7D67 jne not_open (0x7D6B)
+FF C1                                            ; 0x7D69 inc ecx
+3C 7D                                            ; 0x7D6B cmp al,'}'
+75 04                                            ; 0x7D6D jne not_close (0x7D73)
+FF C9                                            ; 0x7D6F dec ecx
+74 05                                            ; 0x7D71 jz done (0x7D78)
+48 FF C3                                         ; 0x7D73 inc rbx
+EB EA                                            ; 0x7D76 jmp scan loop (0x7D62)
+E9 2B 93 FF FF                                   ; 0x7D78 jmp 0x10A8 (consume '}' and return)
+
+; 0x7D7D..0x8000 spare (643)
+zeros 643

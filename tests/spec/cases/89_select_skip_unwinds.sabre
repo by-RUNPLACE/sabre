@@ -1,0 +1,1 @@
+unit main() -> I32 { change i = 0; change total = 0; repeat i < 3 { i = i + 1; select i { 2 => { skip; } } total = total + 10; } give total; }

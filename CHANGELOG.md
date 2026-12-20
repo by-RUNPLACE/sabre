@@ -7,6 +7,28 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 bounds checks for array indexing and chained element assignment
+  (`bounds_check` 0x7BE0, used by the rewritten `index_apply` body at 0x7C38
+  and by `bounds_descend` 0x7C7E / `bounds_store` 0x7C94 in
+  `parse_assignment2`). The base must be inside the array heap, the index
+  unsigned-below the length word before the elements, and the element address
+  inside the heap; a violation prints `SABRE: index out of bounds` and exits 3.
+- stage0 checked division and remainder (`div_store` 0x7CD4, `mod_store`
+  0x7D0B): a zero divisor prints `SABRE: division by zero` and exits 4;
+  `MIN / -1` and `MIN % -1` print `SABRE: integer overflow` and exit 5 instead
+  of faulting in the CPU.
+- stage0 checked `+ - *` and unary minus (`add_store` 0x7CA9, `sub_store`
+  0x7CB7, `mul_store` 0x7CC5, `neg_check` 0x7D42): overflow prints
+  `SABRE: integer overflow` and exits 5, matching `specification/types.md`
+  (overflow traps by default; stage0 has no wrapping profile).
+- Fixed: `stop`/`skip` inside a `select` arm now unwind to the loop at once.
+  `parse_block` jumps to `unwind_check` 0x7D4C after every statement; when the
+  loop flag is set it skips the rest of the block, so statements after the
+  select in the same body no longer run. The innermost loop still consumes the
+  flag.
+- stage0 test growth for the runtime traps and loop unwinding: 243 stage0
+  cases, 89 spec cases and 12 e2e programs.
+
 - stage0 binary bitwise operators `& | ^ << >>` at the grammar's precedence
   (`parse_bit_or` 0x78D5, `parse_bit_xor` 0x791C, `parse_bit_and` 0x7959,
   `parse_shift` 0x79A0, between comparisons and additive). `&`/`|` exclude

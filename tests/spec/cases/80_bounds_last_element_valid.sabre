@@ -1,0 +1,1 @@
+unit main() -> I32 { value a = [10, 20, 30]; give a[2]; }

@@ -1,0 +1,1 @@
+unit main() -> I32 { change x = 0; repeat 1 { select 1 { 1 => { stop; } } x = 99; } give x; }

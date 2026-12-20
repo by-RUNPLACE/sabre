@@ -30,6 +30,22 @@ unit main() -> I32 {
 
 It evaluates to 46.
 
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | success (or the `give` value when it is 0) |
+| 1 | parse error: `SABRE: parse error` |
+| 2 | Win32 I/O failure: `SABRE: io error` |
+| 3 | index out of bounds: `SABRE: index out of bounds` |
+| 4 | division or remainder by zero: `SABRE: division by zero` |
+| 5 | integer overflow: `SABRE: integer overflow` |
+
+`give expression;` at unit level makes the low 32 bits of the value the process
+exit code, so other values are possible for a successful program. The trap
+codes 3-5 are checked at run time: the diagnostic is written to stdout and the
+process exits immediately.
+
 ## Entry model
 
 The seed runs the body of a `unit` declaration while it parses it, in source
@@ -59,7 +75,10 @@ Statements and declarations:
 - `repeat condition { ... }`, `repeat { ... } until condition;`,
   `repeat { ... }` (forever) and `repeat item in array { ... }`, with
   `stop;` (leave the loop) and `skip;` (next iteration); the body is re-parsed
-  on every iteration.
+  on every iteration. A `stop`/`skip` inside a `select` arm (or any nested
+  block) unwinds at once: `parse_block` checks the loop flag after every
+  statement and skips the rest of the block, so statements after the `select`
+  in the same body do not run. The innermost loop consumes the flag.
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs and every later arm is skipped
   (including arms after a matched `_`)
@@ -125,7 +144,11 @@ Expressions:
   `value[index] = expression` (including chained indexes); an array value is a
   pointer to its elements and the length is stored one word before them.
   Arrays are allocated by a bump allocator on a 4096-byte heap at RVA 0x5000
-  (heap cursor at 0x2900). There is no bounds check; nested literals are
+  (heap cursor at 0x2900). Every index read and write is bounds checked
+  (`bounds_check` 0x7BE0): the base must be inside the array heap, the index
+  must be unsigned-below the stored length (so negative and huge indexes fail)
+  and the element address must stay inside the heap. A violation prints
+  `SABRE: index out of bounds` and exits with code 3. Nested literals are
   supported.
 
 Not supported yet: nested routine declarations, variant/record patterns,
@@ -135,8 +158,12 @@ variants, contracts, generics, pointers, modules, `use`,
 append/delete and directory operations, and 128-bit integers (a stage0 value
 is 64 bits; `as I128`/`as U128` are parse errors).
 
-Integer semantics are 64-bit machine arithmetic without overflow checks.
-Division by zero faults in the CPU. Type annotations are parsed and ignored:
+Integer semantics are 64-bit machine arithmetic with checked `+ - *` and
+unary minus: an overflow prints `SABRE: integer overflow` and exits with code
+5, matching `specification/types.md` (overflow traps by default). Division and
+remainder by zero, and `MIN / -1` / `MIN % -1`, print
+`SABRE: division by zero` or `SABRE: integer overflow` and exit 4 or 5
+instead of faulting in the CPU. Type annotations are parsed and ignored:
 every value is a 64-bit integer. Up to 32 bindings are stored in one flat
 table; lookup scans newest first, so parameters and later bindings shadow
 earlier ones. Duplicate names are not rejected.
@@ -147,7 +174,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 215 passed, 0 failed. The harness patches a copy of
+Last recorded result: 243 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The file cases use a per-run scratch directory under `%TEMP%`:
 round trip, empty content, content copied from `file.read`, missing file,
@@ -169,7 +196,17 @@ cases cover content order, prefixes, array elements and a `file.read` result.
 The cast cases cover truncation, sign extension, chained casts, precedence and
 rejected targets. The select cases cover a matched arm with a non-`give` body
 followed by more arms, wildcard continuation and skipped later arms; the
-routine cases cover an unclosed body at EOF.
+routine cases cover an unclosed body at EOF. The bounds cases assert the
+stable diagnostic and exit 3 for index equal to the length, a negative index,
+a huge index, an empty array, a nested read, a plain element store, a negative
+store index and a chained store descent, and exit 30 for the valid last
+element. The division cases assert exit 4 for `/ 0`, `% 0` and a zero divisor
+from a binding, plus truncation toward zero and the dividend sign of `%`. The
+overflow cases assert exit 5 for `MAX + 1`, `0 - MIN`, a big product,
+`MIN / -1`, `MIN % -1`, `MIN * -1` and `-MIN`, and that non-overflowing
+operations still run. The loop-flag cases assert that `stop`/`skip` in a
+`select` arm (including nested selects and `repeat item in array`) skip the
+rest of the body at once, and that an inner loop consumes its own `stop`.
 
 ## File layout
 
@@ -237,7 +274,8 @@ addresses are the ones the generated code actually references:
 | 0x7408 | 260 | file path scratch (NUL-terminated copy for `file.save`/`file.read`) |
 | 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
-| 0x7B26 | 0x4DA | spare to 0x8000 |
+| 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
+| 0x7D7D | 0x283 | spare to 0x8000 |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -300,7 +338,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
 | 0x2A40 | `parse_routine_decl` | parameters, routine table, body skip |
 | 0x2B10 | `resolve_name` | variable load, `len` builtin or routine call with arguments |
-| 0x2CB0 | `index_apply` | zero or more `[expr]` postfixes on a value in rax |
+| 0x2CB0 | `index_apply` | zero or more `[expr]` postfixes on a value in rax; the entry jumps to the bounds-checked body at 0x7C38 |
 | 0x2D00 | `parse_term` | `parse_cast` (array literal, unary, primary), indexing, `* / %` |
 | 0x2DFD | `runtime_init` (superseded) | dead copy; `_start` calls runtime_init3 at 0x331C |
 | 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
@@ -340,16 +378,32 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x79A0 | `parse_shift` | `<<`/`>>` over `parse_expr`; `>>` is arithmetic |
 | 0x7A04 | `parse_cast` | `as` casts after a unary expression |
 | 0x7A7A | `apply_cast` | truncate to the integer type width, sign- or zero-extend |
+| 0x7B26 | `error_write` | write a diagnostic (rdx message, r8d length), exit (r15d code) |
+| 0x7B4D | `bounds_error` | `SABRE: index out of bounds`, exit 3 |
+| 0x7B65 | `div_zero_error` | `SABRE: division by zero`, exit 4 |
+| 0x7B7D | `overflow_error` | `SABRE: integer overflow`, exit 5 |
+| 0x7B95 | messages | the three stable diagnostic strings |
+| 0x7BE0 | `bounds_check` | array base in heap, 0 <= index < length, element in heap |
+| 0x7C38 | `index_apply` body | bounds-checked indexing (entry 0x2CB0) |
+| 0x7C7E | `bounds_descend` | chained assignment: check then descend |
+| 0x7C94 | `bounds_store` | element assignment: check then store |
+| 0x7CA9 | `add_store` | checked `+`, trap on overflow |
+| 0x7CB7 | `sub_store` | checked `-`, trap on overflow |
+| 0x7CC5 | `mul_store` | checked `*`, trap on overflow |
+| 0x7CD4 | `div_store` | checked `/`: zero divisor and `MIN / -1` |
+| 0x7D0B | `mod_store` | checked `%`: zero divisor and `MIN % -1` |
+| 0x7D42 | `neg_check` | checked unary minus |
+| 0x7D4C | `unwind_check` | after each statement: skip the block if stop/skip is pending |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.
 
 ## Extending
 
-- Add bytes to the code cave in `.idata` (0x2A40 onward) or to the code spill
-  at 0x750C and wire call sites by updating their `rel32` displacement. Keep
-  every instruction documented with its address. `.text` is full; do not grow
-  functions there.
+- Add bytes to the code cave in `.idata` (0x2A40 onward) or to the code
+  spills at 0x750C, 0x7790 and 0x7B26 and wire call sites by updating their
+  `rel32` displacement. Keep every instruction documented with its address.
+  `.text` is full; do not grow functions there.
 - When an address moves, recompute every displacement that crosses it. There
   is no assembler to do this; that is the main technical risk and the reason
   the SABRE-owned assembler is a required project deliverable.

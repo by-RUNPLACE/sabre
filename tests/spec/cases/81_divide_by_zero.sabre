@@ -1,0 +1,1 @@
+unit main() -> I32 { give 7 / 0; }

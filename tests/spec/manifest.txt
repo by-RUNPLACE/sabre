@@ -80,3 +80,16 @@
 74_cast_integer.sabre | EXIT 88 | 300 as U8 truncates to 44 before multiplication
 75_select_arm_continues.sabre | EXIT 5 | a matched arm with a non-give body does not end the select
 76_reject_unclosed_routine.sabre | REJECT | a routine body left open at EOF is a parse error
+77_bounds_index_equal_length.sabre | EXIT 3 OUT SABRE: index out of bounds | index equal to the array length traps
+78_bounds_negative_index.sabre | EXIT 3 OUT SABRE: index out of bounds | a negative index is out of bounds
+79_bounds_huge_index.sabre | EXIT 3 OUT SABRE: index out of bounds | a huge index is out of bounds
+80_bounds_last_element_valid.sabre | EXIT 30 | the last valid index reads the last element
+81_divide_by_zero.sabre | EXIT 4 OUT SABRE: division by zero | division by zero is a defined trap, not a CPU fault
+82_modulo_by_zero.sabre | EXIT 4 OUT SABRE: division by zero | remainder by zero is a defined trap
+83_overflow_add.sabre | EXIT 5 OUT SABRE: integer overflow | I64 addition overflow traps
+84_overflow_subtract.sabre | EXIT 5 OUT SABRE: integer overflow | I64 subtraction overflow traps
+85_overflow_multiply.sabre | EXIT 5 OUT SABRE: integer overflow | I64 multiplication overflow traps
+86_overflow_divide_min.sabre | EXIT 5 OUT SABRE: integer overflow | MIN / -1 traps on overflow
+87_overflow_negate.sabre | EXIT 5 OUT SABRE: integer overflow | negation of the minimum integer traps
+88_select_stop_unwinds.sabre | EXIT 0 | stop in a select arm leaves the loop body immediately
+89_select_skip_unwinds.sabre | EXIT 20 | skip in a select arm starts the next iteration immediately
