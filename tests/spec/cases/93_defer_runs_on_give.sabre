@@ -1,0 +1,1 @@
+unit main() -> I32 { defer { console.write("d"); } give 5; }

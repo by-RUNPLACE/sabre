@@ -50,6 +50,10 @@ for ($i = 0; $i -lt 129; $i++) {
 }
 $routineOverflow += 'unit main() { }'
 
+# Defer table: 95 entries fill it, a 96th must be diagnosed.
+$deferFull = 'unit main() { ' + ('defer { } ' * 95) + '}'
+$deferOverflow = 'unit main() { ' + ('defer { } ' * 96) + '}'
+
 if (-not (Test-Path $seed)) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File $injector
     if (-not (Test-Path $seed)) { throw 'seed.exe was not generated' }
@@ -151,6 +155,29 @@ $cases = @(
     @{ name = 'stop in routine inside array repeat'; source = 'routine f() { stop; } unit main() -> I32 { change n = 0; repeat x in [1, 2, 3] { f(); n = n + 1; } give n; }'; exit = 0 },
     @{ name = 'give after stop keeps loop value'; source = 'routine f() -> I32 { stop; give 1; } unit main() -> I32 { change x = 5; repeat 1 { x = f(); } give x; }'; exit = 5 },
     @{ name = 'stop in routine at unit level unwinds'; source = 'routine f() { stop; } unit main() -> I32 { f(); console.write("x"); give 7; }'; exit = 0; output = '' },
+    # defer: the block runs at scope exit, LIFO, on block end, loop body end,
+    # routine return (including give) and give at unit level.
+    @{ name = 'defer runs at block end LIFO'; source = 'unit main() -> I32 { defer { console.write("1"); } defer { console.write("2"); } console.write("a"); }'; exit = 0; output = 'a21' },
+    @{ name = 'defer runs on give'; source = 'unit main() -> I32 { defer { console.write("d"); } give 5; }'; exit = 5; output = 'd' },
+    @{ name = 'defer in nested scopes'; source = 'unit main() -> I32 { defer { console.write("outer"); } select 1 { 1 => { defer { console.write("arm"); } console.write("x"); } } console.write("y"); }'; exit = 0; output = 'xarmyouter' },
+    @{ name = 'defer runs per loop iteration'; source = 'unit main() -> I32 { change i = 0; repeat i < 2 { defer { console.write("d"); } i = i + 1; } }'; exit = 0; output = 'dd' },
+    @{ name = 'defer at routine give'; source = 'routine f() -> I32 { defer { console.write("f"); } give 3; } unit main() -> I32 { defer { console.write("m"); } give f(); }'; exit = 3; output = 'fm' },
+    @{ name = 'defer sees bindings'; source = 'unit main() -> I32 { value x = 7; defer { console.write(x); } give 0; }'; exit = 0; output = '7' },
+    @{ name = 'defer nested in a deferred block'; source = 'unit main() -> I32 { defer { console.write("A"); defer { console.write("B"); } console.write("C"); } give 0; }'; exit = 0; output = 'ACB' },
+    @{ name = 'defer recursion is LIFO'; source = 'routine r(n: I32) { defer { console.write(n); } select n { 0 => { give; } } r(n - 1); } unit main() { r(2); }'; exit = 0; output = '012' },
+    @{ name = 'defer runs on stop'; source = 'unit main() -> I32 { change i = 0; repeat 1 { defer { console.write("d"); } i = i + 1; stop; } give i; }'; exit = 1; output = 'd' },
+    @{ name = 'defer runs on skip'; source = 'unit main() -> I32 { change i = 0; repeat i < 3 { defer { console.write(i); } i = i + 1; skip; } give 0; }'; exit = 0; output = '123' },
+    @{ name = 'defer at routine fall off'; source = 'routine f() { defer { console.write("x"); } } unit main() { f(); }'; exit = 0; output = 'x' },
+    @{ name = 'defer per iteration then give'; source = 'unit main() -> I32 { defer { console.write("u"); } change i = 0; repeat i < 2 { defer { console.write(i); } i = i + 1; } give 7; }'; exit = 7; output = '12u' },
+    @{ name = 'defer give wins over returned value'; source = 'unit main() -> I32 { defer { give 9; } give 5; }'; exit = 9 },
+    @{ name = 'defer after stop in routine'; source = 'routine f() { defer { console.write("f"); } stop; } unit main() -> I32 { change x = 0; repeat 1 { x = f() + 10; } give x; }'; exit = 0; output = 'f' },
+    @{ name = 'defer in array repeat'; source = 'unit main() -> I32 { change t = 0; repeat x in [1, 2, 3] { defer { console.write(x); } t = t + x; } give t; }'; exit = 6; output = '123' },
+    @{ name = 'defer is still a binding name'; source = 'unit main() -> I32 { value defer = 5; give defer; }'; exit = 5 },
+    @{ name = 'defer table full is allowed'; source = $deferFull; exit = 0 },
+    @{ name = 'reject defer table overflow'; source = $deferOverflow; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject defer without a block'; source = 'unit main() { defer }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unclosed defer block'; source = 'unit main() { defer { give 1; '; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject defer at top level'; source = 'defer { } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'repeat until'; source = 'unit main() -> I32 { change i = 0; repeat { i = i + 1; } until i == 3; give i; }'; exit = 3 },
     @{ name = 'repeat condition with until'; source = 'unit main() -> I32 { change i = 0; repeat i < 10 { i = i + 1; } until i == 2; give i; }'; exit = 2 },
     @{ name = 'stop wins over until'; source = 'unit main() -> I32 { repeat { stop; } until 1; give 9; }'; exit = 9 },

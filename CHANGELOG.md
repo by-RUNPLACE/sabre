@@ -7,6 +7,14 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 `defer { ... }` (`defer_statement` 0x7F01, `run_defers` 0x7EBB,
+  `block_init` 0x7E87 / `block_exit` 0x7EAD hooks in `parse_block`,
+  `routine_body_entry` 0x7E70, `give_statement2` 0x7F6F): a block is
+  registered and skipped, then runs LIFO when its scope exits - at block end,
+  loop body end, routine return and `give` (a unit-level `give` runs every
+  defer before exiting). A deferred block sees the scope's bindings. The table
+  at 0x4D00 holds 95 pending blocks; a 96th is a parse error. 21 new stage0
+  cases and 2 spec cases: 285 stage0 cases, 93 spec cases.
 - stage0 stop/skip from a called routine now takes effect at the call
   (`unwind_to_block` 0x7E1C, `give_return` 0x7E40, `falloff_epilogue` 0x7E58):
   when a routine returns with the loop flag set, the interpreter finds the

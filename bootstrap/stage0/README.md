@@ -86,6 +86,11 @@ Statements and declarations:
   returns to its loop at once. A `stop` in a routine called from a loop
   condition abandons the loop and the enclosing block: there is no loop
   context to resume.
+- `defer { ... }`: the block is registered and skipped; it runs when its
+  scope exits (block end, loop body end, routine return, `give`), most recent
+  first (LIFO). A deferred block runs with the scope's bindings still visible.
+  The table holds 95 pending blocks; a 96th is a parse error. A `give` inside a
+  deferred block replaces the returned value.
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs and every later arm is skipped
   (including arms after a matched `_`)
@@ -163,7 +168,7 @@ Expressions:
   supported.
 
 Not supported yet: nested routine declarations, variant/record patterns,
-`defer`, `within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
+`within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
 variants, contracts, generics, pointers, modules, `use`,
 `expose`, meta, text escapes, text concatenation/slicing/mutation, file
 append/delete and directory operations, and 128-bit integers (a stage0 value
@@ -185,7 +190,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 264 passed, 0 failed. The harness patches a copy of
+Last recorded result: 285 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The file cases use a per-run scratch directory under `%TEMP%`:
 round trip, empty content, content copied from `file.read`, missing file,
@@ -226,7 +231,12 @@ rest of the body at once, and that an inner loop consumes its own `stop`. The
 routine-stop cases assert that a `stop`/`skip` in a called routine abandons the
 rest of the calling statement (assignment, element store), exits only the
 innermost loop, propagates through nested routine calls, and still stops the
-loop from a select arm or an array repeat.
+loop from a select arm or an array repeat. The defer cases assert LIFO order at
+block end, per-iteration loop bodies, routine give and fall off, nested blocks,
+recursion and nested deferred blocks; that a deferred block sees the scope's
+bindings and runs on `stop`/`skip`; that `defer` still works as a binding name;
+and that a missing block, an unclosed block, top-level `defer`, a 96th pending
+block are parse errors while 95 pending blocks run.
 
 ## File layout
 
@@ -283,7 +293,8 @@ addresses are the ones the generated code actually references:
 | 0x3C00 | 128 | ILT 0x3C00 and IAT 0x3C40 (KERNEL32, 7 entries each) |
 | 0x3C80 | 64 | hint/name strings for the added imports |
 | 0x3D00 | 4096 | source text (writable; the test harness patches it) |
-| 0x4D00 | 768 | spare |
+| 0x4D00 | 8 | defer count |
+| 0x4D08 | 760 | defer block pointers (95 x 8; a 96th is a parse error) |
 | 0x5000 | 4096 | array heap (bump allocator, grows upward) |
 | 0x6000 | 8 | routine count (capacity 128) |
 | 0x6008 | 1024 | routine name pointers (128 x 8) |
@@ -295,7 +306,7 @@ addresses are the ones the generated code actually references:
 | 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
-| 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue` (used to 0x7E70) |
+| 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, `defer` keyword (used to 0x7FF1) |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -324,7 +335,7 @@ data references are RIP-relative. Internal routines use this convention:
 | --- | --- | --- |
 | 0x1000 | `_start` | entry, gets stdout, calls `parse_top`, exits |
 | 0x102A | `parse_program` | `unit` header, optional return type, block |
-| 0x108C | `parse_block` | statements until `}` |
+| 0x108C | `parse_block` | statements until `}`; entry jumps to `block_init`, the end to `block_exit` |
 | 0x10AD | `parse_statement` | keyword dispatch, binding, assignment, `give` |
 | 0x114D | `parse_binding` | name, optional type, `=`, value, store |
 | 0x11AC | `parse_assignment` (superseded) | dead copy; statements use the cave version |
@@ -350,7 +361,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x19F0 | `add_routine` | append to the routine table |
 | 0x1A40 | `find_routine` | linear routine lookup |
 | 0x1AC0 | `resolve_name` (superseded) | dead copy; callers jump to the cave version |
-| 0x1B80 | `give_statement` | return through the call stack or exit |
+| 0x1B80 | `give_statement` (superseded) | dead copy; `parse_statement` jumps to `give_statement2` at 0x7F6F |
 | 0x1C00 | `console_write` | dotted call; `console.write` |
 | 0x1D00 | `parse_ident_or_text` | text literal or identifier word |
 | 0x1E00 | `assignment_or_expr` (superseded) | dead copy; repeat_or_assignment calls the cave version |
@@ -420,6 +431,14 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x7E1C | `unwind_to_block` | stop/skip from a routine: leave the calling block at the call |
 | 0x7E40 | `give_return` | give return site: leave the block when stop/skip is pending |
 | 0x7E58 | `falloff_epilogue` | routine falls off its end: same pending-flag check |
+| 0x7E70 | `routine_body_entry` | store the defer count in the call record, then parse the body |
+| 0x7E87 | `block_init` | save the scope's defer base, reserve a local, enter the statement loop |
+| 0x7EA3 | `block_loop` | statement loop after a statement (whitespace, then 0x1095) |
+| 0x7EAD | `block_exit` | run the scope's deferred blocks, consume `}`, return |
+| 0x7EBB | `run_defers` | run pending deferred blocks LIFO down to a target count |
+| 0x7F01 | `defer_statement` | register `defer { ... }` and skip the block |
+| 0x7F4B | `statement_dispatch` | `defer`, else `repeat_or_assignment` |
+| 0x7F6F | `give_statement2` | give: run the routine's defers, restore the call record, return |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

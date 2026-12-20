@@ -1,4 +1,4 @@
-﻿; SABRE stage0 seed
+; SABRE stage0 seed
 ; Hand-encoded x86-64 machine code, PE32+ console executable, Windows.
 ; The injector (inject.ps1) strips comments and writes the bytes verbatim.
 ; "zeros N" emits N zero bytes. There is no assembler step: these bytes
@@ -94,15 +94,13 @@ C3                                               ; 0x108B ret
 
 ; ---- parse_block @0x1080 ----
 55                                               ; 0x108C push rbp
-48 89 E5                                         ; 0x108D mov rbp,rsp
-E8 18 02 00 00                                   ; 0x1090 call skip_ws (0x1090)
+E9 F5 6D 00 00                                   ; 0x108D jmp block_init (0x7E87)
+90 90 90                                         ; 0x1092 nop (layout)
 80 3B 7D                                         ; 0x1095 cmp byte [rbx],'}'
 0F 84 0A 00 00 00                                ; 0x1098 je 0x1098
 E8 0A 00 00 00                                   ; 0x109E call parse_statement (0x109E)
 E9 A4 6C 00 00                                   ; 0x10A3 jmp unwind_check (0x7D4C)
-48 FF C3                                         ; 0x10A8 inc rbx
-C9                                               ; 0x10AB leave
-C3                                               ; 0x10AC ret
+E9 00 6E 00 00                                   ; 0x10A8 jmp block_exit (0x7EAD)
 
 ; ---- parse_statement @0x10A1 ----
 55                                               ; 0x10AD push rbp
@@ -131,10 +129,10 @@ B9 06 00 00 00                                   ; 0x1101 mov ecx,6
 E8 4D 01 00 00                                   ; 0x110C call word_eq (0x110C)
 85 C0                                            ; 0x1111 test eax,eax
 0F 85 27 00 00 00                                ; 0x1113 jnz 0x1113
-E8 22 06 00 00                                   ; 0x1119 call repeat_or_assignment (0x1119)
+E8 2D 6E 00 00                                   ; 0x1119 call statement_dispatch (0x7F4B)
 C9                                               ; 0x111E leave
 C3                                               ; 0x111F ret
-E9 5B 0A 00 00                                   ; 0x1120 jmp give_statement (0x1B80)
+E9 4A 6E 00 00                                   ; 0x1120 jmp give_statement2 (0x7F6F)
 90 90 90                                         ; 0x1125 nop (dead give tail)
 90 90                                            ; 0x1128
 90 90 90 90 90                                   ; 0x112A
@@ -1130,7 +1128,7 @@ E9 B9 FF FF FF                                   ; 0x2C39 jmp 0x2BF7
 50                                               ; 0x2C6C push rax
 48 89 25 2C FA FF FF                             ; 0x2C6D mov [rip-0x5D4],rsp (call_stack_top 0x26A0)
 48 89 F3                                         ; 0x2C74 mov rbx,rsi
-E8 10 E4 FF FF                                   ; 0x2C77 call parse_block (0x108C)
+E8 F4 51 00 00                                   ; 0x2C77 call routine_body_entry (0x7E70)
 48 8B 25 1D FA FF FF                             ; 0x2C7C mov rsp,[rip-0x5E3] (call_stack_top 0x26A0)
 58                                               ; 0x2C83 pop rax (return site, discarded)
 5D                                               ; 0x2C84 pop rbp
@@ -1994,7 +1992,15 @@ zeros 71
 3B 20 7D                                         ; "; }"
 zeros 685
 ; ---- heap and spare pages: RVA 0x4000..0x6000 ----
-zeros 8192
+; 0x4000..0x4D00 is the tail of the 4096-byte source buffer (the harness pads
+; sources with spaces up to 0x4D00).
+zeros 3328
+; ---- 0x4D00 defer tables ----
+00 00 00 00 00 00 00 00                          ; 0x4D00 defer_count (8)
+; 0x4D08 defer_blocks[95] (760): source pointer of each registered defer block
+zeros 760
+; ---- array heap 0x5000..0x6000 ----
+zeros 4096
 ; ---- routine and parameter tables at RVA 0x6000 (capacity 128 each) ----
 ; 0x6000 routine_count (8)
 zeros 8
@@ -2713,7 +2719,7 @@ C3                                               ; 0x7D4B ret
 48 8B 05 B5 AB FF FF                             ; 0x7D4C mov rax,[rip-0x544B] (loop flag 0x2908)
 48 85 C0                                         ; 0x7D53 test rax,rax
 75 05                                            ; 0x7D56 jnz scan (0x7D5D)
-E9 33 93 FF FF                                   ; 0x7D58 jmp 0x1090 (parse_block statement loop)
+E9 46 01 00 00                                   ; 0x7D58 jmp block_loop (0x7EA3)
 B9 01 00 00 00                                   ; 0x7D5D mov ecx,1
 ; scan loop @0x7D62
 0F B6 03                                         ; 0x7D62 movzx eax,[rbx]
@@ -2815,4 +2821,129 @@ C3                                               ; 0x7E57 ret
 C3                                               ; 0x7E6F ret
 
 ; 0x7E70..0x8000 spare (400)
-zeros 400
+; ---- code spill 4 continued: defer ----
+; Every parse_block is one defer scope. block_init saves the current defer
+; count in [rbp-8]; block_exit runs the defers registered since then, LIFO.
+; A routine call saves the count in the call record's spare word
+; (routine_body_entry), so give runs the routine's defers before it returns.
+
+; ---- routine_body_entry @0x7E70: remember the defer count of this call ----
+48 8B 05 89 CE FF FF                             ; 0x7E70 mov rax,[rip-0x3177] (defer_count 0x4D00)
+48 8B 0D 22 A8 FF FF                             ; 0x7E77 mov rcx,[rip-0x57DE] (call_stack_top 0x26A0)
+48 89 41 28                                      ; 0x7E7E mov [rcx+0x28],rax (call record spare word)
+E9 05 92 FF FF                                   ; 0x7E82 jmp parse_block (0x108C)
+
+; ---- block_init @0x7E87: save the defer count for this block scope ----
+48 89 E5                                         ; 0x7E87 mov rbp,rsp
+48 8B 05 6F CE FF FF                             ; 0x7E8A mov rax,[rip-0x3191] (defer_count 0x4D00)
+48 89 45 F8                                      ; 0x7E91 mov [rbp-8],rax
+48 83 EC 10                                      ; 0x7E95 sub rsp,0x10 (locals)
+E8 0F 94 FF FF                                   ; 0x7E99 call skip_ws (0x12AD)
+E9 F2 91 FF FF                                   ; 0x7E9E jmp 0x1095 (statement loop)
+
+; ---- block_loop @0x7EA3: statement loop after a statement ----
+E8 05 94 FF FF                                   ; 0x7EA3 call skip_ws (0x12AD)
+E9 E8 91 FF FF                                   ; 0x7EA8 jmp 0x1095 (statement loop)
+
+; ---- block_exit @0x7EAD: run this scope's defers, then leave the block ----
+48 8B 4D F8                                      ; 0x7EAD mov rcx,[rbp-8] (scope base)
+E8 05 00 00 00                                   ; 0x7EB1 call run_defers (0x7EBB)
+48 FF C3                                         ; 0x7EB6 inc rbx
+C9                                               ; 0x7EB9 leave
+C3                                               ; 0x7EBA ret
+
+; ---- run_defers @0x7EBB: run defers LIFO until defer_count == rcx ----
+55                                               ; 0x7EBB push rbp
+48 89 E5                                         ; 0x7EBC mov rbp,rsp
+48 83 EC 10                                      ; 0x7EBF sub rsp,0x10
+48 89 5D F8                                      ; 0x7EC3 mov [rbp-8],rbx (source cursor)
+48 89 4D F0                                      ; 0x7EC7 mov [rbp-16],rcx (target count)
+; run loop @0x7ECB
+48 8B 05 2E CE FF FF                             ; 0x7ECB mov rax,[rip-0x31D2] (defer_count 0x4D00)
+48 3B 45 F0                                      ; 0x7ED2 cmp rax,[rbp-16]
+0F 86 1F 00 00 00                                ; 0x7ED6 jbe done (0x7EFB)
+48 FF C8                                         ; 0x7EDC dec rax
+48 89 05 1A CE FF FF                             ; 0x7EDF mov [rip-0x31E6],rax (defer_count 0x4D00)
+48 8D 0D 1B CE FF FF                             ; 0x7EE6 lea rcx,[rip-0x31E5] (defer_blocks 0x4D08)
+48 8B 1C C1                                      ; 0x7EED mov rbx,[rcx+rax*8] (block start)
+E8 96 91 FF FF                                   ; 0x7EF1 call parse_block (0x108C)
+E9 D0 FF FF FF                                   ; 0x7EF6 jmp run loop (0x7ECB)
+; done @0x7EFB
+48 8B 5D F8                                      ; 0x7EFB mov rbx,[rbp-8]
+C9                                               ; 0x7EFF leave
+C3                                               ; 0x7F00 ret
+
+; ---- defer_statement @0x7F01: register the block, skip it now ----
+55                                               ; 0x7F01 push rbp
+48 89 E5                                         ; 0x7F02 mov rbp,rsp
+E8 A3 93 FF FF                                   ; 0x7F05 call skip_ws (0x12AD)
+80 3B 7B                                         ; 0x7F0A cmp byte [rbx],'{'
+0F 85 DE A0 FF FF                                ; 0x7F0D jne error_thunk (0x1FF1)
+48 FF C3                                         ; 0x7F13 inc rbx
+48 8B 05 E3 CD FF FF                             ; 0x7F16 mov rax,[rip-0x321D] (defer_count 0x4D00)
+48 83 F8 5F                                      ; 0x7F1D cmp rax,95 (defer capacity)
+0F 83 1F 00 00 00                                ; 0x7F21 jae overflow (0x7F46)
+48 8D 0D DA CD FF FF                             ; 0x7F27 lea rcx,[rip-0x3226] (defer_blocks 0x4D08)
+48 89 1C C1                                      ; 0x7F2E mov [rcx+rax*8],rbx (block start)
+48 FF C0                                         ; 0x7F32 inc rax
+48 89 05 C4 CD FF FF                             ; 0x7F35 mov [rip-0x323C],rax (defer_count 0x4D00)
+48 FF CB                                         ; 0x7F3C dec rbx
+E8 EC 98 FF FF                                   ; 0x7F3F call skip_block (0x1830)
+C9                                               ; 0x7F44 leave
+C3                                               ; 0x7F45 ret
+; overflow @0x7F46: more nested defers than the table holds
+E9 A6 A0 FF FF                                   ; 0x7F46 jmp error_thunk (0x1FF1)
+
+; ---- statement_dispatch @0x7F4B: defer, else repeat/select/assignment ----
+4C 89 E8                                         ; 0x7F4B mov rax,r13
+4C 89 F2                                         ; 0x7F4E mov rdx,r14
+48 8D 35 94 00 00 00                             ; 0x7F51 lea rsi,[rip+0x94] (kw_defer 0x7FEC)
+B9 05 00 00 00                                   ; 0x7F58 mov ecx,5
+E8 FC 92 FF FF                                   ; 0x7F5D call word_eq (0x125E)
+85 C0                                            ; 0x7F62 test eax,eax
+0F 85 97 FF FF FF                                ; 0x7F64 jnz defer_statement (0x7F01)
+E9 D1 97 FF FF                                   ; 0x7F6A jmp repeat_or_assignment (0x1740)
+
+; ---- give_statement2 @0x7F6F: give with defer unwinding ----
+; No frame: entered by jump from parse_statement (rsp is 16-byte aligned).
+48 83 EC 20                                      ; 0x7F6F sub rsp,0x20
+E8 35 93 FF FF                                   ; 0x7F73 call skip_ws (0x12AD)
+80 3B 3B                                         ; 0x7F78 cmp byte [rbx],';'
+75 04                                            ; 0x7F7B jne expr (0x7F81)
+31 C0                                            ; 0x7F7D xor eax,eax
+EB 05                                            ; 0x7F7F jmp have (0x7F86)
+; expr @0x7F81
+E8 5E F6 FF FF                                   ; 0x7F81 call parse_logic (0x75E4)
+; have @0x7F86
+48 89 04 24                                      ; 0x7F86 mov [rsp],rax
+B1 3B                                            ; 0x7F8A mov cl,';'
+E8 06 93 FF FF                                   ; 0x7F8C call expect_char (0x1297)
+48 8B 04 24                                      ; 0x7F91 mov rax,[rsp]
+48 89 05 0C A7 FF FF                             ; 0x7F95 mov [rip-0x58F4],rax (return_value 0x26A8)
+48 8B 05 FD A6 FF FF                             ; 0x7F9C mov rax,[rip-0x5903] (call_stack_top 0x26A0)
+48 85 C0                                         ; 0x7FA3 test rax,rax
+0F 84 2C 00 00 00                                ; 0x7FA6 jz unit_exit (0x7FD8)
+48 8B 48 28                                      ; 0x7FAC mov rcx,[rax+0x28] (defer count of this call)
+E8 06 FF FF FF                                   ; 0x7FB0 call run_defers (0x7EBB)
+48 8B 05 E4 A6 FF FF                             ; 0x7FB5 mov rax,[rip-0x591C] (call_stack_top 0x26A0)
+48 89 C4                                         ; 0x7FBC mov rsp,rax
+58                                               ; 0x7FBF pop rax (return site)
+5D                                               ; 0x7FC0 pop rbp
+5B                                               ; 0x7FC1 pop rbx (source cursor)
+59                                               ; 0x7FC2 pop rcx (old top)
+5A                                               ; 0x7FC3 pop rdx (binding count)
+58                                               ; 0x7FC4 pop rax (call record spare)
+48 89 0D D4 A6 FF FF                             ; 0x7FC5 mov [rip-0x592C],rcx (call_stack_top 0x26A0)
+48 89 15 39 A1 FF FF                             ; 0x7FCC mov [rip-0x5EC7],rdx (var_count 0x210C)
+E9 C2 AC FF FF                                   ; 0x7FD3 jmp 0x2C9A (call give_return, then leave/ret)
+; unit_exit @0x7FD8: unit-level give runs every defer, then exits
+31 C9                                            ; 0x7FD8 xor ecx,ecx
+E8 DC FE FF FF                                   ; 0x7FDA call run_defers (0x7EBB)
+48 8B 0D C2 A6 FF FF                             ; 0x7FDF mov rcx,[rip-0x593E] (return_value 0x26A8)
+FF 15 64 BC FF FF                                ; 0x7FE6 call [rip-0x439C] (ExitProcess IAT 0x3C50)
+
+; ---- keyword bytes @0x7FEC ----
+64 65 66 65 72                                   ; 0x7FEC "defer"
+
+; 0x7FF1..0x8000 spare (15)
+zeros 15

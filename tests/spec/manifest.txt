@@ -95,3 +95,5 @@
 89_select_skip_unwinds.sabre | EXIT 20 | skip in a select arm starts the next iteration immediately
 90_max_integer_literal.sabre | EXIT 1 | I64::MAX is accepted and is the largest decimal literal
 91_reject_literal_above_max.sabre | REJECT | one above I64::MAX is a parse error, not a wrap
+92_defer_lifo.sabre | EXIT 0 OUT a21 | deferred blocks run at scope exit in reverse order
+93_defer_runs_on_give.sabre | EXIT 5 OUT d | a deferred block runs when give leaves the scope
