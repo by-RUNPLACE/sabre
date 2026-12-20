@@ -113,7 +113,7 @@ A process abort does not run cleanup; `panic` aborts the process.
 - `Exclusive<T>`: unique owner that can move across threads and be upgraded to
   `T` when no other handle exists.
 
-These live in `standard/core`, implemented in SABRE on top of the runtime.
+These live in `stdlib/core`, implemented in SABRE on top of the runtime.
 
 ## Unsafe
 

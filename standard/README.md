@@ -2,8 +2,15 @@
 
 SABRE source only. Modules are grouped by domain; each file is one module.
 
+The library source lives in `stdlib/`. Three modules are tracked:
+`stdlib/core/prelude.sabre`, `stdlib/core/array.sabre` and
+`stdlib/core/math.sabre`. Nothing builds or runs them yet: stage0 cannot link
+modules, and there is no compiler or runtime.
+
+The planned domain layout under `stdlib/`:
+
 ```
-standard/
+stdlib/
   core/           primitives, Option/Result, traits, memory, console
   collections/    arrays, lists, maps, sets, trees, queues, heaps
   text/           TextBuffer, UTF-8/16, parsing, formatting, regex
@@ -21,9 +28,9 @@ Rules:
 
 - `core` is the only layer every other module may depend on. Higher layers
   depend downward, never upward.
-- Public API is documented in source; `sabredoc` generates the reference.
+- Public API is documented in source; `sabre-doc` generates the reference.
 - Every algorithm has tests, including edge cases and property tests where
   practical.
 - Cryptography uses reviewed implementations and published test vectors.
 
-Status: not implemented. See `../STATUS.md`.
+Status: three core modules, not buildable or tested. See `../STATUS.md`.

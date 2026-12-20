@@ -38,7 +38,8 @@ Every area entry: scope, status, evidence (commit / test result).
 - tests/spec conformance suite, 55 cases (2defe37)
 - docs/compiler-internals.md (414d3b6)
 - targets/windows-x64 definition (38628af)
-- stage0 file.save / file.read (e7c8b3c), verified 98/98
+- stage0 file.save / file.read (e7c8b3c), verified 98/98 at the time; the
+  harness now has 103 cases
 
 ## Known open defects
 

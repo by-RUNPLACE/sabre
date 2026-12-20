@@ -126,7 +126,7 @@ The formatter enforces these; the compiler warns on violations.
 | Package | kebab-case | `sabre-json` |
 | Generic parameter in docs | PascalCase | `Element` |
 | File | snake_case | `type_checker.sabre` |
-| Directory | snake_case | `standard/core` |
+| Directory | snake_case | `stdlib/core` |
 
 Variant cases are PascalCase (`Connected`, `Failed`). Acronyms are treated as
 words: `HttpClient`, not `HTTPClient`; `parseUtf8`, not `parseUTF8`.

@@ -20,4 +20,5 @@ Rules:
   semantic analysis, the architecture is wrong.
 - ABI details live in `../specification/abi.md`.
 
-`x86_64/`, `arm64/` and `wasm/` contain per-target notes as they are written.
+`windows-x64/` holds the current target notes and the target program. Per-target
+directories are added as each backend is written.

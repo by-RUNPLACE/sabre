@@ -228,7 +228,7 @@ check "addition" {
 }
 ```
 
-`check` blocks are compiled only by `sabre test` (`sabretest`). Each
+`check` blocks are compiled only by `sabre test` (`sabre-test`). Each
 block is one test case; `expect` comes from `testing.expect` and fails the
 test with its source location.
 

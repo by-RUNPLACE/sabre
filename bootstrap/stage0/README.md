@@ -43,7 +43,8 @@ Statements and declarations:
 - `repeat condition { ... }`, `repeat { ... } until condition;`,
   `repeat { ... }` (forever) and `repeat item in array { ... }`, with
   `stop;` (leave the loop) and `skip;` (next iteration); the body is re-parsed
-  on every iteration
+  on every iteration. A routine call inside the body is not evaluated (known
+  bug recorded in `STATUS.md`).
 - `select expression { pattern => { ... } }` with integer literal and `_`
   patterns; the first matching arm runs
 - `routine name(params) [-> Type] { ... }` declarations before the unit, and
@@ -59,9 +60,10 @@ Expressions:
 - `Text` literals in double quotes (no escape sequences yet)
 - identifiers
 - `( ... )`
-- `+ - * /` with standard precedence and left associativity
+- `+ - * / %` with standard precedence and left associativity
 - `== != < <= > >=` returning 0 or 1
-- `console.write(text)` where `text` is a `Text` value
+- `console.write(value)` where `value` is a `Text` value or a signed integer
+  (`true`/`false` print as 1/0)
 - `file.save(path, content)` and `file.read(path)`: file I/O through the
   KERNEL32 imports. `save` creates or truncates `path` and writes the `Text`
   `content`; `read` returns the file content as a `Text` value. Paths are
@@ -240,14 +242,14 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x2B10 | `resolve_name` | variable load or routine call with arguments |
 | 0x2CB0 | `index_apply` | zero or more `[expr]` postfixes on a value in rax |
 | 0x2D00 | `parse_term` | array literal or primary, indexing, `* /` |
-| 0x2DFD | `runtime_init` (superseded) | dead copy; `_start` calls runtime_init2 |
+| 0x2DFD | `runtime_init` (superseded) | dead copy; `_start` calls runtime_init3 at 0x331C |
 | 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
 | 0x2EA0 | `assignment_or_expr2` | `=` or `[` dispatch to assignment, else expression |
 | 0x2EE0 | `parse_assignment2` | mutability check, plain or chained element store |
 | 0x2FB0 | `statement_fallback` | `stop`/`skip` keywords, else assignment or expression |
 | 0x3031 | `parse_repeat2` | repeat loop honouring the loop flag and `until` |
-| 0x3140 | `runtime_init2` | strips comments, sets the heap cursor, parses |
-| 0x3158 | `strip_comments` | blanks `//` comments and line endings in place |
+| 0x3140 | `runtime_init2` (superseded) | strips comments, sets the heap cursor, parses; no callers, runtime_init3 is live |
+| 0x3158 | `strip_comments` (superseded) | blanks `//` comments and line endings in place; no callers, strip_comments2 is live |
 | 0x3200 | `parse_repeat3` | detects `repeat item in ...`, else defers to parse_repeat2 |
 | 0x3300 | `maybe_read_word` | `read_word` only when the next character starts a word |
 | 0x331C | `runtime_init3` | comments, heap cursor, `true`/`false`, parses |

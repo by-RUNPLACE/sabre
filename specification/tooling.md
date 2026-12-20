@@ -167,7 +167,7 @@ of a project for agents:
   "dependencies": [ { "name": "sabre-text", "version": "0.1.2" } ],
   "architecture": {
     "entryPoints": ["compiler/selfhost/main.sabre"],
-    "modules": [ { "path": "standard/core", "modules": ["console", "memory"] } ]
+    "modules": [ { "path": "stdlib/core", "modules": ["console", "memory"] } ]
   },
   "conventions": {
     "indent": 4,
@@ -175,7 +175,7 @@ of a project for agents:
     "formattedBy": "sabre fmt"
   },
   "configuration": { "profiles": ["debug", "release"] },
-  "libraries": ["standard/core", "standard/collections"]
+  "libraries": ["stdlib/core", "stdlib/collections"]
 }
 ```
 
@@ -185,7 +185,7 @@ from this file without scanning the repository.
 
 ## Documentation output
 
-`sabredoc` (also `sabre doc`) reads real declarations from a compiled project
+`sabre-doc` (also `sabre doc`) reads real declarations from a compiled project
 and writes:
 
 - human pages: one page per module and one index;
@@ -237,7 +237,7 @@ token order. `--check` exits 1 if any file would change.
 
 ## Test runner
 
-`sabretest` (also `sabre test`) discovers every `check "name" { ... }` block,
+`sabre-test` (also `sabre test`) discovers every `check "name" { ... }` block,
 runs each in isolation, and reports:
 
 ```

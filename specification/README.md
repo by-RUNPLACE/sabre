@@ -31,6 +31,8 @@ because it is specified.
 | `types.md` | type system, generics, contracts, conversions, numerics |
 | `ownership.md` | ownership, borrows, regions, initialization, cleanup, concurrency |
 | `semantics.md` | declarations, statements, expressions, modules, errors, meta |
+| `patterns.md` | `select` patterns, binding modes, exhaustiveness, reachability |
+| `sir.md` | SIR: the SABRE intermediate representation between THIR and machine IR |
 | `abi.md` | data layout, calling conventions, symbols, targets, runtime |
 | `diagnostics.md` | identifiers, content and JSON schema of compiler messages |
 | `tooling.md` | CLI, manifest, lockfile, registry, LSP, context file, docs output |

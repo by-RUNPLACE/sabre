@@ -62,13 +62,15 @@ Current stage0 subset is intentionally small (see `bootstrap/stage0/README.md` a
 
 - `sabrec` - compiler
 - `sabre` - driver/CLI (build/run/test/fmt/check/doc/pkg)
-- `sabre-asm` / internal assembler
-- `sabre-link` / internal PE linker
+- `sabre-asm` - assembler
+- `sabre-link` - PE/ELF linker
 - `sabre-fmt` - formatter
-- `sabre-lint` - lints
+- `sabre-analyze` - static analyzer and lints
 - `sabre-lsp` - language server
-- `sabre-dbg` - debugger
-- `sabre-pkg` - package manager
+- `sabre-debug` - debugger
+- `sabre-doc` - documentation generator
+- `sabre-test` - test runner
+- `sabre-prof` - profiler
 
 ## Immediate implementation priorities
 

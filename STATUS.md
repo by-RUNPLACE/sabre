@@ -6,15 +6,16 @@ TESTED, STABLE. Nothing here is STABLE.
 ## Summary
 
 SABRE has a working machine-code bootstrap seed and a draft language
-specification. There is no SABRE compiler, runtime, standard library or
-toolchain yet, and no self-hosting claim.
+specification. There is no SABRE compiler, runtime or toolchain yet; the
+standard library is three core modules with no build path. No self-hosting
+claim.
 
 ## Subsystems
 
 | Subsystem | State | Details | Evidence |
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
-| stage0 seed (PE32+) | TESTED | 12800-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
+| stage0 seed (PE32+) | TESTED | 29184-byte (0x7200) hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
 | stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 103/103 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
@@ -22,7 +23,7 @@ toolchain yet, and no self-hosting claim.
 | IR and optimizer | NOT STARTED | specified | `compiler/README.md` |
 | Object writer / linker | NOT STARTED | the seed contains one hand-built PE, not a linker | `specification/abi.md` |
 | Runtime | NOT STARTED | designed | `runtime/README.md` |
-| Standard library | NOT STARTED | module plan only | `standard/README.md` |
+| Standard library | IN DEVELOPMENT | 3 core modules in `stdlib/core`: `prelude`, `array`, `math`; no compiler or runtime can build them yet; domain layout planned in `standard/README.md` | `stdlib/core/`, `standard/README.md` |
 | Package manager / build system | NOT STARTED | interfaces specified | `specification/tooling.md` |
 | CLI (`sabre`, `sabrec`) | NOT STARTED | interfaces specified | `specification/tooling.md` |
 | Formatter / test runner / docs | NOT STARTED | interfaces specified | `specification/tooling.md` |
@@ -76,9 +77,13 @@ toolchain yet, and no self-hosting claim.
   is single-threaded.
 - The comment pre-pass scans 4095 of the 4096 source bytes; the last byte is
   left for the two-character lookahead.
-- `repeat` has no `in` form yet. `stop`/`skip` work in the loop
-  body; inside a nested block (`select` arm, routine) they take effect at the
-  end of the loop body instead of unwinding immediately.
+- `stop`/`skip` work in the loop body; inside a nested block (`select` arm,
+  routine) they take effect at the end of the loop body instead of unwinding
+  immediately.
+- Routine calls inside `repeat` bodies are not evaluated: the call is skipped
+  and the target binding keeps its previous value. Assignment and
+  `console.write` in the same body work. `stdlib/core/array.sabre` avoids
+  calls in loop bodies for this reason.
 - `select` supports only integer literals and `_`; there is no exhaustiveness
   check and no payload binding.
 - The unit name is not required to be `main`.
@@ -104,6 +109,12 @@ toolchain yet, and no self-hosting claim.
   during bootstrap growth. They work, but the gap is unused.
 - The PE writer exists only as hand-placed header bytes inside the seed.
 - Symbol-table offsets are documented in comments, not enforced by a tool.
+- Eight `.text` routine header comments in `seed.hex` name an address 12 bytes
+  below the first instruction (for example `parse_block @0x1080`, first
+  instruction at 0x108C), the `data` header is at 0x150A while its content
+  starts at 0x1569, and one comment reads `sub rsp,0x1004` for bytes that
+  encode `sub rsp,0x50`. The routine map in `bootstrap/stage0/README.md` lists
+  the real addresses.
 - `.text` is full, so stage0 now grows into an executable code cave inside
   `.idata` (0x2A40). This mixes code and data in one section until the
   SABRE-owned linker manages sections.
@@ -113,7 +124,17 @@ toolchain yet, and no self-hosting claim.
 
 ## Known bugs
 
-No known defects in the tested subset. Coverage is narrow; see the limitations.
+- Routine calls inside `repeat` bodies produce a silent wrong value (the
+  `repeat x in array` form too). Probed 2026-12-20:
+
+  ```
+  routine f() -> I32 { give 7; }
+  unit main() -> I32 { change r = 0; repeat 1 { r = f(); stop; } give r; }
+  ```
+
+  This exits 0 instead of 7. The parser accepts the call; evaluation inside
+  the loop body is missing. Plain assignment and `console.write` in the same
+  body work.
 
 ## Release checklist
 

@@ -33,12 +33,13 @@ Changelog; versions follow semantic versioning.
   table is full instead of overwriting the call stack. Regression tests cover
   24 routines in one file (with parameters at low, middle and high indices)
   and the 129-routine overflow diagnostic.
-- SABRE-written compiler token kinds in `compiler/src/token.sabre` and
-  `compiler/src/token_kw.sabre`, split across two files while the stage0
-  routine table was limited to 16 entries.
+- SABRE-written compiler token kinds in `compiler/src/token.sabre`. The
+  keyword routines were split into `token_kw.sabre` while the stage0 routine
+  table held 16 entries and merged back when it grew to 128.
 - stage0 arrays: literals `[a, b, c]`, indexing `value[i]`, element assignment
   `value[i] = x` with chained indexes, nested literals and a bump-allocated
-  heap (3328 bytes at RVA 0x3000, cursor at 0x2900). Array values are pointers
+  heap (3328 bytes at RVA 0x3000 and cursor at 0x2900 at that point; the heap
+  is now 4096 bytes at RVA 0x5000). Array values are pointers
   to their elements; the length is one word before them. Elements are built on
   the machine stack and copied to the heap, so nested literals do not
   interleave allocations.
@@ -54,7 +55,8 @@ Changelog; versions follow semantic versioning.
 - stage0 `repeat item in array { ... }`: the collection is evaluated once, the
   item is bound per iteration and `stop`/`skip` are honoured.
 - `.idata` grew to 12 KiB and the array heap moved to RVA 0x4000, separate from
-  the code cave, after arrays began overwriting cave code at 0x3000.
+  the code cave, after arrays began overwriting cave code at 0x3000. The heap
+  later moved to 0x5000; `.idata` is now 24 KiB.
 - stage0 `true` and `false` as pre-bound Bool constants (1 and 0).
 - Fixed: a binding initialized from an identifier was stored under the
   identifier's name, because `resolve_name` overwrote `r13`/`r14`. The
@@ -63,7 +65,7 @@ Changelog; versions follow semantic versioning.
   `strip_comments2` in the cave.
 - `console.write` prints signed integers (and `true`/`false` as 1/0) as well as Text.
 - Integer modulo operator `%` in stage0 term parsing.
-- Stage0 loads a `.sabre` source file from the command line (Win32 GetCommandLineA/CreateFileA/ReadFile/CloseHandle); image grown to 0x6000 with 4 KB source buffer and heap at 0x5000.
+- Stage0 loads a `.sabre` source file from the command line (Win32 GetCommandLineA/CreateFileA/ReadFile/CloseHandle); image grown to 0x6000 at that point (now 0x8000) with 4 KB source buffer and heap at 0x5000.
 - Bootstrap stage0: hand-encoded x86-64 PE32+ seed for Windows, written in
   machine code with no assembler.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
@@ -75,8 +77,9 @@ Changelog; versions follow semantic versioning.
   explicit call stack.
 - stage0 routine parameters (up to 4), call arguments (up to 8), recursion,
   and newest-first binding lookup so parameters shadow outer bindings.
-- Executable code cave in the seed's `.idata` tail and a 768-byte writable
-  source buffer, so stage0 can keep growing without moving `.text` addresses.
+- Executable code cave in the seed's `.idata` tail and a writable source
+  buffer (768 bytes in the first version, now 4096), so stage0 can keep
+  growing without moving `.text` addresses.
 - `Text` literals with static descriptors, `console.write`, and expression
   statements.
 - Structured `parse error` path with exit code 1.

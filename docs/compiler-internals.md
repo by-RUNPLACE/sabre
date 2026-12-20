@@ -23,7 +23,7 @@ One SABRE implementation executes: the stage0 seed.
 
 | Item | State | Evidence |
 | --- | --- | --- |
-| stage0 seed (PE32+) | TESTED | hand-encoded PE32+ for Windows x64; built-in program exits 46; 98/98 tests in `tests/stage0/run_tests.ps1` |
+| stage0 seed (PE32+) | TESTED | hand-encoded PE32+ for Windows x64; built-in program exits 46; 103/103 tests in `tests/stage0/run_tests.ps1` |
 | stage0 SABRE Core interpreter | IN DEVELOPMENT | subset listed in `STATUS.md` and [`../bootstrap/stage0/README.md`](../bootstrap/stage0/README.md) |
 | Language specification | IN DEVELOPMENT | draft 0.1 in [`../specification/README.md`](../specification/README.md) |
 | Everything else in the pipeline | NOT STARTED | `STATUS.md` |
@@ -60,7 +60,7 @@ Consequences that matter for the rest of this document:
 | SABRE assembler | no `STATUS.md` row; no runnable tool | `assembler/src/encoder.sabre`; `assembler/src/modrm.sabre` |
 | PE/COFF emission | NOT STARTED (`Object writer / linker` row) | `linker/src/pe.sabre` |
 | Linking | NOT STARTED (`Object writer / linker` row; milestone F) | `specification/abi.md`; `linker/src/` |
-| Runtime and standard library | NOT STARTED | `runtime/README.md`; `standard/README.md` |
+| Runtime and standard library | NOT STARTED | `runtime/README.md`; `stdlib/core/` (3 modules, no build path); `standard/README.md` |
 | Metadata and packages | NOT STARTED (`Package manager / build system`) | `specification/tooling.md` |
 | Diagnostics | NOT STARTED (CLI); specification IN DEVELOPMENT | `specification/diagnostics.md` |
 
@@ -82,8 +82,8 @@ token-producing lexer for the native compiler is NOT STARTED.
 - Invariants: the reserved-word table, `_` as the wildcard token rather than an
   identifier, nested block comments and the literal/escape forms are normative
   in `specification/lexical.md`. In stage0 the comment pre-pass must leave text
-  literals untouched; it scans 767 of the 768 source bytes, a recorded
-  `STATUS.md` limitation.
+  literals untouched; it scans 4095 of the 4096 source bytes, leaving the last
+  byte for the two-character lookahead (`STATUS.md`).
 - Owner today: `specification/lexical.md` (rules);
   [`../bootstrap/stage0/seed.hex`](../bootstrap/stage0/seed.hex) routines
   `strip_comments2` (RVA 0x33A0), `read_word` (0x11FA) and `maybe_read_word`
@@ -159,13 +159,13 @@ stage0 has no modules.
 State: NOT STARTED. `STATUS.md` has no `HIR` row; the `IR and optimizer` row is
 NOT STARTED.
 
-`HIR` is not a term used in this repository. The specified intermediate forms
-are the AST, the typed IR (a control-flow graph with SSA values), SIR (mid IR)
-and Machine IR ([`../compiler/README.md`](../compiler/README.md),
-[`architecture.md`](architecture.md)). If `HIR` means the IR between type
-checking and SIR, the repository's name for it is typed IR. The repository does
-not state how typed IR, SIR and Machine IR relate beyond their order in the
-pipeline.
+HIR is the typed IR: a control-flow graph with SSA values
+([`../compiler/README.md`](../compiler/README.md)). The specification uses
+"typed HIR" for the form after type checking, "checked HIR" after ownership
+checking, and THIR for the monomorphized, desugared form lowered to SIR
+([`../specification/sir.md`](../specification/sir.md), Position in the
+pipeline). The order is AST -> HIR -> checked HIR -> THIR -> SIR -> Machine IR.
+This document uses HIR as the short name for the typed IR stage.
 
 - Inputs: ownership-checked AST.
 - Outputs: typed IR consumed by the optimizer and by later lowering.
@@ -270,7 +270,8 @@ typed IR are the same artifact.
 - Invariants: drops are explicit, calls are explicit, the CFG is well formed,
   the IR is verified before and after each pass, and output is deterministic
   (`compiler/README.md`).
-- Owner today: [`architecture.md`](architecture.md) (the only definition);
+- Owner today: [`../specification/sir.md`](../specification/sir.md) (format
+  and rules); [`architecture.md`](architecture.md) (pipeline position);
   [`../compiler/README.md`](../compiler/README.md) (pipeline).
 - Missing: an SIR definition (operations, types, textual or binary format), a
   builder, a verifier, drop elaboration, call lowering, a pass manager, tests,
@@ -485,8 +486,8 @@ consumed by agents and tools as much as by people.
 What exists today: stage0 prints fixed strings, `SABRE: parse error` (exit 1)
 and `SABRE: io error` (exit 2), with no id, span, JSON or suggestion
 ([`../bootstrap/stage0/README.md`](../bootstrap/stage0/README.md)). There is no
-diagnostic type or catalog in `compiler/src`. `tests/compile_fail/` is empty
-and no compile-fail runner exists.
+diagnostic type or catalog in `compiler/src`. No compile-fail cases are
+tracked and no compile-fail runner exists.
 
 - Owner today: `specification/diagnostics.md`; `compiler/README.md` (the
   invariant).
@@ -531,6 +532,7 @@ Ordered by what blocks the next stage:
 4. No ownership analysis exists; the ownership model is specification only.
 5. No diagnostic infrastructure exists; every stage will need span plumbing
    before its errors can meet the AI-first goal.
-6. No test infrastructure exists beyond the stage0 harness. `tests/unit`,
-   `tests/e2e`, `tests/compile_fail` and `tests/spec` contain no files
-   ([`../tests/README.md`](../tests/README.md)).
+6. Test infrastructure covers only the stage0 seed: `tests/stage0/run_tests.ps1`
+   (103 cases) and the manifest-driven specification suite in `tests/spec`
+   (`run_spec_tests.ps1`). `tests/unit`, `tests/e2e` and `tests/compile_fail`
+   are empty ([`../tests/README.md`](../tests/README.md)).

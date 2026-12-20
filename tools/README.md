@@ -7,6 +7,8 @@ can build it; during bootstrap only the documented machine-code seed exists.
 | --- | --- |
 | `sabre` | project CLI: new, build, run, test, check, add, remove, update, install, publish, doc, fmt, audit, tree, context |
 | `sabrec` | compiler driver: build, check, run, explain, inspect, symbols, ast, ir |
+| `sabre-asm` | assembler |
+| `sabre-link` | linker |
 | `sabre-fmt` | canonical formatter |
 | `sabre-test` | test runner |
 | `sabre-doc` | documentation generator (human and JSON) |

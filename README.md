@@ -45,6 +45,8 @@ unit main() -> I32 {
 | --- | --- |
 | `sabrec` | compiler |
 | `sabre` | project CLI and package manager |
+| `sabre-asm` | assembler |
+| `sabre-link` | linker |
 | `sabre-fmt` | formatter |
 | `sabre-test` | test runner |
 | `sabre-doc` | documentation generator |
@@ -60,8 +62,9 @@ SABRE also owns its assembler, linker, runtime and standard library.
 The project is at the bootstrap stage. `bootstrap/stage0/` contains a working
 hand-encoded Windows PE32+ interpreter for a subset of SABRE: integer
 expressions, bindings, assignment, comparisons, `repeat` and `give`. The
-compiler, runtime, standard library and tools are specified but not yet
-implemented. SABRE is not self-hosted yet.
+compiler, runtime and tools are specified but not yet implemented; the
+standard library is three core modules in `stdlib/` with no build path. SABRE
+is not self-hosted yet.
 
 See [STATUS.md](STATUS.md) for the subsystem-by-subsystem state.
 
@@ -73,10 +76,13 @@ See [STATUS.md](STATUS.md) for the subsystem-by-subsystem state.
 | `specification/` | language, ABI and tooling specification |
 | `compiler/` | compiler architecture and the SABRE implementation |
 | `runtime/` | runtime and platform layer |
-| `standard/` | standard library |
+| `standard/` | standard library design notes |
+| `stdlib/` | standard library modules |
+| `assembler/` | SABRE assembler source |
+| `linker/` | SABRE linker and PE writer source |
 | `tools/` | official toolchain |
 | `targets/` | per-architecture backend notes |
-| `tests/` | unit, end-to-end and compile-fail tests |
+| `tests/` | stage0 harness and specification conformance cases |
 | `examples/` | SABRE programs |
 | `benchmarks/` | benchmark methodology and results |
 | `selfhost/` | self-hosted compiler stages |
