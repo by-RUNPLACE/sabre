@@ -20,29 +20,37 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Next areas (in order)
 
-1. linker/src: separate `.idata`, ExitProcess + WriteFile imports, base
-   relocations, checksum, `.pdata`; keep the emitted exe runnable.
-2. stage0 seed: Text escapes, Char literals, `unsafe` blocks (`within` if the
+1. stage0 seed: Text escapes, Char literals, `unsafe` blocks (`within` if the
    grammar is clear).
-3. stage0 seed: accept quoted source paths on the command line (finding from
+2. stage0 seed: accept quoted source paths on the command line (finding from
    `tests/fuzz`); records, variants, contracts; `expose`; modules.
-4. stdlib collections (stack, queue, set, map, heap) with unit tests.
-5. HIR and type checking in SABRE (compiler source, then runnable).
-6. Ownership/borrow checking and SIR lowering.
-7. x64 lowering and the SABRE assembler/linker as real emitters.
-8. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger, package
-   manager.
-9. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
+3. stdlib collections (stack, queue, set, map, heap) with unit tests.
+4. HIR and type checking in SABRE (compiler source, then runnable).
+5. Ownership/borrow checking and SIR lowering.
+6. Assembler/linker: wire the x86-64 encoders and PE emitter into a real
+   two-stage tool (object writer, relocation emission, separate
+   `.pdata`/`.reloc` sections), then x64 lowering.
+7. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger,
+   package manager.
+8. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
 
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 29184 bytes.
 - tests: stage0 285, spec 93, e2e 12, unit 29, compile-fail 24 = 443 cases,
-  all passing; fuzz 440 inputs, 0 crashes.
-- Commits up to `c2a44e8` were pushed to `origin main`.
+  linker 36 checks, all passing; fuzz 440 inputs, 0 crashes.
+- linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
+  `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
+  stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
+- Commits up to `9f0dbc5` were pushed to `origin main`.
 
 ## Done
 
+- linker emitter v2: 1536-byte PE32+ exe from SABRE (`.text` + `.idata`;
+  KERNEL32 GetStdHandle/WriteFile/ExitProcess; stdout `SABRE OK` + LF, exit
+  42; computed checksum 0x7730; `.pdata` unwind for the entry; DIR64 base
+  relocation with DYNAMIC_BASE/NX_COMPAT; ASLR relocation verified; test 36
+  checks) (9f0dbc5)
 - linkers emitter: `linker/src/emit.sabre` emits a runnable 1024-byte PE32+
   executable from SABRE (entry calls ExitProcess; exit 42 verified) (e3910d8)
 - examples: six runnable programs with recorded stdout and exit codes (85f8463)
@@ -73,4 +81,5 @@ Every area entry: scope, status, evidence (commit / test result).
   containing spaces cannot be passed. Found by `tests/fuzz`.
 - console.write with a Text literal produced no visible output in a probe
   (withdrawn example 9f42c97); needs a decision: entry model or write bug.
-- git push to origin has been timing out; the last push (`c2a44e8`) succeeded.
+- git push to origin previously timed out; it now succeeds (push of
+  `9f0dbc5` completed with `$env:GIT_TERMINAL_PROMPT='0'`).
