@@ -1,0 +1,74 @@
+// Unit test: core.queue queue_clear.
+// Routine copied verbatim from stdlib/core/queue.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// queue_push is also copied because this test calls it.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine queue_push(queue, value) -> I64 {
+    change work: I64 = queue;
+    change capacity: I64 = len(work) - 2;
+    change count: I64 = work[1];
+    change head: I64 = work[0];
+    select capacity <= 0 {
+        1 => { give 0; }
+    }
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    change slot: I64 = (head + count) % capacity;
+    work[2 + slot] = value;
+    work[1] = count + 1;
+    give 1;
+}
+
+expose routine queue_clear(queue) -> I64 {
+    change work: I64 = queue;
+    work[0] = 0;
+    work[1] = 0;
+    give 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change q: I64 = [2, 3, 7, 8, 9];
+    change empt: I64 = [0, 0, 0];
+    change stale: I64 = [2, 0, 5, 6];
+    change full1: I64 = [1, 1, 9, 0];
+
+    // Clear resets head and count; ring slots keep their stale values.
+    got = queue_clear(q); want = 0; chk = chk + (got != want);
+    got = q[0]; want = 0; chk = chk + (got != want);
+    got = q[1]; want = 0; chk = chk + (got != want);
+    got = q[2]; want = 7; chk = chk + (got != want);
+    got = q[3]; want = 8; chk = chk + (got != want);
+    got = q[4]; want = 9; chk = chk + (got != want);
+
+    // After clear the next push uses ring slot 0 (index 2).
+    got = queue_push(q, 42); want = 1; chk = chk + (got != want);
+    got = q[0]; want = 0; chk = chk + (got != want);
+    got = q[1]; want = 1; chk = chk + (got != want);
+    got = q[2]; want = 42; chk = chk + (got != want);
+
+    got = queue_clear(empt); want = 0; chk = chk + (got != want);
+    got = empt[0]; want = 0; chk = chk + (got != want);
+    got = empt[1]; want = 0; chk = chk + (got != want);
+    got = empt[2]; want = 0; chk = chk + (got != want);
+
+    // A stale nonzero head is reset so the next push lands in slot 0.
+    got = queue_clear(stale); want = 0; chk = chk + (got != want);
+    got = stale[0]; want = 0; chk = chk + (got != want);
+    got = stale[1]; want = 0; chk = chk + (got != want);
+    got = queue_push(stale, 1); want = 1; chk = chk + (got != want);
+    got = stale[2]; want = 1; chk = chk + (got != want);
+
+    got = queue_clear(full1); want = 0; chk = chk + (got != want);
+    got = full1[0]; want = 0; chk = chk + (got != want);
+    got = full1[1]; want = 0; chk = chk + (got != want);
+
+    give chk;
+}

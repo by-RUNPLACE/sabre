@@ -1,0 +1,29 @@
+// Unit test: core.queue queue_size.
+// Routine copied verbatim from stdlib/core/queue.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine queue_size(queue) -> I64 {
+    change work: I64 = queue;
+    give work[1];
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change empt: I64 = [0, 0, 0, 0];
+    change two: I64 = [1, 2, 7, 8, 0];
+    change minimal: I64 = [0, 0];
+    change full: I64 = [2, 3, 1, 2, 3];
+    change one: I64 = [1, 1, 5, 0];
+
+    got = queue_size(empt); want = 0; chk = chk + (got != want);
+    got = queue_size(two); want = 2; chk = chk + (got != want);
+    got = queue_size(minimal); want = 0; chk = chk + (got != want);
+    got = queue_size(full); want = 3; chk = chk + (got != want);
+    got = queue_size(one); want = 1; chk = chk + (got != want);
+    got = queue_size([0, 0, 0]); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

@@ -7,6 +7,23 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stdlib `core.stack` (`stdlib/core/stack.sabre`): `stack_size`,
+  `stack_is_empty`, `stack_push`, `stack_pop`, `stack_peek`. A stack is a
+  caller-owned `I64` array with count in slot 0 and elements bottom-to-top in
+  slots `1..count`; capacity is `len(stack) - 1`. Full pushes and negative
+  counts are rejected unchanged; empty pop/peek give 0 without changing state.
+- stdlib `core.queue` (`stdlib/core/queue.sabre`): `queue_size`,
+  `queue_is_empty`, `queue_push`, `queue_pop`, `queue_peek`, `queue_clear`.
+  A queue is a caller-owned `I64` ring: slot 0 head index, slot 1 count,
+  elements in slots `2..len(queue)-1`, capacity `len(queue) - 2`; full pushes
+  are rejected unchanged, pops advance the head modulo capacity and
+  `queue_clear` resets head and count while leaving ring slots.
+- `tests/unit`: 11 new programs (`stack_*`, `queue_*`) embedding each routine
+  verbatim (plus `queue_push` in the clear test); suite now passes 40/40 on
+  the stage0 seed. Two initially wrong queue-test expectations (ring-slot vs
+  head-relative order, capacity) were corrected against the documented layout
+  and re-run green. `tests/unit/README.md` records the commands, coverage
+  table and edge cases.
 - linker emitter: `linker/src/emit.sabre` now writes a 1536-byte Windows x64
   console PE32+ executable instead of the 1024-byte ExitProcess-only image.
   Two sections: `.text` (entry calls `GetStdHandle` and `WriteFile` to print

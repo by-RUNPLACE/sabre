@@ -1,0 +1,39 @@
+// Unit test: core.stack stack_is_empty.
+// Routine copied verbatim from stdlib/core/stack.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine stack_is_empty(stack) -> I64 {
+    change work: I64 = stack;
+    give work[0] == 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+
+    got = stack_is_empty([0, 0, 0]);
+    want = 1;
+    chk = chk + (got != want);
+
+    got = stack_is_empty([1, 7, 0]);
+    want = 0;
+    chk = chk + (got != want);
+
+    got = stack_is_empty([0]);
+    want = 1;
+    chk = chk + (got != want);
+
+    // Count 3 with zero-valued elements is not empty.
+    got = stack_is_empty([3, 0, 0, 0]);
+    want = 0;
+    chk = chk + (got != want);
+
+    // Count 0 ignores stale element slots.
+    got = stack_is_empty([0, 5]);
+    want = 1;
+    chk = chk + (got != want);
+
+    give chk;
+}

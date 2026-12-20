@@ -1,0 +1,88 @@
+// Unit test: core.queue queue_push.
+// Routine copied verbatim from stdlib/core/queue.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine queue_push(queue, value) -> I64 {
+    change work: I64 = queue;
+    change capacity: I64 = len(work) - 2;
+    change count: I64 = work[1];
+    change head: I64 = work[0];
+    select capacity <= 0 {
+        1 => { give 0; }
+    }
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    change slot: I64 = (head + count) % capacity;
+    work[2 + slot] = value;
+    work[1] = count + 1;
+    give 1;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change q: I64 = [0, 0, 0, 0];
+    change r: I64 = [1, 2, 10, 20, 0];
+    change w: I64 = [2, 1, 0, 0, 5];
+    change zero: I64 = [0, 0, 0];
+    change neg: I64 = [0, 0, 0];
+    change c0: I64 = [0, 0];
+    change full1: I64 = [0, 1, 9];
+
+    // Capacity 2, head 0: two pushes succeed, then a push is rejected.
+    got = queue_push(q, 10); want = 1; chk = chk + (got != want);
+    got = q[0]; want = 0; chk = chk + (got != want);
+    got = q[1]; want = 1; chk = chk + (got != want);
+    got = q[2]; want = 10; chk = chk + (got != want);
+    got = queue_push(q, 20); want = 1; chk = chk + (got != want);
+    got = q[1]; want = 2; chk = chk + (got != want);
+    got = q[3]; want = 20; chk = chk + (got != want);
+    got = queue_push(q, 30); want = 0; chk = chk + (got != want);
+    got = q[1]; want = 2; chk = chk + (got != want);
+    got = q[2]; want = 10; chk = chk + (got != want);
+    got = q[3]; want = 20; chk = chk + (got != want);
+
+    // Head 1, count 2, capacity 3: the tail wraps to ring slot 0.
+    got = queue_push(r, 99); want = 1; chk = chk + (got != want);
+    got = r[0]; want = 1; chk = chk + (got != want);
+    got = r[1]; want = 3; chk = chk + (got != want);
+    got = r[2]; want = 99; chk = chk + (got != want);
+    got = r[3]; want = 20; chk = chk + (got != want);
+    got = r[4]; want = 0; chk = chk + (got != want);
+    got = queue_push(r, 100); want = 0; chk = chk + (got != want);
+    got = r[1]; want = 3; chk = chk + (got != want);
+    got = r[2]; want = 99; chk = chk + (got != want);
+
+    // Head 2, count 1, capacity 3: tail (2 + 1) % 3 = 0 -> slot 2.
+    got = queue_push(w, 7); want = 1; chk = chk + (got != want);
+    got = w[0]; want = 2; chk = chk + (got != want);
+    got = w[1]; want = 2; chk = chk + (got != want);
+    got = w[2]; want = 7; chk = chk + (got != want);
+    got = w[4]; want = 5; chk = chk + (got != want);
+
+    // Zero and negative values.
+    got = queue_push(zero, 0); want = 1; chk = chk + (got != want);
+    got = zero[1]; want = 1; chk = chk + (got != want);
+    got = zero[2]; want = 0; chk = chk + (got != want);
+    got = queue_push(neg, 0 - 8); want = 1; chk = chk + (got != want);
+    got = neg[1]; want = 1; chk = chk + (got != want);
+    got = neg[2]; want = 0 - 8; chk = chk + (got != want);
+
+    // Capacity 0 refuses a push.
+    got = queue_push(c0, 5); want = 0; chk = chk + (got != want);
+    got = c0[0]; want = 0; chk = chk + (got != want);
+    got = c0[1]; want = 0; chk = chk + (got != want);
+
+    // Capacity 1 full refuses a push and keeps the element.
+    got = queue_push(full1, 5); want = 0; chk = chk + (got != want);
+    got = full1[1]; want = 1; chk = chk + (got != want);
+    got = full1[2]; want = 9; chk = chk + (got != want);
+
+    give chk;
+}

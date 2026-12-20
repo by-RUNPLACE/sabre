@@ -1,0 +1,46 @@
+// Unit test: core.stack stack_size.
+// Routine copied verbatim from stdlib/core/stack.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine stack_size(stack) -> I64 {
+    change work: I64 = stack;
+    give work[0];
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change empt: I64 = [0, 0, 0];
+    change three: I64 = [3, 10, 20, 30];
+    change minimal: I64 = [0];
+    change full: I64 = [5, 0 - 1, 0 - 2, 0 - 3, 0 - 4, 0 - 5];
+    change stale: I64 = [2, 99, 0];
+
+    got = stack_size(empt);
+    want = 0;
+    chk = chk + (got != want);
+
+    got = stack_size(three);
+    want = 3;
+    chk = chk + (got != want);
+
+    got = stack_size(minimal);
+    want = 0;
+    chk = chk + (got != want);
+
+    got = stack_size(full);
+    want = 5;
+    chk = chk + (got != want);
+
+    got = stack_size(stale);
+    want = 2;
+    chk = chk + (got != want);
+
+    got = stack_size([0, 0]);
+    want = 0;
+    chk = chk + (got != want);
+
+    give chk;
+}

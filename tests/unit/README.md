@@ -36,11 +36,14 @@ echo $LASTEXITCODE
 `bootstrap/stage0/seed.exe`:
 
 ```
-29 passed, 0 failed, 29 programs run
+40 passed, 0 failed, 40 programs run
 ```
 
-Exit code 0. The suite was run twice consecutively and every run agreed.
-Earlier, a deliberately failing program added to `programs/` was reported
+Exit code 0. The 11 `stack_*` and `queue_*` programs were run individually
+and as part of this suite; each embedded routine text was checked to contain
+the library routine verbatim. Earlier recorded evidence, 29 programs at the
+time: the suite was run twice consecutively and every run agreed. A
+deliberately failing program added to `programs/` was reported
 `FAIL  zz_sanity_fail.sabre  exit 1 (1 failed checks)` with runner exit 1, and
 the runner returned to exit 0 after it was removed. Mutating the routines under
 test (min returning the wrong operand, pow starting from 2, max_array adding 1,
@@ -49,7 +52,11 @@ made the corresponding programs exit 2, 10, 6 and 1, so the checks are not
 vacuous. `sort_linear_search.sabre` itself initially exited 1 on an expectation
 that contradicted the routine (a search for 2 in an array of negative values
 was written as expected 2 instead of -1); the expectation was corrected against
-the documented behavior and the program now exits 0.
+the documented behavior and the program now exits 0. During authoring of the
+queue programs, two checks failed (exit 2 in `queue_queue_push.sabre` and exit
+1 in `queue_queue_pop.sabre`) because the test read ring slots instead of the
+head-relative element order or used the wrong capacity; the expectations were
+corrected against the documented ring layout and both programs now exit 0.
 
 ## Coverage
 
@@ -84,17 +91,34 @@ the documented behavior and the program now exits 0.
 | `is_power_of_two` | `stdlib/core/bits.sabre` | `programs/bits_is_power_of_two.sabre` |
 | `isqrt` | `stdlib/core/integer.sabre` | `programs/integer_isqrt.sabre` |
 | `pow_mod` | `stdlib/core/integer.sabre` | `programs/integer_pow_mod.sabre` |
+| `stack_size` | `stdlib/core/stack.sabre` | `programs/stack_stack_size.sabre` |
+| `stack_is_empty` | `stdlib/core/stack.sabre` | `programs/stack_stack_is_empty.sabre` |
+| `stack_push` | `stdlib/core/stack.sabre` | `programs/stack_stack_push.sabre` |
+| `stack_pop` | `stdlib/core/stack.sabre` | `programs/stack_stack_pop.sabre` |
+| `stack_peek` | `stdlib/core/stack.sabre` | `programs/stack_stack_peek.sabre` |
+| `queue_size` | `stdlib/core/queue.sabre` | `programs/queue_queue_size.sabre` |
+| `queue_is_empty` | `stdlib/core/queue.sabre` | `programs/queue_queue_is_empty.sabre` |
+| `queue_push` | `stdlib/core/queue.sabre` | `programs/queue_queue_push.sabre` |
+| `queue_pop` | `stdlib/core/queue.sabre` | `programs/queue_queue_pop.sabre` |
+| `queue_peek` | `stdlib/core/queue.sabre` | `programs/queue_queue_peek.sabre` |
+| `queue_clear` | `stdlib/core/queue.sabre` | `programs/queue_queue_clear.sabre` |
 
-All 29 exposed routines are covered. `prelude_clamp.sabre` also embeds `min`
+All 40 exposed routines are covered. `prelude_clamp.sabre` also embeds `min`
 and `max` because `clamp` calls them; `math_lcm.sabre` also embeds `gcd`
 because `lcm` calls it; `sort_sort_array.sabre` also embeds `insertion_sort`
-because `sort_array` calls it.
+because `sort_array` calls it; `queue_queue_clear.sabre` also embeds
+`queue_push` because its test pushes after clearing.
 
 Edge cases covered across the suite: zero, positive and negative values, equal
 arguments, mixed signs, bounds exactly at the lower and upper limit, empty
 arrays (where the routine documents a result), single-element arrays and
-all-negative or all-positive arrays. Overflow edges are not tested: the
-sources state that arithmetic is 64-bit without overflow checks and that
+all-negative or all-positive arrays. Stack and queue tests also cover metadata
+layouts (length-1 stacks of capacity 0, length-2 queues of capacity 0),
+capacity-1 rings, full-push rejection leaving the state unchanged, empty pops
+and peeks that leave state unchanged, ring wrap-around, stale slots after
+`queue_clear`, stored zero and negative values, and negative or oversized
+counts treated as empty without being repaired. Overflow edges are not tested:
+the sources state that arithmetic is 64-bit without overflow checks and that
 negating the minimum `I64` wraps.
 
 ## How a program is written
@@ -129,11 +153,14 @@ unit main() -> I64 {
    `expose`, and copy any routine it calls.
 4. Omit the library's `unit <module>;` header. stage0 has no module linking,
    and it executes the first unit: a bodyless module unit would run nothing.
-5. Add a `unit main() -> I64` block. Keep one fixed set of bindings
-   (`failures`, `actual`, `expected`) and reuse them; every `change` adds a
-   binding to stage0's flat 32-entry table.
-6. For each case write the call, the expected value and
-   `failures = failures + (actual != expected);`. Cover zero, negatives, equal
+5. Add a `unit main() -> I64` block. Keep one fixed set of three check
+   bindings and reuse them; every `change` adds a binding to stage0's flat
+   32-entry table. Older programs use `failures`, `actual`, `expected`; the
+   stack and queue programs use `chk`, `got`, `want` to stay under the source
+   buffer limit.
+6. For each case write the call, the expected value and the failure update
+   (`failures = failures + (actual != expected);`, or
+   `chk = chk + (got != want);`). Cover zero, negatives, equal
    values and the empty input when the routine allows it.
 7. Derive every expected value from the routine's comment and documented
    semantics - never from what the routine happens to return. If a routine
@@ -149,7 +176,8 @@ Documented in `bootstrap/stage0/README.md` and `STATUS.md`:
   live bindings in one flat table. Bindings are not lexically scoped: lookup
   scans newest first and a call restores the binding count on return.
 - The source text is read into a 4096-byte buffer. Every program here is well
-  under it (largest: `integer_pow_mod.sabre`, about 3.5 KB).
+  under it (largest: `queue_queue_push.sabre`, 3565 bytes; then
+  `integer_pow_mod.sabre`, 3512 bytes).
 - Arrays live on a 4096-byte bump-allocated heap; every array literal in a
   program consumes part of it.
 - Text values are limited to 32 descriptors.

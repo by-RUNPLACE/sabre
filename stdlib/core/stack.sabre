@@ -1,0 +1,64 @@
+// SABRE core stack.
+// A stack lives in one caller-owned I64 array: slot 0 holds the element
+// count, and slots 1..count hold the elements from bottom to top. The
+// remaining slots are capacity: capacity = len(stack) - 1. An array of
+// length 1 is an empty stack with capacity 0.
+// Callers initialize slot 0 to 0 and treat it as private state.
+// Stage0 notes: no module imports; loop-free routines; array parameters are
+// aliased into change bindings before any store.
+
+unit core.stack;
+
+// Number of elements on the stack.
+expose routine stack_size(stack) -> I64 {
+    change work: I64 = stack;
+    give work[0];
+}
+
+// 1 when the stack holds no elements, otherwise 0.
+expose routine stack_is_empty(stack) -> I64 {
+    change work: I64 = stack;
+    give work[0] == 0;
+}
+
+// Push value on top of the stack. Gives 1 when stored, or 0 when the stack
+// is full (count == len(stack) - 1) or the count is negative. A rejected
+// push changes nothing.
+expose routine stack_push(stack, value) -> I64 {
+    change work: I64 = stack;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    work[count + 1] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+// Remove and give the top element. An empty stack (count <= 0) changes
+// nothing and gives 0; callers that store 0 distinguish cases with
+// stack_size or stack_is_empty.
+expose routine stack_pop(stack) -> I64 {
+    change work: I64 = stack;
+    change count: I64 = work[0];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change top: I64 = work[count];
+    work[0] = count - 1;
+    give top;
+}
+
+// Give the top element without removing it. An empty stack gives 0.
+expose routine stack_peek(stack) -> I64 {
+    change work: I64 = stack;
+    change count: I64 = work[0];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    give work[count];
+}

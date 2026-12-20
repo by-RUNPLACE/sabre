@@ -1,0 +1,48 @@
+// Unit test: core.queue queue_peek.
+// Routine copied verbatim from stdlib/core/queue.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine queue_peek(queue) -> I64 {
+    change work: I64 = queue;
+    select work[1] <= 0 {
+        1 => { give 0; }
+    }
+    give work[2 + work[0]];
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change q: I64 = [0, 2, 10, 20, 0];
+    change r: I64 = [2, 2, 6, 7, 8];
+    change empt: I64 = [0, 0, 0, 0];
+    change stale: I64 = [1, 0, 33, 44];
+    change neg: I64 = [0, 1, 0 - 5, 0];
+    change last: I64 = [3, 1, 1, 2, 3, 4];
+
+    // Peek gives the front element and changes nothing.
+    got = queue_peek(q); want = 10; chk = chk + (got != want);
+    got = q[0]; want = 0; chk = chk + (got != want);
+    got = q[1]; want = 2; chk = chk + (got != want);
+    got = q[2]; want = 10; chk = chk + (got != want);
+    got = queue_peek(q); want = 10; chk = chk + (got != want);
+
+    // Capacity 3, head 2: index 2 + 2 = 4.
+    got = queue_peek(r); want = 8; chk = chk + (got != want);
+    got = r[0]; want = 2; chk = chk + (got != want);
+    got = r[1]; want = 2; chk = chk + (got != want);
+    // Capacity 4, head 3: index 2 + 3 = 5.
+    got = queue_peek(last); want = 4; chk = chk + (got != want);
+
+    // Empty queue gives 0, with or without stale state.
+    got = queue_peek(empt); want = 0; chk = chk + (got != want);
+    got = queue_peek(stale); want = 0; chk = chk + (got != want);
+    got = stale[0]; want = 1; chk = chk + (got != want);
+
+    // Negative front value.
+    got = queue_peek(neg); want = 0 - 5; chk = chk + (got != want);
+
+    give chk;
+}

@@ -1,0 +1,25 @@
+// Unit test: core.queue queue_is_empty.
+// Routine copied verbatim from stdlib/core/queue.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine queue_is_empty(queue) -> I64 {
+    change work: I64 = queue;
+    give work[1] == 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+
+    got = queue_is_empty([0, 0, 0, 0]); want = 1; chk = chk + (got != want);
+    // Count 0 is empty even with a nonzero head index.
+    got = queue_is_empty([1, 0, 0, 0]); want = 1; chk = chk + (got != want);
+    got = queue_is_empty([0, 1, 7, 0]); want = 0; chk = chk + (got != want);
+    got = queue_is_empty([0, 0]); want = 1; chk = chk + (got != want);
+    got = queue_is_empty([2, 3, 0, 0, 0]); want = 0; chk = chk + (got != want);
+    got = queue_is_empty([0, 0, 0]); want = 1; chk = chk + (got != want);
+
+    give chk;
+}

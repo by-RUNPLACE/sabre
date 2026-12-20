@@ -1,0 +1,83 @@
+// Unit test: core.queue queue_pop.
+// Routine copied verbatim from stdlib/core/queue.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine queue_pop(queue) -> I64 {
+    change work: I64 = queue;
+    change count: I64 = work[1];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change capacity: I64 = len(work) - 2;
+    change head: I64 = work[0];
+    change value: I64 = work[2 + head];
+    work[0] = (head + 1) % capacity;
+    work[1] = count - 1;
+    give value;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change q: I64 = [0, 3, 10, 20, 30];
+    change r: I64 = [2, 2, 5, 6, 7];
+    change t: I64 = [0, 2, 0, 0 - 3];
+    change empt: I64 = [1, 0, 44, 55];
+    change badc: I64 = [0, 0 - 1, 5, 6];
+    change one: I64 = [0, 1, 9];
+
+    // FIFO order; head advances and wraps modulo capacity 3.
+    got = queue_pop(q); want = 10; chk = chk + (got != want);
+    got = q[0]; want = 1; chk = chk + (got != want);
+    got = q[1]; want = 2; chk = chk + (got != want);
+    got = queue_pop(q); want = 20; chk = chk + (got != want);
+    got = q[0]; want = 2; chk = chk + (got != want);
+    got = q[1]; want = 1; chk = chk + (got != want);
+    got = queue_pop(q); want = 30; chk = chk + (got != want);
+    got = q[0]; want = 0; chk = chk + (got != want);
+    got = q[1]; want = 0; chk = chk + (got != want);
+
+    // Empty pop gives 0 and leaves head and count at 0.
+    got = queue_pop(q); want = 0; chk = chk + (got != want);
+    got = q[0]; want = 0; chk = chk + (got != want);
+    got = q[1]; want = 0; chk = chk + (got != want);
+
+    // Head 2 wraps to 0, then to 1.
+    got = queue_pop(r); want = 7; chk = chk + (got != want);
+    got = r[0]; want = 0; chk = chk + (got != want);
+    got = r[1]; want = 1; chk = chk + (got != want);
+    got = queue_pop(r); want = 5; chk = chk + (got != want);
+    got = r[0]; want = 1; chk = chk + (got != want);
+    got = r[1]; want = 0; chk = chk + (got != want);
+    got = queue_pop(r); want = 0; chk = chk + (got != want);
+    got = r[0]; want = 1; chk = chk + (got != want);
+    got = r[1]; want = 0; chk = chk + (got != want);
+
+    // A stored zero pops as 0, then a negative value.
+    got = queue_pop(t); want = 0; chk = chk + (got != want);
+    got = t[0]; want = 1; chk = chk + (got != want);
+    got = t[1]; want = 1; chk = chk + (got != want);
+    got = queue_pop(t); want = 0 - 3; chk = chk + (got != want);
+    got = t[0]; want = 0; chk = chk + (got != want);
+    got = t[1]; want = 0; chk = chk + (got != want);
+
+    // Empty queue with a stale head and ring contents is untouched.
+    got = queue_pop(empt); want = 0; chk = chk + (got != want);
+    got = empt[0]; want = 1; chk = chk + (got != want);
+    got = empt[1]; want = 0; chk = chk + (got != want);
+    got = empt[2]; want = 44; chk = chk + (got != want);
+
+    // Negative count is treated as empty and not repaired.
+    got = queue_pop(badc); want = 0; chk = chk + (got != want);
+    got = badc[0]; want = 0; chk = chk + (got != want);
+    got = badc[1]; want = 0 - 1; chk = chk + (got != want);
+
+    // Capacity 1: (0 + 1) % 1 = 0, head stays 0.
+    got = queue_pop(one); want = 9; chk = chk + (got != want);
+    got = one[0]; want = 0; chk = chk + (got != want);
+    got = one[1]; want = 0; chk = chk + (got != want);
+
+    give chk;
+}

@@ -1,0 +1,93 @@
+// Unit test: core.stack stack_push.
+// Routine copied verbatim from stdlib/core/stack.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine stack_push(stack, value) -> I64 {
+    change work: I64 = stack;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    work[count + 1] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change stk: I64 = [0, 0, 0];
+    change neg: I64 = [0, 0, 0];
+    change zero: I64 = [0, 0];
+    change tiny: I64 = [0];
+    change badc: I64 = [0 - 1, 0, 0];
+    change over: I64 = [9, 0, 0];
+    change wide: I64 = [0, 0, 0, 0, 0];
+
+    // Capacity 2: two pushes succeed, the third is rejected unchanged.
+    got = stack_push(stk, 7);
+    want = 1;
+    chk = chk + (got != want);
+    got = stk[0]; want = 1; chk = chk + (got != want);
+    got = stk[1]; want = 7; chk = chk + (got != want);
+    got = stack_push(stk, 8);
+    want = 1;
+    chk = chk + (got != want);
+    got = stk[0]; want = 2; chk = chk + (got != want);
+    got = stk[2]; want = 8; chk = chk + (got != want);
+    got = stack_push(stk, 9);
+    want = 0;
+    chk = chk + (got != want);
+    got = stk[0]; want = 2; chk = chk + (got != want);
+    got = stk[1]; want = 7; chk = chk + (got != want);
+    got = stk[2]; want = 8; chk = chk + (got != want);
+
+    // Negative and zero values are stored normally.
+    got = stack_push(neg, 0 - 5);
+    want = 1;
+    chk = chk + (got != want);
+    got = neg[0]; want = 1; chk = chk + (got != want);
+    got = neg[1]; want = 0 - 5; chk = chk + (got != want);
+    got = stack_push(zero, 0);
+    want = 1;
+    chk = chk + (got != want);
+    got = zero[0]; want = 1; chk = chk + (got != want);
+    got = zero[1]; want = 0; chk = chk + (got != want);
+
+    // A length-1 array has capacity 0.
+    got = stack_push(tiny, 1);
+    want = 0;
+    chk = chk + (got != want);
+    got = tiny[0]; want = 0; chk = chk + (got != want);
+
+    // Negative and oversized counts are rejected and not repaired.
+    got = stack_push(badc, 4);
+    want = 0;
+    chk = chk + (got != want);
+    got = badc[0]; want = 0 - 1; chk = chk + (got != want);
+    got = badc[1]; want = 0; chk = chk + (got != want);
+    got = stack_push(over, 4);
+    want = 0;
+    chk = chk + (got != want);
+    got = over[0]; want = 9; chk = chk + (got != want);
+    got = over[1]; want = 0; chk = chk + (got != want);
+
+    // Capacity 4 fills after four pushes.
+    got = stack_push(wide, 1); want = 1; chk = chk + (got != want);
+    got = stack_push(wide, 2); want = 1; chk = chk + (got != want);
+    got = stack_push(wide, 3); want = 1; chk = chk + (got != want);
+    got = stack_push(wide, 4); want = 1; chk = chk + (got != want);
+    got = wide[0]; want = 4; chk = chk + (got != want);
+    got = stack_push(wide, 5); want = 0; chk = chk + (got != want);
+    got = wide[0]; want = 4; chk = chk + (got != want);
+    got = wide[1]; want = 1; chk = chk + (got != want);
+    got = wide[4]; want = 4; chk = chk + (got != want);
+
+    give chk;
+}

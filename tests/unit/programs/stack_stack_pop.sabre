@@ -1,0 +1,59 @@
+// Unit test: core.stack stack_pop.
+// Routine copied verbatim from stdlib/core/stack.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine stack_pop(stack) -> I64 {
+    change work: I64 = stack;
+    change count: I64 = work[0];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change top: I64 = work[count];
+    work[0] = count - 1;
+    give top;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change stk: I64 = [3, 10, 20, 30];
+    change neg: I64 = [2, 0 - 4, 0 - 9];
+    change zero: I64 = [1, 0];
+    change empt: I64 = [0, 5];
+    change badc: I64 = [0 - 1, 5];
+
+    // LIFO order and the count after each pop.
+    got = stack_pop(stk); want = 30; chk = chk + (got != want);
+    got = stk[0]; want = 2; chk = chk + (got != want);
+    got = stack_pop(stk); want = 20; chk = chk + (got != want);
+    got = stk[0]; want = 1; chk = chk + (got != want);
+    got = stack_pop(stk); want = 10; chk = chk + (got != want);
+    got = stk[0]; want = 0; chk = chk + (got != want);
+
+    // Empty pop gives 0 and leaves the count at 0.
+    got = stack_pop(stk); want = 0; chk = chk + (got != want);
+    got = stk[0]; want = 0; chk = chk + (got != want);
+
+    // Negative values pop by value.
+    got = stack_pop(neg); want = 0 - 9; chk = chk + (got != want);
+    got = neg[0]; want = 1; chk = chk + (got != want);
+    got = stack_pop(neg); want = 0 - 4; chk = chk + (got != want);
+    got = neg[0]; want = 0; chk = chk + (got != want);
+
+    // A stored zero pops as 0 and decrements the count.
+    got = stack_pop(zero); want = 0; chk = chk + (got != want);
+    got = zero[0]; want = 0; chk = chk + (got != want);
+
+    // Empty stack with stale slot data.
+    got = stack_pop(empt); want = 0; chk = chk + (got != want);
+    got = empt[0]; want = 0; chk = chk + (got != want);
+    got = empt[1]; want = 5; chk = chk + (got != want);
+
+    // Negative count is treated as empty and not repaired.
+    got = stack_pop(badc); want = 0; chk = chk + (got != want);
+    got = badc[0]; want = 0 - 1; chk = chk + (got != want);
+
+    give chk;
+}

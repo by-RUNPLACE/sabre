@@ -1,0 +1,79 @@
+// SABRE core queue.
+// A queue lives in one caller-owned I64 array with a ring buffer: slot 0
+// holds the head index (0..capacity-1), slot 1 holds the element count, and
+// slots 2..len(queue)-1 hold the ring slots. Capacity is len(queue) - 2; an
+// array of length 2 has capacity 0. Elements leave in insertion order.
+// Callers initialize slots 0 and 1 to 0 and keep both private.
+// Stage0 notes: no module imports; loop-free routines; array parameters are
+// aliased into change bindings before any store.
+
+unit core.queue;
+
+// Number of elements in the queue.
+expose routine queue_size(queue) -> I64 {
+    change work: I64 = queue;
+    give work[1];
+}
+
+// 1 when the queue holds no elements, otherwise 0.
+expose routine queue_is_empty(queue) -> I64 {
+    change work: I64 = queue;
+    give work[1] == 0;
+}
+
+// Append value at the tail. Gives 1 when stored, or 0 when the queue is full
+// (count == len(queue) - 2) or the count is negative; a rejected push changes
+// nothing. The head index must be in 0..capacity-1.
+expose routine queue_push(queue, value) -> I64 {
+    change work: I64 = queue;
+    change capacity: I64 = len(work) - 2;
+    change count: I64 = work[1];
+    change head: I64 = work[0];
+    select capacity <= 0 {
+        1 => { give 0; }
+    }
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    change slot: I64 = (head + count) % capacity;
+    work[2 + slot] = value;
+    work[1] = count + 1;
+    give 1;
+}
+
+// Remove and give the front element. An empty queue (count <= 0) changes
+// nothing and gives 0; callers distinguish cases with queue_size or
+// queue_is_empty. Removing advances the head index around the ring.
+expose routine queue_pop(queue) -> I64 {
+    change work: I64 = queue;
+    change count: I64 = work[1];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change capacity: I64 = len(work) - 2;
+    change head: I64 = work[0];
+    change value: I64 = work[2 + head];
+    work[0] = (head + 1) % capacity;
+    work[1] = count - 1;
+    give value;
+}
+
+// Give the front element without removing it. An empty queue gives 0.
+expose routine queue_peek(queue) -> I64 {
+    change work: I64 = queue;
+    select work[1] <= 0 {
+        1 => { give 0; }
+    }
+    give work[2 + work[0]];
+}
+
+// Drop every element by resetting head and count to 0. Gives 0.
+expose routine queue_clear(queue) -> I64 {
+    change work: I64 = queue;
+    work[0] = 0;
+    work[1] = 0;
+    give 0;
+}
