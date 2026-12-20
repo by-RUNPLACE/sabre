@@ -100,6 +100,9 @@ $cases = @(
     @{ name = 'console.write integer'; source = 'unit main() -> I32 { console.write(42); give 0; }'; exit = 0; output = '42' },
     @{ name = 'console.write expression'; source = 'unit main() -> I32 { console.write(10 + 5); give 0; }'; exit = 0; output = '15' },
     @{ name = 'console.write negative'; source = 'unit main() -> I32 { console.write(0 - 7); give 0; }'; exit = 0; output = '-7' },
+    @{ name = 'modulo basic'; source = 'unit main() -> I32 { give 10 % 3; }'; exit = 1 },
+    @{ name = 'modulo zero remainder'; source = 'unit main() -> I32 { give 9 % 3; }'; exit = 0 },
+    @{ name = 'modulo in expression'; source = 'unit main() -> I32 { give 1 + 10 % 4; }'; exit = 3 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }

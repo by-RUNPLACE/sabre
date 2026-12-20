@@ -33,6 +33,7 @@ Changelog; versions follow semantic versioning.
 - stage0 nested `/* ... */` block comments (including multi-line), handled by
   `strip_comments2` in the cave.
 - `console.write` prints signed integers (and `true`/`false` as 1/0) as well as Text.
+- Integer modulo operator `%` in stage0 term parsing.
 - Bootstrap stage0: hand-encoded x86-64 PE32+ seed for Windows, written in
   machine code with no assembler.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
@@ -56,12 +57,12 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 85/85 stage0 programs evaluated to the expected exit codes, including
+- 88/88 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
   arrays as call arguments, element assignment, `stop`, `skip`, `until`,
   `repeat in`, `//` and nested `/* */` comments, multi-line sources,
-  `true`/`false`, bindings initialized from identifiers, and integer console output.
+  `true`/`false`, bindings initialized from identifiers, integer console output, and modulo.
 - 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 

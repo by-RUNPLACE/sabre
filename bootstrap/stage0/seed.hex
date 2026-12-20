@@ -1191,9 +1191,8 @@ E8 7D E5 FF FF                                   ; 0x2D2B call skip_ws (0x12AD)
 0F 84 0F 00 00 00                                ; 0x2D36 je multiply (0x2D4B)
 80 F9 2F                                         ; 0x2D3C cmp cl,'/'
 0F 84 24 00 00 00                                ; 0x2D3F je divide (0x2D69)
-48 8B 45 F8                                      ; 0x2D45 mov rax,[rbp-8]
-C9                                               ; 0x2D49 leave
-C3                                               ; 0x2D4A ret
+E9 A4 08 00 00                                   ; 0x2D45 jmp term_op_extend (cave 0x35EE)
+90                                               ; 0x2D4A nop
 ; multiply @0x2D4B
 48 FF C3                                         ; 0x2D4B inc rbx
 E8 E9 E6 FF FF                                   ; 0x2D4E call parse_primary (0x143C)
@@ -1690,7 +1689,13 @@ FF C3 E9 16 00 00 00 48 31 D2 48 F7 F1 80 C2 30  ; 0x35A1
 89 E1 45 89 D8 4C 8D 4C 24 28 48 C7 44 24 20 00  ; 0x35D1
 00 00 00 FF 15 66 EA FF FF 31 C0 C9 C3           ; 0x35E1
 
-zeros 1810
+; ---- term_op_extend @0x35EE: modulo (%) or fallthrough return ----
+80 F9 25 0F 85 22 00 00 00 48 FF C3 E8 3D DE FF  ; 0x35EE
+FF E8 AC F6 FF FF 48 89 C1 48 8B 45 F8 48 99 48  ; 0x35FE
+F7 F9 48 89 55 F8 E9 12 F7 FF FF 48 8B 45 F8 C9  ; 0x360E
+C3                                               ; 0x361E
+
+zeros 1761
 ; ---- source text @0x3D00 (768 bytes, writable; the test harness patches it) ----
 75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; "unit main() -> I"
 33 32 20 7B 20 76 61 6C 75 65 20 61 3A 20 49 33  ; "32 { value a: I3"
