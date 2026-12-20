@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 ```
 
 The runner exits 0 only when every manifest case matches. Last recorded result
-(2026-12-20): **104 passed, 0 failed, 104 manifest cases run**, exit 0.
+(2026-12-20): **106 passed, 0 failed, 106 manifest cases run**, exit 0.
 
 ## Layout
 
@@ -80,7 +80,7 @@ is reported as a failure, so the manifest cannot silently go stale.
 | Text escapes, UTF-8 `\u{...}`, NUL content, unknown escape reject | 94, 97-98 |
 | Char literals: ASCII, escapes, Unicode scalar value | 95 |
 | `unsafe` block | 96 |
-| records: declaration, literal, field order, Text field, array element field, reject missing/unknown field | 99-104 |
+| records: declaration, literal, field order, Text field, array element field, field assignment, reject missing/unknown/immutable field | 99-106 |
 | comments: line, block, nested block, multi-line, at EOF | 37-41, 66, 68 |
 | use and expose (parse only) | 42-43 |
 | Text content equality | 44 |

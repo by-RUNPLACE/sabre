@@ -9,9 +9,9 @@ Changelog; versions follow semantic versioning.
 
 - stage0 records: `record Name { field: Type; ... }` declarations before the
   unit (up to 4 types and 16 fields), tagged heap literals with every field in
-  any order, and postfix `.field` reads. Field types are skipped; there are no
-  record patterns, field assignment, structural equality or nominal type checks
-  yet.
+  any order, postfix `.field` reads and direct field assignment on mutable
+  bindings. Field types are skipped; there are no record patterns, chained
+  field assignment, structural equality or nominal type checks yet.
 - stage0 image space: `.idata` virtual and raw size grown from 0x6000 to
   0xA000, `SizeOfImage` 0xC000, seed 45568 bytes. Existing RVAs are unchanged;
   0x8000..0xBFFF is new executable, writable stage0 space.
@@ -313,7 +313,7 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- stage0 352/352, spec 104/104, e2e 12/12, unit 54/54, compile-fail
+- stage0 356/356, spec 106/106, e2e 12/12, unit 54/54, compile-fail
   24/24; linker 36/36; fuzz seed 1, 440 inputs, 0 crashes (4 accepted, 436
   rejected). All exit 0.
 

@@ -137,10 +137,12 @@ Expressions:
   except `'` and `\`) or the same escapes. The value is the Unicode scalar as a
   64-bit integer (`'A'` is 65); direct non-ASCII bytes are rejected, use
   `\u{...}`.
-- record construction `Name { field: expression, ... }` and postfix field reads
-  `value.field`. Every declared field is required exactly once, in any order;
-  values are heap arrays tagged with the record type. There is no field
-  assignment, record pattern, structural equality or nominal type checking.
+- record construction `Name { field: expression, ... }`, postfix field reads
+  `value.field` and direct field assignment `value.field = expression` on a
+  mutable record binding. Every declared field is required exactly once, in any
+  order; values are heap arrays tagged with the record type. There is no
+  chained field assignment, record pattern, structural equality or nominal
+  type checking.
 - identifiers
 - `( ... )`
 - `+ - * / %` with standard precedence and left associativity
@@ -225,7 +227,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 352 passed, 0 failed. The harness patches a copy of
+Last recorded result: 356 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -254,9 +256,9 @@ name, and reject a missing or unclosed block. The comment case with an escaped
 quote checks the `strip_comments` text handler. The record cases cover
 declarations, literals with fields in any order, Text fields, records in arrays,
 a record-valued field expression, empty records, two record types, a skipped
-complex field type, parenthesized literals, binding reassignment, and rejected
-capacity overflow, unknown types, duplicate/missing/unknown fields and a
-trailing comma.
+complex field type, parenthesized literals, binding reassignment, field
+assignment, and rejected capacity overflow, unknown types, duplicate/missing/
+unknown fields, an immutable field store and a trailing comma.
 The cast cases cover truncation, sign extension, chained casts, precedence and
 rejected targets. The select cases cover a matched arm with a non-`give` body
 followed by more arms, wildcard continuation and skipped later arms; the
@@ -355,7 +357,7 @@ addresses are the ones the generated code actually references:
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
 | 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
-| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, record support code at 0x8200..0x85DC, spare after |
+| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, record support code at 0x8200..0x86B2, spare after |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -428,7 +430,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x2DFD | `runtime_init` (superseded) | dead copy; `_start` calls runtime_init3 at 0x331C |
 | 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
 | 0x2EA0 | `assignment_or_expr2` | `=` or `[` dispatch to assignment, else expression |
-| 0x2EE0 | `parse_assignment2` | mutability check, plain or chained element store |
+| 0x2EE0 | `parse_assignment2` | mutability check, plain or chained element store; `.field` is dispatched to `record_store_ext` |
 | 0x2FB0 | `statement_fallback` | `stop`/`skip` keywords, else assignment or expression |
 | 0x3031 | `parse_repeat2` | repeat loop honouring the loop flag and `until` |
 | 0x3140 | `runtime_init2` (superseded) | strips comments, sets the heap cursor, parses; no callers, runtime_init3 is live |
@@ -507,6 +509,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x841B | `record_or_resolve` | record literal if the name is a declared record, else `resolve_name` |
 | 0x8453 | `record_literal_ext` | allocate a tagged record on the heap and fill its fields |
 | 0x8566 | `postfix_ext` | `.field` postfix or plain return from the index body |
+| 0x85DC | `assignment_dispatch_ext` | allow `.` as well as `[` after an assignment target |
+| 0x85FE | `record_store_ext` | direct `.field = expression` store on a mutable record binding |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

@@ -20,8 +20,8 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Next areas (in order)
 
-1. stage0 seed: record patterns, field assignment and structural equality;
-   variants; contracts; `expose`; modules.
+1. stage0 seed: record patterns, chained field assignment and structural
+   equality; variants; contracts; `expose`; modules.
 2. HIR and type checking in SABRE (compiler source, then runnable).
 3. Ownership/borrow checking and SIR lowering.
 4. Assembler/linker: wire the x86-64 encoders and PE emitter into a real
@@ -34,7 +34,7 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 352, spec 104, e2e 12, unit 54, compile-fail 24 = 546 cases,
+- tests: stage0 356, spec 106, e2e 12, unit 54, compile-fail 24 = 552 cases,
   linker 36 checks, all passing; fuzz 440 inputs (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;

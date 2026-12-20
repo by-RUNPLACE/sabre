@@ -108,3 +108,5 @@
 102_record_array_field.sabre | EXIT 5 | field access composes with array indexing
 103_reject_record_missing_field.sabre | REJECT | every declared field is required
 104_reject_record_unknown_field.sabre | REJECT | an unknown field name is rejected
+105_record_field_assignment.sabre | EXIT 92 | a field of a mutable record binding can be assigned
+106_reject_immutable_field_assignment.sabre | REJECT | a field of an immutable record binding cannot be assigned

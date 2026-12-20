@@ -1519,8 +1519,11 @@ E8 04 E4 FF FF                                   ; 0x2EA4 call skip_ws (0x12AD)
 0F B6 0B                                         ; 0x2EA9 movzx ecx,[rbx]
 80 F9 3D                                         ; 0x2EAC cmp cl,'='
 0F 84 1A 00 00 00                                ; 0x2EAF je assignment (0x2ECF)
-80 F9 5B                                         ; 0x2EB5 cmp cl,'['
-0F 84 11 00 00 00                                ; 0x2EB8 je assignment (0x2ECF)
+E9 22 57 00 00                                   ; 0x2EB5 jmp assignment_dispatch_ext (0x85DC)
+90                                               ; 0x2EBA nop
+90                                               ; 0x2EBB nop
+90                                               ; 0x2EBC nop
+90                                               ; 0x2EBD nop
 4C 89 EB                                         ; 0x2EBE mov rbx,r13 (rewind to the name)
 E8 1E 47 00 00                                   ; 0x2EC1 call parse_logic (0x75E4)
 B1 3B                                            ; 0x2EC6 mov cl,';'
@@ -1548,7 +1551,7 @@ E8 D9 E3 FF FF                                   ; 0x2EEE call find_var (0x12CC)
 4A 83 3C FF 00                                   ; 0x2F07 cmp qword [rdi+r15*8],0
 0F 84 DF F0 FF FF                                ; 0x2F0C je error_thunk (0x1FF1)
 80 3B 5B                                         ; 0x2F12 cmp byte [rbx],'['
-0F 85 75 00 00 00                                ; 0x2F15 jne simple (0x2F90)
+0F 85 03 57 00 00                                ; 0x2F15 jne record_store_ext (0x861E)
 48 FF C3                                         ; 0x2F1B inc rbx
 E8 62 48 00 00                                   ; 0x2F1E call parse_logic_keep_r15 (0x7785)
 48 89 45 F8                                      ; 0x2F23 mov [rbp-8],rax (index)
@@ -3544,5 +3547,57 @@ C3                                               ; 0x85D2 ret
 41 5E                                            ; 0x85D3 pop r14
 41 5D                                            ; 0x85D5 pop r13
 E9 15 9A FF FF                                   ; 0x85D7 jmp 0x1FF1
-; 0x85DC..0xBFFF spare
-zeros 14884
+80 F9 5B                                         ; 0x85DC cmp cl,'['
+0F 84 EA A8 FF FF                                ; 0x85DF je 0x2ECF
+80 F9 2E                                         ; 0x85E5 cmp cl,'.'
+0F 85 D0 A8 FF FF                                ; 0x85E8 jne 0x2EBE
+53                                               ; 0x85EE push rbx
+48 83 EC 08                                      ; 0x85EF sub rsp,8
+48 FF C3                                         ; 0x85F3 inc rbx
+E8 B2 8C FF FF                                   ; 0x85F6 call 0x12AD
+E8 FA 8B FF FF                                   ; 0x85FB call 0x11FA
+E8 A8 8C FF FF                                   ; 0x8600 call 0x12AD
+80 3B 3D                                         ; 0x8605 cmp byte [rbx],'='
+74 0A                                            ; 0x8608 je ade_assign
+48 83 C4 08                                      ; 0x860A add rsp,8
+5B                                               ; 0x860E pop rbx
+E9 AA A8 FF FF                                   ; 0x860F jmp 0x2EBE
+48 83 C4 08                                      ; 0x8614 add rsp,8
+5B                                               ; 0x8618 pop rbx
+E9 B1 A8 FF FF                                   ; 0x8619 jmp 0x2ECF
+80 3B 2E                                         ; 0x861E cmp byte [rbx],'.'
+0F 85 69 A9 FF FF                                ; 0x8621 jne 0x2F90
+48 FF C3                                         ; 0x8627 inc rbx
+E8 7E 8C FF FF                                   ; 0x862A call 0x12AD
+E8 C6 8B FF FF                                   ; 0x862F call 0x11FA
+48 89 45 E8                                      ; 0x8634 mov [rbp-0x18],rax
+48 89 55 E0                                      ; 0x8638 mov [rbp-0x20],rdx
+48 8D 3D D1 9C FF FF                             ; 0x863C lea rdi,[rip+var_values]
+4A 8B 04 FF                                      ; 0x8643 mov rax,[rdi+r15*8]
+48 89 45 F0                                      ; 0x8647 mov [rbp-0x10],rax
+31 C9                                            ; 0x864B xor ecx,ecx
+E8 8E F5 FF FF                                   ; 0x864D call 0x7BE0
+44 8B 10                                         ; 0x8652 mov r10d,[rax]
+41 81 EA 00 00 00 10                             ; 0x8655 sub r10d,0x10000000
+41 83 FA 04                                      ; 0x865C cmp r10d,4
+0F 83 47 00 00 00                                ; 0x8660 jae rse_err
+48 8B 45 E8                                      ; 0x8666 mov rax,[rbp-0x18]
+48 8B 55 E0                                      ; 0x866A mov rdx,[rbp-0x20]
+E8 DE FB FF FF                                   ; 0x866E call field_find
+83 F8 FF                                         ; 0x8673 cmp eax,-1
+0F 84 31 00 00 00                                ; 0x8676 je rse_err
+48 89 45 F8                                      ; 0x867C mov [rbp-8],rax
+B1 3D                                            ; 0x8680 mov cl,'='
+E8 10 8C FF FF                                   ; 0x8682 call 0x1297
+E8 58 EF FF FF                                   ; 0x8687 call 0x75E4
+48 89 45 E0                                      ; 0x868C mov [rbp-0x20],rax
+48 8B 4D F8                                      ; 0x8690 mov rcx,[rbp-8]
+48 FF C1                                         ; 0x8694 inc rcx
+48 8B 45 F0                                      ; 0x8697 mov rax,[rbp-0x10]
+E8 40 F5 FF FF                                   ; 0x869B call 0x7BE0
+48 8B 55 E0                                      ; 0x86A0 mov rdx,[rbp-0x20]
+48 89 14 C8                                      ; 0x86A4 mov [rax+rcx*8],rdx
+E9 FA A8 FF FF                                   ; 0x86A8 jmp 0x2FA7
+E9 3F 99 FF FF                                   ; 0x86AD jmp 0x1FF1
+; 0x86B2..0xBFFF spare
+zeros 14670
