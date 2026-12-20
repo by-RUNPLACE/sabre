@@ -167,8 +167,9 @@ checking, and THIR for the monomorphized, desugared form lowered to SIR
 pipeline). The order is AST -> HIR -> checked HIR -> THIR -> SIR -> Machine IR.
 This document uses HIR as the short name for the typed IR stage.
 
-- Inputs: ownership-checked AST.
-- Outputs: typed IR consumed by the optimizer and by later lowering.
+- Inputs: type-checked AST.
+- Outputs: HIR; ownership checking produces checked HIR, which THIR lowering
+  consumes before SIR construction.
 - Invariants: the typed IR is verified before and after every optimization
   pass; code generation is deterministic (`compiler/README.md`).
 - Owner today: `compiler/README.md` (pipeline description).
