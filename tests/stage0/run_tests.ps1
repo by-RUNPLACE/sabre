@@ -89,6 +89,10 @@ $cases = @(
     @{ name = 'repeat in with stop'; source = 'unit main() -> I32 { repeat x in [1, 2] { stop; } give 5; }'; exit = 5 },
     @{ name = 'repeat in with skip'; source = 'unit main() -> I32 { repeat x in [1, 2] { skip; } give 5; }'; exit = 5 },
     @{ name = 'repeat in binds the item'; source = 'unit main() -> I32 { repeat x in [1, 2] { give x; } give 9; }'; exit = 1 },
+    @{ name = 'true is one'; source = 'unit main() -> I32 { give true; }'; exit = 1 },
+    @{ name = 'false is zero'; source = 'unit main() -> I32 { give false; }'; exit = 0 },
+    @{ name = 'select on true'; source = 'unit main() -> I32 { select true { 1 => { give 7; } } give 0; }'; exit = 7 },
+    @{ name = 'repeat until Bool changes'; source = 'unit main() -> I32 { change x = false; repeat x == false { x = true; } give 3; }'; exit = 3 },
     @{ name = 'reject immutable assignment'; source = 'unit main() -> I32 { value a = 1; a = 2; give a; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' }

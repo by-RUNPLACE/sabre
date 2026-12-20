@@ -61,7 +61,7 @@ B9 F5 FF FF FF                                   ; 0x1008 mov ecx,-11 (STD_OUTPU
 FF 15 35 10 00 00                                ; 0x100D call [rip+0x100D] (GetStdHandle)
 49 89 C4                                         ; 0x1013 mov r12,rax
 48 8D 1D E3 2C 00 00                             ; 0x1016 lea rbx,[rip+0x2CE3] (source 0x3D00)
-E8 1E 21 00 00                                   ; 0x101D call runtime_init2 (cave 0x3140)
+E8 FA 22 00 00                                   ; 0x101D call runtime_init3 (cave 0x331C)
 89 C1                                            ; 0x1022 mov ecx,eax
 FF 15 2E 10 00 00                                ; 0x1024 call [rip+0x1024] (ExitProcess)
 
@@ -160,7 +160,7 @@ E8 82 0E 00 00                                   ; 0x1159 call read_name (0x1159
 E8 8B 00 00 00                                   ; 0x116A call read_word (0x116A)
 B1 3D                                            ; 0x116F mov cl,'='
 E8 21 01 00 00                                   ; 0x1171 call expect_char (0x1171)
-E8 85 04 00 00                                   ; 0x1176 call parse_compare (0x1176)
+E8 05 22 00 00                                   ; 0x1176 call parse_compare_save (cave 0x3380)
 49 89 C7                                         ; 0x117B mov r15,rax
 4C 89 E8                                         ; 0x117E mov rax,r13
 4C 89 F2                                         ; 0x1181 mov rdx,r14
@@ -1613,7 +1613,40 @@ E9 DF DE FF FF                                   ; 0x3316 jmp read_word (0x11FA)
 ; not word @0x331B
 C3                                               ; 0x331B ret
 
-zeros 2532
+; ---- runtime_init3 @0x331C: strip comments, heap cursor, Bool constants, parse_top ----
+E8 37 FE FF FF                                   ; 0x331C call strip_comments (0x3158)
+48 8D 05 D8 0C 00 00                             ; 0x3321 lea rax,[rip+0xCD8] (heap 0x4000)
+48 89 05 D1 F5 FF FF                             ; 0x3328 mov [rip-0xA2F],rax (heap_ptr 0x2900)
+48 8D 05 3E 00 00 00                             ; 0x332F lea rax,[rip+0x3E] (true 0x3374)
+BA 04 00 00 00                                   ; 0x3336 mov edx,4
+E8 F7 DF FF FF                                   ; 0x333B call add_var (0x1337)
+48 8D 3D CD EF FF FF                             ; 0x3340 lea rdi,[rip-0x1033] (var_values 0x2314)
+48 C7 04 C7 01 00 00 00                          ; 0x3347 mov qword [rdi+rax*8],1
+48 8D 05 22 00 00 00                             ; 0x334F lea rax,[rip+0x22] (false 0x3378)
+BA 05 00 00 00                                   ; 0x3356 mov edx,5
+E8 D7 DF FF FF                                   ; 0x335B call add_var (0x1337)
+48 8D 3D AD EF FF FF                             ; 0x3360 lea rdi,[rip-0x1053] (var_values 0x2314)
+48 C7 04 C7 00 00 00 00                          ; 0x3367 mov qword [rdi+rax*8],0
+E9 8C E5 FF FF                                   ; 0x336F jmp parse_top (0x1900)
+; Bool constant names @0x3374
+74 72 75 65                                      ; 0x3374 "true"
+66 61 6C 73 65                                   ; 0x3378 "false"
+
+zeros 3
+
+; ---- parse_compare_save @0x3380: parse_compare keeping r13/r14 (pending binding name) ----
+55                                               ; 0x3380 push rbp
+48 89 E5                                         ; 0x3381 mov rbp,rsp
+48 83 EC 10                                      ; 0x3384 sub rsp,0x10
+4C 89 6D F8                                      ; 0x3388 mov [rbp-8],r13
+4C 89 75 F0                                      ; 0x338C mov [rbp-16],r14
+E8 6B E2 FF FF                                   ; 0x3390 call parse_compare (0x1600)
+4C 8B 6D F8                                      ; 0x3395 mov r13,[rbp-8]
+4C 8B 75 F0                                      ; 0x3399 mov r14,[rbp-16]
+C9                                               ; 0x339D leave
+C3                                               ; 0x339E ret
+
+zeros 2401
 ; ---- source text @0x3D00 (768 bytes, writable; the test harness patches it) ----
 75 6E 69 74 20 6D 61 69 6E 28 29 20 2D 3E 20 49  ; "unit main() -> I"
 33 32 20 7B 20 76 61 6C 75 65 20 61 3A 20 49 33  ; "32 { value a: I3"

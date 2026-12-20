@@ -26,6 +26,10 @@ Changelog; versions follow semantic versioning.
   item is bound per iteration and `stop`/`skip` are honoured.
 - `.idata` grew to 12 KiB and the array heap moved to RVA 0x4000, separate from
   the code cave, after arrays began overwriting cave code at 0x3000.
+- stage0 `true` and `false` as pre-bound Bool constants (1 and 0).
+- Fixed: a binding initialized from an identifier was stored under the
+  identifier's name, because `resolve_name` overwrote `r13`/`r14`. The
+  initializer now runs through `parse_compare_save`, which preserves them.
 - Bootstrap stage0: hand-encoded x86-64 PE32+ seed for Windows, written in
   machine code with no assembler.
 - stage0 SABRE Core subset: `unit` declarations, blocks, `value`/`change`
@@ -49,11 +53,12 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 74/74 stage0 programs evaluated to the expected exit codes, including
+- 78/78 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
   arrays as call arguments, element assignment, `stop`, `skip`, `until`,
-  `repeat in`, comments and multi-line sources.
+  `repeat in`, comments, multi-line sources, `true`/`false` and bindings
+  initialized from identifiers.
 - 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 

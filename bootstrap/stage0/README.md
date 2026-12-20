@@ -54,6 +54,7 @@ Statements and declarations:
 Expressions:
 
 - decimal integer literals
+- `true` and `false` (pre-bound `Bool` constants, 1 and 0)
 - `Text` literals in double quotes (no escape sequences yet)
 - identifiers
 - `( ... )`
@@ -87,7 +88,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 74 passed, 0 failed. The harness patches a copy of
+Last recorded result: 78 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (768 bytes at file offset 0x2F00); it never changes
 the seed.
 
@@ -215,6 +216,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3158 | `strip_comments` | blanks `//` comments and line endings in place |
 | 0x3200 | `parse_repeat3` | detects `repeat item in ...`, else defers to parse_repeat2 |
 | 0x3300 | `maybe_read_word` | `read_word` only when the next character starts a word |
+| 0x331C | `runtime_init3` | comments, heap cursor, `true`/`false`, parses |
+| 0x3380 | `parse_compare_save` | `parse_compare` preserving `r13`/`r14` |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
