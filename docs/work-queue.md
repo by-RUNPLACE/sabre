@@ -39,11 +39,15 @@ Every area entry: scope, status, evidence (commit / test result).
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
-- Latest feature commit 56ae77d is pushed to `origin main`; docs updates
+- Latest feature commit 6e2cb86 is pushed to `origin main`; docs updates
   follow it.
 
 ## Done
 
+- stage0 record field assignment: direct `value.field = expression` on a
+  mutable record binding through `assignment_dispatch_ext` (0x85DC) and
+  `record_store_ext` (0x85FE); 4 stage0 cases (356/356) and 2 spec cases
+  (106/106); array and plain assignment regressions stay green (6e2cb86).
 - stage0 records: `record` declarations (4 types / 16 fields), tagged heap
   literals with fields in any order, and `.field` reads; 19 stage0 cases
   (352/352) and 6 spec cases (104/104); code at 0x8200 in the extended space.
