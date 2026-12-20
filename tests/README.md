@@ -6,35 +6,40 @@ Every test executes a real artifact and asserts real behavior.
 | --- | --- |
 | `stage0/` | bootstrap seed tests: patch a copy of `seed.exe` with a program, run it, assert the exit code |
 | `spec/` | manifest-driven specification conformance suite (`run_spec_tests.ps1`) |
-| `unit/` | empty placeholder: compiler and library unit tests (SABRE) |
-| `e2e/` | empty placeholder: compile and run whole SABRE programs |
-| `compile_fail/` | empty placeholder: programs that must be rejected with a specific diagnostic identifier |
+| `unit/` | standard library unit tests: each program embeds one `stdlib/core` routine verbatim and exits with its failed-check count |
+| `e2e/` | whole SABRE programs run directly by the stage0 seed |
+| `compile_fail/` | programs that must be rejected with the exact diagnostic |
+| `fuzz/` | random-input harness for the stage0 parser/interpreter with crash saving and minimization |
 
-`unit/`, `e2e/` and `compile_fail/` hold no files; git tracks no content in
-them.
-
-## Running the stage0 tests
-
-Requires Windows x64 and the generated seed:
+All suites run against the generated seed at `bootstrap/stage0/seed.exe`.
+Generate it once with:
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
+```
+
+Commands (from the repository root):
+
+```
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
-```
-
-The harness copies `seed.exe`, replaces the built-in source string, runs the
-copy, and checks the exit code. It never edits `seed.hex` or the seed in place.
-
-## Running the specification tests
-
-Requires Windows x64 and the generated seed:
-
-```
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/spec/run_spec_tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/unit/run_unit_tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/compile_fail/run_compile_fail_tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Seed 1 -Iterations 100
 ```
+
+The stage0 harness copies `seed.exe`, replaces the built-in source string, runs
+the copy, and checks the exit code. It never edits `seed.hex` or the seed in
+place.
 
 `tests/spec/manifest.txt` lists every case with its expected exit code, exact
 output or rejection.
+
+`tests/fuzz/fuzz_stage0.ps1` generates random inputs, classifies every exit
+code, saves crashing inputs under `tests/fuzz/crashes/`, minimizes them with
+`-Minimize`, and exits non-zero when any crash is found. See its README for the
+classification rules and recorded runs.
 
 Rules:
 
