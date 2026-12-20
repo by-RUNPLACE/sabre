@@ -1,0 +1,45 @@
+// Unit test: core.math is_zero.
+// Routine copied verbatim from stdlib/core/math.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine is_zero(value: I64) -> I64 {
+    select value == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Zero is zero.
+    actual = is_zero(0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Positive is not zero.
+    actual = is_zero(7);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Negative is not zero.
+    actual = is_zero(-3);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // One is not zero.
+    actual = is_zero(1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // A computed zero is zero.
+    actual = is_zero(5 - 5);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

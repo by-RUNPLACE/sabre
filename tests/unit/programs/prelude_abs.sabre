@@ -1,0 +1,50 @@
+// Unit test: core.prelude abs.
+// Routine copied verbatim from stdlib/core/prelude.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine abs(value: I64) -> I64 {
+    select value < 0 {
+        1 => { give 0 - value; }
+        0 => { give value; }
+    }
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Zero is its own magnitude.
+    actual = abs(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Positive is unchanged.
+    actual = abs(5);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Negative becomes positive.
+    actual = abs(-5);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Negative one.
+    actual = abs(-1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Positive one.
+    actual = abs(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Magnitude of an expression.
+    actual = abs(0 - (2 + 3));
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

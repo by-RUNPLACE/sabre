@@ -1,0 +1,59 @@
+// Unit test: core.math min3.
+// Routine copied verbatim from stdlib/core/math.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine min3(a: I64, b: I64, c: I64) -> I64 {
+    change result: I64 = a;
+    select b < result {
+        1 => { result = b; }
+    }
+    select c < result {
+        1 => { result = c; }
+    }
+    give result;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Smallest first.
+    actual = min3(1, 2, 3);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Smallest last.
+    actual = min3(3, 2, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Smallest in the middle.
+    actual = min3(2, 1, 3);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // All equal.
+    actual = min3(3, 3, 3);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // All negative.
+    actual = min3(-5, -2, -9);
+    expected = -9;
+    failures = failures + (actual != expected);
+
+    // Mixed signs.
+    actual = min3(-1, 0, 1);
+    expected = -1;
+    failures = failures + (actual != expected);
+
+    // Two equal smallest.
+    actual = min3(0, 0, 5);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

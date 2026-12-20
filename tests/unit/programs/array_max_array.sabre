@@ -1,0 +1,59 @@
+// Unit test: core.array max_array.
+// Routine copied verbatim from stdlib/core/array.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine max_array(items) -> I64 {
+    change best: I64 = 0;
+    change seen: I64 = 0;
+    repeat item in items {
+        change take: I64 = item > best;
+        select seen == 0 {
+            1 => { take = 1; }
+        }
+        select take {
+            1 => { best = item; }
+        }
+        seen = 1;
+    }
+    give best;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // An empty array gives 0.
+    actual = max_array([]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Largest in the middle.
+    actual = max_array([3, 1, 2]);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // All negative: the seen flag must not leave 0 as the result.
+    actual = max_array([-5, -2, -9]);
+    expected = -2;
+    failures = failures + (actual != expected);
+
+    // One element.
+    actual = max_array([4]);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    // Equal elements.
+    actual = max_array([2, 2, 2]);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // Mixed signs, zero is largest.
+    actual = max_array([-1, 0, -3]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

@@ -1,0 +1,86 @@
+// Unit test: core.math gcd.
+// Routine copied verbatim from stdlib/core/math.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine gcd(left: I64, right: I64) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    select a < 0 {
+        1 => { a = 0 - a; }
+    }
+    select b < 0 {
+        1 => { b = 0 - b; }
+    }
+    change remainder: I64 = 0;
+    repeat b != 0 {
+        remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    give a;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Common divisor.
+    actual = gcd(12, 18);
+    expected = 6;
+    failures = failures + (actual != expected);
+
+    // Symmetric.
+    actual = gcd(18, 12);
+    expected = 6;
+    failures = failures + (actual != expected);
+
+    // gcd(0, 0) is 0.
+    actual = gcd(0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // gcd(0, x) is |x|.
+    actual = gcd(0, 5);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // gcd(x, 0) is |x|.
+    actual = gcd(5, 0);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Negative left uses its magnitude.
+    actual = gcd(-12, 18);
+    expected = 6;
+    failures = failures + (actual != expected);
+
+    // Negative right uses its magnitude.
+    actual = gcd(12, -18);
+    expected = 6;
+    failures = failures + (actual != expected);
+
+    // Both negative use their magnitudes.
+    actual = gcd(-12, -18);
+    expected = 6;
+    failures = failures + (actual != expected);
+
+    // Coprime values.
+    actual = gcd(7, 13);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Equal values.
+    actual = gcd(8, 8);
+    expected = 8;
+    failures = failures + (actual != expected);
+
+    // One.
+    actual = gcd(1, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

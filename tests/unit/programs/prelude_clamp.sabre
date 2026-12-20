@@ -1,0 +1,76 @@
+// Unit test: core.prelude clamp.
+// Routines copied verbatim from stdlib/core/prelude.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// clamp is defined as min(max(value, lower), upper); min and max are its
+// dependencies and are copied too. Exit code is the failed-check count.
+
+expose routine min(left: I64, right: I64) -> I64 {
+    select left < right {
+        1 => { give left; }
+        0 => { give right; }
+    }
+}
+
+expose routine max(left: I64, right: I64) -> I64 {
+    select left > right {
+        1 => { give left; }
+        0 => { give right; }
+    }
+}
+
+expose routine clamp(value: I64, lower: I64, upper: I64) -> I64 {
+    give min(max(value, lower), upper);
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Inside the range is unchanged.
+    actual = clamp(5, 0, 10);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Below the lower bound gives the lower bound.
+    actual = clamp(-3, 0, 10);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Above the upper bound gives the upper bound.
+    actual = clamp(15, 0, 10);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    // Exactly at the lower bound.
+    actual = clamp(0, 0, 10);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Exactly at the upper bound.
+    actual = clamp(10, 0, 10);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    // Negative range, value inside.
+    actual = clamp(-5, -10, -2);
+    expected = -5;
+    failures = failures + (actual != expected);
+
+    // Negative range, below the lower bound.
+    actual = clamp(-20, -10, -2);
+    expected = -10;
+    failures = failures + (actual != expected);
+
+    // Negative range, above the upper bound.
+    actual = clamp(-1, -10, -2);
+    expected = -2;
+    failures = failures + (actual != expected);
+
+    // Degenerate range where lower equals upper.
+    actual = clamp(7, 7, 7);
+    expected = 7;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

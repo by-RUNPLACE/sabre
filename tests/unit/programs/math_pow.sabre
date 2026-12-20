@@ -1,0 +1,90 @@
+// Unit test: core.math pow.
+// Routine copied verbatim from stdlib/core/math.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine pow(base: I64, exponent: I64) -> I64 {
+    select exponent < 0 {
+        1 => { give 0; }
+    }
+    change result: I64 = 1;
+    change factor: I64 = base;
+    change remaining: I64 = exponent;
+    repeat remaining > 0 {
+        select remaining % 2 {
+            1 => { result = result * factor; }
+        }
+        factor = factor * factor;
+        remaining = remaining / 2;
+    }
+    give result;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Repeated squaring result.
+    actual = pow(2, 10);
+    expected = 1024;
+    failures = failures + (actual != expected);
+
+    // pow(x, 0) is 1.
+    actual = pow(2, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // pow(0, 0) is 1 by the documented rule.
+    actual = pow(0, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Zero base, positive exponent.
+    actual = pow(0, 5);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Negative base, odd exponent stays negative.
+    actual = pow(-2, 3);
+    expected = -8;
+    failures = failures + (actual != expected);
+
+    // Negative base, even exponent is positive.
+    actual = pow(-2, 4);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    // Odd exponent.
+    actual = pow(3, 5);
+    expected = 243;
+    failures = failures + (actual != expected);
+
+    // One to any power.
+    actual = pow(1, 100);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Minus one, odd exponent.
+    actual = pow(-1, 101);
+    expected = -1;
+    failures = failures + (actual != expected);
+
+    // Exponent one.
+    actual = pow(5, 1);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // A negative exponent gives 0.
+    actual = pow(2, -1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Square.
+    actual = pow(10, 2);
+    expected = 100;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

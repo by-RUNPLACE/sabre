@@ -1,0 +1,100 @@
+// Unit test: core.math lcm.
+// Routines copied verbatim from stdlib/core/math.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// lcm calls gcd, so gcd is copied too. Exit code is the failed-check count.
+
+expose routine gcd(left: I64, right: I64) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    select a < 0 {
+        1 => { a = 0 - a; }
+    }
+    select b < 0 {
+        1 => { b = 0 - b; }
+    }
+    change remainder: I64 = 0;
+    repeat b != 0 {
+        remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    give a;
+}
+
+expose routine lcm(left: I64, right: I64) -> I64 {
+    select left == 0 {
+        1 => { give 0; }
+    }
+    select right == 0 {
+        1 => { give 0; }
+    }
+    change divisor: I64 = gcd(left, right);
+    change result: I64 = left / divisor * right;
+    select result < 0 {
+        1 => { give 0 - result; }
+    }
+    give result;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Common multiple.
+    actual = lcm(4, 6);
+    expected = 12;
+    failures = failures + (actual != expected);
+
+    // Symmetric.
+    actual = lcm(6, 4);
+    expected = 12;
+    failures = failures + (actual != expected);
+
+    // lcm(0, x) is 0.
+    actual = lcm(0, 5);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // lcm(x, 0) is 0.
+    actual = lcm(5, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // lcm(0, 0) is 0.
+    actual = lcm(0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Negative left uses its magnitude.
+    actual = lcm(-4, 6);
+    expected = 12;
+    failures = failures + (actual != expected);
+
+    // Negative right uses its magnitude.
+    actual = lcm(4, -6);
+    expected = 12;
+    failures = failures + (actual != expected);
+
+    // Both negative use their magnitudes.
+    actual = lcm(-4, -6);
+    expected = 12;
+    failures = failures + (actual != expected);
+
+    // Equal values.
+    actual = lcm(7, 7);
+    expected = 7;
+    failures = failures + (actual != expected);
+
+    // One is the identity.
+    actual = lcm(1, 5);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Divides before multiplying.
+    actual = lcm(21, 6);
+    expected = 42;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

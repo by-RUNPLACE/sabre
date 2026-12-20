@@ -1,0 +1,152 @@
+# tests/unit
+
+Unit tests for the SABRE standard library in `stdlib/core`. Each program
+embeds one exposed routine (plus its dependencies) and checks it against the
+routine's documented semantics. Every check computes an expected value and an
+actual call result and increments a failure counter when they differ, so the
+program's exit code is the number of failed checks: 0 means every check
+passed.
+
+## Run
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/unit/run_unit_tests.ps1
+```
+
+The seed must exist at `bootstrap/stage0/seed.exe`. Generate it once with:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
+```
+
+The runner executes every `programs/*.sabre` from the repository root, prints
+`PASS` or `FAIL` per program, prints a final count, and exits non-zero when any
+program fails (or when the seed or the programs are missing).
+
+One program can also be run directly from the repository root:
+
+```
+bootstrap\stage0\seed.exe tests\unit\programs\math_gcd.sabre
+echo $LASTEXITCODE
+```
+
+## Recorded result
+
+2026-12-20, Windows, Windows PowerShell 5.1, with the current
+`bootstrap/stage0/seed.exe`:
+
+```
+16 passed, 0 failed, 16 programs run
+```
+
+Exit code 0. The suite was run five consecutive times and every run agreed.
+A deliberately failing program added to `programs/` was reported
+`FAIL  zz_sanity_fail.sabre  exit 1 (1 failed checks)` with runner exit 1, and
+the runner returned to exit 0 after it was removed. Mutating the routines under
+test (min returning the wrong operand, pow starting from 2, max_array adding 1)
+made the corresponding programs exit 2, 10 and 6, so the checks are not
+vacuous.
+
+## Coverage
+
+| Routine | Module | Program |
+| --- | --- | --- |
+| `identity` | `stdlib/core/prelude.sabre` | `programs/prelude_identity.sabre` |
+| `min` | `stdlib/core/prelude.sabre` | `programs/prelude_min.sabre` |
+| `max` | `stdlib/core/prelude.sabre` | `programs/prelude_max.sabre` |
+| `clamp` | `stdlib/core/prelude.sabre` | `programs/prelude_clamp.sabre` |
+| `abs` | `stdlib/core/prelude.sabre` | `programs/prelude_abs.sabre` |
+| `is_zero` | `stdlib/core/math.sabre` | `programs/math_is_zero.sabre` |
+| `sign` | `stdlib/core/math.sabre` | `programs/math_sign.sabre` |
+| `min3` | `stdlib/core/math.sabre` | `programs/math_min3.sabre` |
+| `max3` | `stdlib/core/math.sabre` | `programs/math_max3.sabre` |
+| `abs_diff` | `stdlib/core/math.sabre` | `programs/math_abs_diff.sabre` |
+| `gcd` | `stdlib/core/math.sabre` | `programs/math_gcd.sabre` |
+| `lcm` | `stdlib/core/math.sabre` | `programs/math_lcm.sabre` |
+| `pow` | `stdlib/core/math.sabre` | `programs/math_pow.sabre` |
+| `sum_array` | `stdlib/core/array.sabre` | `programs/array_sum_array.sabre` |
+| `max_array` | `stdlib/core/array.sabre` | `programs/array_max_array.sabre` |
+| `min_array` | `stdlib/core/array.sabre` | `programs/array_min_array.sabre` |
+
+All 16 exposed routines are covered. `prelude_clamp.sabre` also embeds `min`
+and `max` because `clamp` calls them; `math_lcm.sabre` also embeds `gcd`
+because `lcm` calls it.
+
+Edge cases covered across the suite: zero, positive and negative values, equal
+arguments, mixed signs, bounds exactly at the lower and upper limit, empty
+arrays (where the routine documents a result), single-element arrays and
+all-negative or all-positive arrays. Overflow edges are not tested: the
+sources state that arithmetic is 64-bit without overflow checks and that
+negating the minimum `I64` wraps.
+
+## How a program is written
+
+```
+expose routine min(left: I64, right: I64) -> I64 {
+    select left < right {
+        1 => { give left; }
+        0 => { give right; }
+    }
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    actual = min(3, 5);           // call bound to its own statement
+    expected = 3;                // derived from the routine's documentation
+    failures = failures + (actual != expected);
+
+    give failures;
+}
+```
+
+## Adding tests
+
+1. Pick an exposed routine in `stdlib/core`.
+2. Create `programs/<module>_<routine>.sabre` (for example
+   `math_gcd.sabre`).
+3. Copy the routine declaration verbatim from the library, including
+   `expose`, and copy any routine it calls.
+4. Omit the library's `unit <module>;` header. stage0 has no module linking,
+   and it executes the first unit: a bodyless module unit would run nothing.
+5. Add a `unit main() -> I64` block. Keep one fixed set of bindings
+   (`failures`, `actual`, `expected`) and reuse them; every `change` adds a
+   binding to stage0's flat 32-entry table.
+6. For each case write the call, the expected value and
+   `failures = failures + (actual != expected);`. Cover zero, negatives, equal
+   values and the empty input when the routine allows it.
+7. Derive every expected value from the routine's comment and documented
+   semantics - never from what the routine happens to return. If a routine
+   disagrees with its documentation, report the defect; do not adjust the
+   expectation.
+8. Run the suite. A new program is picked up automatically by the runner.
+
+## stage0 limits that shape these programs
+
+Documented in `bootstrap/stage0/README.md` and `STATUS.md`:
+
+- At most 4 parameters per routine, 8 arguments per call, 128 routines and 32
+  live bindings in one flat table. Bindings are not lexically scoped: lookup
+  scans newest first and a call restores the binding count on return.
+- The source text is read into a 4096-byte buffer. Every program here is well
+  under it (largest: `math_lcm.sabre`, about 2.4 KB).
+- Arrays live on a 4096-byte bump-allocated heap; every array literal in a
+  program consumes part of it.
+- Text values are limited to 32 descriptors.
+- A `repeat` body is re-parsed on every iteration; the array programs use
+  short arrays.
+- Routine parameters are immutable: assign to a `change` copy instead.
+
+Call-in-assignment: the quirk documented in `benchmarks/README.md`
+(`t = t + f(x)` storing the wrong value) did not reproduce on this seed. A
+probe with `t = 1` and `f(2) = 20` returned 21 across repeated runs, and a bare
+`t = f(2);` returned 20. The test programs avoid the shape anyway: they bind a
+call result on its own (`actual = routine(...);`) and never combine a call with
+another operand in one assignment. If the quirk reappears, the tests fail and
+the failure is visible in the exit code.
+
+## Defects
+
+None found. Every routine agreed with its documentation on the tested inputs.

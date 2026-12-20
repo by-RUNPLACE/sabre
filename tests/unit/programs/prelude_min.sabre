@@ -1,0 +1,55 @@
+// Unit test: core.prelude min.
+// Routine copied verbatim from stdlib/core/prelude.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine min(left: I64, right: I64) -> I64 {
+    select left < right {
+        1 => { give left; }
+        0 => { give right; }
+    }
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // The smaller argument: first is smaller.
+    actual = min(3, 5);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // The smaller argument: second is smaller.
+    actual = min(5, 3);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // Equal arguments: the value is the same either way.
+    actual = min(4, 4);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    // Negative against positive.
+    actual = min(-2, 3);
+    expected = -2;
+    failures = failures + (actual != expected);
+
+    // Two negatives.
+    actual = min(-2, -7);
+    expected = -7;
+    failures = failures + (actual != expected);
+
+    // Zero against a negative.
+    actual = min(0, -1);
+    expected = -1;
+    failures = failures + (actual != expected);
+
+    // Both zero.
+    actual = min(0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

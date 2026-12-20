@@ -1,0 +1,56 @@
+// Unit test: core.array sum_array.
+// Routine copied verbatim from stdlib/core/array.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine sum_array(items) -> I64 {
+    change total: I64 = 0;
+    repeat item in items {
+        total = total + item;
+    }
+    give total;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // An empty array gives 0.
+    actual = sum_array([]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Positive elements.
+    actual = sum_array([1, 2, 3]);
+    expected = 6;
+    failures = failures + (actual != expected);
+
+    // One element.
+    actual = sum_array([5]);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // All negative.
+    actual = sum_array([-1, -2, -3]);
+    expected = -6;
+    failures = failures + (actual != expected);
+
+    // Mixed signs cancel.
+    actual = sum_array([-5, 5]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // All zero.
+    actual = sum_array([0, 0, 0]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Mixed values.
+    actual = sum_array([7, -2, 9, -4]);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

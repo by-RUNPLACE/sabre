@@ -1,0 +1,55 @@
+// Unit test: core.prelude max.
+// Routine copied verbatim from stdlib/core/prelude.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine max(left: I64, right: I64) -> I64 {
+    select left > right {
+        1 => { give left; }
+        0 => { give right; }
+    }
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // The larger argument: first is larger.
+    actual = max(5, 3);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // The larger argument: second is larger.
+    actual = max(3, 5);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Equal arguments: the value is the same either way.
+    actual = max(4, 4);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    // Negative against positive.
+    actual = max(-2, 3);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // Two negatives.
+    actual = max(-2, -7);
+    expected = -2;
+    failures = failures + (actual != expected);
+
+    // Zero against a negative.
+    actual = max(0, -1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Both zero.
+    actual = max(0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

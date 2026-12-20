@@ -1,0 +1,48 @@
+// Unit test: core.math sign.
+// Routine copied verbatim from stdlib/core/math.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine sign(value: I64) -> I64 {
+    select value < 0 {
+        1 => { give 0 - 1; }
+    }
+    select value > 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Zero has sign zero.
+    actual = sign(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Positive has sign one.
+    actual = sign(5);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Negative has sign minus one.
+    actual = sign(-5);
+    expected = -1;
+    failures = failures + (actual != expected);
+
+    // Smallest positive.
+    actual = sign(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Largest negative.
+    actual = sign(-1);
+    expected = -1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}
