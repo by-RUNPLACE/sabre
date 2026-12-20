@@ -1,0 +1,60 @@
+// SABRE PE32+ section header entry fields (self-hosted linker component).
+// A 40-byte header is represented as six words until byte emission exists.
+// virtual_addresses and raw_pointers come from image.sabre.
+// Constants duplicated from image.sabre: stage0 has no module linking.
+
+unit sabre.linker.image_header;
+
+// A section header entry is represented as six words, not 40 bytes:
+//   [0] Name placeholder (0; the 8 name bytes are not emitted yet)
+//   [1] VirtualSize
+//   [2] VirtualAddress
+//   [3] SizeOfRawData (file-aligned)
+//   [4] PointerToRawData
+//   [5] Characteristics
+expose routine header_stride() -> I64 { give 6; }
+expose routine header_name_index() -> I64 { give 0; }
+expose routine header_virtual_size_index() -> I64 { give 1; }
+expose routine header_virtual_address_index() -> I64 { give 2; }
+expose routine header_raw_size_index() -> I64 { give 3; }
+expose routine header_raw_pointer_index() -> I64 { give 4; }
+expose routine header_characteristics_index() -> I64 { give 5; }
+
+// Words needed by a caller-allocated header array.
+expose routine header_words(section_count: I64) -> I64 { give section_count * 6; }
+
+// Fill Name, VirtualSize and VirtualAddress of each entry.
+expose routine build_header_identity(out, count: I64, virtual_sizes, virtual_addresses) -> I64 {
+    change header = out;
+    change i: I64 = 0;
+    repeat i < count {
+        header[i * 6] = 0;
+        header[i * 6 + 1] = virtual_sizes[i];
+        header[i * 6 + 2] = virtual_addresses[i];
+        i = i + 1;
+    }
+    give header;
+}
+
+// Fill SizeOfRawData (aligned) and PointerToRawData of each entry.
+expose routine build_header_raw(out, count: I64, raw_sizes, raw_pointers) -> I64 {
+    change header = out;
+    change i: I64 = 0;
+    repeat i < count {
+        header[i * 6 + 3] = (raw_sizes[i] + 511) / 512 * 512;
+        header[i * 6 + 4] = raw_pointers[i];
+        i = i + 1;
+    }
+    give header;
+}
+
+// Fill Characteristics of each entry.
+expose routine build_header_characteristics(out, count: I64, characteristics) -> I64 {
+    change header = out;
+    change i: I64 = 0;
+    repeat i < count {
+        header[i * 6 + 5] = characteristics[i];
+        i = i + 1;
+    }
+    give header;
+}

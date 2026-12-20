@@ -1,0 +1,73 @@
+// Self-check for image_header.sabre. Exit code = failed check count.
+// stage0 has no module linking, so the routines under test are mirrored
+// here with the same formulas; image_header.sabre is the source of truth.
+// Two-section header words, six per entry:
+//   entry 0: 0, 4660, 4096, 4096, 512, 1610612768
+//   entry 1: 0, 9029, 12288, 2048, 4608, 1073741888
+
+expose routine build_header_identity(out, count: I64, virtual_sizes, virtual_addresses) -> I64 {
+    change header = out;
+    change i: I64 = 0;
+    repeat i < count {
+        header[i * 6] = 0;
+        header[i * 6 + 1] = virtual_sizes[i];
+        header[i * 6 + 2] = virtual_addresses[i];
+        i = i + 1;
+    }
+    give header;
+}
+
+expose routine build_header_raw(out, count: I64, raw_sizes, raw_pointers) -> I64 {
+    change header = out;
+    change i: I64 = 0;
+    repeat i < count {
+        header[i * 6 + 3] = (raw_sizes[i] + 511) / 512 * 512;
+        header[i * 6 + 4] = raw_pointers[i];
+        i = i + 1;
+    }
+    give header;
+}
+
+expose routine build_header_characteristics(out, count: I64, characteristics) -> I64 {
+    change header = out;
+    change i: I64 = 0;
+    repeat i < count {
+        header[i * 6 + 5] = characteristics[i];
+        i = i + 1;
+    }
+    give header;
+}
+
+routine check(actual: I64, expected: I64) -> I64 {
+    give actual != expected;
+}
+
+unit main() -> I32 {
+    change failures: I64 = 0;
+    change count: I64 = 2;
+    change virtual_sizes = [4660, 9029];
+    change virtual_addresses = [4096, 12288];
+    change raw_sizes = [4096, 2048];
+    change raw_pointers = [512, 4608];
+    change characteristics = [1610612768, 1073741888];
+
+    change header = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    build_header_identity(header, count, virtual_sizes, virtual_addresses);
+    build_header_raw(header, count, raw_sizes, raw_pointers);
+    build_header_characteristics(header, count, characteristics);
+
+    failures = failures + check(header[0], 0);
+    failures = failures + check(header[1], 4660);
+    failures = failures + check(header[2], 4096);
+    failures = failures + check(header[3], 4096);
+    failures = failures + check(header[4], 512);
+    failures = failures + check(header[5], 1610612768);
+    failures = failures + check(header[6], 0);
+    failures = failures + check(header[7], 9029);
+    failures = failures + check(header[8], 12288);
+    failures = failures + check(header[9], 2048);
+    failures = failures + check(header[10], 4608);
+    failures = failures + check(header[11], 1073741888);
+
+    give failures;
+}

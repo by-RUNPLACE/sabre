@@ -25,7 +25,7 @@ expose routine file_align() -> I64 { give 512; }
 expose routine pe_magic() -> I64 { give 523; } // 0x20B
 expose routine subsystem_console() -> I64 { give 3; }
 
-expose routine size_of_headers() -> I64 { give 1024; }
+expose routine size_of_headers() -> I64 { give 512; }
 expose routine text_rva() -> I64 { give 4096; }
 expose routine idata_rva() -> I64 { give 8192; }
 

@@ -1,0 +1,96 @@
+// SABRE PE32+ image layout computation (self-hosted linker component).
+// Integer arithmetic over arrays only: no bytes are emitted yet.
+// Section header entry fields live in image_header.sabre.
+//
+// A section set is represented by parallel arrays indexed 0 .. count-1:
+//   virtual_sizes[i]    requested in-memory size (PE VirtualSize)
+//   raw_sizes[i]        requested on-disk size before FileAlignment
+//   characteristics[i]  section header Characteristics flags
+//
+// PE32+ header facts, in bytes:
+//   DOS header          64
+//   PE signature         4
+//   COFF header         20
+//   optional header    240  (PE32+, 16 data directories)
+//   section header      40  each
+//   SectionAlignment  4096
+//   FileAlignment      512
+//
+// Stage note: layout only. Emitting header and section bytes, base
+// relocations, import wiring, the checksum and signing are not implemented.
+
+unit sabre.linker.image;
+
+expose routine section_alignment() -> I64 { give 4096; }
+expose routine file_alignment() -> I64 { give 512; }
+expose routine section_header_size() -> I64 { give 40; }
+
+expose routine header_fixed_size() -> I64 {
+    // DOS header + PE signature + COFF header + PE32+ optional header.
+    give 328;
+}
+
+// Caller-allocated output arrays hold at least `count` elements.
+expose routine section_capacity() -> I64 { give 8; }
+
+expose routine align_up(value: I64, align: I64) -> I64 {
+    // align is a power of two.
+    give (value + align - 1) / align * align;
+}
+
+// SizeOfHeaders = align_up(fixed headers + count * 40, FileAlignment).
+// Two sections: 328 + 80 = 408 -> 512.
+expose routine compute_size_of_headers(section_count: I64) -> I64 {
+    give align_up(header_fixed_size() + section_count * section_header_size(), file_alignment());
+}
+
+// VirtualAddress[0] = align_up(SizeOfHeaders, SectionAlignment).
+// VirtualAddress[i] = align_up(VirtualAddress[i-1] + VirtualSize[i-1],
+//                              SectionAlignment).
+// count must be at least 1. The loop inlines the alignment.
+expose routine compute_virtual_addresses(out, count: I64, virtual_sizes, size_of_headers: I64) -> I64 {
+    change addresses = out;
+    addresses[0] = align_up(size_of_headers, section_alignment());
+    change i: I64 = 1;
+    repeat i < count {
+        addresses[i] = (addresses[i - 1] + virtual_sizes[i - 1] + 4095) / 4096 * 4096;
+        i = i + 1;
+    }
+    give addresses;
+}
+
+// SizeOfRawData must be a multiple of FileAlignment in an image.
+expose routine align_raw_sizes(out, count: I64, raw_sizes) -> I64 {
+    change aligned = out;
+    change i: I64 = 0;
+    repeat i < count {
+        aligned[i] = (raw_sizes[i] + 511) / 512 * 512;
+        i = i + 1;
+    }
+    give aligned;
+}
+
+// PointerToRawData[0] = SizeOfHeaders (already file-aligned).
+// PointerToRawData[i] = PointerToRawData[i-1] + align_up(raw size[i-1]).
+// count must be at least 1.
+expose routine compute_raw_pointers(out, count: I64, raw_sizes, size_of_headers: I64) -> I64 {
+    change pointers = out;
+    pointers[0] = size_of_headers;
+    change i: I64 = 1;
+    repeat i < count {
+        pointers[i] = pointers[i - 1] + (raw_sizes[i - 1] + 511) / 512 * 512;
+        i = i + 1;
+    }
+    give pointers;
+}
+
+// SizeOfImage = align_up(last VirtualAddress + last VirtualSize,
+//                        SectionAlignment). count must be at least 1.
+expose routine compute_size_of_image(count: I64, virtual_addresses, virtual_sizes) -> I64 {
+    give align_up(virtual_addresses[count - 1] + virtual_sizes[count - 1], section_alignment());
+}
+
+// Total file size = last PointerToRawData + aligned last raw size.
+expose routine compute_total_file_size(count: I64, raw_pointers, raw_sizes) -> I64 {
+    give raw_pointers[count - 1] + align_up(raw_sizes[count - 1], file_alignment());
+}

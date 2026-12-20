@@ -1,0 +1,99 @@
+// Self-check for image.sabre. Exit code = failed check count.
+// stage0 has no module linking, so the routines under test are mirrored
+// here with the same formulas; image.sabre is the source of truth.
+// Known two-section layout:
+//   section 0: VirtualSize 4660, raw 4096
+//   section 1: VirtualSize 9029, raw 2048
+// Expected values:
+//   SizeOfHeaders      512
+//   VirtualAddress     4096, 12288
+//   aligned raw size   4096, 2048
+//   PointerToRawData   512, 4608
+//   SizeOfImage        24576
+//   total file size    6656
+// Decimal literals only: stage0 has no hexadecimal literals.
+
+expose routine align_up(value: I64, align: I64) -> I64 {
+    give (value + align - 1) / align * align;
+}
+
+expose routine compute_size_of_headers(section_count: I64) -> I64 {
+    give align_up(328 + section_count * 40, 512);
+}
+
+expose routine compute_virtual_addresses(out, count: I64, virtual_sizes, size_of_headers: I64) -> I64 {
+    change addresses = out;
+    addresses[0] = align_up(size_of_headers, 4096);
+    change i: I64 = 1;
+    repeat i < count {
+        addresses[i] = (addresses[i - 1] + virtual_sizes[i - 1] + 4095) / 4096 * 4096;
+        i = i + 1;
+    }
+    give addresses;
+}
+
+expose routine align_raw_sizes(out, count: I64, raw_sizes) -> I64 {
+    change aligned = out;
+    change i: I64 = 0;
+    repeat i < count {
+        aligned[i] = (raw_sizes[i] + 511) / 512 * 512;
+        i = i + 1;
+    }
+    give aligned;
+}
+
+expose routine compute_raw_pointers(out, count: I64, raw_sizes, size_of_headers: I64) -> I64 {
+    change pointers = out;
+    pointers[0] = size_of_headers;
+    change i: I64 = 1;
+    repeat i < count {
+        pointers[i] = pointers[i - 1] + (raw_sizes[i - 1] + 511) / 512 * 512;
+        i = i + 1;
+    }
+    give pointers;
+}
+
+expose routine compute_size_of_image(count: I64, virtual_addresses, virtual_sizes) -> I64 {
+    give align_up(virtual_addresses[count - 1] + virtual_sizes[count - 1], 4096);
+}
+
+expose routine compute_total_file_size(count: I64, raw_pointers, raw_sizes) -> I64 {
+    give raw_pointers[count - 1] + align_up(raw_sizes[count - 1], 512);
+}
+
+routine check(actual: I64, expected: I64) -> I64 {
+    give actual != expected;
+}
+
+unit main() -> I32 {
+    change failures: I64 = 0;
+    change count: I64 = 2;
+    change virtual_sizes = [4660, 9029];
+    change raw_sizes = [4096, 2048];
+
+    change size_of_headers = compute_size_of_headers(count);
+    failures = failures + check(size_of_headers, 512);
+
+    change virtual_addresses = [0, 0];
+    compute_virtual_addresses(virtual_addresses, count, virtual_sizes, size_of_headers);
+    failures = failures + check(virtual_addresses[0], 4096);
+    failures = failures + check(virtual_addresses[1], 12288);
+
+    change aligned_raw_sizes = [0, 0];
+    align_raw_sizes(aligned_raw_sizes, count, raw_sizes);
+    failures = failures + check(aligned_raw_sizes[0], 4096);
+    failures = failures + check(aligned_raw_sizes[1], 2048);
+
+    change raw_pointers = [0, 0];
+    compute_raw_pointers(raw_pointers, count, raw_sizes, size_of_headers);
+    failures = failures + check(raw_pointers[0], 512);
+    failures = failures + check(raw_pointers[1], 4608);
+
+    change size_of_image = compute_size_of_image(count, virtual_addresses, virtual_sizes);
+    failures = failures + check(size_of_image, 24576);
+
+    change file_size = compute_total_file_size(count, raw_pointers, raw_sizes);
+    failures = failures + check(file_size, 6656);
+
+    give failures;
+}
