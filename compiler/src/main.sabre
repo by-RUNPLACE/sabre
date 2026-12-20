@@ -1,0 +1,13 @@
+// SABRE compiler entry point (self-hosted compiler, in progress).
+// This file is real SABRE source. It will be compiled by the bootstrap
+// chain once the stage0/stage1 bridge is complete.
+
+unit sabre.compiler;
+
+use core.prelude;
+
+routine main() -> I32 {
+    console.write("sabrec: SABRE compiler\n");
+    console.write("status: bootstrap compiler in development\n");
+    give 0;
+}

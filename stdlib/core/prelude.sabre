@@ -1,0 +1,35 @@
+// SABRE core prelude.
+// This module defines the basic contracts and routines that every SABRE
+// program can rely on. It is written in SABRE and is part of the
+// self-hosted standard library.
+
+unit core.prelude;
+
+expose routine identity(value: I64) -> I64 {
+    give value;
+}
+
+expose routine min(left: I64, right: I64) -> I64 {
+    select left < right {
+        true => { give left; }
+        false => { give right; }
+    }
+}
+
+expose routine max(left: I64, right: I64) -> I64 {
+    select left > right {
+        true => { give left; }
+        false => { give right; }
+    }
+}
+
+expose routine clamp(value: I64, lower: I64, upper: I64) -> I64 {
+    give min(max(value, lower), upper);
+}
+
+expose routine abs(value: I64) -> I64 {
+    select value < 0 {
+        true => { give 0 - value; }
+        false => { give value; }
+    }
+}
