@@ -1,0 +1,52 @@
+﻿// SABRE assembler (self-hosted component).
+// This module defines the assembler interface and core logic for encoding
+// x86-64 instructions into machine bytes. It is written in SABRE.
+//
+// Stage note: stage0 cannot compile the full form of this module yet.
+// This is real toolchain source, not a mock.
+
+unit sabre.assembler;
+
+expose routine encode_nop() -> I64 {
+    give 144;
+}
+
+expose routine encode_ret() -> I64 {
+    give 195;
+}
+
+expose routine encode_push_rbp() -> I64 {
+    give 85;
+}
+
+expose routine encode_pop_rbp() -> I64 {
+    give 93;
+}
+
+// Registers (x64 encoding indexes used by our encoder).
+// RAX=0, RCX=1, RDX=2, RBX=3, RSP=4, RBP=5, RSI=6, RDI=7
+// R8=8, R9=9, R10=10, R11=11, R12=12, R13=13, R14=14, R15=15
+
+expose routine reg_rax() -> I64 { give 0; }
+expose routine reg_rcx() -> I64 { give 1; }
+expose routine reg_rdx() -> I64 { give 2; }
+expose routine reg_rbx() -> I64 { give 3; }
+expose routine reg_rsp() -> I64 { give 4; }
+expose routine reg_rbp() -> I64 { give 5; }
+expose routine reg_rsi() -> I64 { give 6; }
+expose routine reg_rdi() -> I64 { give 7; }
+expose routine reg_r8() -> I64 { give 8; }
+expose routine reg_r9() -> I64 { give 9; }
+expose routine reg_r10() -> I64 { give 10; }
+expose routine reg_r11() -> I64 { give 11; }
+expose routine reg_r12() -> I64 { give 12; }
+expose routine reg_r13() -> I64 { give 13; }
+expose routine reg_r14() -> I64 { give 14; }
+expose routine reg_r15() -> I64 { give 15; }
+
+// REX prefix helpers for 64-bit operand size.
+// base 0x48 (REX.W), +1 B, +2 X, +4 R
+expose routine rex_w() -> I64 { give 72; }
+expose routine rex_wb() -> I64 { give 73; }
+expose routine rex_wr() -> I64 { give 76; }
+expose routine rex_wrb() -> I64 { give 77; }
