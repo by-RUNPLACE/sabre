@@ -1,52 +1,121 @@
-﻿// SABRE assembler (self-hosted component).
-// This module defines the assembler interface and core logic for encoding
-// x86-64 instructions into machine bytes. It is written in SABRE.
-//
-// Stage note: stage0 cannot compile the full form of this module yet.
-// This is real toolchain source, not a mock.
-
 unit sabre.assembler;
 
-expose routine encode_nop() -> I64 {
+// x86-64 instruction encoder. Values are I64; multi-byte encoders return
+// an array of bytes (lowest address first), one-byte encoders the byte.
+// Uses sabre.assembler.modrm; stage0 cannot link modules yet.
+//
+// Forms: mov r/m64,r64 89/r; mov r64,r/m64 8B/r; mov r64,imm64 REX.W B8+rd;
+// add or and sub xor cmp r/m64,r64 01 09 21 29 31 39/r and r64,r/m64
+// 03 0B 23 2B 33 3B/r; test r/m64,r64 85/r; jmp E9/EB; jcc 0F 80+cc / 70+cc;
+// call E8; ret C3 / C2 iw; push 50+rd; pop 58+rd; nop 90.
+// No memory-operand encoder yet; modrm.sabre builds ModRM/SIB for one.
+
+expose routine aluAdd() -> I64 { give 0; }
+expose routine aluOr() -> I64 { give 1; }
+expose routine aluAnd() -> I64 { give 2; }
+expose routine aluSub() -> I64 { give 3; }
+expose routine aluXor() -> I64 { give 4; }
+expose routine aluCmp() -> I64 { give 5; }
+expose routine aluTest() -> I64 { give 6; }
+
+// ALU r/m64, r64 opcode by id: add 01, or 09, and 21, sub 29,
+// xor 31, cmp 39, test 85.
+expose routine aluOpcodeRmR64(op: I64) -> I64 {
+    value table = [1, 9, 33, 41, 49, 57, 133];
+    give table[op];
+}
+
+// ALU r64, r/m64 opcode by id 0..5: add 03, or 0B, and 23,
+// sub 2B, xor 33, cmp 3B. test has no such form.
+expose routine aluOpcodeR64Rm(op: I64) -> I64 {
+    value table = [3, 11, 35, 43, 51, 59];
+    give table[op];
+}
+
+// Primary opcode by id: 0 mov r/m64,r64 89, 1 mov r64,r/m64 8B,
+// 2 mov r64,imm64 B8, 3 jmp E9, 4 call E8, 5 ret C3, 6 push 50,
+// 7 pop 58, 8 jcc 0F, 9 nop 90.
+expose routine opcodePrimary(id: I64) -> I64 {
+    value table = [137, 139, 184, 233, 232, 195, 80, 88, 15, 144];
+    give table[id];
+}
+
+// jcc cc: 0 o, 1 no, 2 b, 3 ae, 4 e, 5 ne, 6 be, 7 a, 8 s, 9 ns,
+// 10 p, 11 np, 12 l, 13 ge, 14 le, 15 g.
+expose routine jccOpcode(cc: I64) -> I64 {
+    give 128 + cc;
+}
+
+expose routine jccShortOpcode(cc: I64) -> I64 {
+    give 112 + cc;
+}
+
+expose routine encodeNop() -> I64 {
     give 144;
 }
 
-expose routine encode_ret() -> I64 {
+expose routine encodeRet() -> I64 {
     give 195;
 }
 
-expose routine encode_push_rbp() -> I64 {
-    give 85;
+expose routine encodeRetImm16(imm: I64) -> I64 {
+    give [194, byteAt(imm, 0), byteAt(imm, 1)];
 }
 
-expose routine encode_pop_rbp() -> I64 {
-    give 93;
+expose routine encodePushR64(reg: I64) -> I64 {
+    select regHigh(reg) {
+        1 => { give [65, 80 + regLow(reg)]; }
+        _ => { give [80 + regLow(reg)]; }
+    }
 }
 
-// Registers (x64 encoding indexes used by our encoder).
-// RAX=0, RCX=1, RDX=2, RBX=3, RSP=4, RBP=5, RSI=6, RDI=7
-// R8=8, R9=9, R10=10, R11=11, R12=12, R13=13, R14=14, R15=15
+expose routine encodePopR64(reg: I64) -> I64 {
+    select regHigh(reg) {
+        1 => { give [65, 88 + regLow(reg)]; }
+        _ => { give [88 + regLow(reg)]; }
+    }
+}
 
-expose routine reg_rax() -> I64 { give 0; }
-expose routine reg_rcx() -> I64 { give 1; }
-expose routine reg_rdx() -> I64 { give 2; }
-expose routine reg_rbx() -> I64 { give 3; }
-expose routine reg_rsp() -> I64 { give 4; }
-expose routine reg_rbp() -> I64 { give 5; }
-expose routine reg_rsi() -> I64 { give 6; }
-expose routine reg_rdi() -> I64 { give 7; }
-expose routine reg_r8() -> I64 { give 8; }
-expose routine reg_r9() -> I64 { give 9; }
-expose routine reg_r10() -> I64 { give 10; }
-expose routine reg_r11() -> I64 { give 11; }
-expose routine reg_r12() -> I64 { give 12; }
-expose routine reg_r13() -> I64 { give 13; }
-expose routine reg_r14() -> I64 { give 14; }
-expose routine reg_r15() -> I64 { give 15; }
+expose routine encodeMovImm64(reg: I64, imm: I64) -> I64 {
+    give [rexW() + regHigh(reg), 184 + regLow(reg), byteAt(imm, 0), byteAt(imm, 1), byteAt(imm, 2), byteAt(imm, 3), byteAt(imm, 4), byteAt(imm, 5), byteAt(imm, 6), byteAt(imm, 7)];
+}
 
-// REX prefix helpers for 64-bit operand size.
-// base 0x48 (REX.W), +1 B, +2 X, +4 R
-expose routine rex_w() -> I64 { give 72; }
-expose routine rex_wb() -> I64 { give 73; }
-expose routine rex_wr() -> I64 { give 76; }
-expose routine rex_wrb() -> I64 { give 77; }
+expose routine encodeMovRmR64(rm: I64, reg: I64) -> I64 {
+    give [rexWFor(reg, rm), 137, modrmReg(reg, rm)];
+}
+
+expose routine encodeMovR64Rm(reg: I64, rm: I64) -> I64 {
+    give [rexWFor(reg, rm), 139, modrmReg(reg, rm)];
+}
+
+expose routine encodeMovReg64(dst: I64, src: I64) -> I64 {
+    give encodeMovRmR64(dst, src);
+}
+
+expose routine encodeAluRmR64(op: I64, rm: I64, reg: I64) -> I64 {
+    give [rexWFor(reg, rm), aluOpcodeRmR64(op), modrmReg(reg, rm)];
+}
+
+expose routine encodeAluR64Rm(op: I64, reg: I64, rm: I64) -> I64 {
+    give [rexWFor(reg, rm), aluOpcodeR64Rm(op), modrmReg(reg, rm)];
+}
+
+expose routine encodeJmpRel32(rel: I64) -> I64 {
+    give [233, byteAt(rel, 0), byteAt(rel, 1), byteAt(rel, 2), byteAt(rel, 3)];
+}
+
+expose routine encodeJmpRel8(rel: I64) -> I64 {
+    give [235, byteAt(rel, 0)];
+}
+
+expose routine encodeCallRel32(rel: I64) -> I64 {
+    give [232, byteAt(rel, 0), byteAt(rel, 1), byteAt(rel, 2), byteAt(rel, 3)];
+}
+
+expose routine encodeJccRel32(cc: I64, rel: I64) -> I64 {
+    give [15, jccOpcode(cc), byteAt(rel, 0), byteAt(rel, 1), byteAt(rel, 2), byteAt(rel, 3)];
+}
+
+expose routine encodeJccRel8(cc: I64, rel: I64) -> I64 {
+    give [jccShortOpcode(cc), byteAt(rel, 0)];
+}

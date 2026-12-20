@@ -1,0 +1,124 @@
+unit sabre.assembler.modrm;
+
+// x86-64 encoding helpers: register numbers, REX, ModRM, SIB and
+// little-endian byte extraction. Values are I64; byte results are 0..255.
+// Register encoding: RAX=0 RCX=1 RDX=2 RBX=3 RSP=4 RBP=5 RSI=6 RDI=7,
+// R8..R15 = 8..15.
+// Real toolchain source: stage0 parses it but does not link modules yet.
+
+expose routine regRax() -> I64 { give 0; }
+expose routine regRcx() -> I64 { give 1; }
+expose routine regRdx() -> I64 { give 2; }
+expose routine regRbx() -> I64 { give 3; }
+expose routine regRsp() -> I64 { give 4; }
+expose routine regRbp() -> I64 { give 5; }
+expose routine regRsi() -> I64 { give 6; }
+expose routine regRdi() -> I64 { give 7; }
+expose routine regR8() -> I64 { give 8; }
+expose routine regR9() -> I64 { give 9; }
+expose routine regR10() -> I64 { give 10; }
+expose routine regR11() -> I64 { give 11; }
+expose routine regR12() -> I64 { give 12; }
+expose routine regR13() -> I64 { give 13; }
+expose routine regR14() -> I64 { give 14; }
+expose routine regR15() -> I64 { give 15; }
+
+// Low three bits of a register number.
+expose routine regLow(reg: I64) -> I64 {
+    give reg % 8;
+}
+
+// High bit of a register number: the REX.R, REX.X or REX.B extension.
+expose routine regHigh(reg: I64) -> I64 {
+    give reg / 8;
+}
+
+// REX prefix: 0x40 plus the W, R, X and B bits (each 0 or 1).
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+
+// REX.W with R from reg and B from rm: the 64-bit register prefix.
+expose routine rexWFor(reg: I64, rm: I64) -> I64 {
+    give rex(1, regHigh(reg), 0, regHigh(rm));
+}
+
+// REX.W (0x48).
+expose routine rexW() -> I64 { give 72; }
+
+// ModRM byte from raw fields: mod * 64 + reg * 8 + rm.
+// reg and rm are register numbers; mod is 0..3.
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + regLow(reg) * 8 + regLow(rm);
+}
+
+// ModRM with mod = 3: both operands are registers.
+expose routine modrmReg(reg: I64, rm: I64) -> I64 {
+    give modrm(3, reg, rm);
+}
+
+// SIB byte: scale * 64 + index * 8 + base. scale 0..3 means 1, 2, 4, 8.
+// index 4 with no REX.X means "no index".
+expose routine sib(scale: I64, index: I64, base: I64) -> I64 {
+    give scale * 64 + regLow(index) * 8 + regLow(base);
+}
+
+// SIB for [base] with no index.
+expose routine sibNoIndex(base: I64) -> I64 {
+    give sib(0, 4, base);
+}
+
+// 1 when n fits in a signed 8-bit displacement, else 0.
+expose routine fitsI8(n: I64) -> I64 {
+    give (n + 128 >= 0) * (n < 128);
+}
+
+// ModRM mod field for [base + disp]: 0 = none, 1 = disp8, 2 = disp32.
+// baseLow is regLow(base); RBP and R13 as base need a disp8 of 0.
+expose routine memMod(disp: I64, baseLow: I64) -> I64 {
+    value zero = (disp == 0) * (baseLow != 5);
+    give (1 - zero) * (2 - fitsI8(disp));
+}
+
+// ModRM for [base + disp] with register field reg. Emit the SIB byte
+// when memHasSib(base) is 1, then dispSize displacement bytes.
+expose routine modrmMem(reg: I64, base: I64, disp: I64) -> I64 {
+    give modrm(memMod(disp, regLow(base)), reg, base);
+}
+
+// 1 when [base] needs a SIB byte (RSP or R12 as base), else 0.
+expose routine memHasSib(base: I64) -> I64 {
+    give regLow(base) == 4;
+}
+
+// Displacement size in bytes for [base + disp]: 0, 1 or 4.
+expose routine dispSize(disp: I64, baseLow: I64) -> I64 {
+    select memMod(disp, baseLow) {
+        0 => { give 0; }
+        1 => { give 1; }
+        _ => { give 4; }
+    }
+}
+
+// Low byte of n as an unsigned byte; division floors, so -1 gives 255.
+expose routine lowByte(n: I64) -> I64 {
+    value r = n - (n / 256) * 256;
+    select r < 0 {
+        1 => { give r + 256; }
+        _ => { give r; }
+    }
+    give r;
+}
+
+// n divided by 256, rounding toward negative infinity.
+expose routine highByte(n: I64) -> I64 {
+    give (n - lowByte(n)) / 256;
+}
+
+// Byte index of the 64-bit value n; index 0 is least significant.
+expose routine byteAt(n: I64, index: I64) -> I64 {
+    select index {
+        0 => { give lowByte(n); }
+        _ => { give byteAt(highByte(n), index - 1); }
+    }
+}
