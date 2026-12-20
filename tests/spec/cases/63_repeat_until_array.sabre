@@ -1,0 +1,10 @@
+unit main() -> I32 {
+    value a = [1, 2, 4];
+    change i = 0;
+    change total = 0;
+    repeat {
+        total = total + a[i];
+        i = i + 1;
+    } until i == 3;
+    give total;
+}

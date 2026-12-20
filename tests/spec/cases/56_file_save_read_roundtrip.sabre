@@ -1,0 +1,6 @@
+unit main() -> I32 {
+    file.save("spec56_roundtrip.txt", "hello stage0");
+    value t = file.read("spec56_roundtrip.txt");
+    console.write(t);
+    give 0;
+}

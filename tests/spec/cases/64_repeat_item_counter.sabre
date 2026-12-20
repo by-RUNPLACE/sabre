@@ -1,0 +1,10 @@
+unit main() -> I32 {
+    value a = [10, 20, 30];
+    change n = 0;
+    change total = 0;
+    repeat x in a {
+        n = n + 1;
+        total = total + x * n;
+    }
+    give total;
+}

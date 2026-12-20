@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 ```
 
 The runner exits 0 only when every manifest case matches. Last recorded result
-(2026-12-20): **55 passed, 0 failed, 55 manifest cases run**, exit 0.
+(2026-12-20): **71 passed, 0 failed, 71 manifest cases run**, exit 0.
 
 ## Layout
 
@@ -26,7 +26,7 @@ The runner exits 0 only when every manifest case matches. Last recorded result
 | --- | --- |
 | `cases/` | one `.sabre` program per case, ASCII, well under the seed's 4096-byte source buffer |
 | `manifest.txt` | expected outcome and one-line reason per case |
-| `run_spec_tests.ps1` | runs the seed on every case and diffs against the manifest |
+| `run_spec_tests.ps1` | runs the seed on every case in a per-run scratch directory and diffs against the manifest |
 
 ## Manifest format
 
@@ -65,26 +65,27 @@ is reported as a failure, so the manifest cannot silently go stale.
 
 | Area | Cases |
 | --- | --- |
-| unit and routine declarations, calls, parameters, recursion | 01-05, 12 |
+| unit and routine declarations, calls, parameters, recursion | 01-05, 12, 58-60 |
 | value and change bindings, assignment, type annotations | 06-09 |
 | give with and without an expression | 02, 10-12 |
 | expressions: precedence, `%`, comparisons | 10, 54, 55 |
-| select: literal arm, wildcard, arm order, fallthrough, nesting | 13-17 |
-| repeat: forever, condition, until, item in, skip, nested stop | 18-23 |
+| select: literal arm, wildcard, arm order, fallthrough, nesting | 13-17, 65 |
+| repeat: forever, condition, until, item in, skip, nested stop | 18-23, 61-64 |
 | arrays: literal, index, sum, element assignment, nested, empty, Text elements | 24-30 |
-| Text: literal, binding copy, empty, comment markers, equality | 30-36 |
-| comments: line, block, nested block, multi-line, at EOF | 37-41 |
+| file.save / file.read: round trip, missing file | 56-57 |
+| Text: literal, binding copy, empty, comment markers, equality | 30-36, 67 |
+| comments: line, block, nested block, multi-line, at EOF | 37-41, 66, 68 |
 | use and expose (parse only) | 42-43 |
-| Text content equality (parse only) | 44 |
-| rejects: unknown keyword, missing expression, unclosed block, missing `;`, unclosed `(`, immutable assignment, unknown name, value without initializer, module-level change | 45-53 |
+| Text content equality | 44 |
+| rejects: unknown keyword, missing expression, unclosed block, missing `;`, unclosed `(`, immutable assignment, unknown name, value without initializer, module-level change, unclosed arm block, give at module level | 45-53, 69-71 |
 
 ## Blocked by stage0
 
 stage0 implements the Core subset listed in `bootstrap/stage0/README.md`.
 Everything else in `specification/` is well-formed SABRE that stage0 rejects
-with exit 1 (or, for some EOF paths, crashes). Such programs cannot honestly be
-asserted as accept cases, so they are not in the suite yet. They can be added
-when a compiler that parses them exists.
+with exit 1 (or, for some EOF paths, exits 1 silently). Such programs cannot
+honestly be asserted as accept cases, so they are not in the suite yet. They can
+be added when a compiler that parses them exists.
 
 | Specified construct | stage0 behavior |
 | --- | --- |
@@ -111,3 +112,14 @@ kept out of the suite: non-exhaustive and empty `select`, duplicate routine
 names, multiple units (the first one runs), trailing comma in an array literal,
 and `[T]`-style unchecked indexing. Testing them as accepts would contradict the
 specification; testing them as rejects would fail on stage0.
+
+## Known stage0 defects
+
+Found while growing the suite. They are recorded here instead of asserted: a
+conforming case cannot expect the current behavior, and `REJECT` would be a lie
+about a well-formed program.
+
+| Program shape | Current stage0 behavior |
+| --- | --- |
+| `select` arm whose body ends in a non-`give` statement (assignment, `repeat`, `console.write`, `change`, or an empty body) and is followed by another arm | parse error, exit 1. `select 2 { 2 => { score = 30; } _ => { } }` fails; the same arm ending in `give` runs. Because of this, `stop`/`skip` inside a select arm cannot be asserted: common arm shapes do not parse, and STATUS.md documents that they take effect at the end of the loop body instead of unwinding immediately. Case 61 therefore ends its forever loop with an unconditional `stop` after a bounded inner loop. |
+| routine body not closed before EOF | exits 0 silently instead of a parse error (a unit block at EOF exits 1, case 47) |

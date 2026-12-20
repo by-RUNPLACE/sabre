@@ -1,0 +1,5 @@
+unit main() -> I32 {
+    value t = file.read("spec57_missing.txt");
+    console.write(t);
+    give 0;
+}

@@ -1,0 +1,4 @@
+unit main() -> I32 {
+    console.write("//a/*b*/c");
+    give 0;
+}

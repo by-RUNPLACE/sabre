@@ -1,0 +1,4 @@
+unit main() -> I32 {
+    // a "quote and a \ backslash are ordinary comment characters
+    give 6;
+}

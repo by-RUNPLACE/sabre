@@ -1,0 +1,19 @@
+unit main() -> I32 {
+    select 2 {
+        1 => { give 10; }
+        2 => {
+            select 3 {
+                1 => { give 21; }
+                3 => {
+                    select 4 {
+                        4 => { give 34; }
+                        _ => { give 40; }
+                    }
+                }
+                _ => { give 23; }
+            }
+        }
+        _ => { give 99; }
+    }
+    give 7;
+}

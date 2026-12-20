@@ -1,0 +1,17 @@
+routine is_even(n: I32) -> I32 {
+    select n {
+        0 => { give 1; }
+        _ => { give is_odd(n - 1); }
+    }
+}
+
+routine is_odd(n: I32) -> I32 {
+    select n {
+        0 => { give 0; }
+        _ => { give is_even(n - 1); }
+    }
+}
+
+unit main() -> I32 {
+    give is_even(10) + is_odd(7);
+}

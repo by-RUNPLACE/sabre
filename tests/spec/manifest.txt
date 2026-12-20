@@ -47,7 +47,7 @@
 41_comment_at_eof.sabre | EXIT 3 | trailing comment after the last declaration
 42_parse_use_declaration.sabre | PARSE-ONLY | module system is not implemented; stage0 skips use and runs the unit
 43_parse_expose_visibility.sabre | PARSE-ONLY | visibility is not implemented; stage0 accepts expose and runs the unit
-44_parse_text_equality_content.sabre | PARSE-ONLY | spec compares Text content (true); stage0 compares descriptor addresses (0), so only parsing is asserted
+44_text_equality_content.sabre | EXIT 1 | Text equality compares content: "abc" == "abc" is true (1)
 45_reject_unknown_keyword.sabre | REJECT | while is not a SABRE keyword
 46_reject_missing_expression.sabre | REJECT | binary + has no left or right operand
 47_reject_unclosed_block.sabre | REJECT | block opened by unit is never closed
@@ -59,3 +59,19 @@
 53_reject_module_level_change.sabre | REJECT | module-level change is an error; mutable state must live in a type or local
 54_modulo_remainder.sabre | EXIT 3 | % has multiplicative precedence
 55_comparison_operators.sabre | EXIT 2 | < == != <= each yield 0 or 1
+56_file_save_read_roundtrip.sabre | EXIT 0 OUT hello stage0 | file.save writes a Text and file.read returns it unchanged (file in the runner scratch dir)
+57_file_read_missing.sabre | EXIT 2 | file.read of a missing file: Win32 failure prints SABRE: io error and exits 2
+58_mutual_recursion.sabre | EXIT 2 | is_even calls is_odd, which is declared later; mutual recursion resolves
+59_recursion_accumulator.sabre | EXIT 55 | recursion returns through 10 frames: sum(10) = 55
+60_routine_four_parameters.sabre | EXIT 1290 | two routines with parameters, one at the documented maximum of 4
+61_repeat_forever_array.sabre | EXIT 9 | forever form reads an array with a counter and leaves via stop (stop is last in the body; see README on select arms)
+62_repeat_condition_array.sabre | EXIT 18 | pre-test condition form accumulates array elements
+63_repeat_until_array.sabre | EXIT 7 | post-test until form accumulates array elements
+64_repeat_item_counter.sabre | EXIT 140 | item-in form with a counter weighting each element
+65_select_nested_three_levels.sabre | EXIT 34 | select nested three levels deep, every arm giving
+66_comment_quote_in_line_comment.sabre | EXIT 6 | unmatched quote and backslash in a line comment are ordinary characters
+67_text_comment_markers_mixed.sabre | EXIT 0 OUT //a/*b*/c | both comment markers inside one Text literal are preserved
+68_comment_nested_three_levels.sabre | EXIT 4 | block comments nest three levels
+69_reject_unclosed_arm_block.sabre | REJECT | the arm block opened by 1 => { is never closed; stage0 exits 1 on the EOF path without a message
+70_reject_unknown_keyword_for.sabre | REJECT | for is not a SABRE keyword
+71_reject_give_at_module_level.sabre | REJECT | give is only valid inside a routine or unit body
