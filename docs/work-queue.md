@@ -38,10 +38,16 @@ Every area entry: scope, status, evidence (commit / test result).
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
-- Commits up to `7aef987` were pushed to `origin main`.
+- Commits up to `68ee948` were pushed to `origin main`.
 
 ## Done
 
+- stage0 Text escapes, Char literals and `unsafe` blocks: Text decodes
+  `\n \r \t \\ \' \" \0 \u{HEX}` (UTF-8, scalar validation), Char evaluates
+  ASCII/escapes to a Unicode scalar integer, `unsafe { ... }` parses and runs,
+  and strip_comments skips escaped quotes. Seed stays 29184 bytes; stage0
+  333/333, spec 98/98, e2e 12/12, unit 54/54, compile-fail 24/24, linker 36/36,
+  fuzz 440 inputs 0 crashes (68ee948).
 - stage0 quoted source path: `quoted_path_copy` (0x3BB3) copies a quoted
   argv[1] into the 0x7408 scratch buffer without quotes and points
   `CreateFileA` at it; unquoted paths unchanged. Seed stays 29184 bytes;
