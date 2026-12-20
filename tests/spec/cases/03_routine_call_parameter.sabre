@@ -1,0 +1,1 @@
+routine add(a: I32, b: I32) -> I32 { give a + b; } unit main() -> I32 { give add(40, 2); }

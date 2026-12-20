@@ -1,0 +1,1 @@
+unit main() -> I32 { value t = "x"; give t == t; }

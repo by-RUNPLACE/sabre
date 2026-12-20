@@ -1,0 +1,1 @@
+unit main() -> I32 { select 2 { _ => { give 9; } 2 => { give 20; } } }

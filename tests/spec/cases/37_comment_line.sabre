@@ -1,0 +1,4 @@
+unit main() -> I32 {
+    // line comment
+    give 5;
+}

@@ -1,0 +1,1 @@
+unit main() -> I32 { change a = [1, 2, 3]; a[1] = 40; give a[0] + a[1] + a[2]; }

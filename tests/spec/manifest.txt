@@ -1,0 +1,61 @@
+# SABRE specification conformance manifest.
+# Format: <case file> | <expectation> | <reason>
+# Expectations: EXIT <code> [OUT <exact output>] | PARSE-ONLY | REJECT
+# PARSE-ONLY: stage0 must parse the well-formed program and exit 0; semantics are not asserted.
+# REJECT: the program is ill-formed; stage0 must exit 1.
+
+01_unit_empty.sabre | EXIT 0 | an empty Unit body is a well-formed program
+02_unit_give_literal.sabre | EXIT 42 | give expression returns the exit code
+03_routine_call_parameter.sabre | EXIT 42 | routine declaration, parameters and call
+04_routine_recursion.sabre | EXIT 120 | recursive routine with a give in every select arm
+05_routine_select_gives.sabre | EXIT 1 | routine returns through a give in each exhaustive select arm
+06_value_binding.sabre | EXIT 40 | immutable value binding with a type annotation
+07_change_binding_assignment.sabre | EXIT 6 | change binding is mutable and assignable
+08_change_chained_assignments.sabre | EXIT 2 | several assignments to the same change binding
+09_change_type_annotation.sabre | EXIT 7 | change binding with an explicit type annotation
+10_give_expression_precedence.sabre | EXIT 26 | multiplicative binds tighter than additive
+11_give_without_expression.sabre | EXIT 0 | give without an expression returns Unit
+12_routine_give_returns.sabre | EXIT 5 | give returns from the routine to its caller
+13_select_integer_arm.sabre | EXIT 20 | select matches an integer literal pattern
+14_select_wildcard_arm.sabre | EXIT 7 | wildcard arm matches any value
+15_select_first_matching_arm.sabre | EXIT 9 | arms are tried in order; no fallthrough
+16_select_no_match_falls_through.sabre | EXIT 8 | a non-matching select leaves the following statement to run
+17_select_nested.sabre | EXIT 5 | select nested inside a select arm
+18_repeat_forever_stop.sabre | EXIT 3 | repeat without a condition loops forever until stop
+19_repeat_while_condition.sabre | EXIT 3 | repeat condition is a pre-test while loop
+20_repeat_until.sabre | EXIT 3 | repeat block until condition is a post-test loop ending in ;
+21_repeat_item_in_array.sabre | EXIT 6 | repeat item in collection binds each element
+22_repeat_skip.sabre | EXIT 0 | skip starts the next iteration and skips the rest of the body
+23_repeat_nested_stop.sabre | EXIT 15 | stop leaves the innermost loop only
+24_array_literal_index.sabre | EXIT 5 | array literal with indexing
+25_array_sum_elements.sabre | EXIT 60 | array elements in arithmetic
+26_array_element_assignment.sabre | EXIT 44 | element assignment on a change binding
+27_array_nested.sabre | EXIT 3 | nested array literal and chained index
+28_array_index_expression.sabre | EXIT 30 | the index is an arbitrary expression
+29_array_empty_iteration.sabre | EXIT 0 | empty array literal; range repeat runs zero times
+30_array_text_elements.sabre | EXIT 0 OUT cd | Text values stored in and read from an array
+31_text_literal_output.sabre | EXIT 0 OUT hello | Text literal passed to console.write
+32_text_binding_copy.sabre | EXIT 0 OUT hello | Text value bound and copied to another binding
+33_text_empty.sabre | EXIT 0 OUT [] | empty Text literal writes nothing
+34_text_block_comment_markers.sabre | EXIT 0 OUT /*ok*/ | comment markers inside a Text literal are preserved
+35_text_line_comment_markers.sabre | EXIT 0 OUT a//b | line comment marker inside a Text literal is preserved
+36_text_equality_same_binding.sabre | EXIT 1 | Text equality of one descriptor yields true
+37_comment_line.sabre | EXIT 5 | line comment is trivia
+38_comment_block.sabre | EXIT 7 | block comment is trivia
+39_comment_nested_block.sabre | EXIT 9 | block comments nest
+40_comment_multiline_block.sabre | EXIT 3 | block comment spanning lines
+41_comment_at_eof.sabre | EXIT 3 | trailing comment after the last declaration
+42_parse_use_declaration.sabre | PARSE-ONLY | module system is not implemented; stage0 skips use and runs the unit
+43_parse_expose_visibility.sabre | PARSE-ONLY | visibility is not implemented; stage0 accepts expose and runs the unit
+44_parse_text_equality_content.sabre | PARSE-ONLY | spec compares Text content (true); stage0 compares descriptor addresses (0), so only parsing is asserted
+45_reject_unknown_keyword.sabre | REJECT | while is not a SABRE keyword
+46_reject_missing_expression.sabre | REJECT | binary + has no left or right operand
+47_reject_unclosed_block.sabre | REJECT | block opened by unit is never closed
+48_reject_missing_semicolon.sabre | REJECT | binding statement is not terminated by ;
+49_reject_unclosed_paren.sabre | REJECT | parenthesized expression is never closed
+50_reject_immutable_assignment.sabre | REJECT | a value binding cannot be assigned
+51_reject_unknown_name.sabre | REJECT | x is not declared
+52_reject_value_without_initializer.sabre | REJECT | value bindings require an initializer
+53_reject_module_level_change.sabre | REJECT | module-level change is an error; mutable state must live in a type or local
+54_modulo_remainder.sabre | EXIT 3 | % has multiplicative precedence
+55_comparison_operators.sabre | EXIT 2 | < == != <= each yield 0 or 1

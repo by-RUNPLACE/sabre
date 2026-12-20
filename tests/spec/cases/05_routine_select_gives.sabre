@@ -1,0 +1,1 @@
+routine sign(n: I32) -> I32 { select n { 0 => { give 0; } _ => { give 1; } } } unit main() -> I32 { give sign(0) + sign(9); }

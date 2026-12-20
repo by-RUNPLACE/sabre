@@ -1,0 +1,1 @@
+unit main() -> I32 { value a: I32 = 40; give a; }
