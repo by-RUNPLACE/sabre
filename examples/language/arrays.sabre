@@ -1,0 +1,85 @@
+// arrays.sabre - array literals, indexing, element assignment, chained
+// indexes and len(). stage0 has no imports, so the routines below are copied
+// into this file instead of coming from stdlib/core.
+
+routine sum(a: I32) -> I32 {
+    change total = 0;
+    change i = 0;
+    repeat i < len(a) {
+        total = total + a[i];
+        i = i + 1;
+    }
+    give total;
+}
+
+// Recursive linear search: -1 when target is absent, else its index.
+routine find(a: I32, target: I32, i: I32) -> I32 {
+    select i == len(a) {
+        1 => { give 0 - 1; }
+        _ => { }
+    }
+    select a[i] == target {
+        1 => { give i; }
+        _ => { }
+    }
+    give find(a, target, i + 1);
+}
+
+// Bubble sort. A parameter is immutable, so the routine sorts through a
+// change alias of the same elements and returns the length.
+routine sort(a: I32) -> I32 {
+    change b = a;
+    change n = len(b);
+    change i = 0;
+    change j = 0;
+    change tmp = 0;
+    repeat i < n {
+        j = 0;
+        repeat j < n - 1 - i {
+            select b[j] > b[j + 1] {
+                1 => {
+                    tmp = b[j];
+                    b[j] = b[j + 1];
+                    b[j + 1] = tmp;
+                }
+                _ => { }
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    give n;
+}
+
+unit main() -> I32 {
+    change data = [5, 3, 9, 1, 7];
+    change n = len(data);
+    console.write("len=");
+    console.write(n);
+    console.write(" sort=");
+    console.write(sort(data));
+
+    console.write(" data=");
+    change i = 0;
+    repeat i < n {
+        console.write(data[i]);
+        console.write(" ");
+        i = i + 1;
+    }
+
+    console.write("sum=");
+    console.write(sum(data));
+    console.write(" find9=");
+    console.write(find(data, 9, 0));
+    console.write(" find4=");
+    console.write(find(data, 4, 0));
+
+    // a nested literal and a chained store: grid[1][0]
+    change grid = [[1, 2], [3, 4]];
+    grid[1][0] = 30;
+    console.write(" grid10=");
+    console.write(grid[1][0]);
+    console.write(" gridlen=");
+    console.write(len(grid));
+    give 0;
+}

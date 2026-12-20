@@ -1,0 +1,45 @@
+// routines.sabre - recursion and mutual recursion.
+
+routine fact(n: I32) -> I32 {
+    select n {
+        0 => { give 1; }
+        _ => { }
+    }
+    give n * fact(n - 1);
+}
+
+routine fib(n: I32) -> I32 {
+    select n {
+        0 => { give 0; }
+        1 => { give 1; }
+        _ => { }
+    }
+    give fib(n - 1) + fib(n - 2);
+}
+
+// is_even calls is_odd, which is declared after it: mutual recursion.
+routine is_even(n: I32) -> I32 {
+    select n {
+        0 => { give 1; }
+        _ => { give is_odd(n - 1); }
+    }
+}
+
+routine is_odd(n: I32) -> I32 {
+    select n {
+        0 => { give 0; }
+        _ => { give is_even(n - 1); }
+    }
+}
+
+unit main() -> I32 {
+    console.write("fact(5)=");
+    console.write(fact(5));
+    console.write(" fib(10)=");
+    console.write(fib(10));
+    console.write(" is_even(10)=");
+    console.write(is_even(10));
+    console.write(" is_odd(7)=");
+    console.write(is_odd(7));
+    give 0;
+}

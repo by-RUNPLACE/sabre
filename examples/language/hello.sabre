@@ -1,0 +1,9 @@
+// hello.sabre - console.write with Text values.
+// Run: bootstrap\stage0\seed.exe examples\language\hello.sabre
+
+unit main() -> I32 {
+    value greeting = "SABRE!";
+    console.write("Hello, ");
+    console.write(greeting);
+    give 0;
+}

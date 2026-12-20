@@ -1,0 +1,46 @@
+// control_flow.sabre - select and the four repeat forms with stop and skip.
+
+unit main() -> I32 {
+    change total = 0;
+
+    // repeat condition: pre-test loop
+    change i = 0;
+    repeat i < 4 {
+        i = i + 1;
+        total = total + i;
+    }
+
+    // repeat ... until: post-test loop, so the body runs at least once
+    repeat {
+        total = total + 10;
+    } until total > 30;
+
+    // repeat item in array: one iteration per element
+    repeat x in [1, 2, 3] {
+        total = total + x;
+    }
+
+    // skip in a select arm starts the next iteration at once
+    change j = 0;
+    repeat j < 6 {
+        j = j + 1;
+        select j % 2 {
+            1 => { skip; }
+            _ => { }
+        }
+        total = total + 100;
+    }
+
+    // stop in a select arm leaves the loop
+    repeat {
+        total = total + 1;
+        select total > 40 {
+            1 => { stop; }
+            _ => { }
+        }
+    }
+
+    console.write("total=");
+    console.write(total);
+    give 0;
+}
