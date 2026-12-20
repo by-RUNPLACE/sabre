@@ -39,10 +39,12 @@ Every area entry: scope, status, evidence (commit / test result).
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
-- Latest feature commit 1fa32a7 is pushed to `origin main`; docs updates
+- Latest feature commit 269eb1c is pushed to `origin main`; docs updates
   follow it.
 
 ## Done
+
+- stage0 unit literal: `()` parses and evaluates to 0 (`unit_paren_ext` 0x86F0); 2 stage0 cases (362/362) and 1 spec case (108/108) (269eb1c).
 
 - stage0 `private` visibility prefix: parsed and ignored like `expose`
   (`private_check_ext` 0x86C0); 4 stage0 cases (360/360) and 1 spec case
