@@ -62,9 +62,20 @@ Expressions:
 - `+ - * /` with standard precedence and left associativity
 - `== != < <= > >=` returning 0 or 1
 - `console.write(text)` where `text` is a `Text` value
-- line comments `//` and line endings: a pre-pass before parsing blanks them
-  to spaces (inside text literals they are kept). Block comments `/* */` are
-  not supported yet.
+- `file.save(path, content)` and `file.read(path)`: file I/O through the
+  KERNEL32 imports. `save` creates or truncates `path` and writes the `Text`
+  `content`; `read` returns the file content as a `Text` value. Paths are
+  copied to a NUL-terminated scratch buffer and are limited to 259 bytes.
+  `read` loads into the array heap and takes at most the remaining heap, so a
+  larger file is truncated without a diagnostic; the result is registered in
+  the 32-entry text descriptor table. A Win32 failure writes
+  `SABRE: io error` and exits the process with code 2. A non-`Text` argument
+  is a parse error (exit 1). The module name is not validated: the method
+  name (`write`, `save`, `read`) selects the builtin, so `file.write` and
+  `console.read` are also accepted.
+- line comments `//`, nested block comments `/* */` and line endings: a
+  pre-pass before parsing blanks them to spaces (inside text literals they
+  are kept).
 - array literals `[a, b, c]`, indexing `value[index]` and element assignment
   `value[index] = expression` (including chained indexes); an array value is a
   pointer to its elements and the length is stored one word before them.
@@ -73,9 +84,10 @@ Expressions:
   supported.
 
 Not supported yet: nested routine declarations, variant/record patterns,
-`until`, `defer`, `within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
-variants, contracts, generics, pointers, modules, comments, `use`,
-`expose`, meta, text escapes and text operations.
+`defer`, `within`, `unsafe`, `parallel`, `Bool`, `Char`, records,
+variants, contracts, generics, pointers, modules, `use`,
+`expose`, meta, text escapes, text operations, file append/delete and
+directory operations.
 
 Integer semantics are 64-bit machine arithmetic without overflow checks.
 Division by zero faults in the CPU. Type annotations are parsed and ignored:
@@ -89,9 +101,11 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 90 passed, 0 failed. The harness patches a copy of
+Last recorded result: 98 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
-the seed.
+the seed. The file cases use a per-run scratch directory under `%TEMP%`:
+round trip, empty content, content copied from `file.read`, missing file,
+invalid path, and non-`Text` content.
 
 ## File layout
 
@@ -113,11 +127,15 @@ Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 
 | IAT RVA | Function |
 | --- | --- |
-| 0x2048 | `GetStdHandle` |
-| 0x2050 | `WriteFile` |
-| 0x2058 | `ExitProcess` |
+| 0x3C40 | `GetStdHandle` |
+| 0x3C48 | `WriteFile` |
+| 0x3C50 | `ExitProcess` |
+| 0x3C58 | `GetCommandLineA` |
+| 0x3C60 | `CreateFileA` |
+| 0x3C68 | `ReadFile` |
+| 0x3C70 | `CloseHandle` |
 
-All from `KERNEL32.dll`. Descriptor at RVA 0x2000, ILT 0x2028, IAT 0x2048, DLL
+All from `KERNEL32.dll`. Descriptor at RVA 0x2000, ILT 0x3C00, IAT 0x3C40, DLL
 name 0x2068.
 
 ## Runtime tables
@@ -141,10 +159,10 @@ addresses are the ones the generated code actually references:
 | 0x2908 | 8 | loop flag (0 none, 1 skip, 2 stop) |
 | 0x2940 | 0x100 | retired routine parameter tables (was 16 x 8 each; live at 0x6C08) |
 | 0x2A40 | grows | stage0 code cave, executable; free to 0x3C00 |
-| 0x3C00 | 128 | ILT/IAT (KERNEL32) |
-| 0x3C80 | 64 | hint/name strings for added imports |
+| 0x3C00 | 128 | ILT 0x3C00 and IAT 0x3C40 (KERNEL32, 7 entries each) |
+| 0x3C80 | 64 | hint/name strings for the added imports |
 | 0x3D00 | 4096 | source text (writable; the test harness patches it) |
-| 0x4000 | 4096 | spare (unused) |
+| 0x4D00 | 768 | spare |
 | 0x5000 | 4096 | array heap (bump allocator, grows upward) |
 | 0x6000 | 8 | routine count (capacity 128) |
 | 0x6008 | 1024 | routine name pointers (128 x 8) |
@@ -152,7 +170,8 @@ addresses are the ones the generated code actually references:
 | 0x6808 | 1024 | routine body pointers (128 x 8) |
 | 0x6C08 | 1024 | routine parameter text pointers (128 x 8) |
 | 0x7008 | 1024 | routine parameter counts (128 x 8) |
-| 0x7408 | 3064 | spare to 0x8000 |
+| 0x7408 | 260 | file path scratch (NUL-terminated copy for `file.save`/`file.read`) |
+| 0x750C | 2804 | spare to 0x8000 |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -233,6 +252,12 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3531 | `console_write_value` | writes a Text descriptor or a signed integer |
 | 0x35EE | `term_op_extend` | handles `%` (modulo) in term parsing |
 | 0x3620 | `load_source_file` | loads a `.sabre` file from argv (or keeps built-in) |
+| 0x3760 | `module_call_ext` | parses `module.method(args)` into a stack argument array |
+| 0x38A0 | `dispatch_ext` | method-name dispatch: `save`, `read`, else parse error |
+| 0x3910 | `file_path_copy` | Text descriptor to NUL-terminated path at 0x7408 |
+| 0x3950 | `file_save` | `file.save`: CreateFileA/WriteFile/CloseHandle |
+| 0x3A20 | `file_read` | `file.read`: CreateFileA/ReadFile into heap/CloseHandle |
+| 0x3B80 | `io_error` | write `SABRE: io error`, ExitProcess(2) |
 | 0x3D00 | source | program text read from `_start` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function

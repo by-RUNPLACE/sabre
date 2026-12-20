@@ -7,6 +7,19 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 `file.save(path, content)` and `file.read(path)` builtins on the
+  existing KERNEL32 imports. `save` creates or truncates the file with
+  CreateFileA (CREATE_ALWAYS/GENERIC_WRITE), writes the Text content with
+  WriteFile and closes the handle; `read` opens with OPEN_EXISTING, reads into
+  the array heap (at most the remaining 4 KB), closes and registers the
+  `{data, length}` descriptor in the 32-entry text table. Paths are copied
+  NUL-terminated into a 260-byte scratch buffer at RVA 0x7408 (259-byte
+  limit). Win32 failures print `SABRE: io error` and exit 2; non-Text
+  arguments and over-long paths are parse errors. The module name is not
+  validated; the method name selects the builtin.
+- module-call argument values now live in a 16-byte stack array instead of
+  the `[rbp-0x28]` slot, which overlapped `parse_compare`'s frame and could
+  hand a null or stale content descriptor to a two-argument builtin.
 - stage0 routine and parameter tables moved to RVA 0x6000 and grown from 16
   to 128 entries (five 1 KiB tables); `.idata` grew to 24 KiB and
   `SizeOfImage` to 0x8000. `add_routine` now reports a parse error when the
@@ -67,14 +80,17 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- 90/90 stage0 programs evaluated to the expected exit codes, including
+- 98/98 stage0 programs evaluated to the expected exit codes, including
   parameters, nested calls, recursion, mutual expression evaluation,
   valueless `give`, array literals, indexing, nested arrays, arrays in loops,
   arrays as call arguments, element assignment, `stop`, `skip`, `until`,
   `repeat in`, `//` and nested `/* */` comments, multi-line sources,
   `true`/`false`, bindings initialized from identifiers, integer console output, modulo,
-  a 24-routine file, and the routine-table overflow diagnostic.
-- 4/4 invalid programs rejected with `SABRE: parse error` and exit code 1.
+  a 24-routine file, the routine-table overflow diagnostic, and the file
+  builtins (save/read round trip, empty content, content copied from
+  `file.read`, a nested `file.read` in the second argument, missing file,
+  invalid path).
+- 7/7 invalid programs rejected with `SABRE: parse error` and exit code 1.
 - Windows x64 PE image loads and runs with a fixed image base.
 
 ### Known limitations

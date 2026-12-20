@@ -15,7 +15,7 @@ toolchain yet, and no self-hosting claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 12800-byte hand-encoded PE; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals, `console.write` (Text or signed integer), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 90/90 tests in `tests/stage0/run_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip`, `select`; routine calls with arguments, recursion and a call stack; integer expressions `+ - * / %` with precedence and parentheses; comparisons `== != < <= > >=`; `Text` literals, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1. Loads a `.sabre` source file from argv (4 KB buffer) or uses the built-in source. | 98/98 tests in `tests/stage0/run_tests.ps1` |
 | Native compiler (SABRE to x86-64) | NOT STARTED | architecture specified only | `compiler/README.md` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -63,10 +63,17 @@ toolchain yet, and no self-hosting claim.
 - Arrays are literals, indexing and element assignment only: no bounds
   check, no length query and no heap reclamation; the 4096-byte heap is not
   guarded.
-- `Text` supports literals, bindings and `console.write` only: no escapes,
-  concatenation, slicing or mutation. `==` compares the text descriptor
-  address, not the content, so `"abc" == "abc"` is 0 unless both sides are the
-  same literal or binding.
+- `Text` supports literals, bindings, `console.write`, `file.save` content
+  and `file.read` results only: no escapes, concatenation, slicing or
+  mutation. `==` compares the text descriptor address, not the content, so
+  `"abc" == "abc"` is 0 unless both sides are the same literal or binding.
+- `file.save`/`file.read` have no append, delete, exists or directory
+  operations; paths are limited to 259 bytes (a longer path is a parse
+  error); `file.read` takes at most the remaining 4 KB heap and truncates a
+  larger file without a diagnostic; Win32 failures print `SABRE: io error`
+  and exit 2; the module name is not validated (`file.write`/`console.read`
+  are accepted); the path scratch buffer at 0x7408 is shared and the runtime
+  is single-threaded.
 - The comment pre-pass scans 767 of the 768 source bytes.
 - `repeat` has no `in` form yet. `stop`/`skip` work in the loop
   body; inside a nested block (`select` arm, routine) they take effect at the
@@ -77,7 +84,8 @@ toolchain yet, and no self-hosting claim.
 - Integer arithmetic is 64-bit machine arithmetic; no overflow checks.
 - Division by zero faults in the CPU instead of producing a SABRE diagnostic.
 - At most 32 live bindings, 128 routines, 4 parameters per routine, 8
-  arguments per call and 32 `Text` literals. Routine-table overflow is
+  arguments per call and 32 `Text` values (literals and `file.read`
+  results). Routine-table overflow is
   diagnosed as a parse error; exceeding the other tables is not diagnosed.
 - Bindings are not lexically scoped: lookup scans newest first, and a call
   restores the binding count on return. Duplicate names are allowed.

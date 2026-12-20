@@ -12,6 +12,22 @@ $injector = Join-Path $root 'bootstrap\stage0\inject.ps1'
 $sourceOffset = 0x2F00
 $sourceCapacity = 4096
 
+# Scratch files for the file.save / file.read cases. Paths are embedded in the
+# SABRE source as text literals; stage0 text has no escape sequences, so the
+# Windows backslashes are passed through verbatim.
+$ioDir = Join-Path $env:TEMP ("sabre-stage0-io-" + $PID)
+if (Test-Path $ioDir) { Remove-Item $ioDir -Recurse -Force }
+New-Item -ItemType Directory -Path $ioDir | Out-Null
+$ioRound = Join-Path $ioDir 'round.txt'
+$ioEmpty = Join-Path $ioDir 'empty.txt'
+$ioMissing = Join-Path $ioDir 'missing.txt'
+$ioBad = Join-Path $ioDir 'no-such-dir\out.txt'
+$ioCopyA = Join-Path $ioDir 'copy-a.txt'
+$ioCopyB = Join-Path $ioDir 'copy-b.txt'
+$ioNestA = Join-Path $ioDir 'nest-a.txt'
+$ioNestB = Join-Path $ioDir 'nest-b.txt'
+$ioZero = Join-Path $ioDir 'zero.txt'
+
 # More routines than the old 16-entry table held. Each routine takes a parameter,
 # so this also exercises the parameter tables at high indices.
 $manyRoutines = ''
@@ -122,7 +138,15 @@ $cases = @(
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'routine table beyond 16 entries'; source = $manyRoutines; exit = 41 },
-    @{ name = 'reject routine table overflow'; source = $routineOverflow; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'reject routine table overflow'; source = $routineOverflow; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.save and file.read round trip'; source = "unit main() -> I32 { file.save(`"$ioRound`", `"hello`"); value t = file.read(`"$ioRound`"); console.write(t); give 0; }"; exit = 0; output = 'hello' },
+    @{ name = 'file.save returns zero'; source = "unit main() -> I32 { give file.save(`"$ioZero`", `"z`"); }"; exit = 0 },
+    @{ name = 'file.save empty content'; source = "unit main() -> I32 { file.save(`"$ioEmpty`", `"`"); value t = file.read(`"$ioEmpty`"); console.write(`"[`"); console.write(t); console.write(`"]`"); give 0; }"; exit = 0; output = '[]' },
+    @{ name = 'file.save content from file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyA`", `"xyz`"); value t = file.read(`"$ioCopyA`"); file.save(`"$ioCopyB`", t); value u = file.read(`"$ioCopyB`"); console.write(u); give 0; }"; exit = 0; output = 'xyz' },
+    @{ name = 'file.save with nested file.read argument'; source = "unit main() -> I32 { value a = `"$ioNestA`"; value b = `"$ioNestB`"; file.save(a, `"nested`"); file.save(b, file.read(a)); value t = file.read(b); console.write(t); give 0; }"; exit = 0; output = 'nested' },
+    @{ name = 'file.read missing file'; source = "unit main() -> I32 { file.read(`"$ioMissing`"); give 0; }"; exit = 2; output = 'SABRE: io error' },
+    @{ name = 'file.save invalid path'; source = "unit main() -> I32 { file.save(`"$ioBad`", `"x`"); give 0; }"; exit = 2; output = 'SABRE: io error' },
+    @{ name = 'file.save rejects non-Text content'; source = "unit main() -> I32 { file.save(`"$ioRound`", 42); give 0; }"; exit = 1; output = 'SABRE: parse error' }
 )
 
 $tmp = Join-Path $PSScriptRoot 'stage0-test.exe'
@@ -154,5 +178,6 @@ foreach ($case in $cases) {
     }
 }
 Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+Remove-Item $ioDir -Recurse -Force -ErrorAction SilentlyContinue
 Write-Output "$passed passed, $failed failed"
 if ($failed -ne 0) { exit 1 }

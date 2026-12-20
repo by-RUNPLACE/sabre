@@ -1718,15 +1718,32 @@ C4 40 48 8B 5D E8 E8 45 FC FF FF C9 C3           ; 0x3750
 
 00 00 00                                         ; 0x375D pad
 
-; ---- module_call_ext @0x3760: console.write (+ 2-arg parse) ----
-E8 9B DE FF FF 49 89 C7 48 C7 45 D8 00 00 00 00  ; 0x3760
-E8 38 DB FF FF 80 3B 2C 0F 85 0C 00 00 00 48 FF  ; 0x3770
-C3 E8 7A DE FF FF 48 89 45 D8 B1 29 E8 06 DB FF  ; 0x3780
-FF 48 8D 35 0A DE FF FF B9 05 00 00 00 48 8B 45  ; 0x3790
-F8 48 8B 55 F0 E8 B4 DA FF FF 85 C0 0F 84 05 00  ; 0x37A0
-00 00 E9 7A FD FF FF E9 35 E8 FF FF 00 00 00 00  ; 0x37B0
+; ---- module_call_ext @0x3760: parse module.method(args) and dispatch ----
+; Argument values live in a 16-byte stack array ([rsp] arg1, [rsp+8] arg2)
+; so a nested call in a later argument cannot clobber an earlier argument.
+E8 9B DE FF FF                                   ; 0x3760 call parse_compare (0x1600)
+48 83 EC 10                                      ; 0x3765 sub rsp,0x10 (argument array)
+48 89 04 24                                      ; 0x3769 mov [rsp],rax (arg1)
+48 C7 44 24 08 00 00 00 00                        ; 0x376D mov qword [rsp+8],0 (arg2)
+E8 32 DB FF FF                                   ; 0x3776 call skip_ws (0x12AD)
+80 3B 2C                                         ; 0x377B cmp byte [rbx],','
+0F 85 0D 00 00 00                                ; 0x377E jne 0x3791 (no second argument)
+48 FF C3                                         ; 0x3784 inc rbx
+E8 74 DE FF FF                                   ; 0x3787 call parse_compare (0x1600)
+48 89 44 24 08                                   ; 0x378C mov [rsp+8],rax (arg2)
+B1 29                                            ; 0x3791 mov cl,')'
+E8 FF DA FF FF                                   ; 0x3793 call expect_char (0x1297)
+48 8D 35 03 DE FF FF                             ; 0x3798 lea rsi,[rip-0x21FD] (kw_write 0x15A2)
+B9 05 00 00 00                                   ; 0x379F mov ecx,5
+48 8B 45 F8                                      ; 0x37A4 mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x37A8 mov rdx,[rbp-16]
+E8 AD DA FF FF                                   ; 0x37AC call word_eq (0x125E)
+85 C0                                            ; 0x37B1 test eax,eax
+0F 84 E7 00 00 00                                ; 0x37B3 jz dispatch_ext (0x38A0)
+4C 8B 3C 24                                      ; 0x37B9 mov r15,[rsp] (arg1)
+E9 6F FD FF FF                                   ; 0x37BD jmp console_write_value (0x3531)
 
-zeros 64
+zeros 62
 
 ; ---- module_skip_top @0x3800: use(len3)->skip to ';'; expose(len6)->modifier ----
 4C 89 F0                                         ; 0x3800 mov rax,r14
@@ -1764,7 +1781,169 @@ C3                                               ; 0x3889 ret
 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90  ; 0x388A pad (16)
 90 90 90 90 90 90                                ; 0x389A pad (6)
 
-zeros 864
+; ---- dispatch_ext @0x38A0: method-name dispatch for module calls ----
+; r15 = argument array (arg1 at [r15], arg2 at [r15+8]). The module name is
+; not checked; the method name selects the builtin (write, save, read).
+49 89 E7                                         ; 0x38A0 mov r15,rsp
+48 8D 35 46 00 00 00                              ; 0x38A3 lea rsi,[rip+0x46] (kw_save 0x38F0)
+B9 04 00 00 00                                   ; 0x38AA mov ecx,4
+48 8B 45 F8                                      ; 0x38AF mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x38B3 mov rdx,[rbp-16]
+E8 A2 D9 FF FF                                   ; 0x38B7 call word_eq (0x125E)
+85 C0                                            ; 0x38BC test eax,eax
+0F 85 8C 00 00 00                                ; 0x38BE jnz file_save (0x3950)
+48 8D 35 29 00 00 00                              ; 0x38C4 lea rsi,[rip+0x29] (kw_read 0x38F4)
+B9 04 00 00 00                                   ; 0x38CB mov ecx,4
+48 8B 45 F8                                      ; 0x38D0 mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x38D4 mov rdx,[rbp-16]
+E8 81 D9 FF FF                                   ; 0x38D8 call word_eq (0x125E)
+85 C0                                            ; 0x38DD test eax,eax
+0F 85 3B 01 00 00                                ; 0x38DF jnz file_read (0x3A20)
+E9 07 E7 FF FF                                   ; 0x38E5 jmp error_thunk (0x1FF1)
+
+zeros 6
+
+; ---- module-call keyword and I/O error text ----
+73 61 76 65                                      ; 0x38F0 "save"
+72 65 61 64                                      ; 0x38F4 "read"
+53 41 42 52 45 3A 20 69 6F 20 65 72 72 6F 72 0A     ; 0x38F8 "SABRE: io error\n"
+
+zeros 8
+
+; ---- file_path_copy @0x3910: Text descriptor in rax -> NUL-terminated path ----
+; The path is copied to RVA 0x7408 and must be at most 259 bytes.
+48 89 C1                                         ; 0x3910 mov rcx,rax
+48 C1 E9 0C                                      ; 0x3913 shr rcx,12
+81 F9 02 00 14 00                                ; 0x3917 cmp ecx,0x140002 (descriptor range)
+72 28                                            ; 0x391D jb error (0x3947)
+81 F9 05 00 14 00                                ; 0x391F cmp ecx,0x140005
+73 20                                            ; 0x3925 jae error (0x3947)
+48 8B 30                                         ; 0x3927 mov rsi,[rax] (data)
+48 8B 48 08                                      ; 0x392A mov rcx,[rax+8] (length)
+48 81 F9 03 01 00 00                             ; 0x392E cmp rcx,259
+77 10                                            ; 0x3935 ja error (0x3947)
+48 8D 3D CA 3A 00 00                             ; 0x3937 lea rdi,[rip+0x3ACA] (path 0x7408)
+90 90 90                                         ; 0x393E nop (layout: rsi/rcx already set)
+F3 A4                                            ; 0x3941 rep movsb
+C6 07 00                                         ; 0x3943 mov byte [rdi],0 (terminator)
+C3                                               ; 0x3946 ret
+E9 A5 E6 FF FF                                   ; 0x3947 jmp error_thunk (0x1FF1)
+
+zeros 4
+
+; ---- file_save @0x3950: file.save(path, content) ----
+; Entry: r15 = argument array; rsp is 16-byte aligned. The frame keeps the
+; handle and the content pointer/length above the 32-byte shadow space.
+48 83 EC 60                                      ; 0x3950 sub rsp,0x60
+4C 89 F8                                         ; 0x3954 mov rax,r15
+48 8B 00                                         ; 0x3957 mov rax,[rax] (path)
+E8 B1 FF FF FF                                   ; 0x395A call file_path_copy (0x3910)
+4C 89 F8                                         ; 0x395F mov rax,r15
+48 8B 40 08                                      ; 0x3962 mov rax,[rax+8] (content)
+48 89 C1                                         ; 0x3966 mov rcx,rax
+48 C1 E9 0C                                      ; 0x3969 shr rcx,12
+81 F9 02 00 14 00                                ; 0x396D cmp ecx,0x140002 (descriptor range)
+0F 82 78 E6 FF FF                                ; 0x3973 jb error_thunk (0x1FF1)
+81 F9 05 00 14 00                                ; 0x3979 cmp ecx,0x140005
+0F 83 6C E6 FF FF                                ; 0x397F jae error_thunk (0x1FF1)
+48 8B 10                                         ; 0x3985 mov rdx,[rax] (content data)
+48 8B 40 08                                      ; 0x3988 mov rax,[rax+8] (content length)
+48 89 54 24 48                                   ; 0x398C mov [rsp+0x48],rdx
+48 89 44 24 50                                   ; 0x3991 mov [rsp+0x50],rax
+48 8D 0D 6B 3A 00 00                             ; 0x3996 lea rcx,[rip+0x3A6B] (path 0x7408)
+BA 00 00 00 40                                   ; 0x399D mov edx,0x40000000 (GENERIC_WRITE)
+45 31 C0                                         ; 0x39A2 xor r8d,r8d (no sharing)
+45 31 C9                                         ; 0x39A5 xor r9d,r9d (no security)
+48 C7 44 24 20 02 00 00 00                       ; 0x39A8 mov qword [rsp+0x20],2 (CREATE_ALWAYS)
+48 C7 44 24 28 80 00 00 00                       ; 0x39B1 mov qword [rsp+0x28],0x80 (NORMAL)
+48 C7 44 24 30 00 00 00 00                       ; 0x39BA mov qword [rsp+0x30],0 (no template)
+FF 15 97 02 00 00                                ; 0x39C3 call [rip+0x297] (CreateFileA IAT 0x3C60)
+48 83 F8 FF                                      ; 0x39C9 cmp rax,-1
+0F 84 AD 01 00 00                                ; 0x39CD je io_error (0x3B80)
+48 89 44 24 40                                   ; 0x39D3 mov [rsp+0x40],rax (handle)
+48 8B 4C 24 40                                   ; 0x39D8 mov rcx,[rsp+0x40]
+48 8B 54 24 48                                   ; 0x39DD mov rdx,[rsp+0x48]
+48 8B 44 24 50                                   ; 0x39E2 mov rax,[rsp+0x50]
+49 89 C0                                         ; 0x39E7 mov r8,rax (length)
+4C 8D 4C 24 58                                   ; 0x39EA lea r9,[rsp+0x58] (bytes written)
+48 C7 44 24 20 00 00 00 00                       ; 0x39EF mov qword [rsp+0x20],0 (no overlapped)
+FF 15 4A 02 00 00                                ; 0x39F8 call [rip+0x24A] (WriteFile IAT 0x3C48)
+85 C0                                            ; 0x39FE test eax,eax
+0F 84 7A 01 00 00                                ; 0x3A00 je io_error (0x3B80)
+48 8B 4C 24 40                                   ; 0x3A06 mov rcx,[rsp+0x40]
+FF 15 5F 02 00 00                                ; 0x3A0B call [rip+0x25F] (CloseHandle IAT 0x3C70)
+31 C0                                            ; 0x3A11 xor eax,eax (success)
+48 83 C4 60                                      ; 0x3A13 add rsp,0x60
+C9                                               ; 0x3A17 leave
+C3                                               ; 0x3A18 ret
+
+zeros 7
+
+; ---- file_read @0x3A20: file.read(path) -> Text descriptor ----
+; Reads into the array heap at heap_ptr, at most 0x6000 - heap_ptr bytes,
+; then registers {data, length} in the 32-entry text table at 0x26B8 and
+; advances heap_ptr past the content. The heap is not NUL-terminated.
+48 83 EC 60                                      ; 0x3A20 sub rsp,0x60
+4C 89 F8                                         ; 0x3A24 mov rax,r15
+48 8B 00                                         ; 0x3A27 mov rax,[rax] (path)
+E8 E1 FE FF FF                                   ; 0x3A2A call file_path_copy (0x3910)
+48 8D 0D D2 39 00 00                             ; 0x3A2F lea rcx,[rip+0x39D2] (path 0x7408)
+BA 00 00 00 80                                   ; 0x3A36 mov edx,0x80000000 (GENERIC_READ)
+41 B8 01 00 00 00                                ; 0x3A3B mov r8d,1 (FILE_SHARE_READ)
+45 31 C9                                         ; 0x3A41 xor r9d,r9d (no security)
+48 C7 44 24 20 03 00 00 00                       ; 0x3A44 mov qword [rsp+0x20],3 (OPEN_EXISTING)
+48 C7 44 24 28 80 00 00 00                       ; 0x3A4D mov qword [rsp+0x28],0x80 (NORMAL)
+48 C7 44 24 30 00 00 00 00                       ; 0x3A56 mov qword [rsp+0x30],0 (no template)
+FF 15 FB 01 00 00                                ; 0x3A5F call [rip+0x1FB] (CreateFileA IAT 0x3C60)
+48 83 F8 FF                                      ; 0x3A65 cmp rax,-1
+0F 84 11 01 00 00                                ; 0x3A69 je io_error (0x3B80)
+48 89 44 24 40                                   ; 0x3A6F mov [rsp+0x40],rax (handle)
+48 8B 3D 85 EE FF FF                             ; 0x3A74 mov rdi,[rip-0x117B] (heap_ptr 0x2900)
+48 89 7C 24 48                                   ; 0x3A7B mov [rsp+0x48],rdi (buffer)
+48 B8 00 60 00 40 01 00 00 00                    ; 0x3A80 mov rax,0x140006000 (heap end)
+48 29 F8                                         ; 0x3A8A sub rax,rdi (free heap)
+48 8B 4C 24 40                                   ; 0x3A8D mov rcx,[rsp+0x40]
+48 8B 54 24 48                                   ; 0x3A92 mov rdx,[rsp+0x48]
+41 89 C0                                         ; 0x3A97 mov r8d,eax (capacity)
+4C 8D 4C 24 58                                   ; 0x3A9A lea r9,[rsp+0x58] (bytes read)
+48 C7 44 24 20 00 00 00 00                       ; 0x3A9F mov qword [rsp+0x20],0 (no overlapped)
+FF 15 BA 01 00 00                                ; 0x3AA8 call [rip+0x1BA] (ReadFile IAT 0x3C68)
+89 44 24 50                                      ; 0x3AAE mov [rsp+0x50],eax (read result)
+48 8B 4C 24 40                                   ; 0x3AB2 mov rcx,[rsp+0x40]
+FF 15 B3 01 00 00                                ; 0x3AB7 call [rip+0x1B3] (CloseHandle IAT 0x3C70)
+83 7C 24 50 00                                   ; 0x3ABD cmp dword [rsp+0x50],0
+0F 84 B8 00 00 00                                ; 0x3AC2 je io_error (0x3B80)
+8B 44 24 58                                      ; 0x3AC8 mov eax,[rsp+0x58] (zero-extends)
+48 8B 0D DD EB FF FF                             ; 0x3ACC mov rcx,[rip-0x1423] (text_count 0x26B0)
+48 89 CA                                         ; 0x3AD3 mov rdx,rcx
+48 C1 E2 04                                      ; 0x3AD6 shl rdx,4
+48 8D 3D D7 EB FF FF                             ; 0x3ADA lea rdi,[rip-0x1429] (text_descs 0x26B8)
+48 01 D7                                         ; 0x3AE1 add rdi,rdx
+48 8B 54 24 48                                   ; 0x3AE4 mov rdx,[rsp+0x48]
+48 89 17                                         ; 0x3AE9 mov [rdi],rdx (data)
+48 89 47 08                                      ; 0x3AEC mov [rdi+8],rax (length)
+48 FF C1                                         ; 0x3AF0 inc rcx
+48 89 0D B6 EB FF FF                             ; 0x3AF3 mov [rip-0x144A],rcx (text_count 0x26B0)
+48 01 05 FF ED FF FF                             ; 0x3AFA add [rip-0x1201],rax (heap_ptr 0x2900)
+48 89 F8                                         ; 0x3B01 mov rax,rdi (descriptor)
+48 83 C4 60                                      ; 0x3B04 add rsp,0x60
+C9                                               ; 0x3B08 leave
+C3                                               ; 0x3B09 ret
+
+zeros 118
+
+; ---- io_error @0x3B80: report a Win32 I/O failure and exit 2 ----
+48 83 EC 40                                      ; 0x3B80 sub rsp,0x40
+4C 89 E1                                         ; 0x3B84 mov rcx,r12 (stdout)
+48 8D 15 6A FD FF FF                             ; 0x3B87 lea rdx,[rip-0x296] (iomsg 0x38F8)
+41 B8 10 00 00 00                                ; 0x3B8E mov r8d,16
+4C 8D 4C 24 28                                   ; 0x3B94 lea r9,[rsp+0x28]
+48 C7 44 24 20 00 00 00 00                       ; 0x3B99 mov qword [rsp+0x20],0
+FF 15 A0 00 00 00                                ; 0x3BA2 call [rip+0xA0] (WriteFile IAT 0x3C48)
+B9 02 00 00 00                                   ; 0x3BA8 mov ecx,2
+FF 15 9D 00 00 00                                ; 0x3BAD call [rip+0x9D] (ExitProcess IAT 0x3C50)
+
+zeros 77
 
 ; ---- ILT @0x3C00 (KERNEL32) ----
 76 20 00 00 00 00 00 00                          ; 0x3C00 GetStdHandle
