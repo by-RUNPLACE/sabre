@@ -1,0 +1,117 @@
+// SABRE core sorting and searching.
+// Stage0 subset notes:
+// - No module imports: the file is self-contained.
+// - An array value is a pointer to its elements and len(array) is the element
+//   count. Arrays are fixed size: the subset has no run-time allocation, so
+//   every sort here is in place and sort_array gives the same array back.
+// - A routine parameter binding is not assignable, so each routine aliases
+//   its array parameter into a change binding before storing elements.
+// - No bounds checks: an index outside the array corrupts the array heap.
+// - Comparisons and arithmetic are signed 64-bit machine arithmetic.
+
+unit core.sort;
+
+// In-place bubble sort of the elements. Gives 0.
+// After pass p the p largest elements are in their final positions.
+expose routine bubble_sort(items) -> I64 {
+    change work: I64 = items;
+    change count: I64 = len(work);
+    change pass: I64 = 0;
+    change index: I64 = 0;
+    change limit: I64 = 0;
+    change temp: I64 = 0;
+    repeat pass < count {
+        index = 0;
+        limit = count - 1 - pass;
+        repeat index < limit {
+            select work[index] > work[index + 1] {
+                1 => {
+                    temp = work[index];
+                    work[index] = work[index + 1];
+                    work[index + 1] = temp;
+                }
+            }
+            index = index + 1;
+        }
+        pass = pass + 1;
+    }
+    give 0;
+}
+
+// In-place insertion sort of the elements. Gives 0.
+// Elements left of index are sorted before each insertion.
+expose routine insertion_sort(items) -> I64 {
+    change work: I64 = items;
+    change count: I64 = len(work);
+    change index: I64 = 1;
+    change key: I64 = 0;
+    change hole: I64 = 0;
+    repeat index < count {
+        key = work[index];
+        hole = index - 1;
+        repeat hole >= 0 {
+            select work[hole] > key {
+                1 => {
+                    work[hole + 1] = work[hole];
+                    hole = hole - 1;
+                }
+                0 => { stop; }
+            }
+        }
+        work[hole + 1] = key;
+        index = index + 1;
+    }
+    give 0;
+}
+
+// Sorts the elements in place with insertion sort and gives the same array
+// back. A sorted copy cannot be made in the stage0 subset because there is no
+// run-time array allocation.
+expose routine sort_array(items) -> I64 {
+    insertion_sort(items);
+    give items;
+}
+
+// Index of needle in the sorted elements, or -1. Signed comparison.
+// With duplicates the returned index is some matching position.
+expose routine binary_search(sorted, needle) -> I64 {
+    change work: I64 = sorted;
+    change low: I64 = 0;
+    change high: I64 = len(work) - 1;
+    change mid: I64 = 0;
+    change found: I64 = 0 - 1;
+    repeat low <= high {
+        mid = low + (high - low) / 2;
+        select work[mid] == needle {
+            1 => {
+                found = mid;
+                stop;
+            }
+            0 => {
+                select work[mid] < needle {
+                    1 => { low = mid + 1; }
+                    0 => { high = mid - 1; }
+                }
+            }
+        }
+    }
+    give found;
+}
+
+// Index of the first element equal to needle, or -1.
+expose routine linear_search(values, needle) -> I64 {
+    change work: I64 = values;
+    change count: I64 = len(work);
+    change index: I64 = 0;
+    change found: I64 = 0 - 1;
+    repeat index < count {
+        select work[index] == needle {
+            1 => {
+                found = index;
+                stop;
+            }
+        }
+        index = index + 1;
+    }
+    give found;
+}
