@@ -81,7 +81,7 @@ B1 29                                            ; 0x1058 mov cl,')'
 E8 38 02 00 00                                   ; 0x105A call expect_char (0x105A)
 E8 49 02 00 00                                   ; 0x105F call skip_ws (0x105F)
 80 3B 2D                                         ; 0x1064 cmp byte [rbx],'-'
-0F 85 1B 00 00 00                                ; 0x1067 jne 0x1067
+0F 85 0F 00 00 00                                ; 0x1067 jne 0x1067
 48 FF C3                                         ; 0x106D inc rbx
 B1 3E                                            ; 0x1070 mov cl,'>'
 E8 20 02 00 00                                   ; 0x1072 call expect_char (0x1072)
@@ -677,8 +677,7 @@ E8 0F F9 FF FF                                   ; 0x194A call word_eq (0x125E)
 0F 84 9A 06 00 00                                ; 0x1951 jz error_thunk (0x1FF1)
 4C 89 EB                                         ; 0x1957 mov rbx,r13
 E8 CB F6 FF FF                                   ; 0x195A call parse_program (0x102A)
-C9                                               ; 0x195F leave
-C3                                               ; 0x1960 ret
+EB A3                                            ; 0x195F jmp 0x1904 (loop)
 E8 DA 10 00 00                                   ; 0x1961 call parse_routine_decl (0x2A40)
 E9 99 FF FF FF                                   ; 0x1966 jmp 0x1904
 31 C0                                            ; 0x196B xor eax,eax
