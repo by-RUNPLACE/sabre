@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 ```
 
 The runner exits 0 only when every manifest case matches. Last recorded result
-(2026-12-20): **106 passed, 0 failed, 106 manifest cases run**, exit 0.
+(2026-12-20): **107 passed, 0 failed, 107 manifest cases run**, exit 0.
 
 ## Layout
 
@@ -82,7 +82,7 @@ is reported as a failure, so the manifest cannot silently go stale.
 | `unsafe` block | 96 |
 | records: declaration, literal, field order, Text field, array element field, field assignment, reject missing/unknown/immutable field | 99-106 |
 | comments: line, block, nested block, multi-line, at EOF | 37-41, 66, 68 |
-| use and expose (parse only) | 42-43 |
+| use, expose and private (parse only) | 42-43, 107 |
 | Text content equality | 44 |
 | rejects: unknown keyword, missing expression, unclosed block, missing `;`, unclosed `(`, immutable assignment, unknown name, value without initializer, module-level change, unclosed arm block, give at module level | 45-53, 69-71 |
 
@@ -98,7 +98,7 @@ be added when a compiler that parses them exists.
 | --- | --- |
 | `variant`, `contract`, `extend`, `alias`, `foreign`, `check`, `meta` declarations | rejected; basic `record` declarations are accepted |
 | module-level `value` constant | rejected (module-level `change` is covered as a reject) |
-| `private` visibility | rejected; `expose` is parsed but visibility is not implemented (case 43) |
+| `private` visibility | parsed and ignored; visibility is not enforced (cases 43, 107) |
 | `use` module resolution | declaration is skipped, no resolution (case 42) |
 | generic parameters and arguments, `conforms` contract lists | rejected |
 | type forms: `[T]`, `[T; N]`, `routine(...) -> T`, `borrow T`, `mutate T`, `()`, dotted paths | rejected outside a record field type, which is skipped |

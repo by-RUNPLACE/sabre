@@ -90,6 +90,8 @@ Statements and declarations:
 - `record Name { field: Type; ... }` declarations before the unit; up to 4
   record types and 16 fields total. Field types are skipped with balanced
   brackets and parentheses, not checked.
+- `use` declarations and `expose`/`private` visibility prefixes are parsed and
+  ignored; there is no module resolution or visibility enforcement.
 - `value name[: Type] = expression;`
 - `change name[: Type] = expression;`
 - `name = expression;` (only `change` bindings may be assigned)
@@ -227,7 +229,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 356 passed, 0 failed. The harness patches a copy of
+Last recorded result: 360 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -259,6 +261,7 @@ a record-valued field expression, empty records, two record types, a skipped
 complex field type, parenthesized literals, binding reassignment, field
 assignment, and rejected capacity overflow, unknown types, duplicate/missing/
 unknown fields, an immutable field store and a trailing comma.
+The visibility cases parse `private` before a routine, a record and the unit.
 The cast cases cover truncation, sign extension, chained casts, precedence and
 rejected targets. The select cases cover a matched arm with a non-`give` body
 followed by more arms, wildcard continuation and skipped later arms; the
@@ -357,7 +360,7 @@ addresses are the ones the generated code actually references:
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
 | 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
-| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, record support code at 0x8200..0x86B2, spare after |
+| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility support code at 0x8200..0x86E5, spare after |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -511,6 +514,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x8566 | `postfix_ext` | `.field` postfix or plain return from the index body |
 | 0x85DC | `assignment_dispatch_ext` | allow `.` as well as `[` after an assignment target |
 | 0x85FE | `record_store_ext` | direct `.field = expression` store on a mutable record binding |
+| 0x86C0 | `private_check_ext` | parse and ignore a `private` visibility prefix |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

@@ -7,6 +7,8 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 visibility: `private` before a top-level declaration is parsed and
+  ignored, like `expose`; visibility is not enforced.
 - stage0 records: `record Name { field: Type; ... }` declarations before the
   unit (up to 4 types and 16 fields), tagged heap literals with every field in
   any order, postfix `.field` reads and direct field assignment on mutable
@@ -313,7 +315,7 @@ Changelog; versions follow semantic versioning.
 
 ### Verified
 
-- stage0 356/356, spec 106/106, e2e 12/12, unit 54/54, compile-fail
+- stage0 360/360, spec 107/107, e2e 12/12, unit 54/54, compile-fail
   24/24; linker 36/36; fuzz seed 1, 440 inputs, 0 crashes (4 accepted, 436
   rejected). All exit 0.
 

@@ -3287,7 +3287,10 @@ zeros 128
 ; ---- kw_record @0x8190: keyword bytes ----
 72 65 63 6F 72 64                                ; 0x8190 "record"
 ; 0x8196..0x81FF spare
-zeros 106
+; ---- kw_private @0x8196 ----
+70 72 69 76 61 74 65                             ; 0x8196 "private"
+; 0x819D..0x81FF spare
+zeros 99
 ; ---- record support code @0x8200 ----
 49 89 C2                                         ; 0x8200 mov r10,rax
 49 89 D3                                         ; 0x8203 mov r11,rdx
@@ -3424,7 +3427,7 @@ B9 06 00 00 00                                   ; 0x83FA mov ecx,6
 E8 5A 8E FF FF                                   ; 0x83FF call 0x125E
 85 C0                                            ; 0x8404 test eax,eax
 0F 85 05 00 00 00                                ; 0x8406 jne tde_record
-E9 27 95 FF FF                                   ; 0x840C jmp 0x1938
+E9 AF 02 00 00                                   ; 0x840C jmp private_check_ext (0x86C0)
 E8 EB FE FF FF                                   ; 0x8411 call parse_record_decl
 E9 E9 94 FF FF                                   ; 0x8416 jmp 0x1904
 49 89 C5                                         ; 0x841B mov r13,rax
@@ -3600,4 +3603,17 @@ E8 40 F5 FF FF                                   ; 0x869B call 0x7BE0
 E9 FA A8 FF FF                                   ; 0x86A8 jmp 0x2FA7
 E9 3F 99 FF FF                                   ; 0x86AD jmp 0x1FF1
 ; 0x86B2..0xBFFF spare
-zeros 14670
+; 0x86B2..0x86BF spare
+zeros 14
+; ---- private_check_ext @0x86C0: parse a private visibility prefix ----
+4C 89 E8                                         ; 0x86C0 mov rax,r13
+4C 89 F2                                         ; 0x86C3 mov rdx,r14
+48 8D 35 C9 FA FF FF                             ; 0x86C6 lea rsi,[rip+"private"]
+B9 07 00 00 00                                   ; 0x86CD mov ecx,7
+E8 87 8B FF FF                                   ; 0x86D2 call word_eq (0x125E)
+85 C0                                            ; 0x86D7 test eax,eax
+75 05                                            ; 0x86D9 jne private_skip
+E9 58 92 FF FF                                   ; 0x86DB jmp 0x1938
+E9 1F 92 FF FF                                   ; 0x86E0 jmp 0x1904
+; 0x86E5..0xBFFF spare
+zeros 14619

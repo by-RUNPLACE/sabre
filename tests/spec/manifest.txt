@@ -110,3 +110,4 @@
 104_reject_record_unknown_field.sabre | REJECT | an unknown field name is rejected
 105_record_field_assignment.sabre | EXIT 92 | a field of a mutable record binding can be assigned
 106_reject_immutable_field_assignment.sabre | REJECT | a field of an immutable record binding cannot be assigned
+107_parse_private_visibility.sabre | EXIT 13 | private visibility prefixes are parsed and ignored

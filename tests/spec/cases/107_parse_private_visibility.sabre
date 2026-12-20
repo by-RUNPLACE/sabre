@@ -1,0 +1,7 @@
+private routine f() -> I32 { give 6; }
+private record P { x: I32; }
+
+unit main() -> I32 {
+    value p = P { x: 7 };
+    give f() + p.x;
+}

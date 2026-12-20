@@ -422,6 +422,10 @@ $cases = @(
     @{ name = 'unsafe is still a binding name'; source = 'unit main() -> I32 { value unsafe = 5; give unsafe; }'; exit = 5 },
     @{ name = 'reject unsafe without a block'; source = 'unit main() -> I32 { unsafe give 1; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unclosed unsafe block'; source = 'unit main() -> I32 { unsafe { give 1; }'; exit = 1 },
+    @{ name = 'private routine runs'; source = 'private routine f() -> I32 { give 3; } unit main() -> I32 { give f(); }'; exit = 3 },
+    @{ name = 'private record runs'; source = 'private record P { x: I32; } unit main() -> I32 { value p = P { x: 4 }; give p.x; }'; exit = 4 },
+    @{ name = 'private unit runs'; source = 'private unit main() -> I32 { give 5; }'; exit = 5 },
+    @{ name = 'private record field assignment'; source = 'private record P { x: I32; } unit main() -> I32 { change p = P { x: 1 }; p.x = 8; give p.x; }'; exit = 8 },
     # strip_comments must not end a Text literal at an escaped quote.
     @{ name = 'comment stripper keeps escaped quote'; source = 'unit main() -> I32 { console.write("a\"//b"); give 0; }'; exit = 0; output = 'a"//b' },
     # Records: declarations, literals and field reads.
