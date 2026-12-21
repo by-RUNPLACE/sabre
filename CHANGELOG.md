@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- stage0 source capacity doubled to 8192 bytes: defer tables moved to 0xBA00, array heap to 0xC000..0xD000, `.idata` grown to 0xB000, image 0xD000, seed 49664 bytes (0xC200); 34 displacement groups recomputed and every suite re-run (594/594 stage0).
 - assembler driver with labels, two passes and branch fixups (assembler/src/driver.sabre + check unit).
 - linker object reader and image layout units (link_object, link_layout) with relocation application and two check units.
 - formatter units in SABRE (tools/src/fmt_options, fmt_style, fmt_dispatch): option/mode parsing, canonical style rules and the outcome/exit contract; probes with mutation.

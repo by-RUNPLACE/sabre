@@ -8,9 +8,9 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $seed = Join-Path $root 'bootstrap\stage0\seed.exe'
 $injector = Join-Path $root 'bootstrap\stage0\inject.ps1'
 
-# Layout from bootstrap/stage0/seed.hex: source at RVA 0x3D00 (capacity 4096 bytes in image).
+# Layout from bootstrap/stage0/seed.hex: source at RVA 0x3D00 (capacity 8192 bytes in image).
 $sourceOffset = 0x2F00
-$sourceCapacity = 4096
+$sourceCapacity = 8192
 
 # Scratch files for the file.save / file.read cases. Paths are embedded in the
 # SABRE source as text literals; stage0 text has no escape sequences, so the
@@ -69,6 +69,11 @@ $thirtyThreeBindings = 'unit main() -> I32 { ' + (($(0..30) | ForEach-Object { "
 # overwriting the loop flag at 0x2908.
 $escaped32 = ('"\u{41}", ' * 31) + '"\u{41}"'
 $escaped33 = ('"\u{41}", ' * 32) + '"\u{41}"'
+
+# Source capacity: the buffer holds 8192 bytes. A program well over the old
+# 4096-byte limit - a long block comment plus hundreds of statements - must be
+# loaded, comment-stripped and parsed in full.
+$longSource = '/* ' + ('c' * 4200) + ' */ unit main() -> I32 { change x = 0; ' + ('x = x + 1; ' * 300) + 'give x; }'
 
 # More routines than the old 16-entry table held. Each routine takes a parameter,
 # so this also exercises the parameter tables at high indices.
@@ -743,7 +748,11 @@ $cases = @(
     @{ name = 'reject unknown method'; source = 'record R { } extend R { routine get() -> I32 { give 5; } } unit main() -> I32 { value r = R { }; give r.nope(); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject method on an undeclared type'; source = 'record R { } extend R { routine get() -> I32 { give 5; } } unit main() -> I32 { value q = 3; give q.get(); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject method without parens'; source = 'record R { } extend R { routine get() -> I32 { give 5; } } unit main() -> I32 { value r = R { }; give r.get; }'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'reject method missing argument'; source = 'record R { } extend R { routine add(a: I32) -> I32 { give a; } } unit main() -> I32 { value r = R { }; give r.add(); }'; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'reject method missing argument'; source = 'record R { } extend R { routine add(a: I32) -> I32 { give a; } } unit main() -> I32 { value r = R { }; give r.add(); }'; exit = 1; output = 'SABRE: parse error' },
+
+    # Source capacity regression: 0x2F00 source offset holds 8192 bytes now, so
+    # a source well over the old 4096-byte limit loads and runs.
+    @{ name = 'source well over 4096 bytes'; source = $longSource; exit = 300 }
 )
 
 # The patched copy lives outside the repository: a file that has just been
@@ -848,7 +857,9 @@ $argCases = @(
     @{ name = 'arguments share the Text descriptor cap'; source = "unit main() { value a = [$escaped16]; }"; args = $arg16; exit = 0 },
     @{ name = '33rd Text descriptor with arguments is a parse error'; source = "unit main() { value a = [$escaped17]; }"; args = $arg16; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'a binding shadows argc'; source = 'unit main() -> I32 { value argc = 9; give argc; }'; args = 'x'; exit = 9 },
-    @{ name = 'assignment from argc keeps r15'; source = 'unit main() -> I32 { change n = 0; n = argc(); give n; }'; args = 'p q'; exit = 2 }
+    @{ name = 'assignment from argc keeps r15'; source = 'unit main() -> I32 { change n = 0; n = argc(); give n; }'; args = 'p q'; exit = 2 },
+    # load_source_file reads up to 8192 bytes into the source buffer.
+    @{ name = 'source file over 4096 bytes'; source = $longSource; args = ''; exit = 300 }
 )
 foreach ($case in $argCases) {
     $line = ''

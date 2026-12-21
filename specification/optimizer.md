@@ -1217,7 +1217,7 @@ W5002: `{ "rounds": 8 }`.
 Fact, exactly: stage0 is an interpreter with no SIR and no optimizer.
 
 - The only runnable SABRE implementation is `bootstrap/stage0/seed.exe`, a
-  45568-byte hand-encoded PE32+ for Windows x64 generated from `seed.hex`. It
+  49664-byte hand-encoded PE32+ for Windows x64 generated from `seed.hex`. It
   parses and evaluates a SABRE Core subset of source text directly.
 - It has no SIR producer, no SIR consumer, no `built`/`analyzed`/`optimized`/
   `lowered` phases, no pass manager, no dataflow framework, no optimization

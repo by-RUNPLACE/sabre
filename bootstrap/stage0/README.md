@@ -363,11 +363,11 @@ block are parse errors while 95 pending blocks run.
 | 0x0148 | 0x50 | section headers (`.text`, `.idata`) |
 | 0x0198 | 0x68 | zero padding to `SizeOfHeaders = 0x200` |
 | 0x0200 | 0x1000 | `.text`, RVA 0x1000 |
-| 0x1200 | 0xA000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source, heap, routine tables, extended code space |
+| 0x1200 | 0xB000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source, heap, routine tables, extended code space |
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. Section alignment 0x1000, file alignment 0x200,
-`SizeOfImage` 0xC000. ASLR is disabled and there are no base relocations.
+`SizeOfImage` 0xD000. ASLR is disabled and there are no base relocations.
 
 ## Imports
 
@@ -401,16 +401,16 @@ addresses are the ones the generated code actually references:
 | 0x26A8 | 8 | last return value |
 | 0x26B0 | 8 | text descriptor count |
 | 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32; registering a 33rd is a parse error) |
-| 0x2900 | 8 | heap cursor (holds the full address 0x140005000 at run time) |
+| 0x2900 | 8 | heap cursor (holds the full address 0x14000C000 at run time) |
 | 0x2908 | 8 | loop flag (0 none, 1 skip, 2 stop) |
 | 0x2940 | 0x100 | retired routine parameter tables (was 16 x 8 each; live at 0x6C08) |
 | 0x2A40 | grows | stage0 code cave, executable; routines and spare gaps up to 0x3C00 |
 | 0x3C00 | 128 | ILT 0x3C00 and IAT 0x3C40 (KERNEL32, 7 entries each) |
 | 0x3C80 | 64 | hint/name strings for the added imports |
-| 0x3D00 | 4096 | source text (writable; the test harness patches it) |
-| 0x4D00 | 8 | defer count |
-| 0x4D08 | 760 | defer block pointers (95 x 8; a 96th is a parse error) |
-| 0x5000 | 4096 | array heap (bump allocator, grows upward) |
+| 0x3D00 | 8192 | source text (writable; the test harness patches it) |
+| 0xBA00 | 8 | defer count |
+| 0xBA08 | 760 | defer block pointers (95 x 8; a 96th is a parse error) |
+| 0xC000 | 4096 | array heap (bump allocator, grows upward) |
 | 0x6000 | 8 | routine count (capacity 128) |
 | 0x6008 | 1024 | routine name pointers (128 x 8) |
 | 0x6408 | 1024 | routine name lengths (128 x 8) |

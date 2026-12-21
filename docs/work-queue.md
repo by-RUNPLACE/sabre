@@ -40,7 +40,7 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
    debug info.
 ## Snapshot (2026-12-21, verified after the last merge)
 
-- seed: exit 46; 45568 bytes (image 0xC000).
+- seed: exit 46; 49664 bytes (image 0xD000).
 - tests: stage0 592, spec 156, e2e 24, unit 102, compile-fail 37 = 911 cases,
   linker 36 checks and 99 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
@@ -51,6 +51,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
   follow it.
 
 ## Done
+
+- stage0 source buffer 8192 bytes (defer tables 0xBA00, heap 0xC000, image 0xD000, seed 49664 bytes); every displacement recomputed; stage0 594/594.
 
 - routine calls in repeat bodies verified in every form (8 stage0 cases, 592/592); the stdlib comments claiming they are not evaluated were corrected.
 

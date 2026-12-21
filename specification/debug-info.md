@@ -881,7 +881,7 @@ No debug-specific identifier is registered or implemented.
 
 ### 15.1 stage0 today
 
-The stage0 seed is a hand-encoded 45568-byte (0xB200) PE32+ console
+The stage0 seed is a hand-encoded 49664-byte (0xC200) PE32+ console
 executable for Windows x64 with a fixed image base and no relocations
 ([`bootstrap/stage0/README.md`](../bootstrap/stage0/README.md), `STATUS.md`,
 [`mangling.md`](mangling.md) §11, [`runtime.md`](runtime.md) §11.1). It is an
