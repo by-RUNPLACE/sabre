@@ -250,12 +250,12 @@ unary minus: an overflow prints `SABRE: integer overflow` and exits with code
 remainder by zero, and `MIN / -1` / `MIN % -1`, print
 `SABRE: division by zero` or `SABRE: integer overflow` and exit 4 or 5
 instead of faulting in the CPU. Type annotations are parsed and ignored:
-every value is a 64-bit integer. Up to 32 bindings live at once in one flat
+every value is a 64-bit integer. Up to 128 bindings live at once in one flat
 table; lookup scans newest first, so parameters and later bindings shadow
 earlier ones. Every block saves the binding count on entry and restores it on
 exit (`block_init_ext`/`block_exit_ext`), so block bindings are lexically
 scoped; a select arm binding is restored the same way. Duplicate names are not
-rejected. A 33rd simultaneous binding is a parse error (`add_var_checked`
+rejected. A 129th simultaneous binding is a parse error (`add_var_checked`
 0x8A50), not silent table corruption.
 
 ## Tests
@@ -264,7 +264,7 @@ rejected. A 33rd simultaneous binding is a parse error (`add_var_checked`
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 597 passed, 0 failed. The harness patches a copy of
+Last recorded result: 599 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -392,10 +392,10 @@ addresses are the ones the generated code actually references:
 | RVA | Size | Purpose |
 | --- | --- | --- |
 | 0x210C | 8 | binding count |
-| 0x2114 | 256 | name pointers (32 x 8) |
-| 0x2214 | 256 | name lengths (32 x 8) |
-| 0x2314 | 256 | values (32 x 8) |
-| 0x2414 | 256 | mutable flags (32 x 8) |
+| 0x2114 | 1024 | name pointers (128 x 8) |
+| 0xE000 | 1024 | name lengths (128 x 8) |
+| 0xE400 | 1024 | values (128 x 8) |
+| 0xE800 | 1024 | mutable flags (128 x 8) |
 | 0x2518 | 0x188 | retired routine table (was 16 x 8 name/length/body; live table at 0x6000) |
 | 0x26A0 | 8 | call stack top |
 | 0x26A8 | 8 | last return value |

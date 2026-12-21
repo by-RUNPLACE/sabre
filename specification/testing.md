@@ -4,7 +4,7 @@ Specification version 0.1.
 
 Implementation state: there is no SABRE compiler, no `sabre` or `sabrec`
 executable and no `sabre-test`. The only runnable implementation is the stage0
-seed (`bootstrap/stage0/seed.exe`, a 53760-byte (0xD200) PE32+ for Windows
+seed (`bootstrap/stage0/seed.exe`, a 61952-byte (0xF200) PE32+ for Windows
 x64), and the
 only test suites are seven PowerShell harnesses under `tests/` (§13). No `check`
 item is executed anywhere: stage0 rejects `check` declarations. This document is
@@ -1052,8 +1052,8 @@ whether a skipped test is a warning at all or only a report field.
 
 Fact, exactly:
 
-- The only implementation is `bootstrap/stage0/seed.exe`: a 53760-byte
-  (0xD200) hand-encoded PE32+ for Windows x64, generated from
+- The only implementation is `bootstrap/stage0/seed.exe`: a 61952-byte
+  (0xF200) hand-encoded PE32+ for Windows x64, generated from
   `bootstrap/stage0/seed.hex`. There is no SABRE compiler, runtime, package
   manager, `sabre` or `sabrec` executable, and no `sabre-test`.
 - Seven test suites exist under `tests/`, all PowerShell harnesses that run the

@@ -63,9 +63,14 @@ $extendParams = 'record R { } contract C { routine f(a: I32, b: I32) -> I32; } e
 $extendMissing = 'record R { x: I32; } contract C { routine f() -> I32; } extend R conforms C { } unit main() -> I32 { give 7; }'
 $extendDefault = 'record R { } contract C { routine f() -> I32; routine g() -> I32 { give 1; } } extend R conforms C { routine f() -> I32 { give 2; } } unit main() -> I32 { give 7; }'
 $extendTwo = 'record R { } contract A { routine f(); } contract B { routine g(); } extend R conforms A + B { routine f() { } routine g() { } } unit main() -> I32 { give 7; }'
-# true and false are bindings too, so 30 values fill the 32-entry table and the 31st is rejected.
-$thirtyTwoBindings = 'unit main() -> I32 { ' + (($(0..29) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
-$thirtyThreeBindings = 'unit main() -> I32 { ' + (($(0..30) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
+# true and false are bindings too, so 126 values fill the 128-entry table and a 127th value (the 129th binding) is rejected.
+$maxBindings = 'unit main() -> I32 { ' + (($(0..125) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
+$overBindings = 'unit main() -> I32 { ' + (($(0..126) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
+# Recursion keeps every caller frame's bindings live: three per frame
+# (parameter n, a and b). r(20) needs 65 bindings, over the old 32-entry cap;
+# r(42) needs 131, over the 128-entry cap.
+$recursiveDeep = 'routine r(n: I32) -> I32 { value a: I32 = n; value b: I32 = a + 1; repeat n > 0 { give r(n - 1); } give a + b; } unit main() -> I32 { give r(20); }'
+$recursiveOver = 'routine r(n: I32) -> I32 { value a: I32 = n; value b: I32 = a + 1; repeat n > 0 { give r(n - 1); } give a + b; } unit main() -> I32 { give r(42); }'
 # Text descriptor table: 56 entries fit, a 57th must be diagnosed instead of
 # overwriting later runtime tables.
 $escaped56 = ('"\u{41}", ' * 55) + '"\u{41}"'
@@ -561,8 +566,10 @@ $cases = @(
     @{ name = 'reject field assignment to immutable binding'; source = 'record Point { x: I32; } unit main() -> I32 { value p = Point { x: 1 }; p.x = 9; give p.x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject fifth record'; source = $fiveRecords; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject seventeenth record field'; source = $seventeenFields; exit = 1; output = 'SABRE: parse error' },
-    @{ name = '32 bindings fit'; source = $thirtyTwoBindings; exit = 3 },
-    @{ name = 'reject 33rd binding'; source = $thirtyThreeBindings; exit = 1; output = 'SABRE: parse error' },
+    @{ name = '128 bindings fit'; source = $maxBindings; exit = 3 },
+    @{ name = 'reject 129th binding'; source = $overBindings; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'recursive routine over 32 bindings runs'; source = $recursiveDeep; exit = 1 },
+    @{ name = 'reject recursion over 128 bindings'; source = $recursiveOver; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown record literal'; source = 'unit main() -> I32 { value p = Missing { x: 1 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject duplicate record field'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value p = Point { x: 1, x: 2 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing record field'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value p = Point { x: 1 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },

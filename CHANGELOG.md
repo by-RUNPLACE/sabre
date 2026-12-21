@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- stage0 binding table 32 -> 128 entries (names at 0x2114, lengths/values/mutability relocated to 0xE000/0xE400/0xE800), image 0x10000, seed 61952 bytes (0xF200); 24 displacements recomputed and the cap test re-encoded with imm32 (0x80 sign-extends). The spec and compile-fail fixtures moved to the 129th binding. 599/599 stage0.
 - stage0 capacity: array heap 4096 -> 8192 bytes (image 0xE000) and Text descriptor table 32 -> 56 entries; heap cursor and loop flag moved to 0xBD00/0xBD08, 25 displacements recomputed; seed 53760 bytes (0xD200). Descriptor release at block end was rejected as unsound (Text values escape their block). 597/597 stage0.
 - stage0 source capacity doubled to 8192 bytes: defer tables moved to 0xBA00, array heap to 0xC000..0xD000, `.idata` grown to 0xB000, image 0xD000, seed 49664 bytes (0xC200); 34 displacement groups recomputed and every suite re-run (594/594 stage0).
 - assembler driver with labels, two passes and branch fixups (assembler/src/driver.sabre + check unit).
