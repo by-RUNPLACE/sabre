@@ -2,7 +2,7 @@
 
 SABRE programs.
 
-- `language/` - worked examples of one language topic each. The six Core
+- `language/` - worked examples of one language topic each. The nine Core
   examples in the table below run on stage0. `records.sabre`, `variants.sabre`,
   `contracts.sabre`, `generics.sabre` and `ownership.sabre` are design examples
   for the full language: they are specifications of intent and do not run until
@@ -24,32 +24,56 @@ echo $LASTEXITCODE
 ```
 
 `console.write` does not append a newline, so the output column below is the
-exact stdout with no trailing line ending.
+exact stdout with no trailing line ending. A `give` value at unit level is the
+process exit code.
 
-## Examples
+## language examples
 
-Recorded 2026-12-20 by running each program with the seed injected from
+Recorded 2026-12-21 by running each program with the seed injected from
 `bootstrap/stage0/seed.hex`.
 
-| File | Topic | Command | Exit | Output |
-| --- | --- | --- | --- | --- |
-| `hello.sabre` | `console.write` with Text | `bootstrap\stage0\seed.exe examples\language\hello.sabre` | 0 | `Hello, SABRE!` |
-| `arithmetic.sabre` | precedence, casts, bitwise | `bootstrap\stage0\seed.exe examples\language\arithmetic.sabre` | 0 | `prec=14 parens=20 div=3 rem=-1 u8=44 wrap=255 i8=-56 bits=3 shift=-4` |
-| `control_flow.sabre` | `select`, the four `repeat` forms, `stop`/`skip` | `bootstrap\stage0\seed.exe examples\language\control_flow.sabre` | 0 | `total=347` |
-| `arrays.sabre` | literals, indexing, element stores, `len`, sort/search | `bootstrap\stage0\seed.exe examples\language\arrays.sabre` | 0 | `len=5 sort=5 data=1 3 5 7 9 sum=25 find9=4 find4=-1 grid10=30 gridlen=2` |
-| `routines.sabre` | recursion and mutual recursion | `bootstrap\stage0\seed.exe examples\language\routines.sabre` | 0 | `fact(5)=120 fib(10)=55 is_even(10)=1 is_odd(7)=1` |
-| `text_and_files.sabre` | Text equality/`len`, `file.save` + `file.read` | `bootstrap\stage0\seed.exe examples\language\text_and_files.sabre` | 0 | `eq=1 ne=1 len=5 stage0 file round trip same=1` |
+| File | Topic | Exit | Output |
+| --- | --- | --- | --- |
+| `hello.sabre` | `console.write` with Text | 0 | `Hello, SABRE!` |
+| `arithmetic.sabre` | precedence, casts, bitwise | 0 | `prec=14 parens=20 div=3 rem=-1 u8=44 wrap=255 i8=-56 bits=3 shift=-4` |
+| `control_flow.sabre` | `select`, the four `repeat` forms, `stop`/`skip` | 0 | `total=347` |
+| `arrays.sabre` | literals, indexing, element stores, `len`, sort/search | 0 | `len=5 sort=5 data=1 3 5 7 9 sum=25 find9=4 find4=-1 grid10=30 gridlen=2` |
+| `routines.sabre` | recursion and mutual recursion | 0 | `fact(5)=120 fib(10)=55 is_even(10)=1 is_odd(7)=1` |
+| `text_and_files.sabre` | Text equality/`len`, `file.save` + `file.read` | 0 | `eq=1 ne=1 len=5 stage0 file round trip same=1` |
+| `select_patterns.sabre` | select patterns: literals, wildcard, binding arms, array literals | 0 | `total=97 points=74 char=A label=warn outer=misc` |
+| `record_inventory.sabre` | records: literals, field reads, direct and chained field assignment | 0 | `before=10 after=25 cap=10 fit=1` |
+| `defer_scopes.sabre` | `defer` LIFO, per-iteration defers, block and arm scoping | 0 | `sum=(iter 0) (iter 1) (iter 2) [body] [defer 10] 3 value=3 inner=101 inner=101 outer=1 arm=8 back=1` |
 
 `text_and_files.sabre` creates `sabre_roundtrip.txt` in the working directory.
+
+The five design examples in `language/` (`records.sabre`, `variants.sabre`,
+`contracts.sabre`, `generics.sabre`, `ownership.sabre`) are not runnable yet:
+stage0 has no variants, contracts, generics, `extend` or ownership checking, so
+it prints `SABRE: parse error` and exits 1 on each. They document the intended
+full-language form and are expected to run once the compiler exists.
+
+## stage0 examples
+
+Each is a one-line `unit main() -> I32` whose `give` value is the exit code.
+They write nothing.
+
+| File | Exit | Expression |
+| --- | --- | --- |
+| `arithmetic.sabre` | 9 | `(10 + 2) * 3 / 4` |
+| `division.sabre` | 14 | `100 / 7` |
+| `parentheses.sabre` | 21 | `(1 + 2) * (3 + 4)` |
+| `precedence.sabre` | 3 | `1 + 2 * 3 - 4` |
+| `variables.sabre` | 46 | `40 + 2 * 3` through `value`/`change` and assignment |
 
 ## stage0 limits these examples illustrate
 
 The supported subset is listed in `../bootstrap/stage0/README.md`. The examples
 stay inside it:
 
-- The unit body is the entry point. Every example is `unit main() -> I32 { ... }`
-  and ends with `give 0`, which is the recorded exit code. `unit main;` would be
-  bodyless and would run nothing.
+- The unit body is the entry point. Every runnable example is
+  `unit main() -> I32 { ... }` and ends with `give 0` (or a computed value in
+  `stage0/`), which is the recorded exit code. `unit main;` would be bodyless
+  and would run nothing.
 - There are no imports or modules yet, so `arrays.sabre` copies its `sum`,
   `find` and `sort` routines into the file instead of loading them from
   `stdlib/core`.
@@ -66,3 +90,7 @@ stay inside it:
   the same elements, because `a[i] = ...` on the parameter itself is rejected.
 - `file.save` and `file.read` take Text paths of at most 259 bytes. The path in
   `text_and_files.sabre` is relative to the working directory.
+- `select` has no variant or record patterns; a bare identifier arm binds the
+  whole scrutinee and array patterns match literal elements only.
+- Records are limited to 4 types and 16 fields, with no record patterns and no
+  structural equality.

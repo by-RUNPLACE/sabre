@@ -1,0 +1,66 @@
+// select_patterns.sabre - select arm patterns on stage0: integer, Text and
+// Char literals, the wildcard, identifier bindings (scoped to the arm) and
+// array literal patterns, including nested arrays and Text elements.
+// Run: bootstrap\stage0\seed.exe examples\language\select_patterns.sabre
+
+// Commands are [section, key] arrays. The select dispatches on the exact
+// command; the binding arm reports the length of anything unknown.
+routine command_weight(cmd: I32) -> I32 {
+    select cmd {
+        [1, 1] => { give 10; }
+        [1, 2] => { give 20; }
+        [2, 1] => { give 30; }
+        ["log", 0] => { give 40; }
+        other => { give 0 - len(other); }
+    }
+}
+
+// Table scores map exactly; every other score is halved by the binding arm.
+routine score_points(score: I32) -> I32 {
+    select score {
+        100 => { give 50; }
+        50 => { give 20; }
+        s => { give s / 2; }
+    }
+}
+
+unit main() -> I32 {
+    change total = 0;
+    change w = command_weight([1, 1]);
+    total = total + w;
+    w = command_weight([1, 2]);
+    total = total + w;
+    w = command_weight([2, 1]);
+    total = total + w;
+    w = command_weight(["log", 0]);
+    total = total + w;
+    w = command_weight([9, 9, 9]);
+    total = total + w;
+    console.write("total=");
+    console.write(total);
+
+    change p = score_points(100);
+    p = p + score_points(50);
+    p = p + score_points(9);
+    console.write(" points=");
+    console.write(p);
+
+    // A Char literal pattern.
+    select 'A' {
+        'A' => { console.write(" char=A"); }
+        _ => { console.write(" char=?"); }
+    }
+
+    // A binding arm shadows the outer name only inside its block.
+    value label = "misc";
+    select "warn" {
+        "ok" => { console.write(" ok"); }
+        label => {
+            console.write(" label=");
+            console.write(label);
+        }
+    }
+    console.write(" outer=");
+    console.write(label);
+    give 0;
+}

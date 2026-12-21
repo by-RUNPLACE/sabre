@@ -78,12 +78,12 @@ Observed on this seed while writing the benchmarks (not documented in
   to parse. `fib_recursive` uses the exact shape proven by
   `tests/spec/cases/04_routine_recursion.sabre`.
 
-### Recorded run
+### Recorded runs
 
-Exact output of one run on 2026-12-20:
+Exact output of one run on 2026-12-21 with the current seed:
 
-Environment: Windows 11 Home Single Language, Intel Core i5-1135G7 @ 2.40 GHz,
-8 GB RAM, Windows PowerShell 5.1.26100.10248, `seed.exe` 29184 bytes.
+Environment: Windows 11 Home Single Language (10.0.26300), Intel Core i5-1135G7
+@ 2.40 GHz, 8 GB RAM, Windows PowerShell 5.1.26100.10248, `seed.exe` 45568 bytes.
 
 Command:
 
@@ -92,17 +92,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/run_benchmarks.ps
 ```
 
 ```
-PASS  fib_recursive.sabre  runs=20  min=57.2 ms  median=60.8 ms  exit=54120
-PASS  gcd_pairs.sabre  runs=20  min=26.3 ms  median=29.8 ms  exit=50000
-PASS  array_sum_max.sabre  runs=20  min=21.0 ms  median=23.3 ms  exit=544000029
-PASS  nested_loops.sabre  runs=20  min=40.1 ms  median=42.9 ms  exit=321169
+PASS  fib_recursive.sabre  runs=20  min=85.5 ms  median=89.6 ms  exit=54120
+PASS  gcd_pairs.sabre  runs=20  min=41.1 ms  median=42.5 ms  exit=50000
+PASS  array_sum_max.sabre  runs=20  min=33.4 ms  median=35.1 ms  exit=544000029
+PASS  nested_loops.sabre  runs=20  min=73.2 ms  median=76.0 ms  exit=321169
 
 all 4 benchmarks passed
 ```
 
-Wall time includes process startup (about 10 ms), so these numbers describe the
-stage0 seed on this machine and are not comparable with another language or
-another implementation of SABRE.
+The earlier run on 2026-12-20 used a 29184-byte seed and recorded
+`fib_recursive` median 60.8 ms, `gcd_pairs` 29.8 ms, `array_sum_max` 23.3 ms
+and `nested_loops` 42.9 ms, all with the same exit codes. Wall time includes
+process startup (about 10 ms), so these numbers describe the stage0 seed on
+this machine and are not comparable with another language or another
+implementation of SABRE.
 
 ## Planned suites
 

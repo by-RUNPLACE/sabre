@@ -1,0 +1,33 @@
+// record_inventory.sabre - records on stage0: declaration, tagged literals
+// with fields in any order, field reads, direct field assignment and chained
+// assignment through nested records. Tracks a shelf and restocks it.
+// Run: bootstrap\stage0\seed.exe examples\language\record_inventory.sabre
+
+record Item {
+    count: I32;
+    price: I32;
+}
+
+record Shelf {
+    capacity: I32;
+    item: Item;
+}
+
+unit main() -> I32 {
+    // Fields may be written in any order; every field exactly once.
+    change shelf = Shelf { item: Item { price: 5, count: 2 }, capacity: 4 };
+    value before = shelf.item.count * shelf.item.price;
+
+    shelf.item.count = shelf.item.count + 3;
+    shelf.capacity = shelf.capacity + 6;
+
+    console.write("before=");
+    console.write(before);
+    console.write(" after=");
+    console.write(shelf.item.count * shelf.item.price);
+    console.write(" cap=");
+    console.write(shelf.capacity);
+    console.write(" fit=");
+    console.write(shelf.capacity >= shelf.item.count);
+    give 0;
+}

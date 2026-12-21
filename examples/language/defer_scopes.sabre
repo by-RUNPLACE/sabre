@@ -1,0 +1,59 @@
+// defer_scopes.sabre - defer runs LIFO when its scope exits, and every block
+// has its own binding scope. A routine registers cleanups, a loop body defers
+// once per iteration, and a give runs them all before returning. A loop body
+// and a select arm shadow an outer binding without changing it.
+// Run: bootstrap\stage0\seed.exe examples\language\defer_scopes.sabre
+
+routine drain(n: I32) -> I32 {
+    defer {
+        console.write("[defer ");
+        console.write(n);
+        console.write("] ");
+    }
+    change total = 0;
+    change i = 0;
+    repeat i < 3 {
+        value iter = i;
+        defer {
+            console.write("(iter ");
+            console.write(iter);
+            console.write(") ");
+        }
+        total = total + i;
+        i = i + 1;
+    }
+    console.write("[body] ");
+    give total;
+}
+
+unit main() -> I32 {
+    console.write("sum=");
+    console.write(drain(10));
+    console.write(" value=");
+    console.write(3);
+
+    // A binding declared in a loop body is fresh per iteration and gone at
+    // the end of the body: the outer x stays 1.
+    change x = 1;
+    change i = 0;
+    repeat i < 2 {
+        change x = 100;
+        x = x + 1;
+        console.write(" inner=");
+        console.write(x);
+        i = i + 1;
+    }
+    console.write(" outer=");
+    console.write(x);
+
+    // A select arm binding shadows x for the arm block only.
+    select 8 {
+        x => {
+            console.write(" arm=");
+            console.write(x);
+        }
+    }
+    console.write(" back=");
+    console.write(x);
+    give 0;
+}
