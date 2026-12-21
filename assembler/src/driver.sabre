@@ -1,0 +1,145 @@
+unit sabre.assembler.driver;
+
+// Assembler driver: labels, two-pass layout, branch fixups.
+// Records: 4 I64 words {kind,a,b,c}: 1 mov r64,imm64 {reg,imm},
+// 3 alu r/m64,r64 {op,rm,reg} (add..cmp 0..5), 4 jmp rel8 {label},
+// 5 jmp rel32 {label}, 6 ret, 7 label {name}.
+// Labels [count,name,offset,...]; fixups [count,name,pos,size,...]; out
+// [count,byte,...]. Pass 1 defines labels and sizes; pass 2 emits and
+// resolves rel = target-(pos+size). Errors: 1 unknown label, 2 duplicate
+// label, 3 branch out of range. Tables are fixed-capacity, caller-owned.
+// ctx = [count,prog,labels,fixups,out]; asm(ctx) gives 0 or -errorId.
+// Mirrors the used modrm.sabre/encoder.sabre forms (no module linking).
+
+routine rl(r: I64) -> I64 { give r % 8; }
+routine rh(r: I64) -> I64 { give r / 8; }
+routine lb(n: I64) -> I64 { give ((n % 256) + 256) % 256; }
+
+routine em(o: I64, b: I64) -> I64 {
+    change w: I64 = o;
+    value n = w[0];
+    w[1 + n] = b;
+    w[0] = n + 1;
+    give n;
+}
+
+routine fl(l: I64, n: Text) -> I64 {
+    change i: I64 = 0;
+    repeat i < l[0] {
+        repeat l[1 + i * 2] == n {
+            give i;
+        }
+        i = i + 1;
+    }
+    give -1;
+}
+
+// First pass: define labels, sum sizes. Gives the size or -2.
+routine lp(x: I64) -> I64 {
+    change o: I64 = 0;
+    change i: I64 = 0;
+    repeat i < x[0] * 4 {
+        value k = x[1][i];
+        select k {
+            7 => {
+                value n = x[1][i + 1];
+                select fl(x[2], n) >= 0 {
+                    1 => { give -2; }
+                    _ => {
+                        change l: I64 = x[2];
+                        value c = l[0];
+                        l[1 + c * 2] = n;
+                        l[2 + c * 2] = o;
+                        l[0] = c + 1;
+                    }
+                }
+            }
+            1 => { o = o + 10; }
+            3 => { o = o + 3; }
+            4 => { o = o + 2; }
+            5 => { o = o + 5; }
+            _ => { o = o + 1; }
+        }
+        i = i + 4;
+    }
+    give o;
+}
+
+// Branch: append the fixup, resolve and range-check it, emit size bytes.
+// e is the first error so far (0 or negative); gives e or a new error.
+routine bf(x: I64, n: Text, s: I64, e: I64) -> I64 {
+    select e < 0 {
+        1 => { give e; }
+        _ => { }
+    }
+    change f: I64 = x[3];
+    value c = f[0];
+    f[1 + c * 3] = n;
+    f[2 + c * 3] = x[4][0];
+    f[3 + c * 3] = s;
+    f[0] = c + 1;
+    value d = fl(x[2], n);
+    select d < 0 {
+        1 => { give -1; }
+        _ => { }
+    }
+    change r = x[2][2 + d * 2] - x[4][0] - s;
+    value h = 127 + (s - 1) * 715827840;
+    select (r < 0 - h - 1) + (r > h) {
+        0 => { }
+        _ => { give -3; }
+    }
+    change j: I64 = 0;
+    repeat j < s {
+        em(x[4], lb(r));
+        r = (r - lb(r)) / 256;
+        j = j + 1;
+    }
+    give 0;
+}
+
+// Second pass: emit records; gives 0 or -errorId.
+routine ep(x: I64) -> I64 {
+    change i: I64 = 0;
+    change o: I64 = x[4];
+    change e: I64 = 0;
+    repeat i < x[0] * 4 {
+        value k = x[1][i];
+        value a = x[1][i + 1];
+        value b = x[1][i + 2];
+        select k {
+            1 => {
+                em(o, 72 + rh(a));
+                em(o, 184 + rl(a));
+                change v: I64 = b;
+                change j: I64 = 0;
+                repeat j < 8 {
+                    em(o, lb(v));
+                    v = (v - lb(v)) / 256;
+                    j = j + 1;
+                }
+            }
+            3 => {
+                em(o, 72 + rh(x[1][i + 3]) * 4 + rh(b));
+                em(o, 1 + 8 * (a + 2 * (a / 2)));
+                em(o, 192 + rl(x[1][i + 3]) * 8 + rl(b));
+            }
+            4 => { em(o, 235); e = bf(x, a, 1, e); }
+            5 => { em(o, 233); e = bf(x, a, 4, e); }
+            7 => { }
+            _ => { em(o, 195); }
+        }
+        i = i + 4;
+    }
+    give e;
+}
+
+// Assemble ctx = [count,prog,labels,fixups,out]; gives 0 or -errorId.
+expose routine asm(x: I64) -> I64 {
+    value s = lp(x);
+    select s < 0 {
+        1 => { give s; }
+        _ => { }
+    }
+    give ep(x);
+}

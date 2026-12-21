@@ -1,0 +1,143 @@
+// Unit test: assembler driver. Routines copied from assembler/src/driver.sabre
+// (module header omitted: stage0 has no module linking). Assembles a stream
+// with forward and backward rel8 branches, compares every byte, then checks
+// that a duplicate label gives -2. Exit code = failed checks (0 = all pass).
+
+routine rl(r: I64) -> I64 { give r % 8; }
+routine rh(r: I64) -> I64 { give r / 8; }
+routine lb(n: I64) -> I64 { give ((n % 256) + 256) % 256; }
+routine em(o: I64, b: I64) -> I64 {
+    change w: I64 = o;
+    value n = w[0];
+    w[1 + n] = b;
+    w[0] = n + 1;
+    give n;
+}
+routine fl(l: I64, n: Text) -> I64 {
+    change i: I64 = 0;
+    repeat i < l[0] {
+        repeat l[1 + i * 2] == n {
+            give i;
+        }
+        i = i + 1;
+    }
+    give -1;
+}
+routine lp(x: I64) -> I64 {
+    change o: I64 = 0;
+    change i: I64 = 0;
+    repeat i < x[0] * 4 {
+        value k = x[1][i];
+        select k {
+            7 => {
+                value n = x[1][i + 1];
+                select fl(x[2], n) >= 0 {
+                    1 => { give -2; }
+                    _ => {
+                        change l: I64 = x[2];
+                        value c = l[0];
+                        l[1 + c * 2] = n;
+                        l[2 + c * 2] = o;
+                        l[0] = c + 1;
+                    }
+                }
+            }
+            1 => { o = o + 10; }
+            3 => { o = o + 3; }
+            4 => { o = o + 2; }
+            5 => { o = o + 5; }
+            _ => { o = o + 1; }
+        }
+        i = i + 4;
+    }
+    give o;
+}
+routine bf(x: I64, n: Text, s: I64, e: I64) -> I64 {
+    select e < 0 {
+        1 => { give e; }
+        _ => { }
+    }
+    change f: I64 = x[3];
+    value c = f[0];
+    f[1 + c * 3] = n;
+    f[2 + c * 3] = x[4][0];
+    f[3 + c * 3] = s;
+    f[0] = c + 1;
+    value d = fl(x[2], n);
+    select d < 0 {
+        1 => { give -1; }
+        _ => { }
+    }
+    change r = x[2][2 + d * 2] - x[4][0] - s;
+    value h = 127 + (s - 1) * 715827840;
+    select (r < 0 - h - 1) + (r > h) {
+        0 => { }
+        _ => { give -3; }
+    }
+    change j: I64 = 0;
+    repeat j < s {
+        em(x[4], lb(r));
+        r = (r - lb(r)) / 256;
+        j = j + 1;
+    }
+    give 0;
+}
+routine ep(x: I64) -> I64 {
+    change i: I64 = 0;
+    change o: I64 = x[4];
+    change e: I64 = 0;
+    repeat i < x[0] * 4 {
+        value k = x[1][i];
+        value a = x[1][i + 1];
+        value b = x[1][i + 2];
+        select k {
+            1 => {
+                em(o, 72 + rh(a));
+                em(o, 184 + rl(a));
+                change v: I64 = b;
+                change j: I64 = 0;
+                repeat j < 8 {
+                    em(o, lb(v));
+                    v = (v - lb(v)) / 256;
+                    j = j + 1;
+                }
+            }
+            3 => {
+                em(o, 72 + rh(x[1][i + 3]) * 4 + rh(b));
+                em(o, 1 + 8 * (a + 2 * (a / 2)));
+                em(o, 192 + rl(x[1][i + 3]) * 8 + rl(b));
+            }
+            4 => { em(o, 235); e = bf(x, a, 1, e); }
+            5 => { em(o, 233); e = bf(x, a, 4, e); }
+            7 => { }
+            _ => { em(o, 195); }
+        }
+        i = i + 4;
+    }
+    give e;
+}
+expose routine asm(x: I64) -> I64 {
+    value s = lp(x);
+    select s < 0 {
+        1 => { give s; }
+        _ => { }
+    }
+    give ep(x);
+}
+unit main() -> I64 {
+    change out: I64 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    change lab: I64 = [0, 0, 0, 0, 0];
+    change fix: I64 = [0, 0, 0, 0, 0, 0, 0];
+    value p: I64 = [1, 0, 1234605616436508552, 0, 4, "done", 0, 0, 7, "top", 0, 0, 3, 0, 2, 6, 4, "top", 0, 0, 7, "done", 0, 0, 6, 0, 0, 0];
+    change n: I64 = asm([7, p, lab, fix, out]);
+    value want: I64 = [72, 184, 136, 119, 102, 85, 68, 51, 34, 17, 235, 5, 72, 1, 242, 235, 251, 195];
+    n = n + (out[0] != 18);
+    change i: I64 = 0;
+    repeat i < 18 {
+        n = n + (out[1 + i] != want[i]);
+        i = i + 1;
+    }
+    value pd: I64 = [7, "top", 0, 0];
+    n = n + (asm([1, pd, lab, fix, out]) != -2);
+    give n;
+}
