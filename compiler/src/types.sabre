@@ -1,0 +1,86 @@
+// SABRE compiler - type ids, predicates and layout (bootstrap source).
+// specification/types.md defines the forms; specification/abi.md the sizes.
+// A type is an I64 array [kind, ...payload]. A primitive is [kind] with
+// kinds 1..19 in the types.md table order. A composite carries its parts:
+// [20, decl] record, [21, decl] variant, [22, elem, length] array,
+// [23, elem] slice, [24, params, ret] routine, [25, T] borrow, [26, T]
+// mutate, [27, decl] contract object, [28, module, name, args] named path.
+// A ret of 0 means no return type (Unit).
+unit sabre.compiler.types;
+
+// Primitive type ids, in the types.md table order.
+expose routine ty_bool() { give [1]; }
+expose routine ty_i8() { give [2]; }
+expose routine ty_i16() { give [3]; }
+expose routine ty_i32() { give [4]; }
+expose routine ty_i64() { give [5]; }
+expose routine ty_i128() { give [6]; }
+expose routine ty_u8() { give [7]; }
+expose routine ty_u16() { give [8]; }
+expose routine ty_u32() { give [9]; }
+expose routine ty_u64() { give [10]; }
+expose routine ty_u128() { give [11]; }
+expose routine ty_f16() { give [12]; }
+expose routine ty_f32() { give [13]; }
+expose routine ty_f64() { give [14]; }
+expose routine ty_char() { give [15]; }
+expose routine ty_text() { give [16]; }
+expose routine ty_bytes() { give [17]; }
+expose routine ty_unit() { give [18]; }
+expose routine ty_never() { give [19]; }
+
+// Composite type constructors.
+expose routine ty_record(decl) { give [20, decl]; }
+expose routine ty_variant(decl) { give [21, decl]; }
+expose routine ty_array(elem, length) { give [22, elem, length]; }
+expose routine ty_slice(elem) { give [23, elem]; }
+expose routine ty_routine(params, ret) { give [24, params, ret]; }
+expose routine ty_borrow(inner) { give [25, inner]; }
+expose routine ty_mutate(inner) { give [26, inner]; }
+expose routine ty_contract(decl) { give [27, decl]; }
+expose routine ty_path(module, name, args) { give [28, module, name, args]; }
+
+expose routine ty_is_primitive(t) { give (t[0] >= 1) * (t[0] <= 19); }
+expose routine ty_is_integer(t) { give (t[0] >= 2) * (t[0] <= 11); }
+expose routine ty_is_composite(t) { give (t[0] >= 20) * (t[0] <= 28); }
+// borrow T and mutate T are the borrowed composite forms; the two ids are
+// distinct, so the sum is 0 or 1. Products, not &&/||: the seed mis-scans a
+// short-circuited operand in a select condition.
+expose routine ty_is_borrow(t) { give (t[0] == 25) + (t[0] == 26); }
+
+// Size in bytes for the fixed-size forms, -1 when not fixed here: Never,
+// record, variant, routine and named path depend on the declaration.
+// [T; N] is N * size(T) and [T] a fat pointer (abi.md).
+expose routine ty_size(t) {
+    value kind = t[0];
+    value is_prim = (kind >= 1) * (kind <= 19);
+    select is_prim { 1 => { give prim_size(kind); } }
+    select kind == 22 { 1 => { give t[2] * ty_size(t[1]); } }
+    select kind == 23 { 1 => { give 16; } }
+    select (kind == 25) + (kind == 26) { 1 => { give 8; } }
+    select kind == 27 { 1 => { give 16; } }
+    give 0 - 1;
+}
+
+// Alignment in bytes for the same forms, -1 when not fixed here. A borrow is
+// a pointer (abi.md: 8-byte pointers); a contract object is a fat pointer.
+expose routine ty_align(t) {
+    value kind = t[0];
+    value is_prim = (kind >= 1) * (kind <= 19);
+    select is_prim { 1 => { give prim_align(kind); } }
+    select kind == 22 { 1 => { give ty_align(t[1]); } }
+    select kind == 23 { 1 => { give 8; } }
+    select (kind == 25) + (kind == 26) { 1 => { give 8; } }
+    select kind == 27 { 1 => { give 8; } }
+    give 0 - 1;
+}
+
+// Indexed by kind: Bool 1, I8..I128 1..16, U8..U128 1..16, F16..F64 2/4/8,
+// Char 4, Text/Bytes 16, Unit 0, Never -1.
+routine prim_size(kind) {
+    give [0, 1, 1, 2, 4, 8, 16, 1, 2, 4, 8, 16, 2, 4, 8, 4, 16, 16, 0, 0 - 1][kind];
+}
+
+routine prim_align(kind) {
+    give [0, 1, 1, 2, 4, 8, 16, 1, 2, 4, 8, 16, 2, 4, 8, 4, 8, 8, 1, 0 - 1][kind];
+}

@@ -1,0 +1,95 @@
+// SABRE compiler - name resolution over a scope list (bootstrap source).
+// specification/modules.md 4.1: the innermost scope that has the name in the
+// requested namespace wins. Entries are [name, namespace] in one flat table
+// (a symbol id is an entry index); scopes are [base, count] records over it,
+// newest last. Resolve gives the symbol id or -1.
+unit sabre.compiler.resolver;
+
+// Namespaces (modules.md 5): 0 type, 1 value, 2 meta, 3 module.
+expose routine ns_type() { give 0; }
+expose routine ns_value() { give 1; }
+expose routine ns_meta() { give 2; }
+expose routine ns_module() { give 3; }
+expose routine ns_count() { give 4; }
+// 0..2 are the item namespaces; module holds aliases only. A product, not
+// &&: the seed mis-scans a short-circuited operand in a select condition.
+expose routine ns_is_item(ns) { give (ns >= 0) * (ns <= 2); }
+
+// Visibility (modules.md 2.5, 3.1): private is the default.
+expose routine vis_private() { give 0; }
+expose routine vis_public() { give 1; }
+expose routine vis_default() { give 0; }
+expose routine vis_is_public(v) { give v == 1; }
+expose routine vis_is_private(v) { give v == 0; }
+
+// Flat name table entries.
+expose routine entry_make(name, ns) { give [name, ns]; }
+expose routine entry_name(entry) { give entry[0]; }
+expose routine entry_ns(entry) { give entry[1]; }
+
+// Scope records over the flat table.
+expose routine scope_make(base, count) { give [base, count]; }
+expose routine scope_base(scope) { give scope[0]; }
+expose routine scope_count(scope) { give scope[1]; }
+expose routine scope_end(scope) { give scope[0] + scope[1]; }
+expose routine scope_top(scope) { give scope[0] + scope[1] - 1; }
+expose routine scope_contains(scope, index) {
+    give (index >= scope[0]) * (index < scope_end(scope));
+}
+
+// Module path helpers: a path is an array of Text segments (modules.md 2.2).
+expose routine module_path_len(path) { give len(path); }
+expose routine module_path_valid(path) { give len(path) >= 1; }
+expose routine module_path_segment(path, index) { give path[index]; }
+expose routine module_path_last(path) { give path[len(path) - 1]; }
+// The name a plain use binds: the last segment (modules.md 3.4).
+expose routine module_path_short_name(path) { give module_path_last(path); }
+
+// Segment-wise equality: stage0 == on arrays compares addresses, so the
+// segments are compared one by one as Text.
+expose routine module_path_equal(a, b) {
+    select len(a) != len(b) { 1 => { give 0; } }
+    give path_equal_at(a, b, 0, len(a));
+}
+
+routine path_equal_at(a, b, i, n) {
+    select i >= n { 1 => { give 1; } }
+    select a[i] != b[i] { 1 => { give 0; } }
+    give path_equal_at(a, b, i + 1, n);
+}
+
+// 1 when prefix is a leading run of segments of path.
+expose routine module_path_has_prefix(path, prefix) {
+    give path_prefix_at(path, prefix, 0, len(prefix));
+}
+
+routine path_prefix_at(path, prefix, i, n) {
+    select i >= n { 1 => { give 1; } }
+    select i >= len(path) { 1 => { give 0; } }
+    select path[i] != prefix[i] { 1 => { give 0; } }
+    give path_prefix_at(path, prefix, i + 1, n);
+}
+
+// Resolve name in ns over scopes, newest scope first, each from its top
+// down. Gives the symbol id or -1.
+expose routine resolve_name(entries, scopes, name, ns) {
+    select len(scopes) == 0 { 1 => { give 0 - 1; } }
+    value newest = len(scopes) - 1;
+    give resolve_scope([entries, scopes, name, ns], newest, scope_top(scopes[newest]));
+}
+
+// ctx is [entries, scopes, name, ns]; si is the scope, index the next entry.
+routine resolve_scope(ctx, si, index) {
+    select si < 0 { 1 => { give 0 - 1; } }
+    select index < ctx[1][si][0] {
+        1 => {
+            select si == 0 { 1 => { give 0 - 1; } }
+            give resolve_scope(ctx, si - 1, scope_top(ctx[1][si - 1]));
+        }
+    }
+    // Product, not &&: a live binding costs a stage0 frame slot.
+    select (ctx[0][index][0] == ctx[2]) * (ctx[0][index][1] == ctx[3]) {
+        1 => { give index; }
+    }
+    give resolve_scope(ctx, si, index - 1);
+}
