@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- Darwin Mach-O target and linker constants (targets/darwin-x64, linker/src/macho.sabre + 26-check unit) and ARM64 target plus 15 AArch64 instruction encoders (targets/arm64, assembler/src/aarch64.sabre + 21-check unit).
 - runtime units for allocator operations, formatting counts, atomics ordering, wait/wake and TLS/thread bookkeeping, with mutated probes.
 - assembler SSE2 scalar double encoders (`sse.sabre`, `sse_memory.sabre`) with XMM helpers and hand-computed probes.
 - tests/spec: 12 cases for defer in nested loops, parameter shadowing, recursion with defer, skip/stop in repeat-until, chained element and Text field stores, file round trip, escape arithmetic and trap ordering; 156/156.

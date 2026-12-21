@@ -1,0 +1,45 @@
+// arm64 target facts in the stage0 SABRE subset.
+// target.md is normative; this file is the bootstrap-readable mirror.
+// Integer facts are zero-parameter routines; main gives 0 when the mirror is self-consistent.
+
+routine targetName() -> Text { give "arm64"; }
+routine targetTriple() -> Text { give "aarch64-windows"; }
+routine objectFormat() -> Text { give "COFF"; }
+routine imageFormat() -> Text { give "PE32+"; }
+routine dataLayout() -> Text { give "e-p64:64-i8:8-i16:16-i32:32-i64:64-i128:128-f16:16-f32:32-f64:64-a16-s16"; }
+
+routine pointerWidth() -> U64 { give 64; }
+routine pointerAlignment() -> U64 { give 8; }
+routine littleEndian() -> U64 { give 1; }
+routine charSize() -> U64 { give 4; }
+routine textSize() -> U64 { give 16; }
+routine instructionWidth() -> U64 { give 4; }
+
+// x0..x30 are the general registers; sp and xzr share encoding 31.
+routine generalRegisters() -> U64 { give 31; }
+routine stackPointer() -> U64 { give 31; }
+routine zeroRegister() -> U64 { give 31; }
+routine framePointer() -> U64 { give 29; }
+routine linkRegister() -> U64 { give 30; }
+routine returnRegister() -> U64 { give 0; }
+
+routine argumentRegisters() -> U64 { give 8; }
+routine vectorArgumentRegisters() -> U64 { give 8; }
+routine firstCalleeSaved() -> U64 { give 19; }
+routine lastCalleeSaved() -> U64 { give 28; }
+routine shadowSpace() -> U64 { give 0; }
+routine stackAlignment() -> U64 { give 16; }
+routine redZoneSize() -> U64 { give 0; }
+routine aggregateRegisterLimit() -> U64 { give 16; }
+routine branchImmediateBits() -> U64 { give 26; }
+
+unit main() -> I32 {
+    give pointerWidth() - 64 + pointerAlignment() - 8 + littleEndian() - 1
+        + charSize() - 4 + textSize() - 16 + instructionWidth() - 4
+        + generalRegisters() - 31 + stackPointer() - 31 + zeroRegister() - 31
+        + framePointer() - 29 + linkRegister() - 30 + returnRegister()
+        + argumentRegisters() - 8 + vectorArgumentRegisters() - 8
+        + firstCalleeSaved() - 19 + lastCalleeSaved() - 28
+        + shadowSpace() + stackAlignment() - 16 + redZoneSize()
+        + aggregateRegisterLimit() - 16 + branchImmediateBits() - 26;
+}

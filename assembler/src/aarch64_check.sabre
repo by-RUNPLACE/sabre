@@ -1,0 +1,97 @@
+// Unit test: AArch64 instruction word encoders.
+// Routines copied verbatim from assembler/src/aarch64.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected words are hand-computed from the ARM ARM field layout.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine encodeRet() -> I64 {
+    give 3596551104;
+}
+expose routine encodeRetReg(rn: I64) -> I64 {
+    give 3596550144 + rn * 32;
+}
+expose routine encodeNop() -> I64 {
+    give 3573751839;
+}
+expose routine encodeMovXdXn(dst: I64, src: I64) -> I64 {
+    give 2852127712 + src * 65536 + dst;
+}
+expose routine encodeMovWdWn(dst: I64, src: I64) -> I64 {
+    give 704644064 + src * 65536 + dst;
+}
+expose routine encodeAddImm64(dst: I64, rn: I64, imm12: I64) -> I64 {
+    give 2432696320 + imm12 * 1024 + rn * 32 + dst;
+}
+expose routine encodeSubImm64(dst: I64, rn: I64, imm12: I64) -> I64 {
+    give 3506438144 + imm12 * 1024 + rn * 32 + dst;
+}
+expose routine encodeAddImm32(dst: I64, rn: I64, imm12: I64) -> I64 {
+    give 285212672 + imm12 * 1024 + rn * 32 + dst;
+}
+expose routine encodeSubImm32(dst: I64, rn: I64, imm12: I64) -> I64 {
+    give 1358954496 + imm12 * 1024 + rn * 32 + dst;
+}
+expose routine encodeAddShifted64(dst: I64, rn: I64, rm: I64, amount: I64) -> I64 {
+    give 2332033024 + rm * 65536 + amount * 1024 + rn * 32 + dst;
+}
+expose routine encodeSubShifted64(dst: I64, rn: I64, rm: I64, amount: I64) -> I64 {
+    give 3405774848 + rm * 65536 + amount * 1024 + rn * 32 + dst;
+}
+expose routine encodeStrUnsigned64(rt: I64, rn: I64, offset: I64) -> I64 {
+    give 4177526784 + (offset / 8) * 1024 + rn * 32 + rt;
+}
+expose routine encodeLdrUnsigned64(rt: I64, rn: I64, offset: I64) -> I64 {
+    give 4181721088 + (offset / 8) * 1024 + rn * 32 + rt;
+}
+expose routine encodeB(offset: I64) -> I64 {
+    give 335544320 + ((offset >> 2) & 67108863);
+}
+expose routine encodeBl(offset: I64) -> I64 {
+    give 2483027968 + ((offset >> 2) & 67108863);
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+
+    // ret = D65F03C0; ret x0 = D65F0000.
+    failures = failures + (encodeRet() != 3596551104);
+    failures = failures + (encodeRetReg(0) != 3596550144);
+
+    // nop = D503201F.
+    failures = failures + (encodeNop() != 3573751839);
+
+    // mov x0,x1 = AA0103E0; mov x2,x3 = AA0303E2; mov w0,w1 = 2A0103E0.
+    failures = failures + (encodeMovXdXn(0, 1) != 2852193248);
+    failures = failures + (encodeMovXdXn(2, 3) != 2852324322);
+    failures = failures + (encodeMovWdWn(0, 1) != 704709600);
+
+    // add x0,x0,#1 = 91000400; add x2,x3,#4 = 91001062;
+    // sub sp,sp,#16 = D10043FF.
+    failures = failures + (encodeAddImm64(0, 0, 1) != 2432697344);
+    failures = failures + (encodeAddImm64(2, 3, 4) != 2432700514);
+    failures = failures + (encodeSubImm64(31, 31, 16) != 3506455551);
+
+    // add w1,w2,#3 = 11000C41; sub w4,w5,#6 = 510018A4.
+    failures = failures + (encodeAddImm32(1, 2, 3) != 285215809);
+    failures = failures + (encodeSubImm32(4, 5, 6) != 1358960804);
+
+    // add x9,x10,x11 = 8B0B0149; add x0,x0,x1,lsl #4 = 8B011000;
+    // sub x1,x2,x3 = CB030041.
+    failures = failures + (encodeAddShifted64(9, 10, 11, 0) != 2332754249);
+    failures = failures + (encodeAddShifted64(0, 0, 1, 4) != 2332102656);
+    failures = failures + (encodeSubShifted64(1, 2, 3, 0) != 3405971521);
+
+    // str x0,[x1,#8] = F9000420; ldr x2,[x3,#16] = F9400862.
+    failures = failures + (encodeStrUnsigned64(0, 1, 8) != 4177527840);
+    failures = failures + (encodeLdrUnsigned64(2, 3, 16) != 4181723234);
+
+    // b 0 = 14000000; b -4 (b .) = 17FFFFFF; b +1024 = 14000100;
+    // bl +8 = 94000002; bl -4 = 97FFFFFF.
+    failures = failures + (encodeB(0) != 335544320);
+    failures = failures + (encodeB(0 - 4) != 402653183);
+    failures = failures + (encodeB(1024) != 335544576);
+    failures = failures + (encodeBl(8) != 2483027970);
+    failures = failures + (encodeBl(0 - 4) != 2550136831);
+
+    give failures;
+}

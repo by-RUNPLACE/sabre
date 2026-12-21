@@ -1,0 +1,94 @@
+unit sabre.assembler.aarch64;
+
+// AArch64 instruction word encoders. Every instruction is one fixed 32-bit
+// word, little-endian in memory; each encoder returns the word as a
+// non-negative I64 (0..4294967295). Register numbers are 0..30; 31 means sp
+// in add/sub-immediate and load/store and xzr in most other encodings.
+// Field positions follow the ARM ARM (DDI 0487). Offsets and immediates are
+// taken as given: an out-of-range value silently corrupts the word.
+// Stage0 parses this unit but does not link modules yet.
+
+// RET: 1101011 0 010 11111 000000 Rn 00000. Rn is x30 by default.
+// Word D65F03C0.
+expose routine encodeRet() -> I64 {
+    give 3596551104;
+}
+
+// RET Xn: the same word with Rn in bits 9:5. Base D65F0000.
+expose routine encodeRetReg(rn: I64) -> I64 {
+    give 3596550144 + rn * 32;
+}
+
+// NOP: the HINT #0 encoding D503201F.
+expose routine encodeNop() -> I64 {
+    give 3573751839;
+}
+
+// MOV Xd, Xn alias of ORR Xd, XZR, Xn (logical, shifted register):
+// sf=1 opc=01 N=0 01010 shift=00 Rm imm6=0 Rn=11111 Rd. Base AA0003E0.
+expose routine encodeMovXdXn(dst: I64, src: I64) -> I64 {
+    give 2852127712 + src * 65536 + dst;
+}
+
+// MOV Wd, Wn: the same ORR alias with sf=0. Base 2A0003E0.
+expose routine encodeMovWdWn(dst: I64, src: I64) -> I64 {
+    give 704644064 + src * 65536 + dst;
+}
+
+// ADD (immediate), 64-bit: sf=1 op=0 S=0 100010 sh=0 imm12 Rn Rd.
+// imm12 is the raw 12-bit field (0..4095); sh=0 means no #12 shift.
+// Base 91000000.
+expose routine encodeAddImm64(dst: I64, rn: I64, imm12: I64) -> I64 {
+    give 2432696320 + imm12 * 1024 + rn * 32 + dst;
+}
+
+// SUB (immediate), 64-bit: sf=1 op=1 S=0 100010 sh=0 imm12 Rn Rd.
+// Base D1000000.
+expose routine encodeSubImm64(dst: I64, rn: I64, imm12: I64) -> I64 {
+    give 3506438144 + imm12 * 1024 + rn * 32 + dst;
+}
+
+// ADD (immediate), 32-bit: sf=0. Base 11000000.
+expose routine encodeAddImm32(dst: I64, rn: I64, imm12: I64) -> I64 {
+    give 285212672 + imm12 * 1024 + rn * 32 + dst;
+}
+
+// SUB (immediate), 32-bit: sf=0 op=1. Base 51000000.
+expose routine encodeSubImm32(dst: I64, rn: I64, imm12: I64) -> I64 {
+    give 1358954496 + imm12 * 1024 + rn * 32 + dst;
+}
+
+// ADD (shifted register), 64-bit: sf=1 op=0 S=0 01011 shift=00 Rm imm6 Rn Rd.
+// LSL only; amount is 0..63. Base 8B000000.
+expose routine encodeAddShifted64(dst: I64, rn: I64, rm: I64, amount: I64) -> I64 {
+    give 2332033024 + rm * 65536 + amount * 1024 + rn * 32 + dst;
+}
+
+// SUB (shifted register), 64-bit: op=1. Base CB000000.
+expose routine encodeSubShifted64(dst: I64, rn: I64, rm: I64, amount: I64) -> I64 {
+    give 3405774848 + rm * 65536 + amount * 1024 + rn * 32 + dst;
+}
+
+// STR (unsigned immediate), 64-bit: size=11 111 V=0 01 opc=00 imm12 Rn Rt.
+// offset is a non-negative byte offset, a multiple of 8 (max 32760);
+// imm12 = offset / 8. Base F9000000.
+expose routine encodeStrUnsigned64(rt: I64, rn: I64, offset: I64) -> I64 {
+    give 4177526784 + (offset / 8) * 1024 + rn * 32 + rt;
+}
+
+// LDR (unsigned immediate), 64-bit: opc=01. Base F9400000.
+expose routine encodeLdrUnsigned64(rt: I64, rn: I64, offset: I64) -> I64 {
+    give 4181721088 + (offset / 8) * 1024 + rn * 32 + rt;
+}
+
+// B: 000101 imm26. offset is a byte offset from this branch instruction,
+// a multiple of 4, within +/-128 MiB. Arithmetic >> keeps the sign and the
+// mask yields the two's-complement imm26. Base 14000000.
+expose routine encodeB(offset: I64) -> I64 {
+    give 335544320 + ((offset >> 2) & 67108863);
+}
+
+// BL: 100101 imm26, same offset rules. Base 94000000.
+expose routine encodeBl(offset: I64) -> I64 {
+    give 2483027968 + ((offset >> 2) & 67108863);
+}

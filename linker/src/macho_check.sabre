@@ -1,0 +1,107 @@
+// Self-check for macho.sabre. Exit code = failed check count.
+// Stage0 has no module linking: the routines under test are mirrored here.
+
+unit sabre.linker.macho_check;
+
+routine header_size() -> I64 { give 32; }
+routine header_field(field: I64) -> I64 {
+    change values = [0, 4, 8, 12, 16, 20, 24, 28];
+    give values[field];
+}
+routine magic_64() -> I64 { give 4277009103; }
+routine cigam_64() -> I64 { give 3489328638; }
+routine cpu_type_x86_64() -> I64 { give 16777223; }
+routine cpu_subtype_x86_64_all() -> I64 { give 3; }
+routine filetype_kind(kind: I64) -> I64 {
+    change values = [1, 2, 6, 8];
+    give values[kind];
+}
+routine header_flags(filetype: I64) -> I64 {
+    change flags: I64 = 8192;
+    select filetype {
+        2 => { flags = 2097285; }
+        _ => { }
+    }
+    give flags;
+}
+routine build_header(out, filetype: I64, ncmds: I64, sizeofcmds: I64) -> I64 {
+    change words = out;
+    words[0] = magic_64();
+    words[1] = cpu_type_x86_64();
+    words[2] = cpu_subtype_x86_64_all();
+    words[3] = filetype;
+    words[4] = ncmds;
+    words[5] = sizeofcmds;
+    words[6] = header_flags(filetype);
+    give words;
+}
+routine lc_id(kind: I64) -> I64 {
+    change values = [25, 2, 12, 2147483688, 27, 11, 2147483682, 50, 29];
+    give values[kind];
+}
+routine segment_command_size(nsects: I64) -> I64 { give 72 + nsects * 80; }
+routine nlist_size() -> I64 { give 16; }
+routine relocation_size() -> I64 { give 8; }
+routine reloc_info(symbol: I64, pcrel: I64, length: I64) -> I64 {
+    give symbol + pcrel * 16777216 + length * 33554432;
+}
+routine reloc_info_extern(info: I64, external: I64) -> I64 {
+    give info + external * 134217728;
+}
+routine reloc_info_type(info: I64, kind: I64) -> I64 {
+    give info + kind * 268435456;
+}
+routine reloc_type(info: I64) -> I64 { give info / 268435456 % 16; }
+
+routine check(actual: I64, expected: I64) -> I64 {
+    give actual != expected;
+}
+
+unit main() -> I32 {
+    change failures: I64 = 0;
+
+    // mach_header_64: 32 bytes, 8 four-byte fields, last at 28.
+    failures = failures + check(header_size(), 32);
+    failures = failures + check(header_field(7), 28);
+
+    // Magic, byte-swapped magic, x86_64 cpu type and subtype.
+    failures = failures + check(magic_64(), 4277009103); // 0xFEEDFACF
+    failures = failures + check(cigam_64(), 3489328638); // 0xCFFAEDFE
+    failures = failures + check(cpu_type_x86_64(), 16777223); // 0x01000007
+    failures = failures + check(cpu_subtype_x86_64_all(), 3);
+
+    // filetype table and load command ids.
+    failures = failures + check(filetype_kind(0), 1); // MH_OBJECT
+    failures = failures + check(filetype_kind(1), 2); // MH_EXECUTE
+    failures = failures + check(lc_id(0), 25); // LC_SEGMENT_64
+    failures = failures + check(lc_id(1), 2); // LC_SYMTAB
+    failures = failures + check(lc_id(2), 12); // LC_LOAD_DYLIB
+    failures = failures + check(lc_id(3), 2147483688); // LC_MAIN
+
+    // Header builder: MH_EXECUTE, 3 commands, 200 command bytes.
+    change header = [0, 0, 0, 0, 0, 0, 0, 0];
+    build_header(header, 2, 3, 200);
+    failures = failures + check(header[0], 4277009103);
+    failures = failures + check(header[1], 16777223);
+    failures = failures + check(header[2], 3);
+    failures = failures + check(header[3], 2);
+    failures = failures + check(header[4], 3);
+    failures = failures + check(header[5], 200);
+    failures = failures + check(header[6], 2097285);
+    failures = failures + check(header[7], 0);
+
+    // Command sizes: segment_command_64 is 72 + nsects * 80.
+    failures = failures + check(segment_command_size(0), 72);
+    failures = failures + check(segment_command_size(2), 232);
+    failures = failures + check(nlist_size(), 16);
+    failures = failures + check(relocation_size(), 8);
+
+    // r_info: symbol 7, pcrel 1, length 2, extern 1, type 2.
+    change info: I64 = reloc_info(7, 1, 2);
+    info = reloc_info_extern(info, 1);
+    info = reloc_info_type(info, 2);
+    failures = failures + check(info, 754974727);
+    failures = failures + check(reloc_type(info), 2);
+
+    give failures;
+}

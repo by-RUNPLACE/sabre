@@ -1,0 +1,88 @@
+// SABRE Mach-O 64-bit layout constants and header builder (self-hosted).
+// Darwin x86-64: MH_OBJECT for objects, MH_EXECUTE for executables.
+// Offsets are relative to the structure named by the routine, in bytes.
+
+unit sabre.linker.macho;
+
+// mach_header_64, 32 bytes: magic, cputype, cpusubtype, filetype, ncmds,
+// sizeofcmds, flags, reserved; eight 4-byte fields.
+routine header_size() -> I64 { give 32; }
+routine header_field(field: I64) -> I64 {
+    change values = [0, 4, 8, 12, 16, 20, 24, 28];
+    give values[field];
+}
+routine magic_64() -> I64 { give 4277009103; } // 0xFEEDFACF
+routine cigam_64() -> I64 { give 3489328638; } // 0xCFFAEDFE, byte-swapped
+routine cpu_type_x86_64() -> I64 { give 16777223; } // 0x01000007
+routine cpu_subtype_x86_64_all() -> I64 { give 3; }
+
+// filetype: MH_OBJECT, MH_EXECUTE, MH_DYLIB, MH_BUNDLE.
+routine filetype_kind(kind: I64) -> I64 {
+    change values = [1, 2, 6, 8];
+    give values[kind];
+}
+
+// Header flags and builder.
+routine object_flags() -> I64 { give 8192; } // MH_SUBSECTIONS_VIA_SYMBOLS
+routine execute_flags() -> I64 { give 2097285; } // NOUNDEFS|DYLDLINK|TWOLEVEL|PIE
+routine header_flags(filetype: I64) -> I64 {
+    change flags: I64 = object_flags();
+    select filetype {
+        2 => { flags = execute_flags(); } // MH_EXECUTE
+        _ => { }
+    }
+    give flags;
+}
+routine build_header(out, filetype: I64, ncmds: I64, sizeofcmds: I64) -> I64 {
+    // Fills all eight header fields; out is an 8-element array.
+    change words = out;
+    words[0] = magic_64();
+    words[1] = cpu_type_x86_64();
+    words[2] = cpu_subtype_x86_64_all();
+    words[3] = filetype;
+    words[4] = ncmds;
+    words[5] = sizeofcmds;
+    words[6] = header_flags(filetype);
+    give words;
+}
+
+// load_command, 8 bytes: cmd, cmdsize.
+// Ids: 0 LC_SEGMENT_64, 1 LC_SYMTAB, 2 LC_LOAD_DYLIB, 3 LC_MAIN, 4 LC_UUID,
+// 5 LC_DYSYMTAB, 6 LC_DYLD_INFO_ONLY, 7 LC_BUILD_VERSION, 8 LC_CODE_SIGNATURE.
+routine load_command_size() -> I64 { give 8; }
+routine lc_id(kind: I64) -> I64 {
+    change values = [25, 2, 12, 2147483688, 27, 11, 2147483682, 50, 29];
+    give values[kind];
+}
+
+// segment_command_64, 72 bytes: cmd, cmdsize, segname[16], vmaddr, vmsize,
+// fileoff, filesize, maxprot, initprot, nsects, flags.
+routine segment_header_size() -> I64 { give 72; }
+// section_64, 80 bytes: sectname[16], segname[16], addr, size, offset, align,
+// reloff, nreloc, flags, reserved1, reserved2, reserved3.
+routine section_size() -> I64 { give 80; }
+routine segment_command_size(nsects: I64) -> I64 {
+    give segment_header_size() + nsects * section_size();
+}
+
+// nlist_64, 16 bytes: n_strx, n_type, n_sect, n_desc, n_value.
+routine nlist_size() -> I64 { give 16; }
+routine nlist_field(field: I64) -> I64 {
+    change values = [0, 4, 5, 6, 8];
+    give values[field];
+}
+
+// relocation_info, 8 bytes: r_address, r_info.
+// r_info: symbolnum 0-23, pcrel 24, length 25-26, extern 27, type 28-31.
+routine relocation_size() -> I64 { give 8; }
+routine reloc_info(symbol: I64, pcrel: I64, length: I64) -> I64 {
+    give symbol + pcrel * 16777216 + length * 33554432;
+}
+routine reloc_info_extern(info: I64, external: I64) -> I64 {
+    give info + external * 134217728;
+}
+routine reloc_info_type(info: I64, kind: I64) -> I64 {
+    give info + kind * 268435456;
+}
+routine reloc_symbol(info: I64) -> I64 { give info % 16777216; }
+routine reloc_type(info: I64) -> I64 { give info / 268435456 % 16; }
