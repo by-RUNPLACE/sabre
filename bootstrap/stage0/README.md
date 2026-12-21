@@ -174,6 +174,7 @@ Expressions:
   Methods dispatch as `value.method(args)` per receiver type, including
   contract defaults; `self` is bound to the receiver in the method body.
   Top-level `alias Name = Type;` parses. Member types are skipped, not checked.
+- Text indexing `text[i]`: bounds-checked byte index against the descriptor length, returns the UTF-8 byte as an integer (`index_apply_ext` 0xB660). Element assignment on Text stays rejected. No slicing or concatenation: the grammar defines none.
 - identifiers
 - `( ... )` grouping and `()` unit (stage0 represents unit as 0)
 - `+ - * / %` with standard precedence and left associativity
@@ -262,7 +263,7 @@ rejected. A 33rd simultaneous binding is a parse error (`add_var_checked`
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 539 passed, 0 failed. The harness patches a copy of
+Last recorded result: 557 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -488,7 +489,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1FF1 | `error_thunk` | aligned call into `parse_error` |
 | 0x2A40 | `parse_routine_decl` | parameters, routine table, body skip |
 | 0x2B10 | `resolve_name` | variable load, `len` builtin or routine call with arguments |
-| 0x2CB0 | `index_apply` | zero or more `[expr]` postfixes on a value in rax; the entry jumps to the bounds-checked body at 0x7C38 |
+| 0x2CB0 | `index_apply` | zero or more `[expr]` postfixes on a value in rax; now jumps to `index_apply_ext` at 0xB660 |
 | 0x2D00 | `parse_term` | `parse_cast` (array literal, unary, primary), indexing, `* / %` |
 | 0x2DFD | `runtime_init` (superseded) | dead copy; `_start` calls runtime_init3 at 0x331C |
 | 0x2E10 | `parse_array_literal` | elements on the stack, then copied to the heap |
@@ -543,7 +544,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x7B7D | `overflow_error` | `SABRE: integer overflow`, exit 5 |
 | 0x7B95 | messages | the three stable diagnostic strings |
 | 0x7BE0 | `bounds_check` | array base in heap, 0 <= index < length, element in heap |
-| 0x7C38 | `index_apply` body | bounds-checked indexing (entry 0x2CB0); 0x7C78 dispatches `.field` to `postfix_ext` |
+| 0x7C38 | `index_apply` body (superseded) | dead copy; `index_apply_ext` at 0xB660 handles arrays and Text |
 | 0x7C7E | `bounds_descend` | chained assignment: check then descend |
 | 0x7C94 | `bounds_store` | element assignment: check then store |
 | 0x7CA9 | `add_store` | checked `+`, trap on overflow |

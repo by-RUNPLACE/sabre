@@ -193,6 +193,28 @@ $cases = @(
     @{ name = 'bounds check element assignment'; source = 'unit main() -> I32 { change a = [1, 2]; a[2] = 5; give 0; }'; exit = 3; output = 'SABRE: index out of bounds' },
     @{ name = 'bounds check negative assignment index'; source = 'unit main() -> I32 { change a = [1, 2]; a[0 - 1] = 5; give 0; }'; exit = 3; output = 'SABRE: index out of bounds' },
     @{ name = 'bounds check chained assignment descent'; source = 'unit main() -> I32 { change a = [[1, 2]]; a[0][2] = 5; give 0; }'; exit = 3; output = 'SABRE: index out of bounds' },
+    # Text indexing: a Text value is a descriptor {data, byte length}; the index
+    # is a byte offset, bounds checked against the byte length, and the result
+    # is the UTF-8 byte as an integer. Text is immutable, so an element store is
+    # rejected by the array bounds check.
+    @{ name = 'text index first byte'; source = 'unit main() -> I32 { give "abc"[0]; }'; exit = 97 },
+    @{ name = 'text index last byte'; source = 'unit main() -> I32 { give "abc"[2]; }'; exit = 99 },
+    @{ name = 'text index expression'; source = 'unit main() -> I32 { give "abc"[1 + 1]; }'; exit = 99 },
+    @{ name = 'text index from binding'; source = 'unit main() -> I32 { value t = "xyz"; give t[1]; }'; exit = 121 },
+    @{ name = 'text index UTF-8 bytes'; source = 'unit main() -> I32 { give "\u{00E9}"[0] * 1000 + "\u{00E9}"[1]; }'; exit = 195169 },
+    @{ name = 'text index NUL byte'; source = 'unit main() -> I32 { give "\0"[0]; }'; exit = 0 },
+    @{ name = 'text index in arithmetic'; source = 'unit main() -> I32 { give "abc"[0] + "abc"[1]; }'; exit = 195 },
+    @{ name = 'text index after array index'; source = 'unit main() -> I32 { give ["ab", "cd"][1][0]; }'; exit = 99 },
+    @{ name = 'text index of a record field'; source = 'record R { s: Text; } unit main() -> I32 { value r = R { s: "ab" }; give r.s[1]; }'; exit = 98 },
+    @{ name = 'text index of a routine parameter'; source = 'routine f(t: Text) -> I32 { give t[0]; } unit main() -> I32 { give f("Q"); }'; exit = 81 },
+    @{ name = 'text index of a routine result'; source = 'routine f() -> Text { give "hi"; } unit main() -> I32 { give f()[1]; }'; exit = 105 },
+    @{ name = 'text parameter and result with len'; source = 'routine f(t: Text) -> Text { give t; } unit main() -> I32 { value s = f("hi"); give len(s); }'; exit = 2 },
+    @{ name = 'text index of file.read'; source = "unit main() -> I32 { file.save(`"$ioCopyBT`", `"hello`"); value t = file.read(`"$ioCopyBT`"); give t[1]; }"; exit = 101 },
+    @{ name = 'text index equals length'; source = 'unit main() -> I32 { give "abc"[3]; }'; exit = 3; output = 'SABRE: index out of bounds' },
+    @{ name = 'text index negative'; source = 'unit main() -> I32 { give "abc"[0 - 1]; }'; exit = 3; output = 'SABRE: index out of bounds' },
+    @{ name = 'text index huge'; source = 'unit main() -> I32 { give "abc"[9223372036854775807]; }'; exit = 3; output = 'SABRE: index out of bounds' },
+    @{ name = 'text index empty text'; source = 'unit main() -> I32 { give ""[0]; }'; exit = 3; output = 'SABRE: index out of bounds' },
+    @{ name = 'text element store is rejected'; source = 'unit main() { change s = "ab"; s[0] = 65; }'; exit = 3; output = 'SABRE: index out of bounds' },
     # Heap limit: the bump allocator traps instead of passing the 4096-byte
     # heap end. 511 elements plus the length word fill it exactly.
     @{ name = 'heap limit array literal'; source = "unit main() -> I32 { value a = [$heap512]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },

@@ -1397,7 +1397,7 @@ C3                                               ; 0x2CAE ret
 ; ---- index_apply @0x2CB0: rax = base; parses zero or more [expr]; rax = element ----
 ; 0x2CB0 jumps to the bounds-checked body at 0x7C38. The old body below is
 ; dead: kept only so following addresses do not move.
-E9 83 4F 00 00                                   ; 0x2CB0 jmp index_apply (0x7C38)
+E9 AB 89 00 00                                   ; 0x2CB0 jmp index_apply_ext (0xB660)
 83 EC 10                                         ; 0x2CB5 dead tail of 'sub rsp,0x10'
 48 89 45 F8                                      ; 0x2CB8 mov [rbp-8],rax (base)
 ; index loop @0x2CBC
@@ -3554,7 +3554,7 @@ E8 24 F6 FF FF                                   ; 0x85B7 call 0x7BE0
 48 89 45 F8                                      ; 0x85C0 mov [rbp-8],rax
 41 5E                                            ; 0x85C4 pop r14
 41 5D                                            ; 0x85C6 pop r13
-E9 77 F6 FF FF                                   ; 0x85C8 jmp 0x7C44
+E9 9F 30 00 00                                   ; 0x85C8 jmp index loop (0xB66C)
 48 8B 45 F8                                      ; 0x85CD mov rax,[rbp-8]
 C9                                               ; 0x85D1 leave
 C3                                               ; 0x85D2 ret
@@ -5448,4 +5448,46 @@ zeros 128
 zeros 128
 ; 0xB5E0 ext_item_kinds
 zeros 128
-zeros 2464 ; 0xB660 spare to image end
+; ---- index_apply_ext @0xB660: rax = base; parses zero or more [expr] ----
+; Shared by the two entry points into indexing: 0x2CB0 (parse_term and
+; parse_unary) and the field path of postfix_ext at 0x85C8. A base in the Text
+; descriptor range 0x140002000..0x140005000 is indexed by byte: the index must
+; be unsigned-below the descriptor's byte length [base+8], and the result is
+; the UTF-8 byte at [base]+index. Every other base keeps the array heap check.
+; Same frame as the old array-only loop at 0x7C38: [rbp-8] base, [rbp-16] index.
+55                                               ; 0xB660 push rbp
+48 89 E5                                         ; 0xB661 mov rbp,rsp
+48 83 EC 20                                      ; 0xB664 sub rsp,0x20
+48 89 45 F8                                      ; 0xB668 mov [rbp-8],rax (base)
+; index loop @0xB66C
+E8 3C 5C FF FF                                   ; 0xB66C call skip_ws (0x12AD)
+80 3B 5B                                         ; 0xB671 cmp byte [rbx],'['
+75 54                                            ; 0xB674 jne done (0xB6CA)
+48 FF C3                                         ; 0xB676 inc rbx
+E8 66 BF FF FF                                   ; 0xB679 call parse_logic (0x75E4)
+48 89 45 F0                                      ; 0xB67E mov [rbp-16],rax (index)
+B1 5D                                            ; 0xB682 mov cl,']'
+E8 0E 5C FF FF                                   ; 0xB684 call expect_char (0x1297)
+48 8B 45 F8                                      ; 0xB689 mov rax,[rbp-8]
+48 8B 4D F0                                      ; 0xB68D mov rcx,[rbp-16]
+48 89 C2                                         ; 0xB691 mov rdx,rax
+48 C1 EA 0C                                      ; 0xB694 shr rdx,12
+81 FA 02 00 14 00                                ; 0xB698 cmp edx,0x140002 (Text range)
+72 1B                                            ; 0xB69E jb array (0xB6BB)
+81 FA 05 00 14 00                                ; 0xB6A0 cmp edx,0x140005
+73 13                                            ; 0xB6A6 jae array (0xB6BB)
+; text path @0xB6A8: byte index against the descriptor length
+48 3B 48 08                                      ; 0xB6A8 cmp rcx,[rax+8] (Text length)
+0F 83 9B C4 FF FF                                ; 0xB6AC jae bounds_error (0x7B4D)
+48 8B 10                                         ; 0xB6B2 mov rdx,[rax] (Text data)
+0F B6 04 0A                                      ; 0xB6B5 movzx eax,byte [rdx+rcx]
+EB 09                                            ; 0xB6B9 jmp store (0xB6C4)
+; array path @0xB6BB
+E8 20 C5 FF FF                                   ; 0xB6BB call bounds_check (0x7BE0)
+48 8B 04 C8                                      ; 0xB6C0 mov rax,[rax+rcx*8] (element)
+; store @0xB6C4
+48 89 45 F8                                      ; 0xB6C4 mov [rbp-8],rax
+EB A2                                            ; 0xB6C8 jmp index loop (0xB66C)
+; done @0xB6CA
+E9 97 CE FF FF                                   ; 0xB6CA jmp postfix_ext (0x8566)
+zeros 2353 ; 0xB6CF spare to image end
