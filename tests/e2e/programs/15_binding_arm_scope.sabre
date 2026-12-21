@@ -1,0 +1,30 @@
+// e2e 15: binding patterns and arm scope in a word report.
+// Covers: a binding pattern over the scrutinee, shadowing an outer binding,
+// a nested select that uses the arm binding, a defer inside an arm, and the
+// outer binding restored after every arm and after the loop.
+unit main() -> I32 {
+    value words = ["sabre", "is", "a", "language"];
+    value n = 999;
+    change total = 0;
+    change longest = 0;
+    repeat w in words {
+        select len(w) {
+            n => {
+                total = total + n;
+                select n > longest {
+                    1 => { longest = n; }
+                    _ => { }
+                }
+                console.write(n);
+                console.write(" ");
+                defer { console.write("| "); }
+            }
+        }
+    }
+    console.write(n);
+    console.write(" ");
+    console.write(total);
+    console.write(" ");
+    console.write(longest);
+    give longest;
+}

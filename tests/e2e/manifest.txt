@@ -18,3 +18,9 @@
 10_mutual_recursion.sabre | EXIT 5 | OUT 5
 11_large_number_report.sabre | EXIT 45 | OUT n = 12345
 12_text_order_bitwise_cast.sabre | EXIT 3 | OUT apple zebra 35 44
+13_variant_payload_shapes.sabre | EXIT 27 | OUT point dot 2 3x4 2x6 area 27
+14_array_pattern_router.sabre | EXIT 133 | OUT 133
+15_binding_arm_scope.sabre | EXIT 8 | OUT 5 | 2 | 1 | 8 | 999 16 8
+16_record_chain_update.sabre | EXIT 14 | OUT 3 11 moved
+17_loop_block_scoping.sabre | EXIT 45 | OUT 6 15 24 99 40
+18_variant_op_log.sabre | EXIT 5 | OUT grace 175

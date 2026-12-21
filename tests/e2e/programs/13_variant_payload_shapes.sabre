@@ -1,0 +1,43 @@
+// e2e 13: variant payloads used as a small shape report.
+// Covers: variant declarations with payload fields, positional, named and
+// mixed construction, path patterns with positional and named payload
+// patterns, a named literal subpattern, a bare payload case, a wildcard arm,
+// and payload bindings scoped to their arm.
+variant Shape {
+    Point,
+    Circle(radius: I32),
+    Rect(width: I32, height: I32)
+}
+
+routine describe(s: Shape) -> I32 {
+    select s {
+        Shape.Point => { console.write("point "); give 0; }
+        Shape.Circle(radius: 0) => { console.write("dot "); give 1; }
+        Shape.Circle(radius) => { console.write(radius); console.write(" "); give radius; }
+        Shape.Rect(width: w, height: h) => {
+            console.write(w);
+            console.write("x");
+            console.write(h);
+            console.write(" ");
+            give w * h;
+        }
+    }
+    give -1;
+}
+
+unit main() -> I32 {
+    value shapes = [
+        Shape.Point,
+        Shape.Circle(radius: 0),
+        Shape.Circle(2),
+        Shape.Rect(3, height: 4),
+        Shape.Rect(width: 2, height: 6)
+    ];
+    change area = 0;
+    repeat s in shapes {
+        area = area + describe(s);
+    }
+    console.write("area ");
+    console.write(area);
+    give area;
+}

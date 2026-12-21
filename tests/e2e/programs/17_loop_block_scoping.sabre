@@ -1,0 +1,35 @@
+// e2e 17: block scoping inside loops.
+// Covers: a binding declared on every iteration (40 iterations, no binding
+// table overflow), loop body bindings that shadow outer ones, inner loop
+// bindings restored per iteration, and outer bindings visible again after
+// each block and after the loop.
+unit main() -> I32 {
+    change grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+    value rowSum = 99;
+    change total = 0;
+    change i = 0;
+    repeat i < 3 {
+        value row = grid[i];
+        change j = 0;
+        change rowSum = 0;
+        repeat j < 3 {
+            value cell = row[j];
+            rowSum = rowSum + cell;
+            j = j + 1;
+        }
+        console.write(rowSum);
+        console.write(" ");
+        total = total + rowSum;
+        i = i + 1;
+    }
+    console.write(rowSum);
+    console.write(" ");
+    change k = 0;
+    repeat k < 40 {
+        value scratch = k * 2;
+        total = total + (scratch - scratch);
+        k = k + 1;
+    }
+    console.write(k);
+    give total;
+}

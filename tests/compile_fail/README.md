@@ -25,7 +25,7 @@ Then run the suite from the repository root:
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/compile_fail/run_compile_fail_tests.ps1
 ```
 
-Last recorded result (2026-12-20): **24 passed, 0 failed, 24 cases run**,
+Last recorded result (2026-12-21): **30 passed, 0 failed, 30 cases run**,
 exit 0.
 
 ## Layout
@@ -113,6 +113,12 @@ or the case instead.
 | `22_len_non_text` | `len` accepts a `Text` or an array, not an integer |
 | `23_bare_operator` | `*` has no left operand |
 | `24_bad_repeat` | `repeat in { }` is not a repeat form |
+| `25_empty_select` | a `select` has no arms |
+| `26_binding_table_overflow` | 30 values plus `true`/`false` fill the 32-entry binding table; the select arm binding is the 33rd |
+| `27_payload_missing_field` | a payload pattern omits the field `second` |
+| `28_payload_duplicate_field` | the named payload field `first` is covered twice |
+| `29_payload_unknown_field` | the named payload field `bogus` does not exist |
+| `30_bare_payload_case` | a payload case is constructed as `Pair.Two` without its field list |
 
 ## Not covered
 

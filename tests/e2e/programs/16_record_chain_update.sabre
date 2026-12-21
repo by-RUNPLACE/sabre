@@ -1,0 +1,27 @@
+// e2e 16: chained record field assignment through three nested records.
+// Covers: record declarations, nested record literals, reads and stores
+// through value.lo.hi.field chains, a Text field and an expression update
+// that reads one chain and writes another.
+record Coord { x: I32; y: I32; }
+record Box { lo: Coord; hi: Coord; }
+record World { origin: Box; name: Text; }
+
+unit main() -> I32 {
+    change w = World {
+        origin: Box { lo: Coord { x: 0, y: 0 }, hi: Coord { x: 5, y: 5 } },
+        name: "grid"
+    };
+    change i = 0;
+    repeat i < 3 {
+        w.origin.lo.x = w.origin.lo.x + 1;
+        w.origin.hi.y = w.origin.hi.y + w.origin.lo.x;
+        i = i + 1;
+    }
+    w.name = "moved";
+    console.write(w.origin.lo.x);
+    console.write(" ");
+    console.write(w.origin.hi.y);
+    console.write(" ");
+    console.write(w.name);
+    give w.origin.lo.x + w.origin.hi.y;
+}

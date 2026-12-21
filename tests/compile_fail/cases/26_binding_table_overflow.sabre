@@ -1,0 +1,38 @@
+// 30 value bindings plus the pre-bound true/false fill the 32-entry binding
+// table; the select arm binding below is the 33rd entry and is rejected.
+unit main() -> I32 {
+    value v1 = 1;
+    value v2 = 1;
+    value v3 = 1;
+    value v4 = 1;
+    value v5 = 1;
+    value v6 = 1;
+    value v7 = 1;
+    value v8 = 1;
+    value v9 = 1;
+    value v10 = 1;
+    value v11 = 1;
+    value v12 = 1;
+    value v13 = 1;
+    value v14 = 1;
+    value v15 = 1;
+    value v16 = 1;
+    value v17 = 1;
+    value v18 = 1;
+    value v19 = 1;
+    value v20 = 1;
+    value v21 = 1;
+    value v22 = 1;
+    value v23 = 1;
+    value v24 = 1;
+    value v25 = 1;
+    value v26 = 1;
+    value v27 = 1;
+    value v28 = 1;
+    value v29 = 1;
+    value v30 = 1;
+    select 1 {
+        extra => { console.write(extra); }
+    }
+    give 0;
+}

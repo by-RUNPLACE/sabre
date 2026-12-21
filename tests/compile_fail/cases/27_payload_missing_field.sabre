@@ -1,0 +1,14 @@
+// A payload pattern must cover every field of the case; second is missing.
+variant Pair {
+    Two(first: I32, second: I32),
+    None
+}
+
+unit main() -> I32 {
+    value p = Pair.Two(first: 3, second: 9);
+    select p {
+        Pair.Two(first) => { console.write(first); }
+        Pair.None => { }
+    }
+    give 0;
+}

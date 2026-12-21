@@ -1,0 +1,10 @@
+// Constructing a payload case without its field list is rejected.
+variant Pair {
+    Two(first: I32, second: I32),
+    None
+}
+
+unit main() -> I32 {
+    value p = Pair.Two;
+    give 0;
+}

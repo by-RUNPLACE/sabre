@@ -28,8 +28,8 @@ Every program runs with the scratch directory as its working directory, so
 `file.save`/`file.read` never touch the repository. File outputs are removed
 between programs unless `-KeepScratch` is set.
 
-Last recorded result (2026-12-20): **12 passed, 0 failed, 0 known failures,
-12 programs run**, exit 0.
+Last recorded result (2026-12-21): **18 passed, 0 failed, 0 known failures,
+18 programs run**, exit 0.
 
 ## Layout
 
@@ -77,6 +77,12 @@ stdout below are the observed values in `manifest.txt`.
 | `10_mutual_recursion.sabre` | mutual recursion, forward reference, `give` inside a loop, array iteration | 5 | `5` |
 | `11_large_number_report.sabre` | regression: printing a 5-digit integer | 45 | `n = 12345` |
 | `12_text_order_bitwise_cast.sabre` | Text ordering, bitwise operators, integer casts, `select` on a comparison | 3 | `apple zebra 35 44` |
+| `13_variant_payload_shapes.sabre` | variant declarations with payloads, positional/named/mixed construction, path patterns with payload binding, named literal subpattern, bare payload case, wildcard arm | 27 | `point dot 2 3x4 2x6 area 27` |
+| `14_array_pattern_router.sabre` | array literal patterns: exact, nested, Text elements, empty array, arm order, wildcard fallback | 133 | `133` |
+| `15_binding_arm_scope.sabre` | binding patterns, shadowing an outer binding, nested select, `defer` in an arm, scope restored after the arm and the loop | 8 | `5 \| 2 \| 1 \| 8 \| 999 16 8` |
+| `16_record_chain_update.sabre` | chained record field assignment through three nested records, Text field, chain read feeding a chain store | 14 | `3 11 moved` |
+| `17_loop_block_scoping.sabre` | loop body scoping, shadowed outer bindings restored per iteration, a binding declared on 40 iterations | 45 | `6 15 24 99 40` |
+| `18_variant_op_log.sabre` | variant payloads in an array, payload bindings driving record field stores, a unit case | 5 | `grace 175` |
 
 Stdout for `01`, `04` and `08` ends with a space. `02` prints
 `title: stage0 report`, `status: ok`, the two body lines read back from the

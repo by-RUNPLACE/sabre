@@ -1,0 +1,14 @@
+// A named payload field covered twice is rejected.
+variant Pair {
+    Two(first: I32, second: I32),
+    None
+}
+
+unit main() -> I32 {
+    value p = Pair.Two(first: 3, second: 9);
+    select p {
+        Pair.Two(first: a, first: b) => { console.write(a); }
+        Pair.None => { }
+    }
+    give 0;
+}

@@ -1,0 +1,19 @@
+// e2e 14: array literal patterns as a packet router.
+// Covers: exact array patterns, nested array patterns, Text elements, the
+// empty array, arm order for equal-length patterns and a wildcard fallback.
+unit main() -> I32 {
+    value packets = [[1, 2], [1, 2, 3], [], ["ping", 4], [[7, 8], 9], [5], [1, 2]];
+    change score = 0;
+    repeat p in packets {
+        select p {
+            [[7, 8], 9] => { score = score + 100; }
+            [1, 2] => { score = score + 1; }
+            [1, 2, 3] => { score = score + 2; }
+            [] => { score = score + 10; }
+            ["ping", 4] => { score = score + 20; }
+            _ => { score = score - 1; }
+        }
+    }
+    console.write(score);
+    give score;
+}

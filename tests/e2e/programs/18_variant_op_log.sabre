@@ -1,0 +1,27 @@
+// e2e 18: an account replayed from a variant operation log.
+// Covers: variant payloads carrying values, path patterns that bind payload
+// fields, record field assignment driven by the bound payload, and a unit
+// case that does nothing.
+record Account { balance: I32; owner: Text; }
+
+variant Op {
+    Deposit(amount: I32),
+    Rename(name: Text),
+    Noop
+}
+
+unit main() -> I32 {
+    change acct = Account { balance: 100, owner: "ada" };
+    value ops = [Op.Deposit(amount: 50), Op.Rename(name: "grace"), Op.Noop, Op.Deposit(25)];
+    repeat op in ops {
+        select op {
+            Op.Deposit(amount) => { acct.balance = acct.balance + amount; }
+            Op.Rename(name) => { acct.owner = name; }
+            Op.Noop => { }
+        }
+    }
+    console.write(acct.owner);
+    console.write(" ");
+    console.write(acct.balance);
+    give acct.balance % 10;
+}
