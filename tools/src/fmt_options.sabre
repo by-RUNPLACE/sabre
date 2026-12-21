@@ -1,0 +1,120 @@
+// SABRE formatter - command-line options and style configuration ids.
+// `sabre fmt [--check] [--write] [--stdin] [paths...]` (tooling.md). Options
+// are whole words: stage0 cannot index Text, so matching is Text equality.
+// Ids are I32; 0 always means "none".
+
+unit sabre.tools.fmt_options;
+
+// Option ids.
+expose routine optionNone() -> I32 { give 0; }
+expose routine optionCheck() -> I32 { give 1; }
+expose routine optionWrite() -> I32 { give 2; }
+expose routine optionStdin() -> I32 { give 3; }
+expose routine optionSeparator() -> I32 { give 4; }
+
+// Mode ids: what a run does with its input.
+expose routine modePrint() -> I32 { give 0; }
+expose routine modeCheck() -> I32 { give 1; }
+expose routine modeWrite() -> I32 { give 2; }
+
+// Style configuration ids. Line ending value 0 is LF, 1 is CRLF.
+expose routine configIndentWidth() -> I32 { give 1; }
+expose routine configUseTabs() -> I32 { give 2; }
+expose routine configLineEnding() -> I32 { give 3; }
+expose routine configMaxLineLength() -> I32 { give 4; }
+
+// Default for a configuration id: 4-space indent, spaces only, LF, 100
+// columns (tooling.md Formatter). Unknown ids are 0.
+expose routine configDefault(id: I32) -> I64 {
+    select id {
+        1 => { give 4; }
+        2 => { give 0; }
+        3 => { give 0; }
+        4 => { give 100; }
+        _ => { give 0; }
+    }
+}
+
+// Canonical word of an option id, "" when the id is unknown.
+expose routine optionWord(id: I32) -> Text {
+    select id {
+        1 => { give "--check"; }
+        2 => { give "--write"; }
+        3 => { give "--stdin"; }
+        4 => { give "--"; }
+        _ => { give ""; }
+    }
+}
+
+// Option id for a word, optionNone when the word is not an option.
+expose routine optionFor(word: Text) -> I32 {
+    select word == "--check" { 1 => { give optionCheck(); } }
+    select word == "--write" { 1 => { give optionWrite(); } }
+    select word == "--stdin" { 1 => { give optionStdin(); } }
+    select word == "--" { 1 => { give optionSeparator(); } }
+    give optionNone();
+}
+
+// Argument helpers. The caller checks ranges with argumentCount.
+expose routine argumentCount(args) -> I64 { give len(args); }
+expose routine argumentAt(args, index: I64) -> Text { give args[index]; }
+
+// Index of the first argument equal to word, or -1.
+expose routine argumentIndex(args, word: Text) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select arg == word { 1 => { give index; } }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+// 1 when the option id is present. optionNone is never present.
+expose routine hasOption(args, id: I32) -> I64 {
+    select id == optionNone() { 1 => { give 0; } }
+    give argumentIndex(args, optionWord(id)) >= 0;
+}
+
+// 1 for the "--" separator, which ends formatter options.
+expose routine isSeparator(arg: Text) -> I64 { give arg == "--"; }
+
+// 1 when word names a formatter option.
+expose routine isKnownOption(word: Text) -> I64 {
+    give optionFor(word) != optionNone();
+}
+
+// 1 when the argument is a path: not an option and not the separator.
+expose routine isPathArgument(arg: Text) -> I64 {
+    give isKnownOption(arg) == 0 && isSeparator(arg) == 0;
+}
+
+// Number of path arguments.
+expose routine pathCount(args) -> I64 {
+    change count = 0;
+    repeat arg in args {
+        count = count + isPathArgument(arg);
+    }
+    give count;
+}
+
+// The index-th path argument in order, "" when there are fewer.
+expose routine pathAt(args, wanted: I64) -> Text {
+    change seen = 0;
+    repeat arg in args {
+        select isPathArgument(arg) {
+            1 => {
+                select seen == wanted { 1 => { give arg; } }
+                seen = seen + 1;
+            }
+        }
+    }
+    give "";
+}
+
+// Mode selected by the arguments: --check wins, then --stdin, else in-place.
+// Stdin cannot be rewritten, so --stdin with --check checks stdin.
+expose routine modeFor(args) -> I32 {
+    select hasOption(args, optionCheck()) { 1 => { give modeCheck(); } }
+    select hasOption(args, optionStdin()) { 1 => { give modePrint(); } }
+    give modeWrite();
+}

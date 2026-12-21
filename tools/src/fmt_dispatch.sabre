@@ -1,0 +1,78 @@
+// SABRE formatter - mode dispatch, outcomes and exit codes.
+// A mode id selects a handler; formatting one input yields one outcome; the
+// outcome maps to the process exit code.
+// Contract: specification/tooling.md (Formatter; --check exits 1 when a file
+// would change) and tools/AGENTS.md (0 success, 1 user error, 2 internal).
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.fmt_dispatch;
+
+// Mode ids, the same values as fmt_options.
+expose routine modePrint() -> I32 { give 0; }
+expose routine modeCheck() -> I32 { give 1; }
+expose routine modeWrite() -> I32 { give 2; }
+
+// Handler ids. 0 = no handler.
+expose routine handlerNone() -> I32 { give 0; }
+expose routine handlerPrint() -> I32 { give 1; }
+expose routine handlerCheck() -> I32 { give 2; }
+expose routine handlerWrite() -> I32 { give 3; }
+
+// Outcome ids for one input.
+expose routine outcomeFormatted() -> I32 { give 0; }
+expose routine outcomeAlreadyFormatted() -> I32 { give 1; }
+expose routine outcomeNeedsFormatting() -> I32 { give 2; }
+expose routine outcomeParseError() -> I32 { give 3; }
+expose routine outcomeIoError() -> I32 { give 4; }
+
+// Handler for a mode id. Unknown modes have no handler.
+expose routine handlerFor(mode: I32) -> I32 {
+    select mode == modePrint() { 1 => { give handlerPrint(); } }
+    select mode == modeCheck() { 1 => { give handlerCheck(); } }
+    select mode == modeWrite() { 1 => { give handlerWrite(); } }
+    give handlerNone();
+}
+
+// Outcome for one input. IO fails first, then a parse error, then the diff:
+// only --check distinguishes clean text from text that would change.
+expose routine outcomeFor(mode: I32, ioFailed: I64, parseFailed: I64, wouldChange: I64) -> I32 {
+    select ioFailed != 0 { 1 => { give outcomeIoError(); } }
+    select parseFailed != 0 { 1 => { give outcomeParseError(); } }
+    select mode == modeCheck() {
+        1 => {
+            select wouldChange != 0 { 1 => { give outcomeNeedsFormatting(); } }
+            give outcomeAlreadyFormatted();
+        }
+    }
+    give outcomeFormatted();
+}
+
+// Exit code for an outcome. A file that --check would change is the
+// documented 1; a parse error is a user error (1); an IO failure means the
+// formatter could not run (2); everything else succeeds.
+expose routine exitCodeFor(outcome: I32) -> I32 {
+    select outcome == outcomeNeedsFormatting() { 1 => { give 1; } }
+    select outcome == outcomeParseError() { 1 => { give 1; } }
+    select outcome == outcomeIoError() { 1 => { give 2; } }
+    give 0;
+}
+
+// Exit code for a whole run over one input, including an unknown mode.
+expose routine exitCodeForMode(mode: I32, ioFailed: I64, parseFailed: I64, wouldChange: I64) -> I32 {
+    select handlerFor(mode) == handlerNone() { 1 => { give 2; } }
+    give exitCodeFor(outcomeFor(mode, ioFailed, parseFailed, wouldChange));
+}
+
+// Combined exit code for two inputs: the higher code wins (0, 1, 2).
+expose routine exitCodeCombine(first: I32, second: I32) -> I32 {
+    select second > first { 1 => { give second; } }
+    give first;
+}
+
+// 1 when the code is success.
+expose routine exitIsSuccess(code: I32) -> I64 { give code == 0; }
+
+// 1 when the outcome made --check fail.
+expose routine outcomeIsCheckFailure(outcome: I32) -> I64 {
+    give outcome == outcomeNeedsFormatting();
+}

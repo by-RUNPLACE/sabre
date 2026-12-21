@@ -1,0 +1,91 @@
+// SABRE formatter - canonical style rules as data.
+// Mirrors specification/tooling.md (Formatter): 4 spaces per level, no tabs,
+// operators spaced, unary operators attached, one blank line between
+// top-level declarations.
+// Token kind ids classify lexer tokens; spaceBetween decides the spaces
+// between two adjacent kinds.
+
+unit sabre.tools.fmt_style;
+
+// Token kind ids. 0 is a line boundary.
+expose routine tokenNone() -> I32 { give 0; }
+expose routine tokenWord() -> I32 { give 1; }
+expose routine tokenLiteral() -> I32 { give 2; }
+expose routine tokenOpenGroup() -> I32 { give 3; }
+expose routine tokenCloseGroup() -> I32 { give 4; }
+expose routine tokenOpenBrace() -> I32 { give 5; }
+expose routine tokenCloseBrace() -> I32 { give 6; }
+expose routine tokenComma() -> I32 { give 7; }
+expose routine tokenSemicolon() -> I32 { give 8; }
+expose routine tokenColon() -> I32 { give 9; }
+expose routine tokenDot() -> I32 { give 10; }
+expose routine tokenOperator() -> I32 { give 11; }
+expose routine tokenUnary() -> I32 { give 12; }
+expose routine tokenComment() -> I32 { give 13; }
+
+// 1 for punctuation with no space before it: closing delimiters, comma,
+// semicolon, colon, dot.
+expose routine isTightRight(kind: I32) -> I64 {
+    change closing = kind == tokenCloseGroup() || kind == tokenCloseBrace();
+    give closing || kind == tokenComma() || kind == tokenSemicolon() || kind == tokenColon() || kind == tokenDot();
+}
+
+// 1 for punctuation with no space after it.
+expose routine isTightLeft(kind: I32) -> I64 {
+    give kind == tokenOpenGroup() || kind == tokenDot();
+}
+
+// Spaces between two adjacent token kinds. 0 attaches, 1 separates.
+expose routine spaceBetween(left: I32, right: I32) -> I64 {
+    select (left == tokenNone() || right == tokenNone()) { 1 => { give 0; } }
+    select isTightRight(right) { 1 => { give 0; } }
+    select isTightLeft(left) { 1 => { give 0; } }
+    // A prefix operator binds to its operand.
+    select left == tokenUnary() { 1 => { give 0; } }
+    // Before a prefix operator: separate from a value, operator or comma.
+    select right == tokenUnary() { 1 => { give 1; } }
+    // Separators are followed by one space.
+    select left == tokenComma() { 1 => { give 1; } }
+    select left == tokenSemicolon() { 1 => { give 1; } }
+    select left == tokenColon() { 1 => { give 1; } }
+    // Calls and indexing attach to their callee; grouping after an operator
+    // or a keyword keeps a space.
+    select right == tokenOpenGroup() {
+        1 => {
+            select (left == tokenWord() || left == tokenLiteral() || left == tokenCloseGroup()) {
+                1 => { give 0; }
+            }
+            give 1;
+        }
+    }
+    // A block or record brace opens after one space.
+    select right == tokenOpenBrace() { 1 => { give 1; } }
+    select left == tokenOpenBrace() { 1 => { give 1; } }
+    // Binary, assignment and arrow operators are surrounded by one space.
+    select (left == tokenOperator() || right == tokenOperator()) { 1 => { give 1; } }
+    // Comments keep one space from the code they annotate.
+    select (left == tokenComment() || right == tokenComment()) { 1 => { give 1; } }
+    give 1;
+}
+
+// Indentation: canonical width is 4 spaces per level, no tabs.
+expose routine indentWidth() -> I64 { give 4; }
+
+// Columns for a nesting level; negative levels clamp to 0.
+expose routine indentSpaces(level: I64) -> I64 {
+    select level <= 0 { 1 => { give 0; } }
+    give level * indentWidth();
+}
+
+// Blank-line policy ids.
+expose routine blankNone() -> I32 { give 0; }
+expose routine blankBetweenDeclarations() -> I32 { give 1; }
+expose routine blankBetweenGroups() -> I32 { give 2; }
+expose routine blankBetweenArms() -> I32 { give 3; }
+
+// Blank lines for a policy: one when it separates, none otherwise.
+expose routine blankLinesFor(policy: I32) -> I64 {
+    select policy <= blankNone() { 1 => { give 0; } }
+    select policy > blankBetweenArms() { 1 => { give 0; } }
+    give 1;
+}
