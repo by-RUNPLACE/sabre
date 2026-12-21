@@ -1,0 +1,100 @@
+// SABRE COFF object layout (codegen.md 12, abi.md); object_check mirrors these.
+unit sabre.linker.object;
+
+// File header indices: 0 Machine, 1 NumberOfSections, 2 TimeDateStamp,
+// 3 PointerToSymbolTable, 4 NumberOfSymbols, 5 SizeOfOptionalHeader,
+// 6 Characteristics. No optional header; timestamp 0.
+routine fh_size() -> I64 { give 20; }
+routine machine_amd64() -> I64 { give 34404; } // 0x8664
+routine fh_field(field: I64) -> I64 {
+    change values = [0, 2, 4, 8, 12, 16, 18];
+    give values[field];
+}
+routine build_file_header(out, section_count: I64, symbol_table: I64, symbol_count: I64) -> I64 {
+    change words = out;
+    words[0] = machine_amd64() + section_count * 65536;
+    words[1] = 0;
+    words[2] = symbol_table;
+    words[3] = symbol_count;
+    words[4] = 0;
+    give words;
+}
+
+// Section header indices: 0 Name, 1 VirtualSize, 2 VirtualAddress,
+// 3 SizeOfRawData, 4 PointerToRawData, 5 PointerToRelocations,
+// 6 PointerToLinenumbers, 7 NumberOfRelocations, 8 NumberOfLinenumbers,
+// 9 Characteristics.
+routine sh_size() -> I64 { give 40; }
+routine sh_field(field: I64) -> I64 {
+    change values = [0, 8, 12, 16, 20, 24, 28, 32, 34, 36];
+    give values[field];
+}
+routine build_section_header(out, raw_size: I64, raw_pointer: I64, characteristics: I64) -> I64 {
+    change words = out;
+    words[4] = raw_size;
+    words[5] = raw_pointer;
+    words[9] = characteristics;
+    give words;
+}
+routine build_section_relocations(out, reloc_pointer: I64, reloc_count: I64) -> I64 {
+    change words = out;
+    words[6] = reloc_pointer;
+    words[8] = reloc_count;
+    give words;
+}
+
+// Kinds: .text .rdata .data .pdata .xdata .debug_* (codegen.md 12.2).
+routine section_characteristics(kind: I64) -> I64 {
+    change values = [1610612768, 1073741888, 3221225536, 1076887616, 1076887616, 1108344896];
+    give values[kind];
+}
+routine section_alignment(kind: I64) -> I64 {
+    change values = [16, 8, 8, 4, 4, 1];
+    give values[kind];
+}
+// IMAGE_SCN_ALIGN_*: (log2(alignment) + 1) << 20; index alignment / 2.
+routine align_bits(alignment: I64) -> I64 {
+    change values = [1048576, 2097152, 3145728, 4194304, 5242880];
+    give values[alignment / 2];
+}
+routine section_chars(kind: I64) -> I64 {
+    give section_characteristics(kind) | align_bits(section_alignment(kind));
+}
+routine comdat_select_any() -> I64 { give 2; }
+routine comdat_select_associative() -> I64 { give 5; }
+
+// Symbol indices: 0 Name, 1 Value, 2 SectionNumber, 3 Type, 4 StorageClass,
+// 5 NumberOfAuxSymbols. Entry n at n * 18, aux at n * 18 + 18.
+routine symbol_size() -> I64 { give 18; }
+routine sym_field(field: I64) -> I64 {
+    change values = [0, 8, 12, 14, 16, 17];
+    give values[field];
+}
+routine storage_external() -> I64 { give 2; }
+routine storage_static() -> I64 { give 3; }
+// Inline names are at most 8 bytes; longer names store the string offset at byte 4.
+routine name_inline_max() -> I64 { give 8; }
+routine name_offset_field() -> I64 { give 4; }
+routine section_undefined() -> I64 { give 0; }
+routine aux_size() -> I64 { give 18; }
+routine aux_section_selection_offset() -> I64 { give 14; }
+
+// Relocation fields: 0 VirtualAddress, 1 SymbolTableIndex, 2 Type;
+// entry n at n * 10. IMAGE_REL_AMD64_* (codegen.md 9.7).
+routine relocation_size() -> I64 { give 10; }
+routine rel_field(field: I64) -> I64 {
+    change values = [0, 4, 8];
+    give values[field];
+}
+routine rel_amd64_addr64() -> I64 { give 1; }
+routine rel_amd64_addr32nb() -> I64 { give 3; }
+routine rel_amd64_rel32() -> I64 { give 4; }
+routine rel_amd64_rel32_n(trailing: I64) -> I64 { give 4 + trailing; }
+routine rel_amd64_section() -> I64 { give 10; }
+routine rel_amd64_secrel() -> I64 { give 11; }
+
+// String table: 4-byte size including itself, then NUL-terminated entries;
+// name-field offsets are relative to the table start.
+routine string_table_prefix_size() -> I64 { give 4; }
+routine first_string_offset() -> I64 { give 4; }
+routine string_table_entry_size(name_length: I64) -> I64 { give name_length + 1; }
