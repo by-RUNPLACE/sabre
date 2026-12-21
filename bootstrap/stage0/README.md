@@ -153,6 +153,14 @@ Expressions:
   order; values are heap arrays tagged with the record type. There is no
   record pattern, structural equality or nominal
   type checking.
+- `variant Name { Case1, Case2 }` declarations before the unit (after an
+  optional `expose`/`private`): up to 4 variant types and 16 cases total, a
+  trailing comma allowed. `Name.Case` constructs a value: a tagged heap array
+  `[tag][case index]` with tag `0x20000000 + type index` and a case index local
+  to its type, so it supports `len` (2), indexing and array pattern equality.
+  `select` matches it with the path pattern `Name.Case => { ... }`; a bare
+  `Name` stays a binding. Payload fields `Case(field: Type)` are not supported
+  yet (a parse error).
 - identifiers
 - `( ... )` grouping and `()` unit (stage0 represents unit as 0)
 - `+ - * / %` with standard precedence and left associativity
@@ -241,7 +249,7 @@ rejected. A 33rd simultaneous binding is a parse error (`add_var_checked`
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 397 passed, 0 failed. The harness patches a copy of
+Last recorded result: 425 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -288,6 +296,13 @@ later binding arms skipped, no leak after the arm, immutability, restoration
 after `stop` and `skip`, nested selects, visibility to `defer`, Text values);
 array literal patterns (match, miss, length mismatch, nested arrays, Text
 elements, the empty array);
+the variant cases cover declarations (including `private`, a trailing comma and
+rejected empty/malformed/over-capacity ones), construction `Name.Case`,
+first/second/third case matching, tag distinction between two variant types,
+case indexes local to a type, a miss falling through or to a wildcard, values in
+arrays, an arm that continues after a match, nested selects, the `[tag][case]`
+layout (`v[0] == 0x20000000`, `len` 2), `Name` alone still a binding,
+`variant` still usable as a binding name, and rejected unknown cases/types;
 the routine cases cover an unclosed body at EOF. The bounds cases assert the
 stable diagnostic and exit 3 for index equal to the length, a negative index,
 a huge index, an empty array, a nested read, a plain element store, a negative
@@ -386,7 +401,7 @@ addresses are the ones the generated code actually references:
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
 | 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
-| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, `parse_select3` at 0x8730..0x88CB, `record_store_chain_ext` at 0x88D0..0x8994, chain dispatch at 0x89A0..0x89CB, `block_init_ext` at 0x8A00..0x8A28, `block_exit_ext` at 0x8A30..0x8A48, `add_var_checked` at 0x8A50..0x8A67, `values_equal_ext` at 0x8A70..0x8AF3, spare after |
+| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, `parse_select3` at 0x8730..0x88CB, `record_store_chain_ext` at 0x88D0..0x8994, chain dispatch at 0x89A0..0x89CB, `block_init_ext` at 0x8A00..0x8A28, `block_exit_ext` at 0x8A30..0x8A48, `add_var_checked` at 0x8A50..0x8A67, `values_equal_ext` at 0x8A70..0x8AF3, variant tables at 0x8B00..0x8C90, variant code at 0x8D00..0x90C0, spare after |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -535,7 +550,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x82C2 | `skip_type_to_semicolon` | skip a field type with bracket/parenthesis depth |
 | 0x8301 | `parse_record_decl` | `record Name { field: Type; ... }` |
 | 0x83E5 | `top_dispatch_ext` | routine/record/unit dispatch from `parse_top` |
-| 0x841B | `record_or_resolve` | record literal if the name is a declared record, else `resolve_name` |
+| 0x841B | `record_or_resolve` (superseded) | dead code; primary dispatch is `record_variant_or_resolve` at 0x8EEE |
 | 0x8453 | `record_literal_ext` | allocate a tagged record on the heap and fill its fields |
 | 0x8566 | `postfix_ext` | `.field` postfix or plain return from the index body |
 | 0x85DC | `assignment_dispatch_ext` | allow `.` as well as `[` after an assignment target |
@@ -550,6 +565,17 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x8A30 | `block_exit_ext` | run the scope's deferred blocks, restore its binding count, consume `}`, return |
 | 0x8A50 | `add_var_checked` | parse error when the 32-entry binding table is full, else `add_var` |
 | 0x8A70 | `values_equal_ext` | pattern equality: two array-heap values compare by length and elements recursively, else `values_equal` |
+| 0x8B00 | variant tables | variant count, 4 name pointers/lengths, 4 case starts/counts, case total, 16 case name pointers/lengths |
+| 0x8D00 | `variant_or_private_ext` | top-level `variant` keyword dispatch, else visibility/unit |
+| 0x8D2A | `parse_variant_decl` | `variant Name { Case, ... }` declaration |
+| 0x8E0F | `variant_find` | variant type name lookup |
+| 0x8E68 | `case_find` | case name lookup within a variant |
+| 0x8EEE | `record_variant_or_resolve` | primary-position dispatch: record literal, variant path or name |
+| 0x8F38 | `variant_construct_ext` | `Name.Case` tagged heap construction |
+| 0x8FCD | `pattern_word_ext` | word pattern: `_`, `true`/`false`, binding or `Name.Case` path |
+| 0x9046 | `variant_match_ext` | arm test: compares the scrutinee tag and case |
+| 0x90AC | data | `"variant"` keyword bytes |
+| 0x90B4 | data | record-literal stack trampoline |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

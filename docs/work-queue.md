@@ -34,8 +34,8 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 397, spec 116, e2e 12, unit 68, compile-fail 24 = 617 cases,
-  linker 36 checks and 27 parse-checked units, all passing; fuzz 440 inputs
+- tests: stage0 425, spec 116, e2e 12, unit 69, compile-fail 24 = 646 cases,
+  linker 36 checks and 32 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
@@ -44,6 +44,8 @@ Every area entry: scope, status, evidence (commit / test result).
   follow it.
 
 ## Done
+
+- stage0 variants: `variant Name { Case, ... }` declarations, `Name.Case` tagged heap construction and `Name.Case` path patterns in select (no payload fields yet); 23 stage0 cases, stage0 425/425 and spec 116/116.
 
 - tests/parse: every `.sabre` unit under assembler, linker, compiler, stdlib, selfhost and targets is parse-checked by the seed (26 units, 0 failed).
 
@@ -129,7 +131,5 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Known open defects
 
-- console.write with a Text literal produced no visible output in a probe
-  (withdrawn example 9f42c97); needs a decision: entry model or write bug.
 - git push to origin previously timed out; it now succeeds (push of
   `9f877ae` completed with `$env:GIT_TERMINAL_PROMPT='0'`).

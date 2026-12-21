@@ -4,8 +4,9 @@ Specification version 0.1.
 
 Implementation state: there is no SABRE compiler, no `sabre` or `sabrec`
 executable and no `sabre-test`. The only runnable implementation is the stage0
-seed (`bootstrap/stage0/seed.exe`, a 29184-byte PE32+ for Windows x64), and the
-only test suites are five PowerShell harnesses under `tests/` (§13). No `check`
+seed (`bootstrap/stage0/seed.exe`, a 45568-byte (0xB200) PE32+ for Windows
+x64), and the
+only test suites are seven PowerShell harnesses under `tests/` (§13). No `check`
 item is executed anywhere: stage0 rejects `check` declarations. This document is
 a design contract for the testing model and the harness; it does not describe
 existing behavior.
@@ -1060,17 +1061,17 @@ Fact, exactly:
 
 | Suite | Runner | Cases | Last recorded result | Expectations |
 | --- | --- | --- | --- | --- |
-| `tests/stage0` | `run_tests.ps1` | 397 inline cases | 397 passed, 0 failed (`STATUS.md`) | exit code, optional exact stdout |
+| `tests/stage0` | `run_tests.ps1` | 425 inline cases | 425 passed, 0 failed (`STATUS.md`) | exit code, optional exact stdout |
 | `tests/spec` | `run_spec_tests.ps1` | 116 manifest cases | 116 passed, 0 failed, 116 run (README, 2026-12-21) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
 | `tests/e2e` | `run_e2e_tests.ps1` | 12 programs | 12 passed, 0 failed, 0 known failures (README, 2026-12-20) | `EXIT` + exact `OUT`; `KNOWN-FAIL` |
-| `tests/unit` | `run_unit_tests.ps1` | 68 programs | 68 passed, 0 failed (README, 2026-12-21) | exit 0 means every check passed |
+| `tests/unit` | `run_unit_tests.ps1` | 69 programs | 69 passed, 0 failed (README, 2026-12-21) | exit 0 means every check passed |
 | `tests/compile_fail` | `run_compile_fail_tests.ps1` | 24 cases | 24 passed, 0 failed (README, 2026-12-20) | non-zero exit + byte-exact expected output |
 | `tests/linker` | `run_emit_test.ps1` | 36 checks | 36 passed, 0 failed | emitted PE bytes, headers and run output |
-| `tests/parse` | `run_parse_tests.ps1` | 27 units | 27 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
+| `tests/parse` | `run_parse_tests.ps1` | 32 units | 32 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
 
-  Total: 617 recorded cases (397 + 116 + 12 + 68 + 24), plus 36 linker checks
-  and 27 parse-checked units.
-- `tests/stage0` has no README. Its 397 cases are an inline `@{ name; source;
+  Total: 646 recorded cases (425 + 116 + 12 + 69 + 24), plus 36 linker checks
+  and 32 parse-checked units.
+- `tests/stage0` has no README. Its 425 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's
   embedded source and runs it.
 - `tests/README.md` describes every suite, including `unit/`, `e2e/`,
@@ -1106,7 +1107,7 @@ Fact, exactly:
 | CI | stage0 workflow exists | stage0 job only; no run recorded here |
 
 Everything proposed in §2-§10 and §12 is specified only; nothing in it is
-implemented. The five suites of §13 are implemented and have recorded runs, but
+implemented. The seven suites of §13 are implemented and have recorded runs, but
 they are repository harnesses for stage0, not the SABRE test runner.
 
 ## 15. Open questions

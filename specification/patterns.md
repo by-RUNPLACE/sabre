@@ -750,7 +750,8 @@ and its catalog before use. Stage0 does not emit identifiers: it prints
 Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
 
 - `select expression { pattern => { ... } }` with `_`, integer, Text, Char,
-  `true`/`false` and array literal patterns and identifier binding patterns;
+  `true`/`false` and array literal patterns, identifier binding patterns and
+  `Name.Case` variant path patterns;
   the first matching arm runs. Array patterns match by length and
   element-wise. A binding is irrefutable, immutable, shadows enclosing
   names and is visible only inside its arm block.
@@ -762,7 +763,7 @@ Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
   least one arm.
 - No type checking: `select true { 1 => { } }` matches, because `true` is the
   integer 1 at runtime.
-- No payload binding, no variant patterns, no guards, no
+- No payload binding, no payload patterns, no guards, no
   rest, or, range or record patterns.
 - Evidence: `tests/spec/cases/13_select_integer_arm.sabre` through
   `17_select_nested.sabre`, `109_text_pattern.sabre`, `110_char_pattern.sabre`,
@@ -772,9 +773,10 @@ Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
 Specified in 0.1 but not implemented:
 
 - Every pattern form in the 0.1 grammar beyond `_`, integer/Text/Char/
-  `true`/`false`/array literals and identifier bindings:
+  `true`/`false`/array literals, identifier bindings and unit-case variant
+  paths:
   float and bytes literals;
-  qualified variant paths with positional and named payload patterns.
+  positional and named payload patterns.
 - Payload field coverage rules.
 - Typing of patterns against the scrutinee type.
 - Binding modes and the ownership rules of select.

@@ -5,11 +5,16 @@ Changelog; versions follow semantic versioning.
 
 ## [Unreleased]
 
-"### Added`r`n`r`n- stdlib `core.array`: `array_last_index_of` (index of the last equal element or -1) with a verbatim unit test; unit suite 68/68.`r`n
+### Added
 - tests/parse: a new suite that runs every `.sabre` unit under `assembler/`,
   `linker/`, `compiler/`, `stdlib/`, `selfhost/` and `targets/` through the seed
   and requires exit 0 (26 units). It locks in that the toolchain source stays
   parseable by the only implementation.
+
+- stage0 variants: `variant Name { Case1, Case2 }` declarations (4 types, 16 cases), `Name.Case` construction as tagged heap values (`[tag][case]`, tag `0x20000000 + type`), and `Name.Case` path patterns in `select` (`variant_or_private_ext` 0x8D00, `parse_variant_decl` 0x8D2A, `variant_find` 0x8E0F, `case_find` 0x8E68, `record_variant_or_resolve` 0x8EEE, `variant_construct_ext` 0x8F38, `pattern_word_ext` 0x8FCD, `variant_match_ext` 0x9046; `record_or_resolve` is superseded). No payload fields yet. 23 stage0 cases (425/425).
+
+- stdlib `core.array`: `array_last_index_of` (index of the last equal element or -1) with a verbatim unit test; unit suite 68/68.
+
 
 - assembler probes as permanent unit tests: eight programs embed the
   `assembler/src/modrm.sabre` and `assembler/src/encoder_extra.sabre` helpers

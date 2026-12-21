@@ -380,7 +380,7 @@ E8 64 FE FF FF                                   ; 0x1444 call skip_ws (0x1444)
 83 FA 09                                         ; 0x145A cmp edx,9
 0F 86 4A 00 00 00                                ; 0x145D jbe 0x145D
 E8 98 08 00 00                                   ; 0x1463 call parse_ident_or_text (0x1D00)
-E9 AE 6F 00 00                                   ; 0x1468 jmp record_or_resolve (0x841B)
+E9 81 7A 00 00                                   ; 0x1468 jmp record_variant_or_resolve (0x8EEE)
 48 83 F8 FF                                      ; 0x146D cmp rax,-1
 0F 84 7A 0B 00 00                                ; 0x1471 je error_thunk (0x1471)
 48 8D 3D 96 0E 00 00                             ; 0x1477 lea rdi,[rip+0x1477] (var_values 0x1477)
@@ -3434,7 +3434,7 @@ B9 06 00 00 00                                   ; 0x83FA mov ecx,6
 E8 5A 8E FF FF                                   ; 0x83FF call 0x125E
 85 C0                                            ; 0x8404 test eax,eax
 0F 85 05 00 00 00                                ; 0x8406 jne tde_record
-E9 AF 02 00 00                                   ; 0x840C jmp private_check_ext (0x86C0)
+E9 EF 08 00 00                                   ; 0x840C jmp variant_or_private_ext (0x8D00)
 E8 EB FE FF FF                                   ; 0x8411 call parse_record_decl
 E9 E9 94 FF FF                                   ; 0x8416 jmp 0x1904
 49 89 C5                                         ; 0x841B mov r13,rax
@@ -3677,7 +3677,7 @@ E8 7A A5 FF FF                                  ; 0x8781 call parse_term (0x2D00
 48 89 45 F0                                     ; 0x8786 mov [rbp-16],rax (pattern value)
 E9 7B 00 00 00                                  ; 0x878A jmp arrow (0x880A)
 ; word pattern @0x878F: "_" is wildcard, true/false are literals, else a binding
-E8 66 8A FF FF                                  ; 0x878F call read_word (0x11FA)
+E8 39 08 00 00                                  ; 0x878F call pattern_word_ext (0x8FCD)
 48 89 45 F0                                     ; 0x8794 mov [rbp-16],rax (name pointer)
 48 89 55 D8                                     ; 0x8798 mov [rbp-40],rdx (name length)
 48 83 FA 01                                     ; 0x879C cmp rdx,1
@@ -3717,7 +3717,7 @@ E8 7F 8A FF FF                                  ; 0x8813 call expect_char (0x129
 48 83 7D E8 00                                  ; 0x8818 cmp qword [rbp-24],0
 0F 85 90 00 00 00                               ; 0x881D jne skip_arm (0x88B3)
 48 83 7D E0 00                                  ; 0x8823 cmp qword [rbp-32],0
-0F 85 15 00 00 00                               ; 0x8828 jne match (0x8843)
+0F 85 18 08 00 00                               ; 0x8828 jne variant_match_ext (0x9046)
 ; literal comparison @0x882E
 48 8B 45 F8                                     ; 0x882E mov rax,[rbp-8]
 48 8B 4D F0                                     ; 0x8832 mov rcx,[rbp-16]
@@ -3915,4 +3915,304 @@ C3                                              ; 0x8AED ret
 ; plain @0x8AEE
 C9                                              ; 0x8AEE leave
 E9 18 EA FF FF                                  ; 0x8AEF jmp values_equal (0x750C)
-zeros 13580
+; ---- variant tables at 0x8B00 (extended space) ----
+zeros 12
+; 0x8B00 variant_count (8)
+zeros 8
+; 0x8B08 variant_names[4] (32)
+zeros 32
+; 0x8B28 variant_name_lens[4] (32)
+zeros 32
+; 0x8B48 variant_case_starts[4] (32)
+zeros 32
+; 0x8B68 variant_case_counts[4] (32)
+zeros 32
+; 0x8B88 case_total (8)
+zeros 8
+; 0x8B90 case_names[16] (128)
+zeros 128
+; 0x8C10 case_name_lens[16] (128)
+zeros 128
+; 0x8C90..0x8CFF spare
+zeros 112
+
+; =====================================================================
+; Variant support: declarations, construction and path patterns.
+; A variant value is a tagged heap array [tag][case index]; the tag is
+; 0x20000000 + variant index and the case index is local to the variant.
+; =====================================================================
+
+; ---- variant_or_private_ext @0x8D00: dispatch "variant", else visibility/unit ----
+4C 89 E8                 ; 0x8D00 mov rax,r13
+4C 89 F2                 ; 0x8D03 mov rdx,r14
+48 8D 35 9F 03 00 00     ; 0x8D06 lea rsi,[rip+0x39F] (kw_variant 0x90AC)
+B9 07 00 00 00           ; 0x8D0D mov ecx,7
+E8 47 85 FF FF           ; 0x8D12 call word_eq (0x125E)
+85 C0                    ; 0x8D17 test eax,eax
+74 0A                    ; 0x8D19 jz 0x8D25 (private)
+E8 0A 00 00 00           ; 0x8D1B call parse_variant_decl (0x8D2A)
+E9 DF 8B FF FF           ; 0x8D20 jmp 0x1904 (parse_top loop)
+E9 96 F9 FF FF           ; 0x8D25 jmp private_check_ext (0x86C0)
+
+; ---- parse_variant_decl @0x8D2A: variant Name { Case, ... } ----
+55                       ; 0x8D2A push rbp
+48 89 E5                 ; 0x8D2B mov rbp,rsp
+48 83 EC 20              ; 0x8D2E sub rsp,0x20
+E8 C3 84 FF FF           ; 0x8D32 call read_word (0x11FA)
+48 8B 0D C2 FD FF FF     ; 0x8D37 mov rcx,[rip-0x23E] (variant_count 0x8B00)
+48 83 F9 04              ; 0x8D3E cmp rcx,4 (variant table capacity)
+0F 83 C2 00 00 00        ; 0x8D42 jae 0x8E0A (error)
+48 89 4D F8              ; 0x8D48 mov [rbp-8],rcx (variant index)
+48 8D 3D B5 FD FF FF     ; 0x8D4C lea rdi,[rip-0x24B] (variant_names 0x8B08)
+48 89 04 CF              ; 0x8D53 mov [rdi+rcx*8],rax
+48 8D 3D CA FD FF FF     ; 0x8D57 lea rdi,[rip-0x236] (variant_name_lens 0x8B28)
+48 89 14 CF              ; 0x8D5E mov [rdi+rcx*8],rdx
+48 8B 05 1F FE FF FF     ; 0x8D62 mov rax,[rip-0x1E1] (case_total 0x8B88)
+48 89 45 F0              ; 0x8D69 mov [rbp-16],rax (case start)
+48 8D 3D D4 FD FF FF     ; 0x8D6D lea rdi,[rip-0x22C] (variant_case_starts 0x8B48)
+48 89 04 CF              ; 0x8D74 mov [rdi+rcx*8],rax
+B1 7B                    ; 0x8D78 mov cl,'{'
+E8 18 85 FF FF           ; 0x8D7A call expect_char (0x1297)
+; case loop @0x8D7F: at least one case (grammar)
+E8 76 84 FF FF           ; 0x8D7F call read_word (0x11FA)
+48 8B 0D FD FD FF FF     ; 0x8D84 mov rcx,[rip-0x203] (case_total 0x8B88)
+48 83 F9 10              ; 0x8D8B cmp rcx,16 (case table capacity)
+0F 83 75 00 00 00        ; 0x8D8F jae 0x8E0A (error)
+48 8D 3D F4 FD FF FF     ; 0x8D95 lea rdi,[rip-0x20C] (case_names 0x8B90)
+48 89 04 CF              ; 0x8D9C mov [rdi+rcx*8],rax
+48 8D 3D 69 FE FF FF     ; 0x8DA0 lea rdi,[rip-0x197] (case_name_lens 0x8C10)
+48 89 14 CF              ; 0x8DA7 mov [rdi+rcx*8],rdx
+48 FF C1                 ; 0x8DAB inc rcx
+48 89 0D D3 FD FF FF     ; 0x8DAE mov [rip-0x22D],rcx (case_total 0x8B88)
+E8 F3 84 FF FF           ; 0x8DB5 call skip_ws (0x12AD)
+80 3B 2C                 ; 0x8DBA cmp byte [rbx],','
+75 0F                    ; 0x8DBD jne 0x8DCE (after comma)
+48 FF C3                 ; 0x8DBF inc rbx
+E8 E6 84 FF FF           ; 0x8DC2 call skip_ws (0x12AD)
+80 3B 7D                 ; 0x8DC7 cmp byte [rbx],'}'
+74 0B                    ; 0x8DCA je 0x8DD7 (done: trailing comma)
+EB B1                    ; 0x8DCC jmp 0x8D7F (case loop)
+; after comma @0x8DCE
+80 3B 7D                 ; 0x8DCE cmp byte [rbx],'}'
+0F 85 33 00 00 00        ; 0x8DD1 jne 0x8E0A (error)
+; done @0x8DD7
+48 FF C3                 ; 0x8DD7 inc rbx
+48 8B 05 A7 FD FF FF     ; 0x8DDA mov rax,[rip-0x259] (case_total 0x8B88)
+48 8B 4D F0              ; 0x8DE1 mov rcx,[rbp-16]
+48 29 C8                 ; 0x8DE5 sub rax,rcx (case count)
+48 8B 4D F8              ; 0x8DE8 mov rcx,[rbp-8]
+48 8D 3D 75 FD FF FF     ; 0x8DEC lea rdi,[rip-0x28B] (variant_case_counts 0x8B68)
+48 89 04 CF              ; 0x8DF3 mov [rdi+rcx*8],rax
+48 8B 05 02 FD FF FF     ; 0x8DF7 mov rax,[rip-0x2FE] (variant_count 0x8B00)
+48 FF C0                 ; 0x8DFE inc rax
+48 89 05 F8 FC FF FF     ; 0x8E01 mov [rip-0x308],rax (variant_count 0x8B00)
+C9                       ; 0x8E08 leave
+C3                       ; 0x8E09 ret
+; error @0x8E0A
+E9 E2 91 FF FF           ; 0x8E0A jmp error_thunk (0x1FF1)
+
+; ---- variant_find @0x8E0F: rax/rdx name -> eax variant index or -1 ----
+48 83 EC 08              ; 0x8E0F sub rsp,8 (align before word_eq)
+49 89 C2                 ; 0x8E13 mov r10,rax
+49 89 D3                 ; 0x8E16 mov r11,rdx
+45 31 C9                 ; 0x8E19 xor r9d,r9d
+; loop @0x8E1C
+48 8B 05 DD FC FF FF     ; 0x8E1C mov rax,[rip-0x323] (variant_count 0x8B00)
+49 39 C1                 ; 0x8E23 cmp r9,rax
+0F 83 32 00 00 00        ; 0x8E26 jae 0x8E5E (not found)
+48 8D 3D F5 FC FF FF     ; 0x8E2C lea rdi,[rip-0x30B] (variant_name_lens 0x8B28)
+4A 8B 0C CF              ; 0x8E33 mov rcx,[rdi+r9*8]
+48 8D 3D CA FC FF FF     ; 0x8E37 lea rdi,[rip-0x336] (variant_names 0x8B08)
+4A 8B 34 CF              ; 0x8E3E mov rsi,[rdi+r9*8]
+4C 89 D0                 ; 0x8E42 mov rax,r10
+4C 89 DA                 ; 0x8E45 mov rdx,r11
+E8 11 84 FF FF           ; 0x8E48 call word_eq (0x125E)
+85 C0                    ; 0x8E4D test eax,eax
+75 05                    ; 0x8E4F jnz 0x8E56 (found)
+49 FF C1                 ; 0x8E51 inc r9
+EB C6                    ; 0x8E54 jmp 0x8E1C (loop)
+; found @0x8E56
+44 89 C8                 ; 0x8E56 mov eax,r9d
+48 83 C4 08              ; 0x8E59 add rsp,8
+C3                       ; 0x8E5D ret
+; not found @0x8E5E
+B8 FF FF FF FF           ; 0x8E5E mov eax,-1
+48 83 C4 08              ; 0x8E63 add rsp,8
+C3                       ; 0x8E67 ret
+
+; ---- case_find @0x8E68: rcx variant index, rax/rdx case name -> eax local case or -1 ----
+55                       ; 0x8E68 push rbp
+48 89 E5                 ; 0x8E69 mov rbp,rsp
+48 83 EC 30              ; 0x8E6C sub rsp,0x30
+48 89 45 F8              ; 0x8E70 mov [rbp-8],rax (name)
+48 89 55 F0              ; 0x8E74 mov [rbp-16],rdx (length)
+48 8D 3D C9 FC FF FF     ; 0x8E78 lea rdi,[rip-0x337] (variant_case_starts 0x8B48)
+48 8B 04 CF              ; 0x8E7F mov rax,[rdi+rcx*8]
+48 89 45 E8              ; 0x8E83 mov [rbp-24],rax (start)
+48 8D 3D DA FC FF FF     ; 0x8E87 lea rdi,[rip-0x326] (variant_case_counts 0x8B68)
+48 8B 04 CF              ; 0x8E8E mov rax,[rdi+rcx*8]
+48 03 45 E8              ; 0x8E92 add rax,[rbp-24]
+48 89 45 E0              ; 0x8E96 mov [rbp-32],rax (end)
+48 8B 45 E8              ; 0x8E9A mov rax,[rbp-24]
+48 89 45 D8              ; 0x8E9E mov [rbp-40],rax (cursor)
+; loop @0x8EA2
+48 8B 45 D8              ; 0x8EA2 mov rax,[rbp-40]
+48 3B 45 E0              ; 0x8EA6 cmp rax,[rbp-32]
+0F 83 37 00 00 00        ; 0x8EAA jae 0x8EE7 (not found)
+48 8D 3D 59 FD FF FF     ; 0x8EB0 lea rdi,[rip-0x2A7] (case_name_lens 0x8C10)
+48 8B 0C C7              ; 0x8EB7 mov rcx,[rdi+rax*8]
+48 8D 3D CE FC FF FF     ; 0x8EBB lea rdi,[rip-0x332] (case_names 0x8B90)
+48 8B 34 C7              ; 0x8EC2 mov rsi,[rdi+rax*8]
+48 8B 45 F8              ; 0x8EC6 mov rax,[rbp-8]
+48 8B 55 F0              ; 0x8ECA mov rdx,[rbp-16]
+E8 8B 83 FF FF           ; 0x8ECE call word_eq (0x125E)
+85 C0                    ; 0x8ED3 test eax,eax
+75 06                    ; 0x8ED5 jnz 0x8EDD (found)
+48 FF 45 D8              ; 0x8ED7 inc qword [rbp-40]
+EB C5                    ; 0x8EDB jmp 0x8EA2 (loop)
+; found @0x8EDD
+48 8B 45 D8              ; 0x8EDD mov rax,[rbp-40]
+48 2B 45 E8              ; 0x8EE1 sub rax,[rbp-24] (local case index)
+C9                       ; 0x8EE5 leave
+C3                       ; 0x8EE6 ret
+; not found @0x8EE7
+B8 FF FF FF FF           ; 0x8EE7 mov eax,-1
+C9                       ; 0x8EEC leave
+C3                       ; 0x8EED ret
+
+; ---- record_variant_or_resolve @0x8EEE: record literal, variant case or name ----
+; Replaces the record_or_resolve entry: after a word in primary position,
+; "Name {" is a record literal, "Name.Case" a variant construction, else the
+; old resolve_name path.
+49 89 C5                 ; 0x8EEE mov r13,rax
+49 89 D6                 ; 0x8EF1 mov r14,rdx
+E8 B4 83 FF FF           ; 0x8EF4 call skip_ws (0x12AD)
+80 3B 7B                 ; 0x8EF9 cmp byte [rbx],'{'
+75 15                    ; 0x8EFC jne 0x8F13
+4C 89 E8                 ; 0x8EFE mov rax,r13
+4C 89 F2                 ; 0x8F01 mov rdx,r14
+E8 F7 F2 FF FF           ; 0x8F04 call record_find (0x8200)
+83 F8 FF                 ; 0x8F09 cmp eax,-1
+74 05                    ; 0x8F0C je 0x8F13
+E9 A1 01 00 00           ; 0x8F0E jmp 0x90B4 (record literal trampoline)
+; not a record @0x8F13
+80 3B 2E                 ; 0x8F13 cmp byte [rbx],'.'
+75 15                    ; 0x8F16 jne 0x8F2D
+4C 89 E8                 ; 0x8F18 mov rax,r13
+4C 89 F2                 ; 0x8F1B mov rdx,r14
+E8 EC FE FF FF           ; 0x8F1E call variant_find (0x8E0F)
+83 F8 FF                 ; 0x8F23 cmp eax,-1
+74 05                    ; 0x8F26 je 0x8F2D
+E9 0B 00 00 00           ; 0x8F28 jmp variant_construct_ext (0x8F38)
+; plain name @0x8F2D
+4C 89 E8                 ; 0x8F2D mov rax,r13
+4C 89 F2                 ; 0x8F30 mov rdx,r14
+E9 D8 9B FF FF           ; 0x8F33 jmp 0x2B10 (resolve_name)
+
+; ---- variant_construct_ext @0x8F38: Name.Case -> heap [tag][case index] ----
+48 83 E4 F0              ; 0x8F38 and rsp,-16
+48 83 EC 30              ; 0x8F3C sub rsp,0x30
+4C 89 E8                 ; 0x8F40 mov rax,r13
+4C 89 F2                 ; 0x8F43 mov rdx,r14
+E8 C4 FE FF FF           ; 0x8F46 call variant_find (0x8E0F)
+83 F8 FF                 ; 0x8F4B cmp eax,-1
+0F 84 6F 00 00 00        ; 0x8F4E je 0x8FC3 (error)
+48 89 45 F8              ; 0x8F54 mov [rbp-8],rax (variant index)
+48 FF C3                 ; 0x8F58 inc rbx (past '.')
+E8 4D 83 FF FF           ; 0x8F5B call skip_ws (0x12AD)
+E8 95 82 FF FF           ; 0x8F60 call read_word (0x11FA)
+48 8B 4D F8              ; 0x8F65 mov rcx,[rbp-8]
+E8 FA FE FF FF           ; 0x8F69 call case_find (0x8E68)
+83 F8 FF                 ; 0x8F6E cmp eax,-1
+0F 84 4C 00 00 00        ; 0x8F71 je 0x8FC3 (error)
+48 89 45 F0              ; 0x8F77 mov [rbp-16],rax (case index)
+48 8B 3D 7E 99 FF FF     ; 0x8F7B mov rdi,[rip-0x6682] (heap_ptr 0x2900)
+48 8D 47 18              ; 0x8F82 lea rax,[rdi+24] (length + tag + case)
+48 BA 00 60 00 40 01 00 00 00  ; 0x8F86 mov rdx,0x140006000 (heap end)
+48 39 D0                 ; 0x8F90 cmp rax,rdx
+0F 87 2F 00 00 00        ; 0x8F93 ja 0x8FC8 (heap error)
+48 C7 07 02 00 00 00     ; 0x8F99 mov qword [rdi],2 (length)
+48 8B 45 F8              ; 0x8FA0 mov rax,[rbp-8]
+0D 00 00 00 20           ; 0x8FA4 or eax,0x20000000 (variant tag)
+48 89 47 08              ; 0x8FA9 mov [rdi+8],rax (tag)
+48 8B 45 F0              ; 0x8FAD mov rax,[rbp-16]
+48 89 47 10              ; 0x8FB1 mov [rdi+16],rax (case index)
+48 8D 47 08              ; 0x8FB5 lea rax,[rdi+8] (result)
+48 83 05 3F 99 FF FF 18  ; 0x8FB9 add qword [rip-0x66C1],24 (heap_ptr 0x2900)
+C9                       ; 0x8FC1 leave
+C3                       ; 0x8FC2 ret
+; error @0x8FC3
+E9 29 90 FF FF           ; 0x8FC3 jmp error_thunk (0x1FF1)
+; heap error @0x8FC8
+E9 DA ED FF FF           ; 0x8FC8 jmp 0x7DA7 (heap_error)
+
+; ---- pattern_word_ext @0x8FCD: word pattern, variant path or normal word ----
+; Called from parse_select3 instead of read_word. A dotted "Name.Case" sets
+; the pattern kind at [rbp-32] to 3 and the indices at [rbp-56]/[rbp-64];
+; every other word resumes the original true/false/binding logic at 0x879C.
+48 83 EC 08              ; 0x8FCD sub rsp,8 (align)
+E8 24 82 FF FF           ; 0x8FD1 call read_word (0x11FA)
+48 89 45 F0              ; 0x8FD6 mov [rbp-16],rax (word)
+48 89 55 D8              ; 0x8FDA mov [rbp-40],rdx (length)
+E8 CA 82 FF FF           ; 0x8FDE call skip_ws (0x12AD)
+80 3B 2E                 ; 0x8FE3 cmp byte [rbx],'.'
+75 47                    ; 0x8FE6 jne 0x902F (not a path)
+48 8B 45 F0              ; 0x8FE8 mov rax,[rbp-16]
+48 8B 55 D8              ; 0x8FEC mov rdx,[rbp-40]
+E8 1A FE FF FF           ; 0x8FF0 call variant_find (0x8E0F)
+83 F8 FF                 ; 0x8FF5 cmp eax,-1
+74 47                    ; 0x8FF8 je 0x9041 (path error)
+48 89 45 C8              ; 0x8FFA mov [rbp-56],rax (variant index)
+48 FF C3                 ; 0x8FFE inc rbx (past '.')
+E8 A7 82 FF FF           ; 0x9001 call skip_ws (0x12AD)
+E8 EF 81 FF FF           ; 0x9006 call read_word (0x11FA)
+48 8B 4D C8              ; 0x900B mov rcx,[rbp-56]
+E8 54 FE FF FF           ; 0x900F call case_find (0x8E68)
+83 F8 FF                 ; 0x9014 cmp eax,-1
+74 28                    ; 0x9017 je 0x9041 (path error)
+48 89 45 C0              ; 0x9019 mov [rbp-64],rax (case index)
+48 C7 45 E0 03 00 00 00  ; 0x901D mov qword [rbp-32],3 (path pattern)
+48 83 C4 08              ; 0x9025 add rsp,8
+59                       ; 0x9029 pop rcx (discard return address)
+E9 DB F7 FF FF           ; 0x902A jmp 0x880A (arrow)
+; not a path @0x902F
+48 8B 45 F0              ; 0x902F mov rax,[rbp-16]
+48 8B 55 D8              ; 0x9033 mov rdx,[rbp-40]
+48 83 C4 08              ; 0x9037 add rsp,8
+59                       ; 0x903B pop rcx (discard return address)
+E9 5B F7 FF FF           ; 0x903C jmp 0x879C (word pattern logic)
+; path error @0x9041
+E9 AB 8F FF FF           ; 0x9041 jmp error_thunk (0x1FF1)
+
+; ---- variant_match_ext @0x9046: match [tag][case] for a path pattern ----
+48 83 7D E0 03           ; 0x9046 cmp qword [rbp-32],3
+74 05                    ; 0x904B je 0x9052 (path)
+E9 F1 F7 FF FF           ; 0x904D jmp 0x8843 (match: wildcard or binding)
+; path test @0x9052
+48 8B 45 F8              ; 0x9052 mov rax,[rbp-8] (select value)
+48 89 C1                 ; 0x9056 mov rcx,rax
+48 C1 E9 0C              ; 0x9059 shr rcx,12
+81 F9 05 00 14 00        ; 0x905D cmp ecx,0x140005 (array heap)
+0F 82 3E 00 00 00        ; 0x9063 jb 0x90A7 (skip)
+81 F9 06 00 14 00        ; 0x9069 cmp ecx,0x140006
+0F 83 32 00 00 00        ; 0x906F jae 0x90A7 (skip)
+48 83 78 F8 02           ; 0x9075 cmp qword [rax-8],2 (tag and case)
+0F 82 27 00 00 00        ; 0x907A jb 0x90A7 (skip)
+44 8B 10                 ; 0x9080 mov r10d,[rax] (tag)
+41 81 EA 00 00 00 20     ; 0x9083 sub r10d,0x20000000
+4C 3B 55 C8              ; 0x908A cmp r10,[rbp-56] (variant index)
+0F 85 13 00 00 00        ; 0x908E jne 0x90A7 (skip)
+48 8B 50 08              ; 0x9094 mov rdx,[rax+8] (case index)
+48 3B 55 C0              ; 0x9098 cmp rdx,[rbp-64]
+0F 85 05 00 00 00        ; 0x909C jne 0x90A7 (skip)
+E9 9C F7 FF FF           ; 0x90A2 jmp 0x8843 (match)
+; skip @0x90A7
+E9 07 F8 FF FF           ; 0x90A7 jmp 0x88B3 (skip arm)
+; ---- kw_variant @0x90AC ----
+76 61 72 69 61 6E 74     ; 0x90AC "variant"
+zeros 1
+; ---- record trampoline @0x90B4: restore record_literal_ext's stack offset ----
+48 83 EC 08              ; 0x90B4 sub rsp,8
+E9 96 F3 FF FF           ; 0x90B8 jmp record_literal_ext (0x8453)
+; 0x90BD..0xBFFF spare
+zeros 12099

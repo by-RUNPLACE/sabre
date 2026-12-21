@@ -512,7 +512,33 @@ $cases = @(
     @{ name = 'cast of a comparison'; source = 'unit main() -> I32 { give (1 < 2) as U8; }'; exit = 1 },
     @{ name = 'reject cast to Text'; source = 'unit main() -> I32 { give 1 as Text; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject cast to I128'; source = 'unit main() -> I32 { give 1 as I128; }'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'reject cast without a type'; source = 'unit main() -> I32 { give 1 as; }'; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'reject cast without a type'; source = 'unit main() -> I32 { give 1 as; }'; exit = 1; output = 'SABRE: parse error' },
+    # Variants: declarations before the unit, [tag][case] heap construction and
+    # path patterns in select. The tag is 0x20000000 + variant index; the case
+    # index is local to the variant.
+    @{ name = 'variant declaration runs'; source = 'variant V { A, B } unit main() -> I32 { give 5; }'; exit = 5 },
+    @{ name = 'variant select first case'; source = 'variant State { Idle, Busy } unit main() -> I32 { value s = State.Idle; select s { State.Idle => { give 1; } State.Busy => { give 2; } } give 0; }'; exit = 1 },
+    @{ name = 'variant select second case'; source = 'variant State { Idle, Busy } unit main() -> I32 { value s = State.Busy; select s { State.Idle => { give 1; } State.Busy => { give 2; } } give 0; }'; exit = 2 },
+    @{ name = 'variant select third case'; source = 'variant V { A, B, C } unit main() -> I32 { select V.C { V.A => { give 1; } V.B => { give 2; } V.C => { give 3; } } give 0; }'; exit = 3 },
+    @{ name = 'variant pattern miss falls to wildcard'; source = 'variant V { A, B } unit main() -> I32 { select V.B { V.A => { give 1; } _ => { give 3; } } }'; exit = 3 },
+    @{ name = 'variant pattern miss is skipped'; source = 'variant V { A, B } unit main() -> I32 { select V.B { V.A => { give 3; } } give 4; }'; exit = 4 },
+    @{ name = 'variant tag distinguishes types'; source = 'variant A { X } variant B { X } unit main() -> I32 { select B.X { A.X => { give 1; } B.X => { give 2; } } give 0; }'; exit = 2 },
+    @{ name = 'variant case index is local'; source = 'variant A { X, Y } variant B { Y } unit main() -> I32 { select B.Y { A.Y => { give 1; } B.Y => { give 2; } } give 0; }'; exit = 2 },
+    @{ name = 'variant in array'; source = 'variant V { A, B, C } unit main() -> I32 { value a = [V.A, V.C]; select a[1] { V.C => { give 7; } _ => { give 0; } } }'; exit = 7 },
+    @{ name = 'variant arm continues after match'; source = 'variant V { A, B } unit main() -> I32 { change x = 0; select V.A { V.A => { x = 5; } V.B => { x = 9; } } give x; }'; exit = 5 },
+    @{ name = 'variant nested select'; source = 'variant V { A, B } unit main() -> I32 { select V.A { V.A => { select V.B { V.B => { give 4; } } } } give 0; }'; exit = 4 },
+    @{ name = 'variant tag and case layout'; source = 'variant V { A, B, C } unit main() -> I32 { value v = V.C; give (v[0] == 536870912) + v[1]; }'; exit = 3 },
+    @{ name = 'variant len is two'; source = 'variant V { A } unit main() -> I32 { give len(V.A); }'; exit = 2 },
+    @{ name = 'select on plain value skips variant arm'; source = 'variant V { A } unit main() -> I32 { select 5 { V.A => { give 1; } _ => { give 2; } } }'; exit = 2 },
+    @{ name = 'variant is still a binding name'; source = 'unit main() -> I32 { value variant = 5; give variant; }'; exit = 5 },
+    @{ name = 'private variant runs'; source = 'private variant V { A } unit main() -> I32 { select V.A { V.A => { give 5; } } give 0; }'; exit = 5 },
+    @{ name = 'variant trailing comma'; source = 'variant V { A, B, } unit main() -> I32 { select V.B { V.B => { give 6; } } give 0; }'; exit = 6 },
+    @{ name = 'reject unknown variant case in pattern'; source = 'variant V { A } unit main() -> I32 { select V.A { V.Z => { give 1; } } give 0; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown variant in construction'; source = 'unit main() -> I32 { value v = Missing.A; give 0; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject empty variant declaration'; source = 'variant V { } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant missing comma'; source = 'variant V { A B } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject fifth variant'; source = 'variant A { X } variant B { X } variant C { X } variant D { X } variant E { X } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject seventeenth case'; source = 'variant V { a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q } unit main() { }'; exit = 1; output = 'SABRE: parse error' }
 )
 
 $tmp = Join-Path $PSScriptRoot 'stage0-test.exe'
