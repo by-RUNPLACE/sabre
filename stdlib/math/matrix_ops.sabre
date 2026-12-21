@@ -3,8 +3,8 @@
 // row-major order, element (row, col) at row * order + col. An array value is
 // a pointer to its elements and len(array) is the element count; routines that
 // store change the caller's array.
-// Stage0 subset: self-contained, no routine calls inside repeat bodies, at
-// most 4 parameters per routine. Every routine validates order and capacity
+// Stage0 subset: self-contained, at most 4 parameters per routine. Every
+// routine validates order and capacity
 // before indexing: a bad argument gives status 0, not a run-time trap.
 // Arithmetic is signed 64-bit, so order * order must fit in I64.
 

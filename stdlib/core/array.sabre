@@ -2,8 +2,8 @@
 // An array value is a pointer to its elements; the length sits one word
 // before them and is not readable from the language yet, so every routine
 // here works by iterating elements.
-// Loop bodies call no routines: stage0 does not evaluate routine calls
-// inside repeat bodies.
+// Loop bodies call no routines: routine calls in repeat bodies are supported,
+// but keeping each iteration inline keeps these routines simple.
 
 unit core.array;
 

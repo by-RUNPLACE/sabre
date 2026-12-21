@@ -3,8 +3,8 @@
 // element (row, col) is at row * order + col. An array value is a pointer to
 // its elements and len(array) is the element count; routines that store
 // change the caller's array.
-// Stage0 subset: self-contained (no module imports), no routine calls inside
-// repeat bodies, at most 4 parameters per routine. matrix_set therefore takes
+// Stage0 subset: self-contained (no module imports), at most 4 parameters per
+// routine. matrix_set therefore takes
 // the flat offset at = row * order + col instead of separate row and col.
 // Every routine validates order, offset and capacity before indexing: a bad
 // argument gives a sentinel or status 0, not a run-time trap. Arithmetic is
