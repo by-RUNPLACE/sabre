@@ -1,0 +1,85 @@
+// SABRE compiler - x86-64 codegen tables and selection (bootstrap source).
+// Mirrors specification/codegen.md: registers and classes (4.3, 6.1),
+// instruction forms (4.8), selection (5), argument slots (6.1, 6.4) and
+// frame-pointer prologue/epilogue sizes (8.2, 8.3, 8.4). Register numbers
+// match assembler/src/modrm.sabre: RAX=0 RCX=1 RDX=2 RBX=3 RSP=4 RBP=5
+// RSI=6 RDI=7, R8..R15=8..15.
+unit sabre.compiler.x64;
+
+// Integer argument registers in slot order, the return register, the frame
+// pointer and the stack pointer (6.1).
+expose routine x64_arg_regs() { give [1, 2, 8, 9]; }
+expose routine x64_return_reg() -> I64 { give 0; }
+expose routine x64_frame_reg() -> I64 { give 5; }
+expose routine x64_stack_reg() -> I64 { give 4; }
+
+// GPR name by register number (4.3).
+expose routine x64_reg_name(reg: I64) {
+    give ["rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"][reg];
+}
+
+// Register classes (4.3) in table order and their width in bits.
+expose routine xc_gpr8() -> I64 { give 0; }
+expose routine xc_gpr16() -> I64 { give 1; }
+expose routine xc_gpr32() -> I64 { give 2; }
+expose routine xc_gpr64() -> I64 { give 3; }
+expose routine xc_xmm() -> I64 { give 4; }
+expose routine xc_width(cls: I64) -> I64 { give [8, 16, 32, 64, 128][cls]; }
+expose routine xc_is_gpr(cls: I64) -> I64 { give (cls >= 0) * (cls <= 3); }
+
+// Instruction form id table (4.8): id = index, 1 mov, 2 add, 3 sub, 4 imul,
+// 5 cmp, 6 test, 7 jcc, 8 jmp, 9 call, 10 ret, 11 lea, 12 movzx, 13 push,
+// 14 pop; 0 is no form.
+expose routine x64_form_name(id: I64) {
+    give ["", "mov", "add", "sub", "imul", "cmp", "test", "jcc", "jmp", "call", "ret", "lea", "movzx", "push", "pop"][id];
+}
+
+// SIR kinds selected here: 1 const, 2 copy, 3 move, 4 borrow shared,
+// 5 borrow exclusive, 6 fn, 7 add, 8 sub, 9 mul, 10 div, 12 eq, 13 lt,
+// 14 cast, 15 call; 16 store, 17 assign; 21 goto, 22 branch, 23 switch,
+// 24 match, 25 match.move, 26 return, 27 trap. This id table is the unit's;
+// sir.sabre keeps its own until SIR ids are shared. The value is the form
+// implementing the kind or the first form of its expansion; 0 when none.
+// mul is imul (signed; unsigned uses mul), cast is movzx (zero extension),
+// div is the zero-divisor test before cqo/idiv.
+expose routine x64_form_for_sir(sir: I64) -> I64 {
+    select sir < 1 { 1 => { give 0; } }
+    select sir > 28 { 1 => { give 0; } }
+    give [0, 1, 1, 1, 11, 11, 11, 2, 3, 4, 6, 0, 5, 5, 12, 9, 1, 1, 0, 0, 0, 8, 7, 5, 5, 5, 10, 9, 0][sir];
+}
+
+// Argument slots (6.1, 6.4): integer slot 0..3 is rcx/rdx/r8/r9, later slots
+// are stack words at [rsp+32+8k]. -1 when the slot is in the other place.
+expose routine x64_arg_reg_count() -> I64 { give 4; }
+expose routine x64_shadow_space() -> I64 { give 32; }
+
+expose routine x64_arg_reg(slot: I64) -> I64 {
+    select slot < 0 { 1 => { give 0 - 1; } }
+    select slot > 3 { 1 => { give 0 - 1; } }
+    give x64_arg_regs()[slot];
+}
+
+expose routine x64_arg_stack_offset(slot: I64) -> I64 {
+    select slot < 4 { 1 => { give 0 - 1; } }
+    give 32 + (slot - 4) * 8;
+}
+
+// Frame (8.2, 8.3): with a frame pointer N is a multiple of 16.
+expose routine x64_frame_round(n: I64) -> I64 {
+    select n < 0 { 1 => { give 0; } }
+    give ((n + 15) / 16) * 16;
+}
+
+// sub rsp, N: imm8 when N fits a signed 8-bit immediate, else imm32.
+expose routine x64_sub_size(n: I64) -> I64 {
+    select (n >= 0) * (n <= 127) { 1 => { give 4; } }
+    give 7;
+}
+
+// push rbp (1) + mov rbp,rsp (3) + sub rsp,N (4 or 7).
+expose routine x64_prologue_size(frame: I64) -> I64 {
+    give 4 + x64_sub_size(x64_frame_round(frame));
+}
+
+// leave (1) + ret (1).
+expose routine x64_epilogue_size() -> I64 { give 2; }
