@@ -1,0 +1,52 @@
+unit sabre.assembler.encoder_extra;
+
+// More x86-64 instruction encoders. Values are I64; multi-byte encoders
+// return an array of bytes (lowest address first).
+// Uses sabre.assembler.modrm and sabre.assembler; stage0 cannot link modules yet.
+//
+// Forms: shift r/m64 by 1 D1/op, by CL D3/op, by imm8 C1/op ib (op 4 shl,
+// 5 shr, 7 sar); inc FF /0, dec FF /1; neg F7 /3, not F7 /2;
+// setcc r/m8 0F 90+cc /0 (REX.B for r8..r15).
+
+// Shift r/m64 by 1: D1 /op.
+expose routine encodeShiftRm1(op: I64, rm: I64) -> I64 {
+    give [rexWFor(0, rm), 209, modrmReg(op, rm)];
+}
+
+// Shift r/m64 by CL: D3 /op.
+expose routine encodeShiftRmCl(op: I64, rm: I64) -> I64 {
+    give [rexWFor(0, rm), 211, modrmReg(op, rm)];
+}
+
+// Shift r/m64 by an immediate byte: C1 /op ib.
+expose routine encodeShiftRmImm8(op: I64, rm: I64, imm: I64) -> I64 {
+    give [rexWFor(0, rm), 193, modrmReg(op, rm), lowByte(imm)];
+}
+
+// Increment r64: REX.W FF /0.
+expose routine encodeIncR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 255, modrmReg(0, reg)];
+}
+
+// Decrement r64: REX.W FF /1.
+expose routine encodeDecR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 255, modrmReg(1, reg)];
+}
+
+// Two's complement negate r64: F7 /3.
+expose routine encodeNegR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 247, modrmReg(3, reg)];
+}
+
+// Bitwise complement r64: F7 /2.
+expose routine encodeNotR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 247, modrmReg(2, reg)];
+}
+
+// setcc r/m8: 0F 90+cc /0, with REX.B for r8..r15. cc uses the jcc numbering.
+expose routine encodeSetccRm8(cc: I64, rm: I64) -> I64 {
+    select regHigh(rm) {
+        1 => { give [65, 15, 144 + cc, modrmReg(0, rm)]; }
+        _ => { give [15, 144 + cc, modrmReg(0, rm)]; }
+    }
+}

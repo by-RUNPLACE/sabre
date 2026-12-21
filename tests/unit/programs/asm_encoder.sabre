@@ -1,0 +1,111 @@
+// Unit test: assembler shift/inc/dec/neg/not/setcc encoders.
+// Routines copied verbatim from assembler/src/modrm.sabre and
+// assembler/src/encoder_extra.sabre (module headers omitted: stage0 has no module
+// linking and the first unit is the entry). Expected bytes are hand-computed
+// from the x86-64 encoding rules.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine regLow(reg: I64) -> I64 {
+    give reg % 8;
+}
+expose routine regHigh(reg: I64) -> I64 {
+    give reg / 8;
+}
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+expose routine rexWFor(reg: I64, rm: I64) -> I64 {
+    give rex(1, regHigh(reg), 0, regHigh(rm));
+}
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + regLow(reg) * 8 + regLow(rm);
+}
+expose routine modrmReg(reg: I64, rm: I64) -> I64 {
+    give modrm(3, reg, rm);
+}
+expose routine lowByte(n: I64) -> I64 {
+    value r = n - (n / 256) * 256;
+    select r < 0 {
+        1 => { give r + 256; }
+        _ => { give r; }
+    }
+    give r;
+}
+expose routine highByte(n: I64) -> I64 {
+    give (n - lowByte(n)) / 256;
+}
+expose routine byteAt(n: I64, index: I64) -> I64 {
+    select index {
+        0 => { give lowByte(n); }
+        _ => { give byteAt(highByte(n), index - 1); }
+    }
+}
+expose routine encodeShiftRm1(op: I64, rm: I64) -> I64 {
+    give [rexWFor(0, rm), 209, modrmReg(op, rm)];
+}
+expose routine encodeShiftRmCl(op: I64, rm: I64) -> I64 {
+    give [rexWFor(0, rm), 211, modrmReg(op, rm)];
+}
+expose routine encodeShiftRmImm8(op: I64, rm: I64, imm: I64) -> I64 {
+    give [rexWFor(0, rm), 193, modrmReg(op, rm), lowByte(imm)];
+}
+expose routine encodeIncR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 255, modrmReg(0, reg)];
+}
+expose routine encodeDecR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 255, modrmReg(1, reg)];
+}
+expose routine encodeNegR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 247, modrmReg(3, reg)];
+}
+expose routine encodeNotR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 247, modrmReg(2, reg)];
+}
+expose routine encodeSetccRm8(cc: I64, rm: I64) -> I64 {
+    select regHigh(rm) {
+        1 => { give [65, 15, 144 + cc, modrmReg(0, rm)]; }
+        _ => { give [15, 144 + cc, modrmReg(0, rm)]; }
+    }
+}
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change a: I64 = 0;
+
+    // shl rax,1 = 48 D1 E0; sar rcx,1 = 48 D1 F9.
+    a = encodeShiftRm1(4, 0);
+    failures = failures + (a[0] != 72) + (a[1] != 209) + (a[2] != 224);
+    a = encodeShiftRm1(7, 1);
+    failures = failures + (a[0] != 72) + (a[1] != 209) + (a[2] != 249);
+
+    // shr rdx,cl = 48 D3 EA.
+    a = encodeShiftRmCl(5, 2);
+    failures = failures + (a[0] != 72) + (a[1] != 211) + (a[2] != 234);
+
+    // shl rbx,5 = 48 C1 E3 05.
+    a = encodeShiftRmImm8(4, 3, 5);
+    failures = failures + (a[0] != 72) + (a[1] != 193) + (a[2] != 227) + (a[3] != 5);
+
+    // inc rax = 48 FF C0; inc r8 = 49 FF C0.
+    a = encodeIncR64(0);
+    failures = failures + (a[0] != 72) + (a[1] != 255) + (a[2] != 192);
+    a = encodeIncR64(8);
+    failures = failures + (a[0] != 73) + (a[1] != 255) + (a[2] != 192);
+
+    // dec rax = 48 FF C8.
+    a = encodeDecR64(0);
+    failures = failures + (a[0] != 72) + (a[1] != 255) + (a[2] != 200);
+
+    // neg rax = 48 F7 D8; not rax = 48 F7 D0.
+    a = encodeNegR64(0);
+    failures = failures + (a[0] != 72) + (a[1] != 247) + (a[2] != 216);
+    a = encodeNotR64(0);
+    failures = failures + (a[0] != 72) + (a[1] != 247) + (a[2] != 208);
+
+    // sete al = 0F 94 C0; sete r8b = 41 0F 94 C0.
+    a = encodeSetccRm8(4, 0);
+    failures = failures + (a[0] != 15) + (a[1] != 148) + (a[2] != 192);
+    a = encodeSetccRm8(4, 8);
+    failures = failures + (a[0] != 65) + (a[1] != 15) + (a[2] != 148) + (a[3] != 192);
+
+    give failures;
+}

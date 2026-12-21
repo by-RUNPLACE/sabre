@@ -1063,13 +1063,13 @@ Fact, exactly:
 | `tests/stage0` | `run_tests.ps1` | 397 inline cases | 397 passed, 0 failed (`STATUS.md`) | exit code, optional exact stdout |
 | `tests/spec` | `run_spec_tests.ps1` | 116 manifest cases | 116 passed, 0 failed, 116 run (README, 2026-12-21) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
 | `tests/e2e` | `run_e2e_tests.ps1` | 12 programs | 12 passed, 0 failed, 0 known failures (README, 2026-12-20) | `EXIT` + exact `OUT`; `KNOWN-FAIL` |
-| `tests/unit` | `run_unit_tests.ps1` | 62 programs | 62 passed, 0 failed (README, 2026-12-21) | exit 0 means every check passed |
+| `tests/unit` | `run_unit_tests.ps1` | 63 programs | 63 passed, 0 failed (README, 2026-12-21) | exit 0 means every check passed |
 | `tests/compile_fail` | `run_compile_fail_tests.ps1` | 24 cases | 24 passed, 0 failed (README, 2026-12-20) | non-zero exit + byte-exact expected output |
 | `tests/linker` | `run_emit_test.ps1` | 36 checks | 36 passed, 0 failed | emitted PE bytes, headers and run output |
-| `tests/parse` | `run_parse_tests.ps1` | 26 units | 26 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
+| `tests/parse` | `run_parse_tests.ps1` | 27 units | 27 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
 
-  Total: 611 recorded cases (397 + 116 + 12 + 62 + 24), plus 36 linker checks
-  and 26 parse-checked units.
+  Total: 612 recorded cases (397 + 116 + 12 + 63 + 24), plus 36 linker checks
+  and 27 parse-checked units.
 - `tests/stage0` has no README. Its 397 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's
   embedded source and runs it.
