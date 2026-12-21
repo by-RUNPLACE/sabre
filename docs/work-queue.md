@@ -139,5 +139,18 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Known open defects
 
+Confirmed 2026-12-21 with a 3 s timeout on the committed seed; all three hang
+instead of exiting (found by the structured fuzz generator, `tests/fuzz`):
+
+- A parse error inside an array binding initializer never exits:
+  `unit main() { change v = [1, x]; }` prints `SABRE: parse error` and hangs.
+  `[1, x];` alone exits 1.
+- `skip` in a `repeat ... until` body never re-evaluates `until`:
+  `unit main() { change j = 0; repeat { j = j + 1; skip; } until j >= 3; }`
+  never exits; without `skip`, or with `stop`, it exits.
+- The 32-entry Text descriptor table is not count-checked; a 38th escaped
+  Text literal corrupts the loop flag at 0x2908 and hangs:
+  `unit main() { change j = 0; repeat j < 38 { j = j + 1; console.write("\u{41}"); } }`.
+
 - git push to origin previously timed out; it now succeeds (push of
   `9f877ae` completed with `$env:GIT_TERMINAL_PROMPT='0'`).
