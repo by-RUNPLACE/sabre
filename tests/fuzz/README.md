@@ -76,6 +76,27 @@ No crash was found in 440 inputs. `crashes/` is empty. The 4 accepted inputs
 were token streams that happened to parse; all other inputs were rejected with
 the documented parse error.
 
+2026-12-21, same seed, two further seeds to look for crashes outside the
+original corpus:
+
+```
+fuzz stage0: seed=2 iterations=400 timeout_ms=3000
+iterations: 400
+accepted:   8
+rejected:   392
+runtime:    0
+timeout:    0
+crashes:    0
+
+fuzz stage0: seed=3 iterations=400 timeout_ms=3000
+iterations: 400
+accepted:   11
+rejected:   389
+runtime:    0
+timeout:    0
+crashes:    0
+```
+
 Earlier runs on the same seed, before the fix, passed argv[1] unquoted:
 40 iterations (0 accepted, 40 rejected) and 400 iterations (4 accepted, 396
 rejected); both had 0 crashes.
