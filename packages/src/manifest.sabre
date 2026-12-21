@@ -1,0 +1,97 @@
+// SABRE package manager: the manifest record shape.
+// Contract: specification/packages.md 3 and specification/tooling.md
+// ("Package manifest"): sabre.json schema 1 with schema, name, version,
+// entry, paths {source, tests, docs}, dependencies, devDependencies and
+// workspace. Unknown fields are an error in schema 1.
+// version stays the manifest's Text: parsing it into a comparable form is
+// packages/src/version.sabre's job. stage0 cannot index Text, so kebab-case
+// names, a non-empty entry ending in .sabre and "inside the source root" are
+// not checked here; only presence and equality are.
+// dependencies are flat [name, requirement, ...] (packages/src/dependency).
+
+unit sabre.packages.manifest;
+
+record Manifest {
+    schema: I64;
+    name: Text;
+    version: Text;
+    entry: Text;
+    sourceDir: Text;
+    testsDir: Text;
+    docsDir: Text;
+    dependencies: I64;
+    devDependencies: I64;
+    workspace: I64;
+}
+
+// The only manifest schema this driver accepts.
+expose routine manifestSchema() -> I64 { give 1; }
+
+// Defaults for the optional paths object (modules.md 2.4: source is "src").
+expose routine manifestDefaultSource() -> Text { give "src"; }
+expose routine manifestDefaultTests() -> Text { give "tests"; }
+expose routine manifestDefaultDocs() -> Text { give "docs"; }
+
+expose routine manifestSchemaSupported(m: Manifest) -> I64 {
+    give m.schema == manifestSchema();
+}
+
+expose routine manifestNamePresent(m: Manifest) -> I64 {
+    give len(m.name) > 0;
+}
+
+expose routine manifestEntryPresent(m: Manifest) -> I64 {
+    give len(m.entry) > 0;
+}
+
+expose routine manifestPathsPresent(m: Manifest) -> I64 {
+    give len(m.sourceDir) > 0 && len(m.testsDir) > 0 && len(m.docsDir) > 0;
+}
+
+// E7009: the manifest identity must agree with the registry path or the
+// lockfile entry.
+expose routine manifestIdentityMatches(m: Manifest, name: Text, version: Text) -> I64 {
+    give m.name == name && m.version == version;
+}
+
+expose routine manifestDependencyCount(m: Manifest) -> I64 {
+    give len(m.dependencies) / 2;
+}
+
+expose routine manifestDevDependencyCount(m: Manifest) -> I64 {
+    give len(m.devDependencies) / 2;
+}
+
+expose routine manifestDependencyTotal(m: Manifest) -> I64 {
+    give len(m.dependencies) / 2 + len(m.devDependencies) / 2;
+}
+
+expose routine manifestDependencyContains(m: Manifest, name: Text) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(m.dependencies) / 2 {
+        select m.dependencies[i * 2] == name {
+            1 => { give 1; }
+        }
+        i = i + 1;
+    }
+    give 0;
+}
+
+expose routine manifestWorkspaceCount(m: Manifest) -> I64 {
+    give len(m.workspace);
+}
+
+expose routine manifestWorkspaceContains(m: Manifest, path: Text) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(m.workspace) {
+        select m.workspace[i] == path {
+            1 => { give 1; }
+        }
+        i = i + 1;
+    }
+    give 0;
+}
+
+expose routine manifestIsWorkspaceRoot(m: Manifest) -> I64 {
+    give len(m.workspace) > 0;
+}

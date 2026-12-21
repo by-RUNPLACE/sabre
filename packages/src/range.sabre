@@ -1,0 +1,102 @@
+// SABRE package manager: requirement range matching.
+// Contract: specification/packages.md 3.5: ^, ~, comparator sets combined
+// with AND (no OR in schema 1), prerelease gating, build metadata ignored.
+// stage0 has no module imports, so Version is mirrored from
+// packages/src/version.sabre, the source of truth for full semver precedence
+// (including prerelease identifier order). This unit orders by
+// MAJOR.MINOR.PATCH and applies the prerelease gate.
+// A prerelease list is flat [kind, value, ...] pairs: kind 0 numeric, kind 1
+// alphanumeric Text. Comparators are flat [op, major, minor, patch, pre, ...]
+// with stride 5; op 0 = ==, 1 = <, 2 = <=, 3 = >, 4 = >=.
+
+unit sabre.packages.range;
+
+record Version {
+    major: I64;
+    minor: I64;
+    patch: I64;
+    pre: I64;
+}
+
+// -1, 0 or 1 for MAJOR.MINOR.PATCH only.
+expose routine rangeCoreCompare(a: Version, b: Version) -> I64 {
+    select a.major < b.major { 1 => { give -1; } }
+    select a.major > b.major { 1 => { give 1; } }
+    select a.minor < b.minor { 1 => { give -1; } }
+    select a.minor > b.minor { 1 => { give 1; } }
+    select a.patch < b.patch { 1 => { give -1; } }
+    select a.patch > b.patch { 1 => { give 1; } }
+    give 0;
+}
+
+// Upper bound of ^lower: <2.0.0 when major > 0, <0.3.0 for ^0.2.3 and
+// <0.0.4 for ^0.0.3.
+expose routine caretUpper(lower: Version) -> Version {
+    select lower.major > 0 {
+        1 => { give Version { major: lower.major + 1, minor: 0, patch: 0, pre: [] }; }
+    }
+    select lower.minor > 0 {
+        1 => { give Version { major: 0, minor: lower.minor + 1, patch: 0, pre: [] }; }
+    }
+    give Version { major: 0, minor: 0, patch: lower.patch + 1, pre: [] };
+}
+
+// Upper bound of ~lower: <MAJOR.(MINOR+1).0.
+expose routine tildeUpper(lower: Version) -> Version {
+    give Version { major: lower.major, minor: lower.minor + 1, patch: 0, pre: [] };
+}
+
+expose routine comparatorMatches(op: I64, order: I64) -> I64 {
+    select op {
+        0 => { give order == 0; }
+        1 => { give order < 0; }
+        2 => { give order <= 0; }
+        3 => { give order > 0; }
+        4 => { give order >= 0; }
+    }
+    give 0;
+}
+
+// Every comparator in the set must hold (AND).
+expose routine comparatorsMatch(comparators, v: Version) -> I64 {
+    change count: I64 = len(comparators) / 5;
+    change i: I64 = 0;
+    repeat i < count {
+        change op = comparators[i * 5];
+        change bound = Version {
+            major: comparators[i * 5 + 1],
+            minor: comparators[i * 5 + 2],
+            patch: comparators[i * 5 + 3],
+            pre: comparators[i * 5 + 4]
+        };
+        change order = rangeCoreCompare(v, bound);
+        change result = comparatorMatches(op, order);
+        select result {
+            0 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}
+
+// A prerelease candidate matches only a requirement that names a prerelease
+// of the same MAJOR.MINOR.PATCH.
+expose routine prereleaseGate(v: Version, lower: Version) -> I64 {
+    select len(v.pre) > 0 {
+        0 => { give 1; }
+    }
+    select len(lower.pre) > 0 {
+        0 => { give 0; }
+    }
+    change same = rangeCoreCompare(v, lower);
+    give same == 0;
+}
+
+// lower <= v < upper at the MAJOR.MINOR.PATCH level, with the prerelease rule.
+expose routine rangeMatches(v: Version, lower: Version, upper: Version) -> I64 {
+    change low = rangeCoreCompare(v, lower);
+    select low < 0 { 1 => { give 0; } }
+    change high = rangeCoreCompare(v, upper);
+    select high >= 0 { 1 => { give 0; } }
+    give prereleaseGate(v, lower);
+}

@@ -1,0 +1,135 @@
+// SABRE package manager: dependency requirements and dependency lists.
+// Contract: specification/packages.md 3.5 and 3.6, specification/tooling.md:
+// a dependency maps a package name to a requirement, a range string or a local
+// path object { "path": "../other" }.
+// stage0 cannot parse or build Text, so a range keeps its text form; matching
+// it is packages/src/range.sabre's job once a text layer splits it.
+// A dependency list is flat [name, requirement, ...], the association-list
+// form of the manifest object; devDependencies use the same helpers.
+
+unit sabre.packages.dependency;
+
+record Requirement {
+    kind: I64;
+    range: Text;
+    path: Text;
+}
+
+expose routine requirementRangeKind() -> I64 { give 0; }
+expose routine requirementPathKind() -> I64 { give 1; }
+
+expose routine requirementRangeText(text: Text) -> Requirement {
+    give Requirement { kind: 0, range: text, path: "" };
+}
+
+expose routine requirementPath(path: Text) -> Requirement {
+    give Requirement { kind: 1, range: "", path: path };
+}
+
+expose routine requirementIsRange(r: Requirement) -> I64 {
+    give r.kind == 0;
+}
+
+expose routine requirementIsPath(r: Requirement) -> I64 {
+    give r.kind == 1;
+}
+
+expose routine requirementKindName(kind: I64) -> Text {
+    select kind {
+        0 => { give "range"; }
+        1 => { give "path"; }
+        _ => { give "unknown"; }
+    }
+}
+
+expose routine requirementEqual(a: Requirement, b: Requirement) -> I64 {
+    select a.kind != b.kind { 1 => { give 0; } }
+    select a.kind == 0 { 1 => { give a.range == b.range; } }
+    give a.path == b.path;
+}
+
+expose routine dependencyCount(dependencies) -> I64 {
+    give len(dependencies) / 2;
+}
+
+expose routine dependencyNameAt(dependencies, index: I64) -> Text {
+    give dependencies[index * 2];
+}
+
+expose routine dependencyRequirementAt(dependencies, index: I64) -> Requirement {
+    give dependencies[index * 2 + 1];
+}
+
+// Index of the first entry with this name, or -1.
+expose routine dependencyFind(dependencies, name: Text) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(dependencies) / 2 {
+        select dependencies[i * 2] == name {
+            1 => { give i; }
+        }
+        i = i + 1;
+    }
+    give -1;
+}
+
+expose routine dependencyContains(dependencies, name: Text) -> I64 {
+    change index = dependencyFind(dependencies, name);
+    give index >= 0;
+}
+
+// 1 when no name appears twice; a manifest object cannot repeat a key.
+expose routine dependencyNamesUnique(dependencies) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(dependencies) / 2 {
+        change j: I64 = i + 1;
+        repeat j < len(dependencies) / 2 {
+            select dependencies[i * 2] == dependencies[j * 2] {
+                1 => { give 0; }
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    give 1;
+}
+
+// Number of distinct names in the union; the resolver collects requirements
+// per name from every member and its resolved packages (packages.md 5.3).
+expose routine dependencyUnionCount(left, right) -> I64 {
+    change count: I64 = len(left) / 2;
+    change i: I64 = 0;
+    repeat i < len(right) / 2 {
+        change name = right[i * 2];
+        change found: I64 = 0;
+        change j: I64 = 0;
+        repeat j < len(left) / 2 {
+            found = found + (left[j * 2] == name);
+            j = j + 1;
+        }
+        count = count + (found == 0);
+        i = i + 1;
+    }
+    give count;
+}
+
+expose routine dependencyPathCount(dependencies) -> I64 {
+    change count: I64 = 0;
+    change i: I64 = 0;
+    repeat i < len(dependencies) / 2 {
+        change requirement = dependencies[i * 2 + 1];
+        count = count + (requirement.kind == 1);
+        i = i + 1;
+    }
+    give count;
+}
+
+// 1 when every requirement is a registry range (no path source).
+expose routine dependencyAllRanges(dependencies) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(dependencies) / 2 {
+        change requirement = dependencies[i * 2 + 1];
+        select requirement.kind != 0 { 1 => { give 0; } }
+        i = i + 1;
+    }
+    give 1;
+}

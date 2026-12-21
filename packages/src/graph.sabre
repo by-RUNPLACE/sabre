@@ -1,0 +1,142 @@
+// SABRE package manager: build graph algorithms.
+// Contract: specification/packages.md 8.1/8.2 and 5.3: the package graph is
+// a DAG (a cycle is E7012) and resolution emits a deterministic topological
+// order, dependencies before dependents.
+// An edge is flat [dependent, dependency, ...]. Scratch arrays are
+// caller-provided because stage0 has no dynamic arrays. Colors: 0 unvisited,
+// 1 on the current path, 2 done.
+// Recursion depth is bounded by stage0's 32 live-binding table.
+
+unit sabre.packages.graph;
+
+expose routine graphEdgeCount(edges) -> I64 {
+    give len(edges) / 2;
+}
+
+expose routine graphEdgeFrom(edges, index: I64) -> I64 {
+    give edges[index * 2];
+}
+
+expose routine graphEdgeTo(edges, index: I64) -> I64 {
+    give edges[index * 2 + 1];
+}
+
+// Depth-first search from one node. 1 when a back edge to a node on the
+// current path exists.
+expose routine graphVisit(node: I64, edges, colors) -> I64 {
+    change state = colors;
+    state[node] = 1;
+    change e: I64 = 0;
+    repeat e < len(edges) / 2 {
+        select edges[e * 2] == node {
+            1 => {
+                change child = edges[e * 2 + 1];
+                select state[child] {
+                    1 => { give 1; }
+                    0 => {
+                        select graphVisit(child, edges, state) {
+                            1 => { give 1; }
+                        }
+                    }
+                }
+            }
+        }
+        e = e + 1;
+    }
+    state[node] = 2;
+    give 0;
+}
+
+expose routine graphHasCycle(nodeCount: I64, edges, colors) -> I64 {
+    change state = colors;
+    change i: I64 = 0;
+    repeat i < nodeCount {
+        state[i] = 0;
+        i = i + 1;
+    }
+    i = 0;
+    repeat i < nodeCount {
+        select state[i] == 0 {
+            1 => {
+                select graphVisit(i, edges, state) {
+                    1 => { give 1; }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    give 0;
+}
+
+// Kahn's algorithm with dependencies before dependents. counts and order are
+// scratch arrays of nodeCount words. Returns the number emitted; less than
+// nodeCount means a cycle.
+expose routine graphTopologicalOrder(nodeCount: I64, edges, counts, order) -> I64 {
+    change degree = counts;
+    change result = order;
+    change i: I64 = 0;
+    repeat i < nodeCount {
+        degree[i] = 0;
+        i = i + 1;
+    }
+    change e: I64 = 0;
+    repeat e < len(edges) / 2 {
+        change from = edges[e * 2];
+        degree[from] = degree[from] + 1;
+        e = e + 1;
+    }
+    change head: I64 = 0;
+    change tail: I64 = 0;
+    i = 0;
+    repeat i < nodeCount {
+        select degree[i] == 0 {
+            1 => {
+                result[tail] = i;
+                tail = tail + 1;
+            }
+        }
+        i = i + 1;
+    }
+    repeat head < tail {
+        change node = result[head];
+        head = head + 1;
+        e = 0;
+        repeat e < len(edges) / 2 {
+            select edges[e * 2 + 1] == node {
+                1 => {
+                    change dependent = edges[e * 2];
+                    degree[dependent] = degree[dependent] - 1;
+                    select degree[dependent] == 0 {
+                        1 => {
+                            result[tail] = dependent;
+                            tail = tail + 1;
+                        }
+                    }
+                }
+            }
+            e = e + 1;
+        }
+    }
+    give tail;
+}
+
+// 1 when order is a permutation of 0..nodeCount-1; seen is scratch.
+expose routine graphOrderValid(order, count: I64, nodeCount: I64, seen) -> I64 {
+    select count != nodeCount { 1 => { give 0; } }
+    change marks = seen;
+    change i: I64 = 0;
+    repeat i < nodeCount {
+        marks[i] = 0;
+        i = i + 1;
+    }
+    i = 0;
+    repeat i < count {
+        change node = order[i];
+        select marks[node] {
+            1 => { give 0; }
+        }
+        marks[node] = 1;
+        i = i + 1;
+    }
+    give 1;
+}

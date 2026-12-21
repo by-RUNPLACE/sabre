@@ -1,0 +1,39 @@
+// SABRE package manager: resolution skeleton.
+// Contract: specification/packages.md 5.3: deterministic topological order,
+// keep a satisfying locked version, highest allowed otherwise, and reject a
+// cycle (E7012), missing package or version (E7010), unsatisfiable set
+// (E7011) or yanked-only (E7016). The graph algorithms are
+// packages/src/graph.sabre. Diagnostic numbers mirror
+// packages/src/diagnostic.sabre; 0 means no error.
+
+unit sabre.packages.resolve;
+
+// Step 2: a locked version that still satisfies every requirement is kept;
+// resolution never upgrades silently.
+expose routine resolveKeepLocked(lockedIndex: I64, lockedSatisfies: I64, highestIndex: I64) -> I64 {
+    select lockedSatisfies {
+        1 => { give lockedIndex; }
+    }
+    give highestIndex;
+}
+
+// No selected version (satisfyingCount 0): 7010 when the index has no such
+// package, 7016 when every known version is yanked, 7011 otherwise.
+expose routine resolveMissingCode(candidateCount: I64, yankedCount: I64, satisfyingCount: I64) -> I64 {
+    select satisfyingCount > 0 { 1 => { give 0; } }
+    select candidateCount == 0 { 1 => { give 7010; } }
+    select yankedCount >= candidateCount { 1 => { give 7016; } }
+    give 7011;
+}
+
+// 7011 when a requirement's lower bound is not below its upper bound.
+expose routine resolveConflictCode(lowerRank: I64, upperRank: I64) -> I64 {
+    select lowerRank >= upperRank { 1 => { give 7011; } }
+    give 0;
+}
+
+// 7012 when the emitted order is shorter than the node count.
+expose routine resolveOrderCode(emitted: I64, nodeCount: I64) -> I64 {
+    select emitted < nodeCount { 1 => { give 7012; } }
+    give 0;
+}

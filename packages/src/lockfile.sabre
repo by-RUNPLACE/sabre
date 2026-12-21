@@ -1,0 +1,126 @@
+// SABRE package manager: lockfile entry encoding.
+// Contract: specification/packages.md 5 and specification/tooling.md
+// ("Lockfile"): a lockfile entry carries name, version, source, integrity and
+// dependencies; source is "registry" or "path:<relative path>"; integrity is
+// "sha256-" plus 64 lowercase hex digits; dependencies are sorted.
+// version stays Text as written in JSON. stage0 cannot index Text, so the hex
+// digits of integrity cannot be checked one by one: only the documented
+// length. The dependencies array is ordered by name, then by version text.
+
+unit sabre.packages.lockfile;
+
+record LockSource {
+    kind: I64;
+    path: Text;
+}
+
+record LockDependency {
+    name: Text;
+    version: Text;
+}
+
+record LockEntry {
+    name: Text;
+    version: Text;
+    source: LockSource;
+    integrity: Text;
+    dependencies: I64;
+}
+
+expose routine lockSourceRegistryKind() -> I64 { give 0; }
+expose routine lockSourcePathKind() -> I64 { give 1; }
+
+expose routine lockSourceRegistry() -> LockSource {
+    give LockSource { kind: 0, path: "" };
+}
+
+expose routine lockSourcePath(path: Text) -> LockSource {
+    give LockSource { kind: 1, path: path };
+}
+
+expose routine lockSourceIsRegistry(s: LockSource) -> I64 {
+    give s.kind == 0;
+}
+
+expose routine lockSourceIsPath(s: LockSource) -> I64 {
+    give s.kind == 1;
+}
+
+expose routine lockSourceKindName(kind: I64) -> Text {
+    select kind {
+        0 => { give "registry"; }
+        1 => { give "path"; }
+        _ => { give "unknown"; }
+    }
+}
+
+// Source is part of an entry's identity (5.4): changing registry to path or
+// back makes the entry stale.
+expose routine lockSourceEqual(a: LockSource, b: LockSource) -> I64 {
+    select a.kind != b.kind { 1 => { give 0; } }
+    select a.kind == 1 { 1 => { give a.path == b.path; } }
+    give 1;
+}
+
+// "sha256-" is 7 bytes and the digest is 64 lowercase hex digits.
+expose routine lockIntegrityPrefixLength() -> I64 { give 7; }
+expose routine lockIntegrityHexLength() -> I64 { give 64; }
+expose routine lockIntegrityLength() -> I64 { give 71; }
+
+expose routine lockIntegrityLengthOk(integrity: Text) -> I64 {
+    give len(integrity) == lockIntegrityLength();
+}
+
+expose routine lockIntegrityEqual(a: Text, b: Text) -> I64 {
+    give a == b;
+}
+
+// Canonical order of the dependencies array: name first, then version.
+expose routine lockDependencyCompare(a: LockDependency, b: LockDependency) -> I64 {
+    select a.name < b.name { 1 => { give -1; } }
+    select a.name > b.name { 1 => { give 1; } }
+    select a.version < b.version { 1 => { give -1; } }
+    select a.version > b.version { 1 => { give 1; } }
+    give 0;
+}
+
+expose routine lockDependenciesSorted(dependencies) -> I64 {
+    change i: I64 = 0;
+    repeat i + 1 < len(dependencies) {
+        change order = lockDependencyCompare(dependencies[i], dependencies[i + 1]);
+        select order > 0 { 1 => { give 0; } }
+        i = i + 1;
+    }
+    give 1;
+}
+
+expose routine lockEntryDependencyCount(e: LockEntry) -> I64 {
+    give len(e.dependencies);
+}
+
+expose routine lockEntryDependenciesSorted(e: LockEntry) -> I64 {
+    change dependencies = e.dependencies;
+    give lockDependenciesSorted(dependencies);
+}
+
+// E7009: entry identity against the manifest or the registry path.
+expose routine lockEntryIdentityMatches(e: LockEntry, name: Text, version: Text) -> I64 {
+    give e.name == name && e.version == version;
+}
+
+// E7013: the pinned source still agrees with the manifest requirement.
+expose routine lockEntrySourceMatches(e: LockEntry, source: LockSource) -> I64 {
+    give lockSourceEqual(e.source, source);
+}
+
+expose routine lockEntryIntegrityValid(e: LockEntry) -> I64 {
+    give lockIntegrityLengthOk(e.integrity);
+}
+
+expose routine lockEntryWellFormed(e: LockEntry) -> I64 {
+    change nameOk = len(e.name) > 0;
+    change versionOk = len(e.version) > 0;
+    change integrityOk = lockIntegrityLengthOk(e.integrity);
+    change sortedOk = lockEntryDependenciesSorted(e);
+    give nameOk && versionOk && integrityOk && sortedOk;
+}

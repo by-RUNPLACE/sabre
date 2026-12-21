@@ -1,0 +1,75 @@
+// SABRE package manager: package and build diagnostics.
+// Contract: specification/packages.md 12 (family 7, category build) and
+// specification/diagnostics.md: identifiers are E/W/N, family digit, three
+// digits. E7001 comes from modules.md; E7008..E7021 are proposed by
+// packages.md 12.3 and must be registered in the catalog before use.
+// A code is a plain integer, for example 7012 for E7012.
+
+unit sabre.packages.diagnostic;
+
+expose routine diagEntryModuleInvalid() -> I64 { give 7001; }
+expose routine diagManifestInvalid() -> I64 { give 7008; }
+expose routine diagManifestIdentityMismatch() -> I64 { give 7009; }
+expose routine diagDependencyNotFound() -> I64 { give 7010; }
+expose routine diagVersionConflict() -> I64 { give 7011; }
+expose routine diagDependencyCycle() -> I64 { give 7012; }
+expose routine diagLockfileStale() -> I64 { give 7013; }
+expose routine diagIntegrityMismatch() -> I64 { give 7014; }
+expose routine diagRegistryUnavailable() -> I64 { give 7015; }
+expose routine diagPackageYanked() -> I64 { give 7016; }
+expose routine diagWorkspaceInvalid() -> I64 { give 7017; }
+expose routine diagPublishRejected() -> I64 { give 7018; }
+expose routine diagPathDependencyInvalid() -> I64 { give 7019; }
+expose routine diagLockfileUnusedPackage() -> I64 { give 7020; }
+expose routine diagManifestFieldDeprecated() -> I64 { give 7021; }
+
+// Family digit: 7 is package, manifest and build.
+expose routine diagFamily(code: I64) -> I64 {
+    give code / 1000;
+}
+
+expose routine diagIsPackageFamily(code: I64) -> I64 {
+    change family = diagFamily(code);
+    give family == 7;
+}
+
+expose routine diagKnown(code: I64) -> I64 {
+    select code == 7001 { 1 => { give 1; } }
+    give code >= 7008 && code <= 7021;
+}
+
+// W7020 and W7021 are warnings; the rest of the family is errors.
+expose routine diagIsWarning(code: I64) -> I64 {
+    give code == 7020 || code == 7021;
+}
+
+// 0 unknown, 1 error, 2 warning.
+expose routine diagSeverity(code: I64) -> I64 {
+    change warning = diagIsWarning(code);
+    select warning { 1 => { give 2; } }
+    change known = diagKnown(code);
+    select known { 0 => { give 0; } }
+    give 1;
+}
+
+// The stable diagnostic name, as written in packages.md 12.
+expose routine diagName(code: I64) -> Text {
+    select code {
+        7001 => { give "entry-module-invalid"; }
+        7008 => { give "manifest-invalid"; }
+        7009 => { give "manifest-identity-mismatch"; }
+        7010 => { give "dependency-not-found"; }
+        7011 => { give "version-conflict"; }
+        7012 => { give "dependency-cycle"; }
+        7013 => { give "lockfile-stale"; }
+        7014 => { give "integrity-mismatch"; }
+        7015 => { give "registry-unavailable"; }
+        7016 => { give "package-yanked"; }
+        7017 => { give "workspace-invalid"; }
+        7018 => { give "publish-rejected"; }
+        7019 => { give "path-dependency-invalid"; }
+        7020 => { give "lockfile-unused-package"; }
+        7021 => { give "manifest-field-deprecated"; }
+        _ => { give "unknown"; }
+    }
+}
