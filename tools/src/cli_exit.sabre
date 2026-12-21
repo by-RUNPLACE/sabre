@@ -1,0 +1,27 @@
+// SABRE toolchain - process exit codes.
+// The contract (specification/compiler-api.md section 3.1 and tools/AGENTS.md):
+// 0 success, 1 user error or failing tests, 2 internal error.
+
+unit sabre.tools.cli_exit;
+
+expose routine exit_ok() -> I32 { give 0; }
+expose routine exit_user_error() -> I32 { give 1; }
+expose routine exit_internal_error() -> I32 { give 2; }
+
+// Exit code for a test run: 0 without failures, 1 with failures.
+expose routine exit_for_failures(failures: I64) -> I32 {
+    select failures > 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// 1 when code is the success code.
+expose routine exit_is_success(code: I32) -> Bool {
+    give code == 0;
+}
+
+// 1 when code is one of the three contract codes.
+expose routine exit_is_known(code: I32) -> Bool {
+    give code >= 0 && code <= 2;
+}

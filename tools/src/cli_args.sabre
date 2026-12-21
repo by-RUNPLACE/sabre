@@ -1,0 +1,87 @@
+// SABRE toolchain - command-line argument helpers.
+// Arguments are an array of Text values. Options are whole words, so every
+// match is a Text equality: stage0 cannot index or slice Text.
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.cli_args;
+
+// Number of arguments.
+expose routine argument_count(args) -> I64 {
+    give len(args);
+}
+
+// Argument at index. The caller checks the range with argument_count.
+expose routine argument_at(args, index: I64) -> Text {
+    give args[index];
+}
+
+// Index of the first argument equal to word, or -1.
+expose routine argument_index(args, word: Text) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select arg == word {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+// 1 when the flag is present.
+expose routine has_flag(args, flag: Text) -> Bool {
+    give argument_index(args, flag) >= 0;
+}
+
+// Number of occurrences of a flag (a repeated --verbose counts twice).
+expose routine flag_count(args, flag: Text) -> I64 {
+    change count = 0;
+    repeat arg in args {
+        count = count + (arg == flag);
+    }
+    give count;
+}
+
+// Index of the value that follows option, or -1 when the option is absent or
+// is the last argument.
+expose routine option_value_index(args, option: Text) -> I64 {
+    value option_index = argument_index(args, option);
+    select option_index < 0 {
+        1 => { give 0 - 1; }
+    }
+    select option_index + 1 < argument_count(args) {
+        1 => { give option_index + 1; }
+    }
+    give 0 - 1;
+}
+
+// Value that follows option, or the empty Text when there is none.
+expose routine value_of_option(args, option: Text) -> Text {
+    value index = option_value_index(args, option);
+    select index < 0 {
+        1 => { give ""; }
+    }
+    give args[index];
+}
+
+// 1 when option has a following value.
+expose routine has_option_value(args, option: Text) -> Bool {
+    give option_value_index(args, option) >= 0;
+}
+
+// 1 for the "--" separator, which ends tool options.
+expose routine is_separator(arg: Text) -> Bool {
+    give arg == "--";
+}
+
+// Index of the "--" separator, or -1.
+expose routine separator_index(args) -> I64 {
+    give argument_index(args, "--");
+}
+
+// First argument, or the empty Text when there is none.
+expose routine first_word(args) -> Text {
+    select argument_count(args) > 0 {
+        1 => { give argument_at(args, 0); }
+    }
+    give "";
+}

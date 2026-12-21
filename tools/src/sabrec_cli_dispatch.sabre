@@ -1,0 +1,68 @@
+// SABRE toolchain - `sabrec` compiler driver dispatch ids.
+// A subcommand id (tools/src/sabrec_cli.sabre) maps to one handler id, one
+// usage message id and one error message id. The driver and its handlers are
+// not implemented by this bootstrap; nothing here pretends to compile.
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.sabrec_cli_dispatch;
+
+// Handler ids. 0 = no handler.
+expose routine handler_none() -> I32 { give 0; }
+expose routine handler_build() -> I32 { give 1; }
+expose routine handler_check() -> I32 { give 2; }
+expose routine handler_run() -> I32 { give 3; }
+expose routine handler_explain() -> I32 { give 4; }
+expose routine handler_inspect() -> I32 { give 5; }
+expose routine handler_symbols() -> I32 { give 6; }
+expose routine handler_ast() -> I32 { give 7; }
+expose routine handler_ir() -> I32 { give 8; }
+
+// Error message ids. 0 = no error.
+expose routine err_none() -> I32 { give 0; }
+expose routine err_unknown_command() -> I32 { give 1; }
+expose routine err_missing_argument() -> I32 { give 2; }
+expose routine err_unknown_option() -> I32 { give 3; }
+expose routine err_missing_option_value() -> I32 { give 4; }
+expose routine err_invalid_option_value() -> I32 { give 5; }
+
+// Handler for a subcommand id. Unknown ids have no handler.
+expose routine handler_for(command: I32) -> I32 {
+    select command {
+        1 => { give handler_build(); }
+        2 => { give handler_check(); }
+        3 => { give handler_run(); }
+        4 => { give handler_explain(); }
+        5 => { give handler_inspect(); }
+        6 => { give handler_symbols(); }
+        7 => { give handler_ast(); }
+        8 => { give handler_ir(); }
+        _ => { give handler_none(); }
+    }
+}
+
+// Usage message id: 0 is the general usage, otherwise the message is the
+// usage line of the command, so the id equals the subcommand id (1..8).
+expose routine usage_for(command: I32) -> I32 {
+    value known = command >= 1 && command <= 8;
+    select known {
+        1 => { give command; }
+    }
+    give 0;
+}
+
+// Every sabrec command takes a required argument (file, path or topic).
+expose routine required_error_for(command: I32) -> I32 {
+    value known = command >= 1 && command <= 8;
+    select known {
+        1 => { give err_missing_argument(); }
+    }
+    give err_none();
+}
+
+// Error for a resolved command id: unknown command, then required argument.
+expose routine error_for(command: I32) -> I32 {
+    select command == 0 {
+        1 => { give err_unknown_command(); }
+    }
+    give required_error_for(command);
+}

@@ -1,0 +1,84 @@
+// SABRE toolchain - `sabrec` compiler driver option accessors.
+// Options are the words in specification/tooling.md ("sabrec - compiler").
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.sabrec_cli_args;
+
+// Output path for `sabrec build -o <output>`.
+expose routine output(args) -> Text {
+    give value_of_option(args, "-o");
+}
+
+// Target triple for build.
+expose routine target(args) -> Text {
+    give value_of_option(args, "--target");
+}
+
+// Raw --emit value: empty, obj, exe, ir, ast or json.
+expose routine emit(args) -> Text {
+    give value_of_option(args, "--emit");
+}
+
+// --emit as an id: 0 absent or unknown, 1 obj, 2 exe, 3 ir, 4 ast, 5 json.
+expose routine emit_id(args) -> I32 {
+    select emit(args) {
+        "obj" => { give 1; }
+        "exe" => { give 2; }
+        "ir" => { give 3; }
+        "ast" => { give 4; }
+        "json" => { give 5; }
+    }
+    give 0;
+}
+
+// 1 when check asks for JSON diagnostics.
+expose routine diagnostics_json(args) -> Bool {
+    give has_flag(args, "--diagnostics=json");
+}
+
+// 1 when the command asks for JSON output.
+expose routine json_output(args) -> Bool {
+    give has_flag(args, "--json");
+}
+
+// Optional topic of `sabrec inspect <file> [topic]`: the third argument.
+expose routine inspect_topic(args) -> Text {
+    select argument_count(args) > 2 {
+        1 => { give argument_at(args, 2); }
+    }
+    give "";
+}
+
+// Inspect topic id: 0 none or unknown, 1 symbols, 2 types, 3 imports,
+// 4 ownership, 5 references, 6 signatures.
+expose routine inspect_topic_id(args) -> I32 {
+    select inspect_topic(args) {
+        "symbols" => { give 1; }
+        "types" => { give 2; }
+        "imports" => { give 3; }
+        "ownership" => { give 4; }
+        "references" => { give 5; }
+        "signatures" => { give 6; }
+    }
+    give 0;
+}
+
+// Index of the first program argument of `sabrec run`: after "--" when it is
+// present, otherwise after the source file.
+expose routine program_argument_start(args) -> I64 {
+    value separator = separator_index(args);
+    select separator >= 0 {
+        1 => { give separator + 1; }
+    }
+    give 2;
+}
+
+// 1 for --version (prints the compiler version and target).
+expose routine version_requested(args) -> Bool {
+    give has_flag(args, "--version");
+}
+
+// 1 for --help.
+expose routine help_requested(args) -> Bool {
+    give has_flag(args, "--help");
+}

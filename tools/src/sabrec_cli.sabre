@@ -1,0 +1,58 @@
+// SABRE toolchain - `sabrec` compiler driver command ids and lookup.
+// The command set is specification/tooling.md ("sabrec - compiler"); the
+// driver itself is not implemented by this bootstrap.
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.sabrec_cli;
+
+// Subcommand ids, in the order of specification/tooling.md. 0 = no command.
+expose routine cmd_none() -> I32 { give 0; }
+expose routine cmd_build() -> I32 { give 1; }
+expose routine cmd_check() -> I32 { give 2; }
+expose routine cmd_run() -> I32 { give 3; }
+expose routine cmd_explain() -> I32 { give 4; }
+expose routine cmd_inspect() -> I32 { give 5; }
+expose routine cmd_symbols() -> I32 { give 6; }
+expose routine cmd_ast() -> I32 { give 7; }
+expose routine cmd_ir() -> I32 { give 8; }
+
+// Command id from its word, 0 when the word is not a command.
+expose routine command_id(word: Text) -> I32 {
+    select len(word) {
+        2 => {
+            select word {
+                "ir" => { give 8; }
+                _ => { give 0; }
+            }
+        }
+        3 => {
+            select word {
+                "run" => { give 3; }
+                "ast" => { give 7; }
+                _ => { give 0; }
+            }
+        }
+        5 => {
+            select word {
+                "build" => { give 1; }
+                "check" => { give 2; }
+                _ => { give 0; }
+            }
+        }
+        7 => {
+            select word {
+                "explain" => { give 4; }
+                "inspect" => { give 5; }
+                "symbols" => { give 6; }
+                _ => { give 0; }
+            }
+        }
+        _ => { give 0; }
+    }
+}
+
+// Subcommand id of an argument array. The first argument is the command; the
+// sabrec surface defines no global option before it.
+expose routine command_of(args) -> I32 {
+    give command_id(first_word(args));
+}

@@ -1,0 +1,74 @@
+// SABRE toolchain - `sabre` project CLI command ids and subcommand lookup.
+// The command set is specification/tooling.md ("sabre - project CLI");
+// commands are not implemented by this bootstrap.
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.sabre_cli;
+
+// Subcommand ids, in the order of specification/tooling.md. 0 = no command.
+expose routine cmd_none() -> I32 { give 0; }
+expose routine cmd_new() -> I32 { give 1; }
+expose routine cmd_build() -> I32 { give 2; }
+expose routine cmd_run() -> I32 { give 3; }
+expose routine cmd_test() -> I32 { give 4; }
+expose routine cmd_check() -> I32 { give 5; }
+expose routine cmd_clean() -> I32 { give 6; }
+expose routine cmd_add() -> I32 { give 7; }
+expose routine cmd_remove() -> I32 { give 8; }
+expose routine cmd_update() -> I32 { give 9; }
+expose routine cmd_install() -> I32 { give 10; }
+expose routine cmd_publish() -> I32 { give 11; }
+expose routine cmd_doc() -> I32 { give 12; }
+expose routine cmd_fmt() -> I32 { give 13; }
+expose routine cmd_audit() -> I32 { give 14; }
+expose routine cmd_tree() -> I32 { give 15; }
+expose routine cmd_context() -> I32 { give 16; }
+
+// Command id from its word, 0 when the word is not a command. The length
+// groups keep the number of Text literals compared per lookup small.
+expose routine command_id(word: Text) -> I32 {
+    select len(word) {
+        3 => {
+            select word {
+                "new" => { give 1; }
+                "run" => { give 3; }
+                "add" => { give 7; }
+                "doc" => { give 12; }
+                "fmt" => { give 13; }
+                _ => { give 0; }
+            }
+        }
+        4 => {
+            select word {
+                "test" => { give 4; }
+                "tree" => { give 15; }
+                _ => { give 0; }
+            }
+        }
+        5 => {
+            select word {
+                "build" => { give 2; }
+                "check" => { give 5; }
+                "clean" => { give 6; }
+                "audit" => { give 14; }
+                _ => { give 0; }
+            }
+        }
+        6 => {
+            select word {
+                "remove" => { give 8; }
+                "update" => { give 9; }
+                _ => { give 0; }
+            }
+        }
+        7 => {
+            select word {
+                "install" => { give 10; }
+                "publish" => { give 11; }
+                "context" => { give 16; }
+                _ => { give 0; }
+            }
+        }
+        _ => { give 0; }
+    }
+}

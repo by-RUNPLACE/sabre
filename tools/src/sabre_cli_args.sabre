@@ -1,0 +1,106 @@
+// SABRE toolchain - `sabre` project CLI argument and option accessors.
+// Arguments are an array of Text values; helpers come from
+// tools/src/cli_args.sabre. Options are the words in specification/tooling.md
+// ("Global options" and each command's usage line).
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.sabre_cli_args;
+
+// 1 for a global option that takes no value.
+expose routine global_flag(arg: Text) -> Bool {
+    give arg == "--offline" || arg == "--json" || arg == "--verbose"
+        || arg == "--help" || arg == "--version";
+}
+
+// 1 for a global option that takes a value.
+expose routine global_value_option(arg: Text) -> Bool {
+    give arg == "--manifest-path" || arg == "--color";
+}
+
+// Index of the subcommand word: the first argument that is not a global
+// option or the value of one. -1 when every argument is an option.
+expose routine command_index(args) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select global_flag(arg) {
+            1 => { }
+            _ => {
+                select global_value_option(arg) {
+                    1 => { index = index + 1; }
+                    _ => { give index; }
+                }
+            }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+// Subcommand id of an argument array.
+expose routine command_of(args) -> I32 {
+    value index = command_index(args);
+    select index < 0 {
+        1 => { give cmd_none(); }
+    }
+    give command_id(argument_at(args, index));
+}
+
+// First argument after the subcommand: the spec's positional, if any. The
+// usage lines put positionals before options, so its index is fixed.
+expose routine positional(args) -> Text {
+    value index = command_index(args) + 1;
+    select index < argument_count(args) {
+        1 => { give argument_at(args, index); }
+    }
+    give "";
+}
+
+// Global options.
+expose routine manifest_path(args) -> Text {
+    give value_of_option(args, "--manifest-path");
+}
+expose routine offline(args) -> Bool {
+    give has_flag(args, "--offline");
+}
+expose routine json_output(args) -> Bool {
+    give has_flag(args, "--json");
+}
+expose routine verbose(args) -> Bool {
+    give has_flag(args, "--verbose");
+}
+expose routine color(args) -> Text {
+    give value_of_option(args, "--color");
+}
+expose routine help_requested(args) -> Bool {
+    give has_flag(args, "--help");
+}
+expose routine version_requested(args) -> Bool {
+    give has_flag(args, "--version");
+}
+
+// Color mode: 0 auto, 1 always, 2 never. An absent or unknown value is auto.
+expose routine color_mode(args) -> I32 {
+    value mode = color(args);
+    select mode {
+        "always" => { give 1; }
+        "never" => { give 2; }
+    }
+    give 0;
+}
+
+// Command options.
+expose routine library(args) -> Bool {
+    give has_flag(args, "--library");
+}
+expose routine release(args) -> Bool {
+    give has_flag(args, "--release");
+}
+expose routine target(args) -> Text {
+    give value_of_option(args, "--target");
+}
+expose routine jobs(args) -> Text {
+    give value_of_option(args, "--jobs");
+}
+expose routine check_only(args) -> Bool {
+    give has_flag(args, "--check");
+}
