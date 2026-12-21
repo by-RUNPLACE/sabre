@@ -1071,9 +1071,8 @@ Fact, exactly:
 - `tests/stage0` has no README. Its 384 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's
   embedded source and runs it.
-- `tests/README.md` is stale: it says `unit/`, `e2e/` and `compile_fail/` hold
-  no files and that git tracks no content in them. They contain 57, 12 and 24
-  cases, and 124 files under those three directories are tracked.
+- `tests/README.md` describes every suite, including `unit/`, `e2e/`,
+  `compile_fail/`, `fuzz/` and `linker/`, and how to run each one.
 - No `check` item is executed anywhere. stage0 rejects `check` declarations
   ([`../tests/spec/README.md`](../tests/spec/README.md)).
 - No coverage, fuzzing, property-testing, SIR/MIR/assembly/codegen/ABI golden
