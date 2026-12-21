@@ -163,5 +163,10 @@ recorded:
   prints 32 `A`s and exits 1 with `SABRE: parse error` instead of hanging or
   corrupting the loop flag.
 
+- Latent ABI violation: `parse_array_literal` (0x2E32) keeps parsed elements
+  on the stack, so a call made while an odd number is pending runs with rsp
+  misaligned by 8. `parse_error` now realigns itself (0x14DF), so errors exit
+  cleanly, but the misalignment remains for other calls at that depth.
+
 - git push to origin previously timed out; it now succeeds (push of
   `9f877ae` completed with `$env:GIT_TERMINAL_PROMPT='0'`).

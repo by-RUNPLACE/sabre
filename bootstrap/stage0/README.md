@@ -390,7 +390,7 @@ addresses are the ones the generated code actually references:
 | 0x26A0 | 8 | call stack top |
 | 0x26A8 | 8 | last return value |
 | 0x26B0 | 8 | text descriptor count |
-| 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32) |
+| 0x26B8 | 512 | text descriptors (ptr + length, 32 x 16, cap 32; registering a 33rd is a parse error) |
 | 0x2900 | 8 | heap cursor (holds the full address 0x140005000 at run time) |
 | 0x2908 | 8 | loop flag (0 none, 1 skip, 2 stop) |
 | 0x2940 | 0x100 | retired routine parameter tables (was 16 x 8 each; live at 0x6C08) |
