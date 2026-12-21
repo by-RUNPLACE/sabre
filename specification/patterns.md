@@ -749,9 +749,10 @@ and its catalog before use. Stage0 does not emit identifiers: it prints
 
 Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
 
-- `select expression { pattern => { ... } }` with `_`, integer, Text, Char and
-  `true`/`false` literal patterns and identifier binding patterns; the first
-  matching arm runs. A binding is irrefutable, immutable, shadows enclosing
+- `select expression { pattern => { ... } }` with `_`, integer, Text, Char,
+  `true`/`false` and array literal patterns and identifier binding patterns;
+  the first matching arm runs. Array patterns match by length and
+  element-wise. A binding is irrefutable, immutable, shadows enclosing
   names and is visible only inside its arm block.
 - No exhaustiveness check and no arm reachability check.
 - A select that matches nothing falls through to the code after it. This
@@ -771,8 +772,8 @@ Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
 Specified in 0.1 but not implemented:
 
 - Every pattern form in the 0.1 grammar beyond `_`, integer/Text/Char/
-  `true`/`false` literals and identifier bindings:
-  float, bytes and array literals;
+  `true`/`false`/array literals and identifier bindings:
+  float and bytes literals;
   qualified variant paths with positional and named payload patterns.
 - Payload field coverage rules.
 - Typing of patterns against the scrutinee type.

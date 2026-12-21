@@ -119,3 +119,4 @@
 113_record_field_chain.sabre | EXIT 42 | chained field assignment stores through nested records
 114_select_empty.sabre | REJECT | the grammar requires at least one select arm
 115_block_scope.sabre | EXIT 40 | a loop body binding is released each iteration
+116_array_pattern.sabre | EXIT 7 | an array literal pattern matches element-wise

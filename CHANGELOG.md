@@ -7,6 +7,11 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 select array patterns: an array literal pattern matches an array value
+  by length and element-wise, recursively for nested arrays and by content for
+  Text elements (`values_equal_ext` 0x8A70; the numeric pattern path uses
+  `parse_term`). 6 stage0 cases (397/397) and 1 spec case (116/116).
+
 - stage0 binding table capacity: every `add_var` call now goes through
   `add_var_checked` (0x8A50), which reports a parse error for a 33rd
   simultaneous binding instead of writing past the 32-entry table. 2 stage0

@@ -34,7 +34,7 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 391, spec 115, e2e 12, unit 59, compile-fail 24 = 601 cases,
+- tests: stage0 397, spec 116, e2e 12, unit 59, compile-fail 24 = 608 cases,
   linker 36 checks, all passing; fuzz 440 inputs (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
@@ -43,6 +43,8 @@ Every area entry: scope, status, evidence (commit / test result).
   follow it.
 
 ## Done
+
+- stage0 select array patterns: array literal patterns match by length and element-wise (`values_equal_ext` 0x8A70). stage0 397/397, spec 116/116.
 
 - stage0 binding capacity: `add_var_checked` (0x8A50) reports a parse error for a 33rd simultaneous binding. stage0 391/391.
 

@@ -3673,7 +3673,7 @@ E8 4E 8B FF FF                                  ; 0x875A call skip_ws (0x12AD)
 3C 7A                                           ; 0x877D cmp al,'z'
 76 0E                                           ; 0x877F jbe word_pattern (0x878F)
 ; numeric or literal pattern @0x8781
-E8 B6 8C FF FF                                  ; 0x8781 call parse_primary (0x143C)
+E8 7A A5 FF FF                                  ; 0x8781 call parse_term (0x2D00)
 48 89 45 F0                                     ; 0x8786 mov [rbp-16],rax (pattern value)
 E9 7B 00 00 00                                  ; 0x878A jmp arrow (0x880A)
 ; word pattern @0x878F: "_" is wildcard, true/false are literals, else a binding
@@ -3721,7 +3721,7 @@ E8 7F 8A FF FF                                  ; 0x8813 call expect_char (0x129
 ; literal comparison @0x882E
 48 8B 45 F8                                     ; 0x882E mov rax,[rbp-8]
 48 8B 4D F0                                     ; 0x8832 mov rcx,[rbp-16]
-E8 D1 EC FF FF                                  ; 0x8836 call values_equal (0x750C)
+E8 35 02 00 00                                  ; 0x8836 call values_equal_ext (extended 0x8A70)
 85 C0                                           ; 0x883B test eax,eax
 0F 84 70 00 00 00                               ; 0x883D je skip_arm (0x88B3)
 ; match @0x8843
@@ -3867,4 +3867,52 @@ zeros 7
 E9 D8 88 FF FF                                  ; 0x8A5A jmp add_var (0x1337)
 48 83 EC 08                                     ; 0x8A5F sub rsp,8 (align before error_thunk)
 E9 89 95 FF FF                                  ; 0x8A63 jmp error_thunk (0x1FF1)
-zeros 13720
+zeros 8
+; ---- values_equal_ext @0x8A70: pattern equality, arrays by content ----
+; rax = left, rcx = right. Two values that both point into the array heap
+; compare by length and element-wise (recursively); every other pair uses
+; values_equal (Text by content, else integer). Used only by parse_select3.
+55                                              ; 0x8A70 push rbp
+48 89 E5                                        ; 0x8A71 mov rbp,rsp
+48 83 EC 40                                     ; 0x8A74 sub rsp,0x40
+48 89 45 F8                                     ; 0x8A78 mov [rbp-8],rax (left)
+48 89 4D F0                                     ; 0x8A7C mov [rbp-16],rcx (right)
+49 89 C0                                        ; 0x8A80 mov r8,rax
+49 C1 E8 0C                                     ; 0x8A83 shr r8,12
+41 81 F8 05 00 14 00                             ; 0x8A87 cmp r8d,0x140005 (array heap)
+75 5E                                           ; 0x8A8E jne plain (0x8AEE)
+49 89 C8                                        ; 0x8A90 mov r8,rcx
+49 C1 E8 0C                                     ; 0x8A93 shr r8,12
+41 81 F8 05 00 14 00                             ; 0x8A97 cmp r8d,0x140005
+75 4E                                           ; 0x8A9E jne plain (0x8AEE)
+48 8B 45 F8                                     ; 0x8AA0 mov rax,[rbp-8]
+48 8B 4D F0                                     ; 0x8AA4 mov rcx,[rbp-16]
+48 8B 50 F8                                     ; 0x8AA8 mov rdx,[rax-8] (left length)
+48 3B 51 F8                                     ; 0x8AAC cmp rdx,[rcx-8]
+75 38                                           ; 0x8AB0 jne not_equal (0x8AEA)
+48 C7 45 E8 00 00 00 00                          ; 0x8AB2 mov qword [rbp-24],0 (index)
+; element loop @0x8ABA
+48 8B 45 F8                                     ; 0x8ABA mov rax,[rbp-8]
+48 8B 55 E8                                     ; 0x8ABE mov rdx,[rbp-24]
+48 3B 50 F8                                     ; 0x8AC2 cmp rdx,[rax-8]
+73 1B                                           ; 0x8AC6 jae equal (0x8AE3)
+48 8B 04 D0                                     ; 0x8AC8 mov rax,[rax+rdx*8] (left element)
+48 8B 4D F0                                     ; 0x8ACC mov rcx,[rbp-16]
+48 8B 0C D1                                     ; 0x8AD0 mov rcx,[rcx+rdx*8] (right element)
+E8 97 FF FF FF                                  ; 0x8AD4 call values_equal_ext (0x8A70)
+85 C0                                           ; 0x8AD9 test eax,eax
+74 0D                                           ; 0x8ADB jz not_equal (0x8AEA)
+48 FF 45 E8                                     ; 0x8ADD inc qword [rbp-24]
+EB D7                                           ; 0x8AE1 jmp element loop (0x8ABA)
+; equal @0x8AE3
+B8 01 00 00 00                                  ; 0x8AE3 mov eax,1
+C9                                              ; 0x8AE8 leave
+C3                                              ; 0x8AE9 ret
+; not equal @0x8AEA
+31 C0                                           ; 0x8AEA xor eax,eax
+C9                                              ; 0x8AEC leave
+C3                                              ; 0x8AED ret
+; plain @0x8AEE
+C9                                              ; 0x8AEE leave
+E9 18 EA FF FF                                  ; 0x8AEF jmp values_equal (0x750C)
+zeros 13580
