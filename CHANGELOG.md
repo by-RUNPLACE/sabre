@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- tests/spec: 13 conformance cases for variant path patterns, array literal patterns, binding shadowing/release and chained field assignment (129/129).
 - stdlib: `parity` and `rotate_left` (bits), `digit_count` and `digit_sum` (integer), `midpoint` and `div_floor` (math), each with a verbatim unit test; unit suite 75/75.
 - compiler front end in SABRE: `compiler/src/token.sabre` (all 35 keyword ids and token predicates), `compiler/src/keyword.sabre` (length-grouped keyword lookup over Text) and `compiler/src/parser.sabre` (recursive-descent expression chain over an I64 token stream). Parse-checked by the seed; no compiler driver yet.
 - tests/parse: a new suite that runs every `.sabre` unit under `assembler/`,
