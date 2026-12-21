@@ -29,7 +29,7 @@ $ioNestB = Join-Path $ioDir 'nest-b.txt'
 $ioZero = Join-Path $ioDir 'zero.txt'
 $ioBig = Join-Path $ioDir 'big.txt'
 $ioDesc = Join-Path $ioDir 'desc.txt'
-[IO.File]::WriteAllText($ioBig, ('x' * 5000))
+[IO.File]::WriteAllText($ioBig, ('x' * 8180))
 [IO.File]::WriteAllText($ioDesc, 'D')
 # SABRE Text literals use backslash escapes, so Windows paths embedded in
 # source programs must double every separator.
@@ -45,10 +45,11 @@ $ioZeroT = $ioZero.Replace('\', '\\')
 $ioBigT = $ioBig.Replace('\', '\\')
 $ioDescT = $ioDesc.Replace('\', '\\')
 
-# Heap literals: 512 elements need 513 words (length + elements) = 4104 bytes,
-# more than the 4096-byte heap; 511 elements need exactly 4096.
+# Heap literals: 1024 elements need 1025 words (length + elements) = 8200 bytes,
+# more than the 8192-byte heap; 1023 elements need exactly 8192.
+$heap1024 = (('1, ' * 1023) + '1')
+$heap1023 = (('1, ' * 1022) + '1')
 $heap512 = (('1, ' * 511) + '1')
-$heap511 = (('1, ' * 510) + '1')
 $fiveRecords = 'record A { } record B { } record C { } record D { } record E { } unit main() -> I32 { give 1; }'
 $seventeenFields = 'record R { a: I32; b: I32; c: I32; d: I32; e: I32; f: I32; g: I32; h: I32; i: I32; j: I32; k: I32; l: I32; m: I32; n: I32; o: I32; p: I32; q: I32; } unit main() -> I32 { give 1; }'
 # 33 payload fields overflow the 32-entry variant field table.
@@ -65,10 +66,13 @@ $extendTwo = 'record R { } contract A { routine f(); } contract B { routine g();
 # true and false are bindings too, so 30 values fill the 32-entry table and the 31st is rejected.
 $thirtyTwoBindings = 'unit main() -> I32 { ' + (($(0..29) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
 $thirtyThreeBindings = 'unit main() -> I32 { ' + (($(0..30) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
-# Text descriptor table: 32 entries fit, a 33rd must be diagnosed instead of
-# overwriting the loop flag at 0x2908.
-$escaped32 = ('"\u{41}", ' * 31) + '"\u{41}"'
-$escaped33 = ('"\u{41}", ' * 32) + '"\u{41}"'
+# Text descriptor table: 56 entries fit, a 57th must be diagnosed instead of
+# overwriting later runtime tables.
+$escaped56 = ('"\u{41}", ' * 55) + '"\u{41}"'
+$escaped57 = ('"\u{41}", ' * 56) + '"\u{41}"'
+# Many Text literals: 40 is over the old 32-entry cap and inside the new one.
+$escaped40 = ('"\u{41}", ' * 39) + '"\u{41}"'
+$escaped41 = ('"\u{41}", ' * 40) + '"\u{41}"'
 
 # Source capacity: the buffer holds 8192 bytes. A program well over the old
 # 4096-byte limit - a long block comment plus hundreds of statements - must be
@@ -230,10 +234,12 @@ $cases = @(
     @{ name = 'text element store is rejected'; source = 'unit main() { change s = "ab"; s[0] = 65; }'; exit = 3; output = 'SABRE: index out of bounds' },
     # Heap limit: the bump allocator traps instead of passing the 4096-byte
     # heap end. 511 elements plus the length word fill it exactly.
-    @{ name = 'heap limit array literal'; source = "unit main() -> I32 { value a = [$heap512]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
-    @{ name = 'heap exactly full is allowed'; source = "unit main() -> I32 { value a = [$heap511]; give len(a); }"; exit = 511 },
-    @{ name = 'heap limit after exact fill'; source = "unit main() -> I32 { value a = [$heap511]; value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
-    @{ name = 'heap limit in repeat'; source = 'unit main() -> I32 { change i = 0; repeat i < 200 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap limit array literal'; source = "unit main() -> I32 { value a = [$heap1024]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap exactly full is allowed'; source = "unit main() -> I32 { value a = [$heap1023]; give len(a); }"; exit = 1023 },
+    @{ name = 'heap limit after exact fill'; source = "unit main() -> I32 { value a = [$heap1023]; value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'many arrays over the old heap limit'; source = 'unit main() -> I32 { change i = 0; repeat i < 200 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 0 },
+    @{ name = '512-element literal fits the larger heap'; source = "unit main() -> I32 { value a = [$heap512]; give len(a); }"; exit = 512 },
+    @{ name = 'heap limit in repeat'; source = 'unit main() -> I32 { change i = 0; repeat i < 300 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'heap limit after file.read'; source = "unit main() -> I32 { value t = file.read(`"$ioBigT`"); value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'reject immutable element assignment'; source = 'unit main() -> I32 { value a = [1]; a[0] = 2; give a[0]; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'stop exits repeat'; source = 'unit main() -> I32 { repeat 1 { stop; } give 7; }'; exit = 7 },
@@ -498,7 +504,7 @@ $cases = @(
     @{ name = 'reject seven digit unicode escape'; source = 'unit main() -> I32 { console.write("\u{1234567}"); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject non-hex unicode escape'; source = 'unit main() -> I32 { console.write("\u{1G}"); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unicode escape without brace'; source = 'unit main() -> I32 { console.write("\u41"); }'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'heap limit in escaped text'; source = "unit main() -> I32 { value a = [$heap511]; value t = `"a\n`"; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap limit in escaped text'; source = "unit main() -> I32 { value a = [$heap1023]; value t = `"a\n`"; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     # Char literals evaluate to their Unicode scalar value.
     @{ name = 'char literal A'; source = "unit main() -> I32 { give 'A'; }"; exit = 65 },
     @{ name = 'char literal equals integer'; source = "unit main() -> I32 { give 'A' == 65; }"; exit = 1 },
@@ -635,7 +641,7 @@ $cases = @(
     @{ name = 'variant payload arm continues after match'; source = 'variant V { A(x: I32) } unit main() -> I32 { change r = 0; select V.A(5) { V.A(x) => { r = x; } V.A(y) => { r = 99; } } give r; }'; exit = 5 },
     @{ name = 'variant payload in routine'; source = 'variant V { A(x: I32) } routine f() -> I32 { select V.A(6) { V.A(x) => { give x; } } give 0; } unit main() -> I32 { give f(); }'; exit = 6 },
     @{ name = 'variant payload skip unwinds'; source = 'variant V { A(x: I32) } unit main() -> I32 { change i = 0; change t = 0; repeat i < 2 { i = i + 1; select V.A(i) { V.A(x) => { skip; } } t = t + 100; } give t; }'; exit = 0 },
-    @{ name = 'variant payload heap limit'; source = "variant V { A(x: I32, y: I32) } unit main() -> I32 { value a = [$heap511]; value v = V.A(1, 2); give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'variant payload heap limit'; source = "variant V { A(x: I32, y: I32) } unit main() -> I32 { value a = [$heap1023]; value v = V.A(1, 2); give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'reject variant payload duplicate field'; source = 'variant V { A(x: I32, y: I32) } unit main() { value v = V.A(x: 1, x: 2); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject variant payload missing field'; source = 'variant V { A(x: I32, y: I32) } unit main() { value v = V.A(x: 1); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject variant payload unknown field'; source = 'variant V { A(x: I32) } unit main() { value v = V.A(z: 1); }'; exit = 1; output = 'SABRE: parse error' },
@@ -664,12 +670,13 @@ $cases = @(
     @{ name = 'skip in repeat condition loop re-evaluates condition'; source = 'unit main() -> I32 { change i = 0; repeat i < 5 { i = i + 1; skip; } give i; }'; exit = 5 },
     @{ name = 'skip in repeat until still runs defers'; source = 'unit main() -> I32 { change j = 0; change t = 0; repeat { j = j + 1; defer { t = t + 10; } skip; } until j >= 2; give t; }'; exit = 20 },
 
-    # Regression, Text descriptor table: the 33rd descriptor is a parse error
-    # (check_text_capacity 0x3B6E), not an overwrite of heap_ptr/loop flag.
-    @{ name = '32 escaped Text literals fit'; source = "unit main() { value a = [$escaped32]; console.write(a[31]); }"; exit = 0; output = 'A' },
-    @{ name = '33rd escaped Text literal is a parse error'; source = "unit main() { value a = [$escaped33]; }"; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'Text descriptor overflow in a loop is a parse error'; source = 'unit main() { change j = 0; repeat j < 38 { j = j + 1; console.write("\u{41}"); } }'; exit = 1; output = ('A' * 32) + 'SABRE: parse error' },
-    @{ name = 'file.read Text descriptor overflow is a parse error'; source = "unit main() { value p = `"$ioDescT`"; " + ('file.read(p); ' * 32) + '}'; exit = 1; output = 'SABRE: parse error' },
+    # Regression, Text descriptor table: the 57th descriptor is a parse error
+    # (check_text_capacity 0x3B6E), not an overwrite of later runtime tables.
+    @{ name = '56 escaped Text literals fit'; source = "unit main() { value a = [$escaped56]; console.write(a[55]); }"; exit = 0; output = 'A' },
+    @{ name = 'many Text literals over the old cap'; source = "unit main() { value a = [$escaped40]; console.write(a[39]); }"; exit = 0; output = 'A' },
+    @{ name = '57th escaped Text literal is a parse error'; source = "unit main() { value a = [$escaped57]; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'Text descriptor overflow in a loop is a parse error'; source = 'unit main() { change j = 0; repeat j < 62 { j = j + 1; console.write("\u{41}"); } }'; exit = 1; output = ('A' * 56) + 'SABRE: parse error' },
+    @{ name = 'file.read Text descriptor overflow is a parse error'; source = "unit main() { value p = `"$ioDescT`"; " + ('file.read(p); ' * 56) + '}'; exit = 1; output = 'SABRE: parse error' },
 
     # Contract declarations (stage 1): members are routine signatures, default
     # bodies and associated types; types are skipped like record field types.
@@ -840,8 +847,6 @@ foreach ($case in $quotedCases) {
 $argFile = Join-Path $ioDir 'arg-program.sabre'
 $arg16 = (1..16 | ForEach-Object { "a$_" }) -join ' '
 $arg17 = (1..17 | ForEach-Object { "a$_" }) -join ' '
-$escaped16 = ('"\u{41}", ' * 15) + '"\u{41}"'
-$escaped17 = ('"\u{41}", ' * 16) + '"\u{41}"'
 $argCases = @(
     @{ name = 'no arguments runs the built-in program'; source = $null; args = ''; exit = 46 },
     @{ name = 'argc is zero without program arguments'; source = 'unit main() -> I32 { give argc(); }'; args = ''; exit = 0 },
@@ -854,8 +859,8 @@ $argCases = @(
     @{ name = 'argv out of range is an index error'; source = 'unit main() -> I32 { give argv(3); }'; args = 'x'; exit = 3; output = 'SABRE: index out of bounds' },
     @{ name = '16 arguments fit'; source = 'unit main() -> I32 { give argc(); }'; args = $arg16; exit = 16 },
     @{ name = '17 arguments are a parse error'; source = 'unit main() { }'; args = $arg17; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'arguments share the Text descriptor cap'; source = "unit main() { value a = [$escaped16]; }"; args = $arg16; exit = 0 },
-    @{ name = '33rd Text descriptor with arguments is a parse error'; source = "unit main() { value a = [$escaped17]; }"; args = $arg16; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'arguments share the Text descriptor cap'; source = "unit main() { value a = [$escaped40]; }"; args = $arg16; exit = 0 },
+    @{ name = '57th Text descriptor with arguments is a parse error'; source = "unit main() { value a = [$escaped41]; }"; args = $arg16; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'a binding shadows argc'; source = 'unit main() -> I32 { value argc = 9; give argc; }'; args = 'x'; exit = 9 },
     @{ name = 'assignment from argc keeps r15'; source = 'unit main() -> I32 { change n = 0; n = argc(); give n; }'; args = 'p q'; exit = 2 },
     # load_source_file reads up to 8192 bytes into the source buffer.

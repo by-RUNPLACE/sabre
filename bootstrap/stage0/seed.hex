@@ -20,10 +20,10 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
 
 ; ---- Optional header, PE32+ fixed fields (112 bytes) ----
-0B 02 00 00 00 10 00 00 00 B0 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0xB000
+0B 02 00 00 00 10 00 00 00 C0 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0xC000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
-06 00 00 00 00 00 00 00 00 D0 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0xD000, headers 0x200
+06 00 00 00 00 00 00 00 00 E0 00 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0xE000, headers 0x200
 00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
 00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
 00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
@@ -42,7 +42,7 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 2E 74 65 78 74 00 00 00 00 10 00 00 00 10 00 00  ; 0x148 .text vsize 0x1000 RVA 0x1000
 00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x1000 at file 0x200
 00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
-00 B0 00 00 00 20 00 00 00 B0 00 00 00 12 00 00  ; 0x178 vsize 0xB000 RVA 0x2000 raw 0xB000 at 0x1200
+00 C0 00 00 00 20 00 00 00 C0 00 00 00 12 00 00  ; 0x178 vsize 0xC000 RVA 0x2000 raw 0xC000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
 ; ---- Header padding to 0x200 ----
@@ -1112,9 +1112,9 @@ EB D3                                            ; 0x1F20 jmp scan
 E9 07 1C 00 00                                   ; 0x1F30 jmp 0x3B3C
 4C 89 C8                                         ; 0x1F35 mov rax,r9
 4C 29 C0                                         ; 0x1F38 sub rax,r8
-48 8B 3D BE 09 00 00                             ; 0x1F3B mov rdi,[rip+heap_ptr]
+48 8B 3D BE 9D 00 00                             ; 0x1F3B mov rdi,[rip+heap_ptr]
 48 8D 14 07                                      ; 0x1F42 lea rdx,[rdi+rax]
-49 BB 00 D0 00 40 01 00 00 00                    ; 0x1F46 mov r11,0x14000D000
+49 BB 00 E0 00 40 01 00 00 00                    ; 0x1F46 mov r11,0x14000E000
 4C 39 DA                                         ; 0x1F50 cmp rdx,r11
 0F 87 86 18 00 00                                ; 0x1F53 ja 0x37DF
 49 89 FA                                         ; 0x1F59 mov r10,rdi
@@ -1164,7 +1164,7 @@ EB 9A                                            ; 0x1FC3 jmp decode_loop
 88 07                                            ; 0x1FC5 mov [rdi],al
 48 FF C7                                         ; 0x1FC7 inc rdi
 EB 93                                            ; 0x1FCA jmp decode_loop
-48 89 3D 2D 09 00 00                             ; 0x1FCC mov [rip+heap_ptr],rdi
+48 89 3D 2D 9D 00 00                             ; 0x1FCC mov [rip+heap_ptr],rdi
 48 89 F8                                         ; 0x1FD3 mov rax,rdi
 4C 29 D0                                         ; 0x1FD6 sub rax,r10
 E9 5E 1B 00 00                                   ; 0x1FD9 jmp 0x3B3C
@@ -1206,15 +1206,11 @@ zeros 10
 ;   0x26A0 call_stack_top (8)
 ;   0x26A8 return_value (8)
 ;   0x26B0 text_count (8)
-;   0x26B8 text_descs[32] (512, cap 32)
-;   0x2900 heap_ptr (8, bump allocator cursor; heap at 0xC000)
-;   0x2908 loop flag (8: 0 none, 1 skip, 2 stop)
+;   0x26B8 text_descs[56] (896, cap 56)
 ;   0x2940 retired parameter table (was 16 entries; the live table is at 0x6C08)
+;          0x2940..0x2A38 now lies inside the 56-entry text descriptor table
 ;   0x2A40 stage0 code cave (executable .idata tail)
-zeros 2144
-00 40 00 00 00 00 00 00                          ; 0x2900 heap_ptr static init (runtime_init3 stores heap 0xC000)
-; 0x2908 loop flag (8: 0 none, 1 skip, 2 stop) is the first word of the zeros
-zeros 312
+zeros 2464
 
 ; =====================================================================
 ; stage0 code cave at RVA 0x2A40 (inside the executable .idata tail)
@@ -1466,7 +1462,7 @@ zeros 114
 
 ; ---- runtime_init @0x2DFD: heap_ptr = VA of heap, then parse_top ----
 48 8D 05 FC 01 00 00                             ; 0x2DFD lea rax,[rip+0x1FC] (heap 0x3000)
-48 89 05 F5 FA FF FF                             ; 0x2E04 mov [rip-0x50B],rax (heap_ptr 0x2900)
+48 89 05 F5 8E 00 00                             ; 0x2E04 mov [rip-0x50B],rax (heap_ptr 0xBD00)
 E9 F0 EA FF FF                                   ; 0x2E0B jmp parse_top (0x1900)
 
 ; ---- parse_array_literal @0x2E10: '[' already seen; rax = element pointer ----
@@ -1509,7 +1505,7 @@ E8 23 4F 00 00                                   ; 0x2E55 call heap_prepare (0x7
 48 8B 4D F8                                      ; 0x2E7D mov rcx,[rbp-8]
 48 FF C1                                         ; 0x2E81 inc rcx
 48 C1 E1 03                                      ; 0x2E84 shl rcx,3
-48 01 0D 71 FA FF FF                             ; 0x2E88 add qword [rip-0x58F],rcx (heap_ptr)
+48 01 0D 71 8E 00 00                             ; 0x2E88 add qword [rip-0x58F],rcx (heap_ptr)
 C9                                               ; 0x2E8F leave
 C3                                               ; 0x2E90 ret
 
@@ -1617,10 +1613,10 @@ E8 A9 FE FF FF                                   ; 0x2FF2 call assignment_or_exp
 C9                                               ; 0x2FF7 leave
 C3                                               ; 0x2FF8 ret
 ; stop @0x2FF9
-48 C7 05 04 F9 FF FF 02 00 00 00                 ; 0x2FF9 mov qword [rip-0x6FC],2 (loop flag 0x2908)
+48 C7 05 04 8D 00 00 02 00 00 00                 ; 0x2FF9 mov qword [rip-0x6FC],2 (loop flag 0xBD08)
 E9 0B 00 00 00                                   ; 0x3004 jmp scan (0x3014)
 ; skip @0x3009
-48 C7 05 F4 F8 FF FF 01 00 00 00                 ; 0x3009 mov qword [rip-0x70C],1 (loop flag 0x2908)
+48 C7 05 F4 8C 00 00 01 00 00 00                 ; 0x3009 mov qword [rip-0x70C],1 (loop flag 0xBD08)
 ; scan @0x3014: advance to the matching '}' of this block
 B9 01 00 00 00                                   ; 0x3014 mov ecx,1
 ; scan loop @0x3019
@@ -1644,7 +1640,7 @@ C3                                               ; 0x3030 ret
 55                                               ; 0x3031 push rbp
 48 89 E5                                         ; 0x3032 mov rbp,rsp
 48 83 EC 20                                      ; 0x3035 sub rsp,0x20
-48 C7 05 C4 F8 FF FF 00 00 00 00                 ; 0x3039 mov qword [rip-0x73C],0 (loop flag 0x2908)
+48 C7 05 C4 8C 00 00 00 00 00 00                 ; 0x3039 mov qword [rip-0x73C],0 (loop flag 0xBD08)
 48 89 5D F8                                      ; 0x3044 mov [rbp-8],rbx (repeat start)
 ; loop @0x3048
 48 8B 5D F8                                      ; 0x3048 mov rbx,[rbp-8]
@@ -1663,7 +1659,7 @@ E8 0E E0 FF FF                                   ; 0x3079 call parse_block (0x10
 48 8D 3D 87 F0 FF FF                             ; 0x307E lea rdi,[rip-0xF79] (var_count 0x210C)
 48 8B 4D F0                                      ; 0x3085 mov rcx,[rbp-16]
 48 89 0F                                         ; 0x3089 mov [rdi],rcx
-48 8B 05 75 F8 FF FF                             ; 0x308C mov rax,[rip-0x78B] (loop flag 0x2908)
+48 8B 05 75 8C 00 00                             ; 0x308C mov rax,[rip-0x78B] (loop flag 0xBD08)
 48 83 F8 02                                      ; 0x3093 cmp rax,2
 0F 84 53 00 00 00                                ; 0x3097 je stop (0x30F0)
 48 83 F8 01                                      ; 0x309D cmp rax,1
@@ -1685,10 +1681,10 @@ E8 C9 E1 FF FF                                   ; 0x30C9 call expect_char (0x12
 ; loop @0x30DB
 E9 68 FF FF FF                                   ; 0x30DB jmp loop (0x3048)
 ; skip @0x30E0
-48 C7 05 1D F8 FF FF 00 00 00 00                 ; 0x30E0 mov qword [rip-0x7E3],0 (loop flag)
+48 C7 05 1D 8C 00 00 00 00 00 00                 ; 0x30E0 mov qword [rip-0x7E3],0 (loop flag)
 E9 B7 FF FF FF                                   ; 0x30EB jmp until check (0x30A7)
 ; stop @0x30F0
-48 C7 05 0D F8 FF FF 00 00 00 00                 ; 0x30F0 mov qword [rip-0x7F3],0 (loop flag)
+48 C7 05 0D 8C 00 00 00 00 00 00                 ; 0x30F0 mov qword [rip-0x7F3],0 (loop flag)
 ; exit @0x30FB
 48 8B 5D F8                                      ; 0x30FB mov rbx,[rbp-8]
 E8 2C E7 FF FF                                   ; 0x30FF call skip_block (0x1830)
@@ -1716,7 +1712,7 @@ zeros 14
 ; ---- runtime_init2 @0x3140: strip comments, set heap cursor, parse ----
 E8 5B 02 00 00                                   ; 0x3140 call strip_comments2 (cave 0x33A0)
 48 8D 05 B4 8E 00 00                             ; 0x3145 lea rax,[rip+0x8EB4] (heap 0xC000)
-48 89 05 AD F7 FF FF                             ; 0x314C mov [rip-0x853],rax (heap_ptr 0x2900)
+48 89 05 AD 8B 00 00                             ; 0x314C mov [rip-0x853],rax (heap_ptr 0xBD00)
 E9 A8 E7 FF FF                                   ; 0x3153 jmp parse_top (0x1900)
 
 ; ---- strip_comments @0x3158: blank // comments and line endings (text literals kept) ----
@@ -1828,19 +1824,19 @@ E8 E4 DD FF FF                                   ; 0x32A3 call parse_block (0x10
 48 8D 3D 5D EE FF FF                             ; 0x32A8 lea rdi,[rip-0x11A3] (var_count 0x210C)
 48 8B 4D C0                                      ; 0x32AF mov rcx,[rbp-64]
 48 89 0F                                         ; 0x32B3 mov [rdi],rcx
-48 8B 05 4B F6 FF FF                             ; 0x32B6 mov rax,[rip-0x9B5] (loop flag 0x2908)
+48 8B 05 4B 8A 00 00                             ; 0x32B6 mov rax,[rip-0x9B5] (loop flag 0xBD08)
 48 83 F8 02                                      ; 0x32BD cmp rax,2
 0F 84 23 00 00 00                                ; 0x32C1 je stop (0x32EA)
 48 83 F8 01                                      ; 0x32C7 cmp rax,1
 0F 84 05 00 00 00                                ; 0x32CB je skip (0x32D6)
 E9 0B 00 00 00                                   ; 0x32D1 jmp next (0x32E1)
 ; skip @0x32D6
-48 C7 05 27 F6 FF FF 00 00 00 00                 ; 0x32D6 mov qword [rip-0x9D9],0 (loop flag)
+48 C7 05 27 8A 00 00 00 00 00 00                 ; 0x32D6 mov qword [rip-0x9D9],0 (loop flag)
 ; next @0x32E1
 48 FF 45 D0                                      ; 0x32E1 inc qword [rbp-48]
 E9 6E FF FF FF                                   ; 0x32E5 jmp loop (0x3258)
 ; stop @0x32EA
-48 C7 05 13 F6 FF FF 00 00 00 00                 ; 0x32EA mov qword [rip-0x9ED],0 (loop flag)
+48 C7 05 13 8A 00 00 00 00 00 00                 ; 0x32EA mov qword [rip-0x9ED],0 (loop flag)
 ; exit @0x32F5
 48 8B 5D F8                                      ; 0x32F5 mov rbx,[rbp-8]
 E8 32 E5 FF FF                                   ; 0x32F9 call skip_block (0x1830)
@@ -1865,7 +1861,7 @@ C3                                               ; 0x331B ret
 ; ---- runtime_init3 @0x331C: strip comments, heap cursor, Bool constants, parse_top ----
 E8 FF 02 00 00                                   ; 0x331C call load_source_file (cave 0x3620)
 48 8D 05 D8 8C 00 00                             ; 0x3321 lea rax,[rip+0x8CD8] (heap 0xC000)
-48 89 05 D1 F5 FF FF                             ; 0x3328 mov [rip-0xA2F],rax (heap_ptr 0x2900)
+48 89 05 D1 89 00 00                             ; 0x3328 mov [rip-0xA2F],rax (heap_ptr 0xBD00)
 48 8D 05 3E 00 00 00                             ; 0x332F lea rax,[rip+0x3E] (true 0x3374)
 BA 04 00 00 00                                   ; 0x3336 mov edx,4
 E8 10 57 00 00                                   ; 0x333B call add_var_checked (extended 0x8A50)
@@ -2153,8 +2149,8 @@ C3                                               ; 0x3A18 ret
 zeros 7
 
 ; ---- file_read @0x3A20: file.read(path) -> Text descriptor ----
-; Reads into the array heap at heap_ptr, at most 0xD000 - heap_ptr bytes,
-; then registers {data, length} in the 32-entry text table at 0x26B8 and
+; Reads into the array heap at heap_ptr, at most 0xE000 - heap_ptr bytes,
+; then registers {data, length} in the 56-entry text table at 0x26B8 and
 ; advances heap_ptr past the content. The heap is not NUL-terminated.
 48 83 EC 60                                      ; 0x3A20 sub rsp,0x60
 4C 89 F8                                         ; 0x3A24 mov rax,r15
@@ -2171,9 +2167,9 @@ FF 15 FB 01 00 00                                ; 0x3A5F call [rip+0x1FB] (Crea
 48 83 F8 FF                                      ; 0x3A65 cmp rax,-1
 0F 84 11 01 00 00                                ; 0x3A69 je io_error (0x3B80)
 48 89 44 24 40                                   ; 0x3A6F mov [rsp+0x40],rax (handle)
-48 8B 3D 85 EE FF FF                             ; 0x3A74 mov rdi,[rip-0x117B] (heap_ptr 0x2900)
+48 8B 3D 85 82 00 00                             ; 0x3A74 mov rdi,[rip-0x117B] (heap_ptr 0xBD00)
 48 89 7C 24 48                                   ; 0x3A7B mov [rsp+0x48],rdi (buffer)
-48 B8 00 D0 00 40 01 00 00 00                    ; 0x3A80 mov rax,0x14000D000 (heap end)
+48 B8 00 E0 00 40 01 00 00 00                    ; 0x3A80 mov rax,0x14000E000 (heap end)
 48 29 F8                                         ; 0x3A8A sub rax,rdi (free heap)
 48 8B 4C 24 40                                   ; 0x3A8D mov rcx,[rsp+0x40]
 48 8B 54 24 48                                   ; 0x3A92 mov rdx,[rsp+0x48]
@@ -2196,7 +2192,7 @@ E8 9D 00 00 00 90 90                             ; 0x3ACC call check_text_capaci
 48 89 17                                         ; 0x3AE9 mov [rdi],rdx (data)
 48 89 47 08                                      ; 0x3AEC mov [rdi+8],rax (length)
 48 FF 05 B9 EB FF FF 90 90 90                     ; 0x3AF0 inc qword [rip+text_count]; nop x3
-48 01 05 FF ED FF FF                             ; 0x3AFA add [rip-0x1201],rax (heap_ptr 0x2900)
+48 01 05 FF 81 00 00                             ; 0x3AFA add [rip-0x1201],rax (heap_ptr 0xBD00)
 48 89 F8                                         ; 0x3B01 mov rax,rdi (descriptor)
 48 83 C4 60                                      ; 0x3B04 add rsp,0x60
 C9                                               ; 0x3B08 leave
@@ -2231,9 +2227,9 @@ E8 2D 00 00 00 90 90                             ; 0x3B3C call check_text_capaci
 49 8D 59 01                                      ; 0x3B68 lea rbx,[r9+1]
 C9                                               ; 0x3B6C leave
 C3                                               ; 0x3B6D ret
-; ---- check_text_capacity @0x3B6E: rcx = text_count, parse error at the 33rd ----
+; ---- check_text_capacity @0x3B6E: rcx = text_count, parse error at the 57th ----
 48 8B 0D 3B EB FF FF                             ; 0x3B6E mov rcx,[rip+text_count]
-83 F9 20                                         ; 0x3B75 cmp ecx,32
+83 F9 38                                         ; 0x3B75 cmp ecx,56
 0F 83 73 E4 FF FF                                ; 0x3B78 jae error_thunk (0x1FF1)
 C3                                               ; 0x3B7E ret
 90                                               ; 0x3B7F nop (layout)
@@ -2533,7 +2529,7 @@ C3                                                   ; 0x7756 ret
 48 B9 00 C0 00 40 01 00 00 00                        ; 0x7757 mov rcx,0x14000C000 (heap start)
 48 39 C8                                             ; 0x7761 cmp rax,rcx
 72 15                                                ; 0x7764 jb error
-48 B9 00 D0 00 40 01 00 00 00                        ; 0x7766 mov rcx,0x14000D000 (heap end)
+48 B9 00 E0 00 40 01 00 00 00                        ; 0x7766 mov rcx,0x14000E000 (heap end)
 48 39 C8                                             ; 0x7770 cmp rax,rcx
 73 06                                                ; 0x7773 jae error
 48 8B 40 F8                                          ; 0x7775 mov rax,[rax-8] (array length)
@@ -2911,22 +2907,22 @@ E9 91 FF FF FF                                   ; 0x7B90 jmp error_write (0x7B2
 76 65 72 66 6C 6F 77 0A                             ; 0x7BD8 "verflow\n"
 
 ; ---- bounds_check @0x7BE0: rax = array base, rcx = index; trap unless valid ----
-; An array is a pointer into the 4096-byte heap with its element count in the
+; An array is a pointer into the 8192-byte heap with its element count in the
 ; word before the elements. The index must be unsigned-below the length and the
 ; element address inside the heap. Clobbers rdx and r8 only.
 48 BA 00 C0 00 40 01 00 00 00                    ; 0x7BE0 mov rdx,0x14000C000 (heap start)
 48 39 D0                                         ; 0x7BEA cmp rax,rdx
 0F 82 5A FF FF FF                                ; 0x7BED jb bounds_error (0x7B4D)
-48 BA 00 D0 00 40 01 00 00 00                    ; 0x7BF3 mov rdx,0x14000D000 (heap end)
+48 BA 00 E0 00 40 01 00 00 00                    ; 0x7BF3 mov rdx,0x14000E000 (heap end)
 48 39 D0                                         ; 0x7BFD cmp rax,rdx
 0F 83 47 FF FF FF                                ; 0x7C00 jae bounds_error
 48 8B 50 F8                                      ; 0x7C06 mov rdx,[rax-8] (length)
-48 81 FA 00 02 00 00                             ; 0x7C0A cmp rdx,512 (heap words)
+48 81 FA 00 04 00 00                             ; 0x7C0A cmp rdx,1024 (heap words)
 0F 83 36 FF FF FF                                ; 0x7C11 jae bounds_error
 48 39 D1                                         ; 0x7C17 cmp rcx,rdx
 0F 83 2D FF FF FF                                ; 0x7C1A jae bounds_error
 48 8D 14 C8                                      ; 0x7C20 lea rdx,[rax+rcx*8]
-49 B8 00 D0 00 40 01 00 00 00                    ; 0x7C24 mov r8,0x14000D000
+49 B8 00 E0 00 40 01 00 00 00                    ; 0x7C24 mov r8,0x14000E000
 4C 39 C2                                         ; 0x7C2E cmp rdx,r8
 0F 83 16 FF FF FF                                ; 0x7C31 jae bounds_error
 C3                                               ; 0x7C37 ret
@@ -3034,7 +3030,7 @@ C3                                               ; 0x7D4B ret
 ; flag is clear, resume the statement loop at 0x1090. If it is set, advance to
 ; this block's closing '}' (depth 1) and return through parse_block's epilogue
 ; at 0x10A8, so a stop/skip inside a select arm leaves the loop body at once.
-48 8B 05 B5 AB FF FF                             ; 0x7D4C mov rax,[rip-0x544B] (loop flag 0x2908)
+48 8B 05 B5 3F 00 00                             ; 0x7D4C mov rax,[rip-0x544B] (loop flag 0xBD08)
 48 85 C0                                         ; 0x7D53 test rax,rax
 75 05                                            ; 0x7D56 jnz scan (0x7D5D)
 E9 46 01 00 00                                   ; 0x7D58 jmp block_loop (0x7EA3)
@@ -3054,18 +3050,18 @@ E9 2B 93 FF FF                                   ; 0x7D78 jmp 0x10A8 (consume '}
 
 ; ---- code spill 4: heap limit check ----
 ; parse_array_literal (0x2E55) calls heap_prepare before it writes the length
-; word and the elements. The bump allocator must not pass the 4096-byte heap
+; word and the elements. The bump allocator must not pass the 8192-byte heap
 ; end: SABRE: heap exhausted, exit 6.
 
 ; ---- heap_prepare @0x7D7D: trap unless the pending array fits the heap ----
 ; rbp is parse_array_literal's frame: [rbp-8] = element count. Leaves
 ; rcx = element count and rdi = heap cursor for the caller. Clobbers rax, rdx.
 48 8B 4D F8                                      ; 0x7D7D mov rcx,[rbp-8] (element count)
-48 8B 3D 78 AB FF FF                             ; 0x7D81 mov rdi,[rip-0x5488] (heap_ptr 0x2900)
+48 8B 3D 78 3F 00 00                             ; 0x7D81 mov rdi,[rip-0x5488] (heap_ptr 0xBD00)
 48 8D 41 01                                      ; 0x7D88 lea rax,[rcx+1] (length word + elements)
 48 C1 E0 03                                      ; 0x7D8C shl rax,3
 48 01 F8                                         ; 0x7D90 add rax,rdi (new cursor)
-48 BA 00 D0 00 40 01 00 00 00                    ; 0x7D93 mov rdx,0x14000D000 (heap end)
+48 BA 00 E0 00 40 01 00 00 00                    ; 0x7D93 mov rdx,0x14000E000 (heap end)
 48 39 D0                                         ; 0x7D9D cmp rax,rdx
 0F 87 01 00 00 00                                ; 0x7DA0 ja heap_error (0x7DA7)
 C3                                               ; 0x7DA6 ret
@@ -3126,14 +3122,14 @@ E9 1D FF FF FF                                   ; 0x7E3B jmp scan (0x7D5D)
 
 ; ---- give_return @0x7E40: give return site (rbp = call-time rbp) ----
 48 8B 05 61 A8 FF FF                             ; 0x7E40 mov rax,[rip-0x579F] (return_value 0x26A8)
-48 8B 0D BA AA FF FF                             ; 0x7E47 mov rcx,[rip-0x5546] (loop flag 0x2908)
+48 8B 0D BA 3E 00 00                             ; 0x7E47 mov rcx,[rip-0x5546] (loop flag 0xBD08)
 48 85 C9                                         ; 0x7E4E test rcx,rcx
 0F 85 C5 FF FF FF                                ; 0x7E51 jnz unwind_to_block (0x7E1C)
 C3                                               ; 0x7E57 ret
 
 ; ---- falloff_epilogue @0x7E58: routine falls off its end ----
 48 89 15 AD A2 FF FF                             ; 0x7E58 mov [rip-0x5D53],rdx (var_count 0x210C)
-48 8B 05 A2 AA FF FF                             ; 0x7E5F mov rax,[rip-0x555E] (loop flag 0x2908)
+48 8B 05 A2 3E 00 00                             ; 0x7E5F mov rax,[rip-0x555E] (loop flag 0xBD08)
 48 85 C0                                         ; 0x7E66 test rax,rax
 0F 85 AD FF FF FF                                ; 0x7E69 jnz unwind_to_block (0x7E1C)
 C3                                               ; 0x7E6F ret
@@ -3472,7 +3468,7 @@ E8 E0 F8 FF FF                                   ; 0x8498 call 0x7D7D
 48 89 0F                                         ; 0x84A1 mov [rdi],rcx
 48 8D 51 01                                      ; 0x84A4 lea rdx,[rcx+1]
 48 C1 E2 03                                      ; 0x84A8 shl rdx,3
-48 01 15 4D A4 FF FF                             ; 0x84AC add [rip+heap_ptr],rdx
+48 01 15 4D 38 00 00                             ; 0x84AC add [rip+heap_ptr],rdx
 48 8D 47 08                                      ; 0x84B3 lea rax,[rdi+8]
 48 89 45 D0                                      ; 0x84B7 mov [rbp-0x30],rax
 48 8B 4D E0                                      ; 0x84BB mov rcx,[rbp-0x20]
@@ -4125,7 +4121,7 @@ E8 FA FE FF FF           ; 0x8F69 call case_find (0x8E68)
 E9 9C 0C 00 00                                   ; 0x8F77 jmp variant_construct_fields_ext (0x9C18)
 90 90 90 90 90 90                                ; 0x8F7C dead (old allocation tail)
 48 8D 47 18              ; 0x8F82 lea rax,[rdi+24] (length + tag + case)
-48 BA 00 D0 00 40 01 00 00 00  ; 0x8F86 mov rdx,0x14000D000 (heap end)
+48 BA 00 E0 00 40 01 00 00 00  ; 0x8F86 mov rdx,0x14000E000 (heap end)
 48 39 D0                 ; 0x8F90 cmp rax,rdx
 0F 87 2F 00 00 00        ; 0x8F93 ja 0x8FC8 (heap error)
 48 C7 07 02 00 00 00     ; 0x8F99 mov qword [rdi],2 (length)
@@ -4135,7 +4131,7 @@ E9 9C 0C 00 00                                   ; 0x8F77 jmp variant_construct_
 48 8B 45 F0              ; 0x8FAD mov rax,[rbp-16]
 48 89 47 10              ; 0x8FB1 mov [rdi+16],rax (case index)
 48 8D 47 08              ; 0x8FB5 lea rax,[rdi+8] (result)
-48 83 05 3F 99 FF FF 18  ; 0x8FB9 add qword [rip-0x66C1],24 (heap_ptr 0x2900)
+48 83 05 3F 2D 00 00 18  ; 0x8FB9 add qword [rip-0x66C1],24 (heap_ptr 0xBD00)
 C9                       ; 0x8FC1 leave
 C3                       ; 0x8FC2 ret
 ; error @0x8FC3
@@ -4191,7 +4187,7 @@ E9 F1 F7 FF FF           ; 0x904D jmp 0x8843 (match: wildcard or binding)
 48 C1 E9 0C              ; 0x9059 shr rcx,12
 81 F9 0C 00 14 00        ; 0x905D cmp ecx,0x14000C (array heap)
 0F 82 3E 00 00 00        ; 0x9063 jb 0x90A7 (skip)
-81 F9 0D 00 14 00        ; 0x9069 cmp ecx,0x14000D
+81 F9 0E 00 14 00        ; 0x9069 cmp ecx,0x14000E
 0F 83 32 00 00 00        ; 0x906F jae 0x90A7 (skip)
 48 83 78 F8 02           ; 0x9075 cmp qword [rax-8],2 (tag and case)
 0F 82 27 00 00 00        ; 0x907A jb 0x90A7 (skip)
@@ -4523,17 +4519,17 @@ C3                                               ; 0x9C17 ret
 48 8B 04 C7                                      ; 0x9C3D mov    rax,QWORD PTR [rdi+rax*8]
 48 89 44 24 08                                   ; 0x9C41 mov    QWORD PTR [rsp+0x8],rax
 48 8D 48 02                                      ; 0x9C46 lea    rcx,[rax+0x2]
-48 8B 3D AF 8C FF FF                             ; 0x9C4A mov    rdi,QWORD PTR [rip+0xffffffffffff8caf]        # 0x2900
+48 8B 3D AF 20 00 00                             ; 0x9C4A mov    rdi,QWORD PTR [rip+0xffffffffffff8caf]        # 0xBD00
 48 8D 41 01                                      ; 0x9C51 lea    rax,[rcx+0x1]
 48 C1 E0 03                                      ; 0x9C55 shl    rax,0x3
 48 01 F8                                         ; 0x9C59 add    rax,rdi
-48 BA 00 D0 00 40 01 00 00 00                    ; 0x9C5C movabs rdx,0x14000D000
+48 BA 00 E0 00 40 01 00 00 00                    ; 0x9C5C movabs rdx,0x14000E000
 48 39 D0                                         ; 0x9C66 cmp    rax,rdx
 0F 87 44 01 00 00                                ; 0x9C69 ja     0x9db3
 48 89 0F                                         ; 0x9C6F mov    QWORD PTR [rdi],rcx
 48 8D 51 01                                      ; 0x9C72 lea    rdx,[rcx+0x1]
 48 C1 E2 03                                      ; 0x9C76 shl    rdx,0x3
-48 01 15 7F 8C FF FF                             ; 0x9C7A add    QWORD PTR [rip+0xffffffffffff8c7f],rdx        # 0x2900
+48 01 15 7F 20 00 00                             ; 0x9C7A add    QWORD PTR [rip+0xffffffffffff8c7f],rdx        # 0xBD00
 48 8D 47 08                                      ; 0x9C81 lea    rax,[rdi+0x8]
 48 89 44 24 10                                   ; 0x9C85 mov    QWORD PTR [rsp+0x10],rax
 48 8B 55 F8                                      ; 0x9C8A mov    rdx,QWORD PTR [rbp-0x8]
@@ -5258,7 +5254,7 @@ C3 ; 0xA88A ret (resume 0x857C)
 48 C1 E9 0C ; 0xA899 shr rcx,12
 81 F9 0C 00 14 00 ; 0xA89D cmp ecx,0x14000C
 0F 82 B3 02 00 00 ; 0xA8A3 jb mof_err
-81 F9 0D 00 14 00 ; 0xA8A9 cmp ecx,0x14000D
+81 F9 0E 00 14 00 ; 0xA8A9 cmp ecx,0x14000E
 0F 83 A7 02 00 00 ; 0xA8AF jae mof_err
 31 C9 ; 0xA8B5 xor ecx,ecx
 E8 24 D3 FF FF ; 0xA8B7 call bounds_check
@@ -5490,7 +5486,7 @@ E9 97 CE FF FF                                   ; 0xB6CA jmp postfix_ext (0x856
 ; startup by argv_capture:
 ;   0x2518 argc (8)        number of program arguments (after the path)
 ;   0x2520 argv[16] (128)  Text descriptor pointers, 0-based
-; Each argument is registered in the 32-entry text descriptor table
+; Each argument is registered in the 56-entry text descriptor table
 ; (0x26B8), so it is an ordinary Text value. At most 16 arguments are
 ; stored; a 17th (or a full descriptor table) is a parse error. The
 ; builtins are argc() (the count) and argv(i) (the i-th argument,
@@ -5801,7 +5797,10 @@ zeros 73
 00 00 00 00 00 00 00 00                          ; 0xBA00 defer_count (8)
 ; 0xBA08 defer_blocks[95] (760): source pointer of each registered defer block
 zeros 760
-; ---- 0xBD00..0xC000 spare (768) ----
-zeros 768
-; ---- array heap 0xC000..0xD000 (bump allocator; cursor at 0x2900) ----
-zeros 4096
+; ---- 0xBD00..0xC000 spare (768); the heap cursor moved here for the 56-entry text table ----
+; 0xBD00 heap_ptr (8, bump allocator cursor; heap at 0xC000)
+00 40 00 00 00 00 00 00                          ; 0xBD00 heap_ptr static init (runtime_init3 stores heap 0xC000)
+; 0xBD08 loop flag (8: 0 none, 1 skip, 2 stop) is the first word of the zeros
+zeros 760
+; ---- array heap 0xC000..0xE000 (bump allocator; cursor at 0xBD00) ----
+zeros 8192

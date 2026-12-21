@@ -1190,8 +1190,8 @@ Exact facts (`bootstrap/stage0/README.md`, `STATUS.md`, `seed.hex`):
   `give` at unit level exits the process. A `routine main` is not called
   automatically, and the unit name and count are not checked.
 - The binding, routine, text and array tables are fixed-size runtime tables in
-  `.idata` (`bootstrap/stage0/README.md`, Runtime tables). Arrays come from a
-  4096-byte bump heap at RVA 0x5000 with the cursor at 0x2900. There is no
+  `.idata` (`bootstrap/stage0/README.md`, Runtime tables). Arrays come from an
+  8192-byte bump heap at RVA 0xC000 with the cursor at 0xBD00. There is no
   `dealloc`, `realloc` or `alloc_zeroed`, and no reclamation.
 - It is single-threaded. There is no thread creation, TLS, mutex, condition
   variable, task or cancellation support.

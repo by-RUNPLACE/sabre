@@ -1527,8 +1527,8 @@ Existing proposals that apply: E6005 `runtime-abi-mismatch`, E6006
 
 ### 16.1 stage0 today
 
-[DECIDED] The stage0 seed is the only SABRE implementation: a 49664-byte
-(0xC200) hand-encoded PE32+ executable for Windows x64 that parses and
+[DECIDED] The stage0 seed is the only SABRE implementation: a 53760-byte
+(0xD200) hand-encoded PE32+ executable for Windows x64 that parses and
 interprets a SABRE Core subset (`STATUS.md`, `bootstrap/stage0/README.md`).
 `bootstrap/stage0/seed.hex` is its source of truth; bytes are written directly,
 there is no assembler step and no compiler that produces them. Every
