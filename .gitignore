@@ -2,3 +2,4 @@
 *.o
 /target/
 /.sabre-cache/
+/tests/stage0/stage0-test.exe

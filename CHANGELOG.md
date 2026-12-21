@@ -5,8 +5,7 @@ Changelog; versions follow semantic versioning.
 
 ## [Unreleased]
 
-### Added
-
+"### Added`r`n`r`n- stdlib `core.array`: `array_last_index_of` (index of the last equal element or -1) with a verbatim unit test; unit suite 68/68.`r`n
 - tests/parse: a new suite that runs every `.sabre` unit under `assembler/`,
   `linker/`, `compiler/`, `stdlib/`, `selfhost/` and `targets/` through the seed
   and requires exit 0 (26 units). It locks in that the toolchain source stays

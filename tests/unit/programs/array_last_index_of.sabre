@@ -1,0 +1,65 @@
+// Unit test: core.array array_last_index_of.
+// Routine copied verbatim from stdlib/core/array.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine array_last_index_of(items, target) -> I64 {
+    change index: I64 = 0;
+    change found: I64 = 0 - 1;
+    repeat item in items {
+        select item == target {
+            1 => { found = index; }
+        }
+        index = index + 1;
+    }
+    give found;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Duplicates: the last occurrence wins.
+    actual = array_last_index_of([1, 2, 2, 3, 2], 2);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    // Unique element at the start.
+    actual = array_last_index_of([1, 2, 3], 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Absent target gives -1.
+    actual = array_last_index_of([1, 2, 3], 9);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    // Empty array gives -1.
+    actual = array_last_index_of([], 1);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    // Single element.
+    actual = array_last_index_of([5], 5);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Text elements compare by content.
+    actual = array_last_index_of(["ab", "c", "ab"], "ab");
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // Negative elements.
+    actual = array_last_index_of([0 - 1, 0 - 2, 0 - 1], 0 - 1);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // No match for zero in a negative array.
+    actual = array_last_index_of([0 - 1, 0 - 2], 0);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

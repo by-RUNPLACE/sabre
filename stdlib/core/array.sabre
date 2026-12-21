@@ -135,3 +135,16 @@ expose routine array_fill(items, value) -> I64 {
     }
     give 0;
 }
+
+// Index of the last element equal to target, or -1 when absent.
+expose routine array_last_index_of(items, target) -> I64 {
+    change index: I64 = 0;
+    change found: I64 = 0 - 1;
+    repeat item in items {
+        select item == target {
+            1 => { found = index; }
+        }
+        index = index + 1;
+    }
+    give found;
+}

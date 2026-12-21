@@ -34,7 +34,7 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 397, spec 116, e2e 12, unit 67, compile-fail 24 = 616 cases,
+- tests: stage0 397, spec 116, e2e 12, unit 68, compile-fail 24 = 617 cases,
   linker 36 checks and 27 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
