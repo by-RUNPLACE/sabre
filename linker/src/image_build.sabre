@@ -1,0 +1,99 @@
+// SABRE PE32+ image assembly (self-hosted linker component).
+// Images are packed bytes: byte o is
+// (words[o / 8] >> ((o % 8) * 8)) & 255, eight bytes per word.
+// abi.md: console image, ImageBase 0x140000000, imports through the IAT.
+// A section record is the five 8-byte words of its 40-byte header.
+
+unit sabre.linker.image_build;
+
+expose routine write_u8(image, offset, value) -> I64 {
+    change words = image;
+    change shift: I64 = (offset % 8) * 8;
+    words[offset / 8] = (words[offset / 8] & ~(255 << shift)) | ((value & 255) << shift);
+}
+
+expose routine write_u16(image, offset, value) -> I64 { write_u8(image, offset, value); write_u8(image, offset + 1, value >> 8); }
+
+expose routine write_u32(image, offset, value) -> I64 { write_u16(image, offset, value); write_u16(image, offset + 2, value >> 16); }
+
+expose routine write_u64(image, offset, value) -> I64 { write_u32(image, offset, value); write_u32(image, offset + 4, value >> 32); }
+
+// MZ stub: e_magic and e_lfanew at 60 pointing at the PE signature.
+expose routine build_dos_header(image) -> I64 { write_u16(image, 0, 23117); write_u32(image, 60, 64); }
+
+// "PE\0\0" at 64.
+expose routine build_pe_signature(image) -> I64 { write_u32(image, 64, 17744); }
+
+// COFF header at 68: Machine 0x8664, sections, SizeOfOptionalHeader 240,
+// characteristics. Timestamp and symbol fields stay zero.
+expose routine build_coff_header(image, section_count) -> I64 {
+    write_u32(image, 68, 34404 + section_count * 65536);
+    write_u32(image, 84, 240);
+    write_u16(image, 86, 34);
+}
+
+// geometry: 0 SizeOfCode, 1 SizeOfInitializedData, 2 SizeOfUninitializedData,
+// 3 AddressOfEntryPoint, 4 BaseOfCode, 5 SectionAlignment, 6 FileAlignment,
+// 7 SizeOfImage, 8 SizeOfHeaders, 9 DllCharacteristics,
+// 10 SizeOfStackReserve, 11 SizeOfStackCommit,
+// 12 SizeOfHeapReserve, 13 SizeOfHeapCommit.
+// Optional header at 88: magic 0x20B, ImageBase 0x140000000, 16 directories.
+expose routine build_optional_header(image, geometry) -> I64 {
+    write_u32(image, 88, 66059);
+    write_u32(image, 92, geometry[0]);
+    write_u32(image, 96, geometry[1]);
+    write_u32(image, 100, geometry[2]);
+    write_u32(image, 104, geometry[3]);
+    write_u32(image, 108, geometry[4]);
+    write_u64(image, 112, 5368709120);
+    write_u32(image, 120, geometry[5]);
+    write_u32(image, 124, geometry[6]);
+    write_u16(image, 128, 6);
+    write_u16(image, 136, 6);
+    write_u64(image, 144, geometry[7] + geometry[8] * 4294967296);
+    write_u32(image, 156, 3 + geometry[9] * 65536);
+    write_u64(image, 160, geometry[10]);
+    write_u64(image, 168, geometry[11]);
+    write_u64(image, 176, geometry[12]);
+    write_u64(image, 184, geometry[13]);
+    write_u32(image, 196, 16);
+}
+
+// Data directory entry at 200 + index * 8 (import directory is 1).
+expose routine set_data_directory(image, index, rva, size) -> I64 {
+    write_u32(image, 200 + index * 8, rva);
+    write_u32(image, 204 + index * 8, size);
+}
+
+// Section headers at 328, 40 bytes each, copied word by word.
+expose routine build_section_headers(image, count, records) -> I64 {
+    change i: I64 = 0;
+    repeat i < count * 5 {
+        write_u64(image, 328 + i * 8, records[i]);
+        i = i + 1;
+    }
+}
+
+// PE checksum: fold 16-bit words with carry, then add the file length. The
+// CheckSum field at 152 is treated as zero.
+expose routine checksum(image, file_size) -> I64 {
+    write_u32(image, 152, 0);
+    change sum: I64 = 0;
+    change i: I64 = 0;
+    repeat i < file_size / 2 {
+        sum = sum + ((image[i / 4] >> ((i % 4) * 16)) & 65535);
+        sum = (sum & 65535) + (sum >> 16);
+        i = i + 1;
+    }
+    select file_size % 2 {
+        1 => { sum = sum + ((image[(file_size - 1) / 8] >> (((file_size - 1) % 8) * 8)) & 255); }
+    }
+    sum = (sum & 65535) + (sum >> 16);
+    give sum + file_size;
+}
+
+expose routine build_checksum(image, file_size) -> I64 {
+    change value: I64 = checksum(image, file_size);
+    write_u32(image, 152, value);
+    give value;
+}

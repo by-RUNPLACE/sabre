@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- linker executable image builder (image_build.sabre): DOS/COFF/PE32+ headers, data directories, section headers and the PE checksum, with a check unit.
 - selfhost driver options, compilation session and diagnostic rendering units (options.sabre, session.sabre, diagnostics_print.sabre), probe-verified.
 - runtime concurrency, async task-state and IO error units (concurrency.sabre, async.sabre, error.sabre), probe-verified with mutation.
 - tests/e2e: 6 whole programs for variants, contracts, modules with aliases, hex/bit operations, 41-binding scopes and a record priority queue (30/30).
