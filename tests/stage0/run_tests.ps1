@@ -799,6 +799,68 @@ foreach ($case in $quotedCases) {
         Write-Output "FAIL  $($case.name): expected exit $($case.exit), got $($r.Exit); output [$($r.Output)]"
     }
 }
+
+# Program arguments: the source path stays the first command-line token and
+# the tokens after it are the program's arguments. argc() is the count and
+# argv(i) is the i-th argument as a Text value (0-based, bounds checked).
+# argv_capture stores at most 16 arguments; each takes a slot in the
+# 32-entry Text descriptor table. When arguments follow an unquoted source
+# path, the path is copied NUL-terminated to 0x7408 so CreateFileA does not
+# read the arguments as part of the file name.
+$argFile = Join-Path $ioDir 'arg-program.sabre'
+$arg16 = (1..16 | ForEach-Object { "a$_" }) -join ' '
+$arg17 = (1..17 | ForEach-Object { "a$_" }) -join ' '
+$escaped16 = ('"\u{41}", ' * 15) + '"\u{41}"'
+$escaped17 = ('"\u{41}", ' * 16) + '"\u{41}"'
+$argCases = @(
+    @{ name = 'no arguments runs the built-in program'; source = $null; args = ''; exit = 46 },
+    @{ name = 'argc is zero without program arguments'; source = 'unit main() -> I32 { give argc(); }'; args = ''; exit = 0 },
+    @{ name = 'argc counts arguments after the source path'; source = 'unit main() -> I32 { give argc(); }'; args = 'one two three'; exit = 3 },
+    @{ name = 'argv(0) is a Text value'; source = 'unit main() -> I32 { give len(argv(0)); }'; args = 'hello'; exit = 5 },
+    @{ name = 'argv content equality'; source = 'unit main() -> I32 { give argv(0) == "hello"; }'; args = 'hello'; exit = 1 },
+    @{ name = 'argv(1) writes its content'; source = 'unit main() { console.write(argv(1)); }'; args = 'a bcd'; exit = 0; output = 'bcd' },
+    @{ name = 'quoted argument keeps spaces'; source = 'unit main() -> I32 { give len(argv(0)); }'; args = '"hello world"'; exit = 11 },
+    @{ name = 'empty quoted argument is empty Text'; source = 'unit main() -> I32 { give len(argv(0)); }'; args = '""'; exit = 0 },
+    @{ name = 'argv out of range is an index error'; source = 'unit main() -> I32 { give argv(3); }'; args = 'x'; exit = 3; output = 'SABRE: index out of bounds' },
+    @{ name = '16 arguments fit'; source = 'unit main() -> I32 { give argc(); }'; args = $arg16; exit = 16 },
+    @{ name = '17 arguments are a parse error'; source = 'unit main() { }'; args = $arg17; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'arguments share the Text descriptor cap'; source = "unit main() { value a = [$escaped16]; }"; args = $arg16; exit = 0 },
+    @{ name = '33rd Text descriptor with arguments is a parse error'; source = "unit main() { value a = [$escaped17]; }"; args = $arg16; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'a binding shadows argc'; source = 'unit main() -> I32 { value argc = 9; give argc; }'; args = 'x'; exit = 9 },
+    @{ name = 'assignment from argc keeps r15'; source = 'unit main() -> I32 { change n = 0; n = argc(); give n; }'; args = 'p q'; exit = 2 }
+)
+foreach ($case in $argCases) {
+    $line = ''
+    if ($null -ne $case.source) {
+        [IO.File]::WriteAllText($argFile, $case.source, $utf8)
+        $line = '"' + $argFile + '"'
+    }
+    if ($case.args) { $line = ($line + ' ' + $case.args).Trim() }
+    $r = Invoke-SeedWithArgs $line
+    $ok = ($r.Exit -eq $case.exit)
+    if ($case.ContainsKey('output')) { $ok = $ok -and ($r.Output.Trim() -eq $case.output) }
+    if ($ok) {
+        $passed++
+        Write-Output "PASS  $($case.name)"
+    } else {
+        $failed++
+        Write-Output "FAIL  $($case.name): expected exit $($case.exit), got $($r.Exit); output [$($r.Output.Trim())]"
+    }
+}
+# An unquoted source path followed by arguments still loads the file: the
+# path is copied to 0x7408 first (skipped when the scratch path has spaces,
+# because Windows command-line splitting already makes that form invalid).
+if ($argFile -notmatch ' ') {
+    [IO.File]::WriteAllText($argFile, 'unit main() -> I32 { give argc(); }', $utf8)
+    $r = Invoke-SeedWithArgs ($argFile + ' one two')
+    if ($r.Exit -eq 2) {
+        $passed++
+        Write-Output 'PASS  unquoted source path with arguments loads'
+    } else {
+        $failed++
+        Write-Output "FAIL  unquoted source path with arguments loads: expected exit 2, got $($r.Exit); output [$($r.Output.Trim())]"
+    }
+}
 Remove-Item $tmp -Force -ErrorAction SilentlyContinue
 Remove-Item $ioDir -Recurse -Force -ErrorAction SilentlyContinue
 Write-Output "$passed passed, $failed failed"

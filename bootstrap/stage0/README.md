@@ -175,6 +175,7 @@ Expressions:
   contract defaults; `self` is bound to the receiver in the method body.
   Top-level `alias Name = Type;` parses. Member types are skipped, not checked.
 - Text indexing `text[i]`: bounds-checked byte index against the descriptor length, returns the UTF-8 byte as an integer (`index_apply_ext` 0xB660). Element assignment on Text stays rejected. No slicing or concatenation: the grammar defines none.
+- `argc()` and `argv(i)`: the program arguments after the source path (`seed.exe [source] [arg ...]`), up to 16; `argv` returns a Text value and is bounds-checked. Both are shadowable builtins like `len`.
 - identifiers
 - `( ... )` grouping and `()` unit (stage0 represents unit as 0)
 - `+ - * / %` with standard precedence and left associativity
@@ -263,7 +264,7 @@ rejected. A 33rd simultaneous binding is a parse error (`add_var_checked`
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 557 passed, 0 failed. The harness patches a copy of
+Last recorded result: 573 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -522,6 +523,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3B6E | `check_text_capacity` | parse error when the 32-entry Text descriptor table is full |
 | 0x3B80 | `io_error` | write `SABRE: io error`, ExitProcess(2) |
 | 0x3BB3 | `quoted_path_copy` | copy a quoted argv[1] to 0x7408 without quotes (max 259 bytes) |
+| 0xB6D0 | `argv_stub` / `argv_capture` | capture up to 16 program arguments at startup (0xB6DA..0xB840) |
+| 0xB841 | `builtin_hook` | resolve `argc`/`argv` before ordinary names (0xB841..0xB894) |
 | 0x3D00 | source | program text read from `_start` |
 | 0x750C | `values_equal` | content equality for `Text` descriptors, else integer equality |
 | 0x7578 | `parse_unary` | prefix `- + ! ~`, then postfix indexing |

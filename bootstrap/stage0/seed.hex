@@ -1201,7 +1201,8 @@ zeros 10
 ;   0x2214 var_lens[32]  (256)
 ;   0x2314 var_values[32](256)
 ;   0x2414 var_mut[32]   (256)
-;   0x2518 retired routine table (was 16 entries; the live table is at 0x6000)
+;   0x2518 argc (8) and argv[16] at 0x2520 (128) live in the retired routine
+;          table (was 16 entries; the live table is at 0x6000)
 ;   0x26A0 call_stack_top (8)
 ;   0x26A8 return_value (8)
 ;   0x26B0 text_count (8)
@@ -1287,7 +1288,7 @@ E8 B1 E7 FF FF                                   ; 0x2B16 call find_var (0x12CC)
 48 83 F8 FF                                      ; 0x2B1B cmp rax,-1
 0F 85 7E 01 00 00                                ; 0x2B1F jne 0x2CA3
 E8 83 E7 FF FF                                   ; 0x2B25 call skip_ws (0x12AD)
-E9 D2 4B 00 00                                   ; 0x2B2A jmp len_hook (0x7701)
+E9 12 8D 00 00                                   ; 0x2B2A jmp builtin_hook (extended 0xB841): argc()/argv(i), else len_hook
 90 90 90 90                                      ; 0x2B2F nop (layout)
 48 FF C3                                         ; 0x2B33 inc rbx
 48 83 EC 60                                      ; 0x2B36 sub rsp,0x60 (call window)
@@ -1962,7 +1963,7 @@ C3 80 3B 00 0F 84 11 00 00 00 80 3B 22 0F 84 08  ; 0x3640
 09 0F 84 08 00 00 00 48 FF C3 E9 DD FF FF FF 80  ; 0x3680
 3B 20 0F 84 0E 00 00 00 80 3B 09 0F 84 05 00 00  ; 0x3690
 00 E9 08 00 00 00 48 FF C3 E9 E1 FF FF FF 80 3B  ; 0x36A0
-00 0F 84 9B 00 00 00 E9 F7 04 00 00 90 90 90 90  ; 0x36B0 ... 0x36B7 jmp 0x3BB3 quoted_path_copy; nop x4
+00 0F 84 9B 00 00 00 E9 14 80 00 00 90 90 90 90  ; 0x36B0 ... 0x36B7 jmp argv_stub (0xB6D0): capture arguments, then quoted_path_copy; nop x4
 90 90 90 48 83 EC 40 48 89 D9 BA 00 00 00 80 41  ; 0x36C0 nop x3 (patch tail); 0x36C3 sub rsp,0x40
 B8 01 00 00 00 45 31 C9 C7 44 24 20 03 00 00 00  ; 0x36D0
 C7 44 24 28 80 00 00 00 48 C7 44 24 30 00 00 00  ; 0x36E0
@@ -5490,4 +5491,192 @@ E8 20 C5 FF FF                                   ; 0xB6BB call bounds_check (0x7
 EB A2                                            ; 0xB6C8 jmp index loop (0xB66C)
 ; done @0xB6CA
 E9 97 CE FF FF                                   ; 0xB6CA jmp postfix_ext (0x8566)
-zeros 2353 ; 0xB6CF spare to image end
+; =====================================================================
+; program arguments
+; The source path stays the first command-line token (load_source_file
+; 0x3620). The tokens after it are the program arguments, stored at
+; startup by argv_capture:
+;   0x2518 argc (8)        number of program arguments (after the path)
+;   0x2520 argv[16] (128)  Text descriptor pointers, 0-based
+; Each argument is registered in the 32-entry text descriptor table
+; (0x26B8), so it is an ordinary Text value. At most 16 arguments are
+; stored; a 17th (or a full descriptor table) is a parse error. The
+; builtins are argc() (the count) and argv(i) (the i-th argument,
+; bounds checked with exit 3). Like len, a binding with the same name
+; shadows them.
+; =====================================================================
+00                                                 ; 0xB6CF pad
+; ---- argv_stub @0xB6D0: reached from load_source_file 0x36B7 ----
+E8 05 00 00 00                                     ; 0xB6D0 call argv_capture (0xB6DA)
+E9 D9 84 FF FF                                     ; 0xB6D5 jmp quoted_path_copy (0x3BB3)
+; ---- argv_capture @0xB6DA: record arguments after the source path ----
+; rbx = source path token start (preserved). The source token is scanned
+; first; when program arguments follow an unquoted source path, the path
+; is copied NUL-terminated to 0x7408 (259 bytes, like quoted_path_copy)
+; so CreateFileA does not see the arguments as part of the file name.
+; Every later token is registered as a Text descriptor. Quoting is the
+; seed's simple form: a token starting with '"' ends at the next '"' or
+; NUL, and spaces inside it are kept.
+55                                                 ; 0xB6DA push rbp
+48 89 E5                                           ; 0xB6DB mov rbp,rsp
+48 83 EC 20                                        ; 0xB6DE sub rsp,0x20
+48 89 5D F8                                        ; 0xB6E2 mov [rbp-8],rbx (source token)
+49 89 D8                                           ; 0xB6E6 mov r8,rbx (cursor)
+; ---- source token scan @0xB6E9 ----
+41 80 38 22                                        ; 0xB6E9 cmp byte [r8],0x22
+75 1F                                              ; 0xB6ED jne src_bare
+49 FF C0                                           ; 0xB6EF inc r8
+; ---- src_qloop @0xB6F2 ----
+41 80 38 00                                        ; 0xB6F2 cmp byte [r8],0
+74 0B                                              ; 0xB6F6 je src_qdone
+41 80 38 22                                        ; 0xB6F8 cmp byte [r8],0x22
+74 05                                              ; 0xB6FC je src_qdone
+49 FF C0                                           ; 0xB6FE inc r8
+EB EF                                              ; 0xB701 jmp src_qloop
+; ---- src_qdone @0xB703 ----
+41 80 38 22                                        ; 0xB703 cmp byte [r8],0x22
+75 1C                                              ; 0xB707 jne src_end
+49 FF C0                                           ; 0xB709 inc r8
+EB 17                                              ; 0xB70C jmp src_end
+; ---- src_bare @0xB70E ----
+41 80 38 00                                        ; 0xB70E cmp byte [r8],0
+74 11                                              ; 0xB712 je src_end
+41 80 38 20                                        ; 0xB714 cmp byte [r8],0x20
+74 0B                                              ; 0xB718 je src_end
+41 80 38 09                                        ; 0xB71A cmp byte [r8],9
+74 05                                              ; 0xB71E je src_end
+49 FF C0                                           ; 0xB720 inc r8
+EB E9                                              ; 0xB723 jmp src_bare
+; ---- src_end @0xB725 ----
+4C 89 C2                                           ; 0xB725 mov rdx,r8 (end of the source token)
+; ---- src_seps @0xB728 ----
+41 80 38 20                                        ; 0xB728 cmp byte [r8],0x20
+74 06                                              ; 0xB72C je src_sep
+41 80 38 09                                        ; 0xB72E cmp byte [r8],9
+75 05                                              ; 0xB732 jne src_after
+; ---- src_sep @0xB734 ----
+49 FF C0                                           ; 0xB734 inc r8
+EB EF                                              ; 0xB737 jmp src_seps
+; ---- src_after @0xB739 ----
+41 80 38 00                                        ; 0xB739 cmp byte [r8],0
+0F 84 F8 00 00 00                                  ; 0xB73D je cap_done (no arguments)
+80 3B 22                                           ; 0xB743 cmp byte [rbx],'"'
+74 39                                              ; 0xB746 je arg_loop (quoted path is copied later)
+48 89 D9                                           ; 0xB748 mov rcx,rbx
+4C 8D 1D B6 BC FF FF                               ; 0xB74B lea r11,[rip+path] (0x7408)
+41 B9 03 01 00 00                                  ; 0xB752 mov r9d,259
+; ---- copy_loop @0xB758: copy the source token, NUL-terminated ----
+45 85 C9                                           ; 0xB758 test r9d,r9d
+74 15                                              ; 0xB75B jz copy_done
+48 39 D1                                           ; 0xB75D cmp rcx,rdx
+73 10                                              ; 0xB760 jae copy_done
+8A 01                                              ; 0xB762 mov al,[rcx]
+41 88 03                                           ; 0xB764 mov [r11],al
+48 FF C1                                           ; 0xB767 inc rcx
+49 FF C3                                           ; 0xB76A inc r11
+41 FF C9                                           ; 0xB76D dec r9d
+EB E6                                              ; 0xB770 jmp copy_loop
+; ---- copy_done @0xB772 ----
+41 C6 03 00                                        ; 0xB772 mov byte [r11],0
+48 8D 05 8B BC FF FF                               ; 0xB776 lea rax,[rip+path] (0x7408)
+48 89 45 F8                                        ; 0xB77D mov [rbp-8],rax (restore rbx to the copy)
+; ---- arg_loop @0xB781: r8 at a token start ----
+41 80 38 22                                        ; 0xB781 cmp byte [r8],0x22
+75 28                                              ; 0xB785 jne arg_bare
+49 FF C0                                           ; 0xB787 inc r8
+4D 89 C1                                           ; 0xB78A mov r9,r8 (token start)
+; ---- arg_qloop @0xB78D ----
+41 80 38 00                                        ; 0xB78D cmp byte [r8],0
+74 0B                                              ; 0xB791 je arg_qend
+41 80 38 22                                        ; 0xB793 cmp byte [r8],0x22
+74 05                                              ; 0xB797 je arg_qend
+49 FF C0                                           ; 0xB799 inc r8
+EB EF                                              ; 0xB79C jmp arg_qloop
+; ---- arg_qend @0xB79E ----
+4D 89 C2                                           ; 0xB79E mov r10,r8
+4D 29 CA                                           ; 0xB7A1 sub r10,r9 (length)
+41 80 38 22                                        ; 0xB7A4 cmp byte [r8],0x22
+75 25                                              ; 0xB7A8 jne record
+49 FF C0                                           ; 0xB7AA inc r8 (past close quote)
+EB 20                                              ; 0xB7AD jmp record
+; ---- arg_bare @0xB7AF ----
+4D 89 C1                                           ; 0xB7AF mov r9,r8 (token start)
+; ---- arg_bloop @0xB7B2 ----
+41 80 38 00                                        ; 0xB7B2 cmp byte [r8],0
+74 11                                              ; 0xB7B6 je arg_bend
+41 80 38 20                                        ; 0xB7B8 cmp byte [r8],0x20
+74 0B                                              ; 0xB7BC je arg_bend
+41 80 38 09                                        ; 0xB7BE cmp byte [r8],9
+74 05                                              ; 0xB7C2 je arg_bend
+49 FF C0                                           ; 0xB7C4 inc r8
+EB E9                                              ; 0xB7C7 jmp arg_bloop
+; ---- arg_bend @0xB7C9 ----
+4D 89 C2                                           ; 0xB7C9 mov r10,r8
+4D 29 CA                                           ; 0xB7CC sub r10,r9 (length)
+; ---- record @0xB7CF: register a Text descriptor and store it ----
+48 8B 0D 42 6D FF FF                               ; 0xB7CF mov rcx,[rip+0x6D42] (argc 0x2518)
+48 83 F9 10                                        ; 0xB7D6 cmp rcx,16 (argument cap)
+0F 83 11 68 FF FF                                  ; 0xB7DA jae error_thunk (0x1FF1): 17th argument
+48 8B 15 C9 6E FF FF                               ; 0xB7E0 mov rdx,[rip+0x6EC9] (text_count 0x26B0)
+48 83 FA 20                                        ; 0xB7E7 cmp rdx,32 (descriptor cap)
+0F 83 00 68 FF FF                                  ; 0xB7EB jae error_thunk (0x1FF1): descriptor table full
+48 C1 E2 04                                        ; 0xB7F1 shl rdx,4
+4C 8D 1D BC 6E FF FF                               ; 0xB7F5 lea r11,[rip+0x6EBC] (text_descs 0x26B8)
+49 01 D3                                           ; 0xB7FC add r11,rdx (descriptor slot)
+4D 89 0B                                           ; 0xB7FF mov [r11],r9 (data)
+4D 89 53 08                                        ; 0xB802 mov [r11+8],r10 (length)
+48 FF 05 A3 6E FF FF                               ; 0xB806 inc qword [rip+0x6EA3] (text_count)
+48 8D 15 0C 6D FF FF                               ; 0xB80D lea rdx,[rip+0x6D0C] (argv 0x2520)
+4C 89 1C CA                                        ; 0xB814 mov [rdx+rcx*8],r11
+48 FF 05 F9 6C FF FF                               ; 0xB818 inc qword [rip+0x6CF9] (argc)
+; ---- seps @0xB81F: skip spaces/tabs ----
+41 80 38 20                                        ; 0xB81F cmp byte [r8],0x20
+74 06                                              ; 0xB823 je sep
+41 80 38 09                                        ; 0xB825 cmp byte [r8],9
+75 05                                              ; 0xB829 jne seps_done
+; ---- sep @0xB82B ----
+49 FF C0                                           ; 0xB82B inc r8
+EB EF                                              ; 0xB82E jmp seps
+; ---- seps_done @0xB830: end of the argument list or the next argument ----
+41 80 38 00                                        ; 0xB830 cmp byte [r8],0
+74 05                                              ; 0xB834 je cap_done
+E9 46 FF FF FF                                     ; 0xB836 jmp arg_loop
+; ---- cap_done @0xB83B ----
+48 8B 5D F8                                        ; 0xB83B mov rbx,[rbp-8]
+C9                                                 ; 0xB83F leave
+C3                                                 ; 0xB840 ret
+; ---- builtin_hook @0xB841: argc()/argv(i), else len_hook ----
+; Reached from resolve_name 0x2B2A after skip_ws, like len_hook. The frame is
+; parse_primary's, so a result path ends with leave/ret.
+80 3B 28                                           ; 0xB841 cmp byte [rbx],'('
+75 5F                                              ; 0xB844 jne to_len (0xB8A5)
+49 83 FE 04                                        ; 0xB846 cmp r14,4
+75 59                                              ; 0xB84A jne to_len (0xB8A5)
+41 81 7D 00 61 72 67 63                            ; 0xB84C cmp dword [r13],0x63677261 ("argc")
+74 3C                                              ; 0xB854 je argc_path (0xB892)
+41 81 7D 00 61 72 67 76                            ; 0xB856 cmp dword [r13],0x76677261 ("argv")
+75 45                                              ; 0xB85E jne to_len (0xB8A5)
+48 FF C3                                           ; 0xB860 inc rbx
+E8 7C BD FF FF                                     ; 0xB863 call parse_logic (0x75E4)
+49 89 C3                                           ; 0xB868 mov r11,rax (index; expect_char clobbers rax)
+B1 29                                              ; 0xB86B mov cl,')'
+E8 25 5A FF FF                                     ; 0xB86D call expect_char (0x1297)
+4C 89 D9                                           ; 0xB872 mov rcx,r11
+48 8B 15 9C 6C FF FF                               ; 0xB875 mov rdx,[rip+0x6C9C] (argc)
+48 39 D1                                           ; 0xB87C cmp rcx,rdx
+0F 83 C8 C2 FF FF                                  ; 0xB87F jae bounds_error (0x7B4D)
+48 8D 15 94 6C FF FF                               ; 0xB885 lea rdx,[rip+0x6C94] (argv 0x2520)
+48 8B 04 CA                                        ; 0xB88C mov rax,[rdx+rcx*8] (descriptor)
+C9                                                 ; 0xB890 leave
+C3                                                 ; 0xB891 ret
+; ---- argc_path @0xB892 ----
+48 FF C3                                           ; 0xB892 inc rbx
+B1 29                                              ; 0xB895 mov cl,')'
+E8 FB 59 FF FF                                     ; 0xB897 call expect_char (0x1297)
+48 8B 05 75 6C FF FF                               ; 0xB89C mov rax,[rip+0x6C75] (argc)
+C9                                                 ; 0xB8A3 leave
+C3                                                 ; 0xB8A4 ret
+; ---- to_len @0xB8A5: not argc/argv; len_hook keeps its own dispatch ----
+E9 57 BE FF FF                                     ; 0xB8A5 jmp len_hook (0x7701)
+; 0xB8AA spare to image end
+zeros 1878
