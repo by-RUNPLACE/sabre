@@ -20,7 +20,7 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Next areas (in order)
 
-1. stage0 seed: record patterns, chained field assignment and structural
+1. stage0 seed: record patterns and structural
    equality; variants; contracts; `expose`; modules.
 2. HIR and type checking in SABRE (compiler source, then runnable).
 3. Ownership/borrow checking and SIR lowering.
@@ -34,7 +34,7 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 378, spec 112, e2e 12, unit 54, compile-fail 24 = 580 cases,
+- tests: stage0 384, spec 113, e2e 12, unit 54, compile-fail 24 = 587 cases,
   linker 36 checks, all passing; fuzz 440 inputs (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
@@ -43,6 +43,8 @@ Every area entry: scope, status, evidence (commit / test result).
   follow it.
 
 ## Done
+
+- stage0 chained field assignment: `a.b.c = v` through nested records (`record_store_chain_ext` 0x88D0, scan dispatch 0x89A0); 6 stage0 cases (384/384) and 1 spec case (113/113).
 
 - stage0 select binding patterns: a bare identifier (not `true`/`false`, not `_`) matches any value and binds the scrutinee for its arm block only, restored at arm end on the normal and stop/skip paths (`parse_select3` 0x8730; `parse_select2` and `match_literal_ext` superseded); 11 stage0 cases (378/378) and 2 spec cases (112/112).
 

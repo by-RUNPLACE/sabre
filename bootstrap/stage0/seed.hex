@@ -1551,7 +1551,7 @@ E8 D9 E3 FF FF                                   ; 0x2EEE call find_var (0x12CC)
 4A 83 3C FF 00                                   ; 0x2F07 cmp qword [rdi+r15*8],0
 0F 84 DF F0 FF FF                                ; 0x2F0C je error_thunk (0x1FF1)
 80 3B 5B                                         ; 0x2F12 cmp byte [rbx],'['
-0F 85 03 57 00 00                                ; 0x2F15 jne record_store_ext (0x861E)
+0F 85 B5 59 00 00                                ; 0x2F15 jne record_store_chain_ext (extended 0x88D0)
 48 FF C3                                         ; 0x2F1B inc rbx
 E8 62 48 00 00                                   ; 0x2F1E call parse_logic_keep_r15 (0x7785)
 48 89 45 F8                                      ; 0x2F23 mov [rbp-8],rax (index)
@@ -3571,7 +3571,7 @@ E8 A8 8C FF FF                                   ; 0x8600 call 0x12AD
 74 0A                                            ; 0x8608 je ade_assign
 48 83 C4 08                                      ; 0x860A add rsp,8
 5B                                               ; 0x860E pop rbx
-E9 AA A8 FF FF                                   ; 0x860F jmp 0x2EBE
+E9 8C 03 00 00                                   ; 0x860F jmp 0x89A0 (chain dispatch)
 48 83 C4 08                                      ; 0x8614 add rsp,8
 5B                                               ; 0x8618 pop rbx
 E9 B1 A8 FF FF                                   ; 0x8619 jmp 0x2ECF
@@ -3756,4 +3756,83 @@ B1 7D                                           ; 0x88BD mov cl,'}'
 E8 D3 89 FF FF                                  ; 0x88BF call expect_char (0x1297)
 C9                                              ; 0x88C4 leave
 C3                                              ; 0x88C5 ret
-zeros 14138
+zeros 10
+; ---- record_store_chain_ext @0x88D0: field store through a chain a.b.c = v ----
+; Entry from parse_assignment2 with r15 = root binding index and rbx at '.'
+; (or '=' for a plain assignment, which goes back to the simple path).
+; Each intermediate field must hold a record; the final field is stored.
+80 3B 2E                                        ; 0x88D0 cmp byte [rbx],'.'
+0F 85 B7 A6 FF FF                               ; 0x88D3 jne 0x2F90 (plain assignment)
+48 8D 3D 34 9A FF FF                            ; 0x88D9 lea rdi,[rip-0x65CC] (var_values 0x2314)
+4A 8B 04 FF                                     ; 0x88E0 mov rax,[rdi+r15*8] (root value)
+48 89 45 F0                                    ; 0x88E4 mov [rbp-0x10],rax (current record)
+; chain loop @0x88E8
+48 FF C3                                        ; 0x88E8 inc rbx
+E8 BD 89 FF FF                                 ; 0x88EB call skip_ws (0x12AD)
+E8 05 89 FF FF                                 ; 0x88F0 call read_word (0x11FA)
+48 89 45 E8                                    ; 0x88F5 mov [rbp-0x18],rax (field name)
+48 89 55 E0                                    ; 0x88F9 mov [rbp-0x20],rdx (field length)
+48 8B 45 F0                                    ; 0x88FD mov rax,[rbp-0x10]
+31 C9                                           ; 0x8901 xor ecx,ecx
+E8 D8 F2 FF FF                                  ; 0x8903 call bounds_check (0x7BE0)
+44 8B 10                                        ; 0x8908 mov r10d,[rax] (tag)
+41 81 EA 00 00 00 10                             ; 0x890B sub r10d,0x10000000
+41 83 FA 04                                     ; 0x8912 cmp r10d,4
+0F 83 73 00 00 00                               ; 0x8916 jae error (0x898F)
+48 8B 45 E8                                     ; 0x891C mov rax,[rbp-0x18]
+48 8B 55 E0                                     ; 0x8920 mov rdx,[rbp-0x20]
+E8 28 F9 FF FF                                  ; 0x8924 call field_find (0x8251)
+83 F8 FF                                        ; 0x8929 cmp eax,-1
+0F 84 5D 00 00 00                               ; 0x892C je error (0x898F)
+48 89 45 F8                                     ; 0x8932 mov [rbp-8],rax (field index)
+E8 72 89 FF FF                                  ; 0x8936 call skip_ws (0x12AD)
+80 3B 3D                                        ; 0x893B cmp byte [rbx],'='
+74 26                                           ; 0x893E je store (0x8966)
+80 3B 2E                                        ; 0x8940 cmp byte [rbx],'.'
+0F 85 46 00 00 00                               ; 0x8943 jne error (0x898F)
+48 8B 4D F8                                     ; 0x8949 mov rcx,[rbp-8]
+48 FF C1                                        ; 0x894D inc rcx
+48 8B 45 F0                                     ; 0x8950 mov rax,[rbp-0x10]
+E8 87 F2 FF FF                                  ; 0x8954 call bounds_check (0x7BE0)
+48 8B 04 C8                                     ; 0x8959 mov rax,[rax+rcx*8] (next record)
+48 89 45 F0                                     ; 0x895D mov [rbp-0x10],rax
+E9 82 FF FF FF                                  ; 0x8961 jmp chain loop (0x88E8)
+; store @0x8966
+48 FF C3                                        ; 0x8966 inc rbx (past '=')
+E8 76 EC FF FF                                  ; 0x8969 call parse_logic (0x75E4)
+48 89 45 E0                                     ; 0x896E mov [rbp-0x20],rax (value)
+48 8B 4D F8                                     ; 0x8972 mov rcx,[rbp-8]
+48 FF C1                                        ; 0x8976 inc rcx
+48 8B 45 F0                                     ; 0x8979 mov rax,[rbp-0x10]
+E8 5E F2 FF FF                                  ; 0x897D call bounds_check (0x7BE0)
+48 8B 55 E0                                     ; 0x8982 mov rdx,[rbp-0x20]
+48 89 14 C8                                     ; 0x8986 mov [rax+rcx*8],rdx
+E9 18 A6 FF FF                                  ; 0x898A jmp 0x2FA7 (expect ';' and leave)
+; error @0x898F
+E9 5D 96 FF FF                                  ; 0x898F jmp error_thunk (0x1FF1)
+zeros 12
+; ---- chain dispatch @0x89A0: scan the field chain to decide assignment ----
+; rbx is at the first '.'. The first '=' means the chain is an assignment
+; target; ';', a brace or NUL means the statement is an expression.
+48 89 DA                                         ; 0x89A0 mov rdx,rbx
+; scan @0x89A3
+8A 02                                            ; 0x89A3 mov al,[rdx]
+3C 3D                                            ; 0x89A5 cmp al,'='
+74 19                                            ; 0x89A7 je assign (0x89C2)
+3C 3B                                            ; 0x89A9 cmp al,';'
+74 1A                                            ; 0x89AB je expr (0x89C7)
+3C 7B                                            ; 0x89AD cmp al,'{'
+74 16                                            ; 0x89AF je expr (0x89C7)
+3C 7D                                            ; 0x89B1 cmp al,'}'
+74 12                                            ; 0x89B3 je expr (0x89C7)
+3C 28                                            ; 0x89B5 cmp al,'('
+74 0E                                            ; 0x89B7 je expr (0x89C7)
+84 C0                                            ; 0x89B9 test al,al
+74 0A                                            ; 0x89BB je expr (0x89C7)
+48 FF C2                                         ; 0x89BD inc rdx
+EB E1                                            ; 0x89C0 jmp scan (0x89A3)
+; assign @0x89C2
+E9 08 A5 FF FF                                   ; 0x89C2 jmp 0x2ECF (parse_assignment2)
+; expr @0x89C7
+E9 F2 A4 FF FF                                   ; 0x89C7 jmp 0x2EBE (expression statement)
+zeros 13876

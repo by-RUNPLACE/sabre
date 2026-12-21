@@ -7,6 +7,12 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 chained field assignment: `a.b.c = v` stores through nested records.
+  `record_store_chain_ext` (0x88D0) validates each intermediate record and
+  stores the last field; a scan dispatch (0x89A0) tells a field-chain
+  assignment from a field-chain expression statement. `record_store_ext` is
+  superseded. 6 stage0 cases (384/384) and 1 spec case (113/113).
+
 - stage0 select binding patterns: a bare identifier (not `true`/`false`, which
   stay literal patterns, and not `_`, which stays a wildcard) matches any value
   and binds the scrutinee to that name for the arm block only. The binding count
