@@ -1,0 +1,115 @@
+// SABRE self-hosted compiler - compilation session.
+// Tracks one source unit: path, target, options handle, stage, error id.
+// Stage0 has no modules; pipeline and dispatch ids are repeated as literals
+// (see stage_handler).
+
+record Session {
+    source: Text;
+    target: I64;
+    options: I64;
+    stage: I64;
+    error: I64;
+}
+
+unit sabre.selfhost.session;
+
+// Stage ids; stage_none is the end sentinel.
+expose routine stage_none() -> I64 { give 0 - 1; }
+expose routine stage_source() -> I64 { give 0; }
+expose routine stage_linker() -> I64 { give 10; }
+
+// Error ids: 0 none, 100 a stage outside the chain. Option errors from
+// options.sabre (1..7) are stored unchanged.
+expose routine session_error_none() -> I64 { give 0; }
+expose routine session_error_stage() -> I64 { give 100; }
+
+// 1 when id names a stage; mirrors pipeline.sabre stage_valid.
+expose routine stage_valid(id: I64) -> I64 {
+    give id >= stage_source() && id <= stage_linker();
+}
+
+// Next stage id; stage_none after the last; mirrors pipeline.sabre.
+expose routine stage_next(id: I64) -> I64 {
+    select id < stage_source() { 1 => { give stage_source(); } }
+    select id >= stage_linker() { 1 => { give stage_none(); } }
+    give id + 1;
+}
+
+// Handler id for a stage; mirrors dispatch.sabre stage_handler:
+// 0 driver, 10 lexer, 11 parser, 12 resolver, 13 type checker, 14 ownership,
+// 20 lowering, 21 optimizer, 30 codegen, 31 object, 32 linker.
+expose routine stage_handler(id: I64) -> I64 {
+    select id {
+        0 => { give 0; }
+        1 => { give 10; }
+        2 => { give 11; }
+        3 => { give 12; }
+        4 => { give 13; }
+        5 => { give 14; }
+        6 => { give 20; }
+        7 => { give 21; }
+        8 => { give 30; }
+        9 => { give 31; }
+        10 => { give 32; }
+        _ => { give 0 - 1; }
+    }
+}
+
+// A fresh session at the source stage with no error. options is the record
+// from options.sabre, or 0 when the driver has none.
+expose routine session_new(source: Text, target: I64, options: I64) -> I64 {
+    give Session { source: source, target: target, options: options,
+        stage: stage_source(), error: session_error_none() };
+}
+
+expose routine session_stage(s: I64) -> I64 { give s.stage; }
+expose routine session_error(s: I64) -> I64 { give s.error; }
+expose routine session_handler(s: I64) -> I64 { give stage_handler(s.stage); }
+
+// Copy a session with a new stage and error id.
+routine session_with(s: I64, stage: I64, error: I64) -> I64 {
+    give Session { source: s.source, target: s.target, options: s.options,
+        stage: stage, error: error };
+}
+
+// Enter a stage. Ignored after an error; an id outside the chain records
+// session_error_stage() and keeps the stage reached.
+expose routine session_enter(s: I64, stage: I64) -> I64 {
+    select s.error != session_error_none() { 1 => { give s; } }
+    select stage_valid(stage) == 0 {
+        1 => { give session_with(s, s.stage, session_error_stage()); }
+    }
+    give session_with(s, stage, s.error);
+}
+
+// Advance one stage; the linker is the end and stays reached.
+expose routine session_advance(s: I64) -> I64 {
+    select s.error != session_error_none() { 1 => { give s; } }
+    select s.stage >= stage_linker() { 1 => { give s; } }
+    give session_with(s, stage_next(s.stage), s.error);
+}
+
+// Record an error id; the stage reached is kept.
+expose routine session_fail(s: I64, error: I64) -> I64 {
+    give session_with(s, s.stage, error);
+}
+
+// 1 when the walk is over: an error, or the linker stage reached.
+expose routine session_done(s: I64) -> I64 {
+    give s.error != session_error_none() || s.stage >= stage_linker();
+}
+
+// Print the session state as fixed parts (no Text concatenation).
+expose routine session_summary(s: I64) {
+    console.write("session ");
+    console.write(s.source);
+    console.write("\nstage ");
+    console.write(s.stage);
+    console.write("\nhandler ");
+    console.write(session_handler(s));
+    console.write("\ntarget ");
+    console.write(s.target);
+    console.write("\nerror ");
+    console.write(s.error);
+    console.write("\n");
+}

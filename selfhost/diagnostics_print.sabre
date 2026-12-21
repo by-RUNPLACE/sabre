@@ -1,0 +1,88 @@
+// SABRE self-hosted compiler - human diagnostic rendering.
+// specification/diagnostics.md fixes the human shape:
+//   error[E4001]: use of moved value `buffer`
+// Stage0 has no Text concatenation and no formatting, so the line is printed
+// as fixed parts: severity word, "[", code letter, family, three-digit
+// number, "]: " and the message. One routine renders each part.
+// Sync: the family/number split matches compiler/src/diagnostics.sabre
+// (code = family * 1000 + number).
+
+record Diagnostic {
+    code: I64;
+    severity: I64;
+    message: Text;
+}
+
+unit sabre.selfhost.diagnostics_print;
+
+// Severities: 1 error, 2 warning, 3 note; anything else prints as error.
+expose routine diag_error() -> I64 { give 1; }
+expose routine diag_warning() -> I64 { give 2; }
+expose routine diag_note() -> I64 { give 3; }
+
+// The severity word and the identifier letter of a diagnostic.
+expose routine diag_severity_word(severity: I64) -> Text {
+    select severity {
+        2 => { give "warning"; }
+        3 => { give "note"; }
+        _ => { give "error"; }
+    }
+}
+
+expose routine diag_code_prefix(severity: I64) -> Text {
+    select severity {
+        2 => { give "W"; }
+        3 => { give "N"; }
+        _ => { give "E"; }
+    }
+}
+
+// Family is the thousands digit, number the last three digits.
+expose routine diag_family(code: I64) -> I64 { give code / 1000; }
+expose routine diag_number(code: I64) -> I64 { give code % 1000; }
+
+// Build and read a diagnostic record.
+expose routine diag_make(code: I64, severity: I64, message: Text) -> I64 {
+    give Diagnostic { code: code, severity: severity, message: message };
+}
+
+expose routine diag_code(rec: I64) -> I64 { give rec.code; }
+expose routine diag_severity(rec: I64) -> I64 { give rec.severity; }
+expose routine diag_message(rec: I64) -> Text { give rec.message; }
+
+// One fixed part per routine; each writes exactly its part.
+expose routine diag_print_severity(severity: I64) {
+    console.write(diag_severity_word(severity));
+}
+
+expose routine diag_print_code_prefix(severity: I64) {
+    console.write(diag_code_prefix(severity));
+}
+
+// A three-digit number, zero padded, without Text formatting.
+expose routine diag_print_three_digits(value: I64) {
+    console.write(value / 100);
+    console.write((value / 10) % 10);
+    console.write(value % 10);
+}
+
+// Family then the zero-padded number, so 4001 prints as 4 001.
+expose routine diag_print_code(code: I64) {
+    console.write(diag_family(code));
+    diag_print_three_digits(diag_number(code));
+}
+
+expose routine diag_print_message(rec: I64) {
+    console.write(diag_message(rec));
+}
+
+// error[E4001]: use of moved value `buffer`
+expose routine diag_print(rec: I64) {
+    diag_print_severity(diag_severity(rec));
+    console.write("[");
+    diag_print_code_prefix(diag_severity(rec));
+    diag_print_code(diag_code(rec));
+    console.write("]: ");
+    diag_print_message(rec);
+    console.write("\n");
+}
