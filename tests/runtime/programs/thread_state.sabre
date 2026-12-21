@@ -1,0 +1,102 @@
+// Runtime probe: runtime.thread.
+// Declarations and routines copied verbatim from runtime/src/thread.sabre
+// (module header omitted: stage0 has no module linking and the first unit
+// is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\thread_state.sabre
+
+expose routine tls_destructor_rounds() -> U64 {
+    give 4;
+}
+
+expose routine tls_initial_value() -> U64 {
+    give 0;
+}
+
+expose routine tls_key_delete_runs_destructors() -> I64 {
+    give 0;
+}
+
+variant ThreadExitKind {
+    Normal,
+    Panic,
+    Abort,
+}
+
+expose routine tls_destructors_run(kind: ThreadExitKind) -> I64 {
+    select kind {
+        ThreadExitKind.Normal => { give 1; }
+    }
+    give 0;
+}
+
+expose routine join_is_valid(is_current: I64, is_detached: I64) -> I64 {
+    select is_current != 0 {
+        1 => { give 0; }
+    }
+    select is_detached != 0 {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Four destructor rounds, keys start null, delete runs no destructor.
+    actual = tls_destructor_rounds();
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    actual = tls_initial_value();
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = tls_key_delete_runs_destructors();
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // TLS destructors run only on the normal shutdown path.
+    actual = tls_destructors_run(ThreadExitKind.Normal);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = tls_destructors_run(ThreadExitKind.Panic);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = tls_destructors_run(ThreadExitKind.Abort);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // join or detach consumes a handle once; current or detached is invalid.
+    actual = join_is_valid(0, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = join_is_valid(1, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = join_is_valid(0, 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = join_is_valid(1, 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = join_is_valid(0, 2);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = join_is_valid(2, 2);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

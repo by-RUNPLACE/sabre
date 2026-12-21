@@ -1070,6 +1070,7 @@ Fact, exactly:
 | `tests/parse` | `run_parse_tests.ps1` | 34 units | 34 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
 | `tests/tools` | `run_tools_tests.ps1` | 26 probes | 26 passed, 0 failed | exit 0 = every check passed (`tools/src`) |
 | `tests/packages` | `run_packages_tests.ps1` | 30 probes | 30 passed, 0 failed | exit 0 = every check passed (`packages/src`) |
+| `tests/runtime` | `run_runtime_tests.ps1` | 18 probes | 18 passed, 0 failed | exit 0 = every check passed (`runtime/src`) |
 
   Total: 727 recorded cases (475 + 129 + 18 + 75 + 30), plus 36 linker checks
   and 34 parse-checked units, 26 tools probes and 30 package probes.

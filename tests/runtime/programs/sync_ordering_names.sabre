@@ -1,0 +1,67 @@
+// Runtime probe: runtime.sync, ordering names and the default.
+// Declarations and routines copied verbatim from runtime/src/sync.sabre
+// (module header omitted: stage0 has no module linking and the first unit
+// is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\sync_ordering_names.sabre
+
+variant AtomicOrdering {
+    Relaxed,
+    Acquire,
+    Release,
+    AcquireRelease,
+    Sequential,
+}
+
+expose routine default_ordering() -> AtomicOrdering {
+    give AtomicOrdering.Sequential;
+}
+
+expose routine ordering_name(ordering: AtomicOrdering) -> Text {
+    select ordering {
+        AtomicOrdering.Relaxed => { give "Relaxed"; }
+        AtomicOrdering.Acquire => { give "Acquire"; }
+        AtomicOrdering.Release => { give "Release"; }
+        AtomicOrdering.AcquireRelease => { give "AcquireRelease"; }
+        AtomicOrdering.Sequential => { give "Sequential"; }
+    }
+    give "";
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change ord: AtomicOrdering = AtomicOrdering.Relaxed;
+
+    // Every case maps to its own name.
+    actual = ordering_name(AtomicOrdering.Relaxed);
+    expected = "Relaxed";
+    failures = failures + (actual != expected);
+
+    actual = ordering_name(AtomicOrdering.Acquire);
+    expected = "Acquire";
+    failures = failures + (actual != expected);
+
+    actual = ordering_name(AtomicOrdering.Release);
+    expected = "Release";
+    failures = failures + (actual != expected);
+
+    actual = ordering_name(AtomicOrdering.AcquireRelease);
+    expected = "AcquireRelease";
+    failures = failures + (actual != expected);
+
+    actual = ordering_name(AtomicOrdering.Sequential);
+    expected = "Sequential";
+    failures = failures + (actual != expected);
+
+    // Atomic<T>'s default ordering is Sequential.
+    ord = default_ordering();
+    actual = ordering_name(ord);
+    expected = "Sequential";
+    failures = failures + (actual != expected);
+
+    give failures;
+}

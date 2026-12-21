@@ -1,0 +1,86 @@
+// Runtime probe: runtime.trap.
+// Declarations and routines copied verbatim from runtime/src/trap.sabre
+// (module header omitted: stage0 has no module linking and the first unit
+// is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\trap_reasons.sabre
+
+variant TrapReason {
+    Overflow,
+    DivideByZero,
+    Bounds,
+    InvalidCast,
+    InvalidBool,
+    NullDeref,
+    Alignment,
+    Abort,
+}
+
+expose routine trap_reason_name(reason: TrapReason) -> Text {
+    select reason {
+        TrapReason.Overflow => { give "overflow"; }
+        TrapReason.DivideByZero => { give "divide_by_zero"; }
+        TrapReason.Bounds => { give "bounds"; }
+        TrapReason.InvalidCast => { give "invalid_cast"; }
+        TrapReason.InvalidBool => { give "invalid_bool"; }
+        TrapReason.NullDeref => { give "null_deref"; }
+        TrapReason.Alignment => { give "alignment"; }
+        TrapReason.Abort => { give "abort"; }
+    }
+    // Every case is handled above; this is for stage0, which has no
+    // exhaustiveness check.
+    give "abort";
+}
+
+expose routine trap_exit_code() -> I32 {
+    value TRAP: I32 = 101;
+    give TRAP;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Every trap reason maps to its SIR reason name.
+    actual = trap_reason_name(TrapReason.Overflow);
+    expected = "overflow";
+    failures = failures + (actual != expected);
+
+    actual = trap_reason_name(TrapReason.DivideByZero);
+    expected = "divide_by_zero";
+    failures = failures + (actual != expected);
+
+    actual = trap_reason_name(TrapReason.Bounds);
+    expected = "bounds";
+    failures = failures + (actual != expected);
+
+    actual = trap_reason_name(TrapReason.InvalidCast);
+    expected = "invalid_cast";
+    failures = failures + (actual != expected);
+
+    actual = trap_reason_name(TrapReason.InvalidBool);
+    expected = "invalid_bool";
+    failures = failures + (actual != expected);
+
+    actual = trap_reason_name(TrapReason.NullDeref);
+    expected = "null_deref";
+    failures = failures + (actual != expected);
+
+    actual = trap_reason_name(TrapReason.Alignment);
+    expected = "alignment";
+    failures = failures + (actual != expected);
+
+    actual = trap_reason_name(TrapReason.Abort);
+    expected = "abort";
+    failures = failures + (actual != expected);
+
+    // A trap is an abort: it exits 101 like a panic.
+    actual = trap_exit_code();
+    expected = 101;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

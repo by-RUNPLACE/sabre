@@ -1,0 +1,101 @@
+// Runtime probe: runtime.exit.
+// Routines copied verbatim from runtime/src/exit.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\exit_codes.sabre
+
+expose routine exit_code_from_main(main_code: I32) -> I32 {
+    give main_code;
+}
+
+expose routine exit_code_success() -> I32 {
+    value SUCCESS: I32 = 0;
+    give SUCCESS;
+}
+
+expose routine exit_code_abnormal() -> I32 {
+    value ABNORMAL: I32 = 101;
+    give ABNORMAL;
+}
+
+expose routine observed_exit_code_windows(code: I32) -> I32 {
+    give code;
+}
+
+expose routine observed_exit_code_linux(code: I32) -> I32 {
+    give code & 255;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // A normal main return is passed through unchanged, not clamped.
+    actual = exit_code_from_main(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = exit_code_from_main(42);
+    expected = 42;
+    failures = failures + (actual != expected);
+
+    actual = exit_code_from_main(256);
+    expected = 256;
+    failures = failures + (actual != expected);
+
+    actual = exit_code_from_main(-1);
+    expected = -1;
+    failures = failures + (actual != expected);
+
+    // Success is 0; every abnormal path is 101.
+    actual = exit_code_success();
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = exit_code_abnormal();
+    expected = 101;
+    failures = failures + (actual != expected);
+
+    // Windows observes all 32 bits.
+    actual = observed_exit_code_windows(256);
+    expected = 256;
+    failures = failures + (actual != expected);
+
+    actual = observed_exit_code_windows(-1);
+    expected = -1;
+    failures = failures + (actual != expected);
+
+    // Linux observes only the low 8 bits.
+    actual = observed_exit_code_linux(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = observed_exit_code_linux(42);
+    expected = 42;
+    failures = failures + (actual != expected);
+
+    actual = observed_exit_code_linux(255);
+    expected = 255;
+    failures = failures + (actual != expected);
+
+    actual = observed_exit_code_linux(256);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = observed_exit_code_linux(257);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = observed_exit_code_linux(-1);
+    expected = 255;
+    failures = failures + (actual != expected);
+
+    actual = observed_exit_code_linux(-256);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

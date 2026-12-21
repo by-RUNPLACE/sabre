@@ -1,0 +1,82 @@
+// Runtime probe: runtime.sync, the Load and Store columns.
+// Declarations and routines copied verbatim from runtime/src/sync.sabre
+// (module header omitted: stage0 has no module linking and the first unit
+// is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\sync_ordering_table.sabre
+
+variant AtomicOrdering {
+    Relaxed,
+    Acquire,
+    Release,
+    AcquireRelease,
+    Sequential,
+}
+
+expose routine ordering_allows_load(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Release => { give 0; }
+        AtomicOrdering.AcquireRelease => { give 0; }
+    }
+    give 1;
+}
+
+expose routine ordering_allows_store(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Acquire => { give 0; }
+        AtomicOrdering.AcquireRelease => { give 0; }
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Load column: Release and AcquireRelease do not allow a plain load.
+    actual = ordering_allows_load(AtomicOrdering.Relaxed);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = ordering_allows_load(AtomicOrdering.Acquire);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = ordering_allows_load(AtomicOrdering.Release);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_allows_load(AtomicOrdering.AcquireRelease);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_allows_load(AtomicOrdering.Sequential);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Store column: Acquire and AcquireRelease do not allow a plain store.
+    actual = ordering_allows_store(AtomicOrdering.Relaxed);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = ordering_allows_store(AtomicOrdering.Acquire);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_allows_store(AtomicOrdering.Release);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = ordering_allows_store(AtomicOrdering.AcquireRelease);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_allows_store(AtomicOrdering.Sequential);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

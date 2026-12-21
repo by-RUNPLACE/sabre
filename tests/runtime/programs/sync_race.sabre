@@ -1,0 +1,141 @@
+// Runtime probe: runtime.sync, conflict, ordering and race predicates.
+// Routines copied verbatim from runtime/src/sync.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\sync_race.sabre
+
+expose routine accesses_conflict(previous_is_write: I64,
+                                 current_is_write: I64) -> I64 {
+    select previous_is_write != 0 {
+        1 => { give 1; }
+    }
+    select current_is_write != 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+expose routine accesses_are_ordered(same_task: I64, happens_before: I64) -> I64 {
+    select same_task != 0 {
+        1 => { give 1; }
+    }
+    select happens_before != 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+expose routine is_data_race(conflict: I64, ordered: I64,
+                            previous_atomic: I64, current_atomic: I64) -> I64 {
+    select conflict == 0 {
+        1 => { give 0; }
+    }
+    select ordered != 0 {
+        1 => { give 0; }
+    }
+    select previous_atomic != 0 {
+        1 => {
+            select current_atomic != 0 {
+                1 => { give 0; }
+            }
+        }
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Two reads do not conflict; any write does.
+    actual = accesses_conflict(0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = accesses_conflict(1, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = accesses_conflict(0, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = accesses_conflict(1, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Any non-zero flag counts.
+    actual = accesses_conflict(2, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = accesses_conflict(0, 2);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Same task or happens-before orders two accesses.
+    actual = accesses_are_ordered(0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = accesses_are_ordered(1, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = accesses_are_ordered(0, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = accesses_are_ordered(1, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = accesses_are_ordered(2, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // No conflict: no race.
+    actual = is_data_race(0, 0, 0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_data_race(0, 1, 0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Conflicting but ordered: no race.
+    actual = is_data_race(1, 1, 0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Conflicting, unordered, at least one non-atomic: race.
+    actual = is_data_race(1, 0, 0, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_data_race(1, 0, 1, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_data_race(1, 0, 0, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Two atomics never race.
+    actual = is_data_race(1, 0, 1, 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_data_race(1, 0, 2, 2);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_data_race(1, 1, 1, 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

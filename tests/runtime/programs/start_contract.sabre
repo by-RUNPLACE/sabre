@@ -1,0 +1,114 @@
+// Runtime probe: runtime.start.
+// Routines copied verbatim from runtime/src/start.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\start_contract.sabre
+
+expose routine runtime_abi_version() -> U64 {
+    give 1;
+}
+
+expose routine stack_alignment() -> U64 {
+    give 16;
+}
+
+expose routine windows_shadow_space() -> U64 {
+    give 32;
+}
+
+expose routine align_stack(pointer: U64) -> U64 {
+    give (pointer + 15) & (0 - 16);
+}
+
+expose routine stack_probe_pages(bytes: U64) -> U64 {
+    give (bytes + 4095) / 4096;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Contract constants.
+    actual = runtime_abi_version();
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = stack_alignment();
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    actual = windows_shadow_space();
+    expected = 32;
+    failures = failures + (actual != expected);
+
+    // align_stack rounds up to 16; 0 stays 0.
+    actual = align_stack(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = align_stack(1);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    actual = align_stack(15);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    actual = align_stack(16);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    actual = align_stack(17);
+    expected = 32;
+    failures = failures + (actual != expected);
+
+    actual = align_stack(31);
+    expected = 32;
+    failures = failures + (actual != expected);
+
+    actual = align_stack(32);
+    expected = 32;
+    failures = failures + (actual != expected);
+
+    actual = align_stack(33);
+    expected = 48;
+    failures = failures + (actual != expected);
+
+    // stack_probe_pages counts 4 KiB pages, rounding up; 0 bytes span none.
+    actual = stack_probe_pages(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = stack_probe_pages(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = stack_probe_pages(4095);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = stack_probe_pages(4096);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = stack_probe_pages(4097);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = stack_probe_pages(8192);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = stack_probe_pages(8193);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    actual = stack_probe_pages(12288);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

@@ -1,0 +1,129 @@
+// Runtime probe: runtime.panic.
+// Declarations and routines copied verbatim from runtime/src/panic.sabre
+// (module header and the PanicInfo record omitted: stage0 has no module
+// linking and the record is not used by the probed routines).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\panic_info.sabre
+
+variant PanicPayload {
+    None,
+    Integer(value: U64),
+    Message(text: Text),
+    Object(data: Pointer<Unit>, table: Pointer<Unit>),
+}
+
+expose routine payload_needs_release(payload: PanicPayload) -> I64 {
+    select payload {
+        PanicPayload.None => { give 0; }
+        PanicPayload.Integer => { give 0; }
+        PanicPayload.Message => { give 1; }
+        PanicPayload.Object => { give 1; }
+    }
+    give 0;
+}
+
+expose routine panic_hook_allowed(in_panic: I64, in_hook: I64) -> I64 {
+    select in_panic != 0 {
+        1 => { give 0; }
+    }
+    select in_hook != 0 {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+expose routine panic_exit_code() -> I32 {
+    value PANIC: I32 = 101;
+    give PANIC;
+}
+
+expose routine panic_message_prefix() -> Text {
+    give "SABRE: panic: ";
+}
+
+expose routine panic_location_open() -> Text {
+    give " (";
+}
+
+expose routine panic_location_separator() -> Text {
+    give ":";
+}
+
+expose routine panic_location_close() -> Text {
+    give ")";
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // None and Integer own nothing; Message and Object must be released.
+    actual = payload_needs_release(PanicPayload.None);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = payload_needs_release(PanicPayload.Integer(value: 7));
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = payload_needs_release(PanicPayload.Message(text: "m"));
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = payload_needs_release(PanicPayload.Object(data: 0, table: 0));
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // The hook runs only when not already panicking and not inside it.
+    actual = panic_hook_allowed(0, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = panic_hook_allowed(1, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = panic_hook_allowed(0, 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = panic_hook_allowed(1, 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Any non-zero flag counts, not only 1.
+    actual = panic_hook_allowed(2, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = panic_hook_allowed(0, 2);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // A panic exits 101.
+    actual = panic_exit_code();
+    expected = 101;
+    failures = failures + (actual != expected);
+
+    // Default-hook message parts.
+    actual = panic_message_prefix();
+    expected = "SABRE: panic: ";
+    failures = failures + (actual != expected);
+
+    actual = panic_location_open();
+    expected = " (";
+    failures = failures + (actual != expected);
+
+    actual = panic_location_separator();
+    expected = ":";
+    failures = failures + (actual != expected);
+
+    actual = panic_location_close();
+    expected = ")";
+    failures = failures + (actual != expected);
+
+    give failures;
+}

@@ -1,0 +1,98 @@
+// Runtime probe: runtime.format, decimal digit counts.
+// Routine copied verbatim from runtime/src/format.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\format_decimal_digits.sabre
+
+expose routine decimal_digits(value: U64) -> U64 {
+    select value < 0 {
+        1 => {
+            select value < -8446744073709551616 {
+                1 => { give 19; }
+            }
+            give 20;
+        }
+    }
+    change remaining: U64 = value;
+    change digits: U64 = 1;
+    repeat {
+        select remaining < 10 {
+            1 => { give digits; }
+        }
+        remaining = remaining / 10;
+        digits = digits + 1;
+    }
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Small values, including the 9/10 and 99/100 boundaries.
+    actual = decimal_digits(0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(9);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(10);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(99);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(100);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(999);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(1000);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(123456789);
+    expected = 9;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(2147483647);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(4294967296);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(9223372036854775807);
+    expected = 19;
+    failures = failures + (actual != expected);
+
+    // Bit 63 set: read as unsigned, 2^64 - 1 has 20 digits, 2^63 has 19.
+    actual = decimal_digits(-1);
+    expected = 20;
+    failures = failures + (actual != expected);
+
+    // -8446744073709551616 is 10^19 as a signed word: exactly 20 digits.
+    actual = decimal_digits(-8446744073709551616);
+    expected = 20;
+    failures = failures + (actual != expected);
+
+    actual = decimal_digits(-9223372036854775807 - 1);
+    expected = 19;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

@@ -1,0 +1,84 @@
+// Runtime probe: runtime.memory, realloc and zero-size bookkeeping.
+// Routines copied verbatim from runtime/src/memory.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\memory_allocation.sabre
+
+expose routine realloc_preserved(old_size: U64, new_size: U64) -> U64 {
+    select old_size < new_size {
+        1 => { give old_size; }
+    }
+    give new_size;
+}
+
+expose routine realloc_releases(new_size: U64) -> I64 {
+    select new_size == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+expose routine zero_size_pointer(align: U64) -> U64 {
+    give align;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Realloc keeps the smaller of the two sizes.
+    actual = realloc_preserved(10, 20);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    actual = realloc_preserved(20, 10);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    actual = realloc_preserved(10, 10);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    actual = realloc_preserved(0, 5);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = realloc_preserved(5, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = realloc_preserved(0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // A realloc to size 0 releases the allocation.
+    actual = realloc_releases(0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = realloc_releases(1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = realloc_releases(4096);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // alloc(0, align) returns the dangling pointer align.
+    actual = zero_size_pointer(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = zero_size_pointer(8);
+    expected = 8;
+    failures = failures + (actual != expected);
+
+    actual = zero_size_pointer(4096);
+    expected = 4096;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

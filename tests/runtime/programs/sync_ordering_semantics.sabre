@@ -1,0 +1,112 @@
+// Runtime probe: runtime.sync, acquire/release/total-order semantics.
+// Declarations and routines copied verbatim from runtime/src/sync.sabre
+// (module header omitted: stage0 has no module linking and the first unit
+// is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\sync_ordering_semantics.sabre
+
+variant AtomicOrdering {
+    Relaxed,
+    Acquire,
+    Release,
+    AcquireRelease,
+    Sequential,
+}
+
+expose routine ordering_has_acquire(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Acquire => { give 1; }
+        AtomicOrdering.AcquireRelease => { give 1; }
+        AtomicOrdering.Sequential => { give 1; }
+    }
+    give 0;
+}
+
+expose routine ordering_has_release(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Release => { give 1; }
+        AtomicOrdering.AcquireRelease => { give 1; }
+        AtomicOrdering.Sequential => { give 1; }
+    }
+    give 0;
+}
+
+expose routine ordering_has_total_order(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Sequential => { give 1; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Acquire semantics.
+    actual = ordering_has_acquire(AtomicOrdering.Relaxed);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_acquire(AtomicOrdering.Acquire);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_acquire(AtomicOrdering.Release);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_acquire(AtomicOrdering.AcquireRelease);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_acquire(AtomicOrdering.Sequential);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Release semantics.
+    actual = ordering_has_release(AtomicOrdering.Relaxed);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_release(AtomicOrdering.Acquire);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_release(AtomicOrdering.Release);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_release(AtomicOrdering.AcquireRelease);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_release(AtomicOrdering.Sequential);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Only Sequential joins the total order S.
+    actual = ordering_has_total_order(AtomicOrdering.Relaxed);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_total_order(AtomicOrdering.Acquire);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_total_order(AtomicOrdering.Release);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_total_order(AtomicOrdering.AcquireRelease);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = ordering_has_total_order(AtomicOrdering.Sequential);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

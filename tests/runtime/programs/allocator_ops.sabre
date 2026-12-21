@@ -1,0 +1,139 @@
+// Runtime probe: runtime.allocator.
+// Routines copied verbatim from runtime/src/allocator.sabre (module header
+// and the AllocatorVTable record omitted: stage0 has no module linking and
+// the record is not used by the probed routines).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\allocator_ops.sabre
+
+expose routine allocator_operation_count() -> U64 {
+    give 4;
+}
+
+expose routine operation_alloc() -> U64 {
+    give 0;
+}
+
+expose routine operation_dealloc() -> U64 {
+    give 1;
+}
+
+expose routine operation_realloc() -> U64 {
+    give 2;
+}
+
+expose routine operation_alloc_zeroed() -> U64 {
+    give 3;
+}
+
+expose routine is_allocator_operation(operation: U64) -> I64 {
+    give operation >= 0 && operation < 4;
+}
+
+expose routine allocator_operation_name(operation: U64) -> Text {
+    select operation {
+        0 => { give "alloc"; }
+        1 => { give "dealloc"; }
+        2 => { give "realloc"; }
+        3 => { give "alloc_zeroed"; }
+    }
+    give "";
+}
+
+expose routine allocator_vtable_fields() -> U64 {
+    give 4;
+}
+
+expose routine vtable_reads_per_allocation() -> U64 {
+    give 1;
+}
+
+expose routine allocation_failure_message() -> Text {
+    give "SABRE: allocation failed";
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Four raw operations in interface order.
+    actual = allocator_operation_count();
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    actual = operation_alloc();
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = operation_dealloc();
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = operation_realloc();
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = operation_alloc_zeroed();
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // Only ids 0..3 name an operation.
+    actual = is_allocator_operation(0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_allocator_operation(3);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_allocator_operation(4);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_allocator_operation(-1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_allocator_operation(100);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Interface names match the ids.
+    actual = allocator_operation_name(0);
+    expected = "alloc";
+    failures = failures + (actual != expected);
+
+    actual = allocator_operation_name(1);
+    expected = "dealloc";
+    failures = failures + (actual != expected);
+
+    actual = allocator_operation_name(2);
+    expected = "realloc";
+    failures = failures + (actual != expected);
+
+    actual = allocator_operation_name(3);
+    expected = "alloc_zeroed";
+    failures = failures + (actual != expected);
+
+    // An id outside the interface has no name.
+    actual = allocator_operation_name(4);
+    expected = "";
+    failures = failures + (actual != expected);
+
+    // One vtable entry per operation, read once per allocation.
+    actual = allocator_vtable_fields();
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    actual = vtable_reads_per_allocation();
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = allocation_failure_message();
+    expected = "SABRE: allocation failed";
+    failures = failures + (actual != expected);
+
+    give failures;
+}

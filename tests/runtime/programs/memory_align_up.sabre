@@ -1,0 +1,82 @@
+// Runtime probe: runtime.memory, align_up.
+// Routines copied verbatim from runtime/src/memory.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\memory_align_up.sabre
+
+expose routine rounding_fits(size: U64, align: U64) -> I64 {
+    change mask: U64 = align - 1;
+    select size <= 9223372036854775807 - mask {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+expose routine align_up(size: U64, align: U64) -> U64 {
+    change fits: I64 = rounding_fits(size, align);
+    select fits {
+        1 => { give (size + (align - 1)) & (0 - align); }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // A zero size rounds to 0 for any alignment.
+    actual = align_up(0, 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = align_up(0, 16);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Already aligned sizes stay unchanged; others round up.
+    actual = align_up(1, 16);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    actual = align_up(16, 16);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    actual = align_up(17, 16);
+    expected = 32;
+    failures = failures + (actual != expected);
+
+    actual = align_up(5, 8);
+    expected = 8;
+    failures = failures + (actual != expected);
+
+    actual = align_up(8, 8);
+    expected = 8;
+    failures = failures + (actual != expected);
+
+    actual = align_up(9, 8);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    actual = align_up(1, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = align_up(100, 64);
+    expected = 128;
+    failures = failures + (actual != expected);
+
+    // The last size that fits rounds to itself; one more fails with 0.
+    actual = align_up(9223372036854775792, 16);
+    expected = 9223372036854775792;
+    failures = failures + (actual != expected);
+
+    actual = align_up(9223372036854775793, 16);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

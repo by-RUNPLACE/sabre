@@ -1,0 +1,130 @@
+// Runtime probe: runtime.memory, alignment predicates.
+// Routines copied verbatim from runtime/src/memory.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\memory_alignment_valid.sabre
+
+expose routine is_valid_alignment(align: U64) -> I64 {
+    select align == 0 {
+        1 => { give 0; }
+    }
+    change below: U64 = align - 1;
+    select (align & below) == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+expose routine rounding_fits(size: U64, align: U64) -> I64 {
+    change mask: U64 = align - 1;
+    select size <= 9223372036854775807 - mask {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // An alignment is valid when it is a power of two and at least 1.
+    actual = is_valid_alignment(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(2);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(3);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(4);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(6);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(7);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(8);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(16);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(1024);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(1023);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // 2^62 is a power of two; 2^62 + 1 is not.
+    actual = is_valid_alignment(4611686018427387904);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = is_valid_alignment(4611686018427387905);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Rounding fits unless size + (align - 1) would pass I64::MAX.
+    actual = rounding_fits(0, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = rounding_fits(100, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = rounding_fits(0, 16);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = rounding_fits(15, 16);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = rounding_fits(16, 16);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // I64::MAX - 15 is the last size that rounds to 16 without overflow.
+    actual = rounding_fits(9223372036854775792, 16);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = rounding_fits(9223372036854775793, 16);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = rounding_fits(9223372036854775807, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = rounding_fits(9223372036854775807, 2);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = rounding_fits(9223372036854775806, 2);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

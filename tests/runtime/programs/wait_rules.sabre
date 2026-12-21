@@ -1,0 +1,122 @@
+// Runtime probe: runtime.wait.
+// Declarations and routines copied verbatim from runtime/src/wait.sabre
+// (module header omitted: stage0 has no module linking and the first unit
+// is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\wait_rules.sabre
+
+variant WaitResult {
+    Woken,
+    TimedOut,
+    NotEqual,
+}
+
+expose routine wait_result_name(result: WaitResult) -> Text {
+    select result {
+        WaitResult.Woken => { give "Woken"; }
+        WaitResult.TimedOut => { give "TimedOut"; }
+        WaitResult.NotEqual => { give "NotEqual"; }
+    }
+    give "";
+}
+
+expose routine wait_address_is_aligned(address: U64) -> I64 {
+    give (address & 3) == 0;
+}
+
+expose routine wait_values_differ(observed: U64, expected: U64) -> I64 {
+    select observed == expected {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+expose routine wake_requires_waiter() -> I64 {
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Result names.
+    actual = wait_result_name(WaitResult.Woken);
+    expected = "Woken";
+    failures = failures + (actual != expected);
+
+    actual = wait_result_name(WaitResult.TimedOut);
+    expected = "TimedOut";
+    failures = failures + (actual != expected);
+
+    actual = wait_result_name(WaitResult.NotEqual);
+    expected = "NotEqual";
+    failures = failures + (actual != expected);
+
+    // A wait address must be 4-byte aligned.
+    actual = wait_address_is_aligned(0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = wait_address_is_aligned(1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = wait_address_is_aligned(2);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = wait_address_is_aligned(3);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = wait_address_is_aligned(4);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = wait_address_is_aligned(8);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = wait_address_is_aligned(6);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = wait_address_is_aligned(7);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = wait_address_is_aligned(12);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Equal words do not differ; any other pair does.
+    actual = wait_values_differ(0, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = wait_values_differ(1, 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = wait_values_differ(0, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = wait_values_differ(1, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = wait_values_differ(-1, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Wake is idempotent and needs no waiter.
+    actual = wake_requires_waiter();
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

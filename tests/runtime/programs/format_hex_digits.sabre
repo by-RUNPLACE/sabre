@@ -1,0 +1,81 @@
+// Runtime probe: runtime.format, hexadecimal digit counts.
+// Routine copied verbatim from runtime/src/format.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares a call result with the documented expectation; the
+// exit code is the number of failed checks, so 0 means every check passed.
+// Run from the repository root:
+//   bootstrap\stage0\seed.exe tests\runtime\programs\format_hex_digits.sabre
+
+expose routine hex_digits(value: U64) -> U64 {
+    select value < 0 {
+        1 => { give 16; }
+    }
+    change remaining: U64 = value;
+    change digits: U64 = 1;
+    repeat {
+        select remaining < 16 {
+            1 => { give digits; }
+        }
+        remaining = remaining >> 4;
+        digits = digits + 1;
+    }
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // At least one digit; the 15/16 and 255/256 boundaries.
+    actual = hex_digits(0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = hex_digits(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = hex_digits(15);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = hex_digits(16);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = hex_digits(255);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = hex_digits(256);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    actual = hex_digits(65535);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    actual = hex_digits(65536);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    actual = hex_digits(2147483648);
+    expected = 8;
+    failures = failures + (actual != expected);
+
+    // I64::MAX is 0x7FFF...: all 16 digits.
+    actual = hex_digits(9223372036854775807);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    // Bit 63 set: always all 16 digits.
+    actual = hex_digits(-1);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    actual = hex_digits(-9223372036854775807 - 1);
+    expected = 16;
+    failures = failures + (actual != expected);
+
+    give failures;
+}
