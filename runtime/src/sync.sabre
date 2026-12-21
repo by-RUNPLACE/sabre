@@ -1,0 +1,120 @@
+// SABRE runtime: synchronization and atomic-ordering helpers.
+// Mirrors runtime.md §5.3-§5.4 and memory-model.md §6.3-§6.5. Atomics, wait
+// calls and lock objects need raw memory and foreign calls that stage0
+// cannot express; the ordering table and race predicate are pure SABRE.
+
+unit runtime.sync;
+
+// The five ordering names (§6.5). Every ordering admits an RMW.
+variant AtomicOrdering {
+    Relaxed,
+    Acquire,
+    Release,
+    AcquireRelease,
+    Sequential,
+}
+
+// Atomic<T>'s default ordering is Sequential (§6.5).
+expose routine default_ordering() -> AtomicOrdering {
+    give AtomicOrdering.Sequential;
+}
+
+expose routine ordering_name(ordering: AtomicOrdering) -> Text {
+    select ordering {
+        AtomicOrdering.Relaxed => { give "Relaxed"; }
+        AtomicOrdering.Acquire => { give "Acquire"; }
+        AtomicOrdering.Release => { give "Release"; }
+        AtomicOrdering.AcquireRelease => { give "AcquireRelease"; }
+        AtomicOrdering.Sequential => { give "Sequential"; }
+    }
+    give "";
+}
+
+// The Load and Store columns of the §6.5 table.
+expose routine ordering_allows_load(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Release => { give 0; }
+        AtomicOrdering.AcquireRelease => { give 0; }
+    }
+    give 1;
+}
+
+expose routine ordering_allows_store(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Acquire => { give 0; }
+        AtomicOrdering.AcquireRelease => { give 0; }
+    }
+    give 1;
+}
+
+// Acquire synchronizes with a release operation it reads; release with an
+// acquire operation that reads it (§6.5).
+expose routine ordering_has_acquire(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Acquire => { give 1; }
+        AtomicOrdering.AcquireRelease => { give 1; }
+        AtomicOrdering.Sequential => { give 1; }
+    }
+    give 0;
+}
+
+expose routine ordering_has_release(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Release => { give 1; }
+        AtomicOrdering.AcquireRelease => { give 1; }
+        AtomicOrdering.Sequential => { give 1; }
+    }
+    give 0;
+}
+
+// Only Sequential joins the total order S (§6.3, §6.5).
+expose routine ordering_has_total_order(ordering: AtomicOrdering) -> I64 {
+    select ordering {
+        AtomicOrdering.Sequential => { give 1; }
+    }
+    give 0;
+}
+
+// A conflict needs the same byte and at least one write (§6.4).
+expose routine accesses_conflict(previous_is_write: I64,
+                                 current_is_write: I64) -> I64 {
+    select previous_is_write != 0 {
+        1 => { give 1; }
+    }
+    select current_is_write != 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// Same task or happens-before orders two accesses (§6.3).
+expose routine accesses_are_ordered(same_task: I64, happens_before: I64) -> I64 {
+    select same_task != 0 {
+        1 => { give 1; }
+    }
+    select happens_before != 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// A race is a conflicting, unordered pair that is not two atomics (§6.4).
+expose routine is_data_race(conflict: I64, ordered: I64,
+                            previous_atomic: I64, current_atomic: I64) -> I64 {
+    select conflict == 0 {
+        1 => { give 0; }
+    }
+    select ordered != 0 {
+        1 => { give 0; }
+    }
+    select previous_atomic != 0 {
+        1 => {
+            select current_atomic != 0 {
+                1 => { give 0; }
+            }
+        }
+    }
+    give 1;
+}
+
+// Wait and wake primitives are in runtime.wait (§5.4).

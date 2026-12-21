@@ -1,0 +1,51 @@
+// SABRE runtime: thread and TLS state.
+// Mirrors specification/runtime.md §2.7 (TLS setup), §5.1 (threads), §5.2
+// (TLS keys and destructors) and §2.9 (shutdown). Thread creation, TLS slots
+// and stack reservation are foreign calls the stage0 subset cannot express;
+// this unit holds the defined constants and the exit rules.
+
+unit runtime.thread;
+
+// At thread exit each non-null TLS destructor runs for up to four rounds;
+// a value set again in the last round is leaked (§5.2).
+expose routine tls_destructor_rounds() -> U64 {
+    give 4;
+}
+
+// Every TLS key starts null on each thread (§5.2).
+expose routine tls_initial_value() -> U64 {
+    give 0;
+}
+
+// tls_key_delete runs no destructor and leaves existing per-thread values
+// in place (§5.2).
+expose routine tls_key_delete_runs_destructors() -> I64 {
+    give 0;
+}
+
+// How the thread is leaving. The main thread's TLS destructors run only on
+// the normal shutdown path, not on panic or abort (§2.9, §5.2).
+variant ThreadExitKind {
+    Normal,
+    Panic,
+    Abort,
+}
+
+expose routine tls_destructors_run(kind: ThreadExitKind) -> I64 {
+    select kind {
+        ThreadExitKind.Normal => { give 1; }
+    }
+    give 0;
+}
+
+// join or detach consumes a Thread handle exactly once. Joining the
+// current thread or a detached thread is a programming error (§5.1).
+expose routine join_is_valid(is_current: I64, is_detached: I64) -> I64 {
+    select is_current != 0 {
+        1 => { give 0; }
+    }
+    select is_detached != 0 {
+        1 => { give 0; }
+    }
+    give 1;
+}

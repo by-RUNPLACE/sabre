@@ -1,0 +1,72 @@
+// SABRE runtime: integer formatting counts.
+// Mirrors specification/runtime.md §3.3 and §10.3: the default panic hook
+// formats integers without allocating. Stage0 cannot build a Text value
+// (no concatenation or mutation), so these routines return the number of
+// digits or bytes a formatter would write instead.
+
+unit runtime.format;
+
+// Decimal digits of a 64-bit word read as unsigned. Stage0 compares
+// signed, so a value with bit 63 set is negative: it is at least 2^63 and
+// has 19 or 20 digits. 10^19 as a signed 64-bit value is
+// -8446744073709551616; both values are negative, so signed order equals
+// unsigned order for the comparison.
+expose routine decimal_digits(value: U64) -> U64 {
+    select value < 0 {
+        1 => {
+            select value < -8446744073709551616 {
+                1 => { give 19; }
+            }
+            give 20;
+        }
+    }
+    change remaining: U64 = value;
+    change digits: U64 = 1;
+    repeat {
+        select remaining < 10 {
+            1 => { give digits; }
+        }
+        remaining = remaining / 10;
+        digits = digits + 1;
+    }
+}
+
+// Hexadecimal digits, at least one. A value with bit 63 set uses all 16.
+expose routine hex_digits(value: U64) -> U64 {
+    select value < 0 {
+        1 => { give 16; }
+    }
+    change remaining: U64 = value;
+    change digits: U64 = 1;
+    repeat {
+        select remaining < 16 {
+            1 => { give digits; }
+        }
+        remaining = remaining >> 4;
+        digits = digits + 1;
+    }
+}
+
+// Bytes of the decimal form, including a leading minus sign. A negative
+// value is formatted by its magnitude; I64::MIN has no positive magnitude,
+// so it is counted directly (19 digits plus the sign).
+expose routine signed_decimal_bytes(value: I64) -> U64 {
+    select value < 0 {
+        1 => {
+            select value == 0 - 9223372036854775807 - 1 {
+                1 => { give 20; }
+            }
+            give decimal_digits(0 - value) + 1;
+        }
+    }
+    give decimal_digits(value);
+}
+
+// Bytes of one default-hook line, without allocation (§3.3, §10.3):
+// SABRE: panic: <message> (<file>:<line>:<column>)
+// The prefix is 14 bytes and the punctuation adds 5 more.
+expose routine panic_line_bytes(message_bytes: U64, file_bytes: U64, line: U64,
+                                column: U64) -> U64 {
+    give 14 + message_bytes + 2 + file_bytes + 1 + decimal_digits(line) + 1
+        + decimal_digits(column) + 1;
+}

@@ -1,0 +1,71 @@
+// SABRE runtime: allocator interface and shim bookkeeping.
+// Mirrors specification/runtime.md §4.2 (raw allocator interface), §4.5
+// (out of memory) and §4.6 (the allocator shim). memory.sabre holds the
+// size, alignment and rounding rules. The platform backing (§4.7) and the
+// vtable calls themselves need foreign functions, raw pointers and
+// pointer-sized function values, which the stage0 subset cannot express,
+// so nothing here touches memory.
+
+unit runtime.allocator;
+
+// The four raw operations of §4.2, in interface order.
+expose routine allocator_operation_count() -> U64 {
+    give 4;
+}
+
+expose routine operation_alloc() -> U64 {
+    give 0;
+}
+
+expose routine operation_dealloc() -> U64 {
+    give 1;
+}
+
+expose routine operation_realloc() -> U64 {
+    give 2;
+}
+
+expose routine operation_alloc_zeroed() -> U64 {
+    give 3;
+}
+
+// 1 when the id names one of the four operations.
+expose routine is_allocator_operation(operation: U64) -> I64 {
+    give operation >= 0 && operation < 4;
+}
+
+// Interface name of each operation, as used in §4.2.
+expose routine allocator_operation_name(operation: U64) -> Text {
+    select operation {
+        0 => { give "alloc"; }
+        1 => { give "dealloc"; }
+        2 => { give "realloc"; }
+        3 => { give "alloc_zeroed"; }
+    }
+    give "";
+}
+
+// The shim's vtable (§4.6, illustrative interface). The exact layout is not
+// fixed by the specification; each entry is one pointer-sized code pointer.
+record AllocatorVTable {
+    alloc: routine(U64, U64) -> Pointer<U8>;
+    dealloc: routine(Pointer<U8>, U64, U64);
+    realloc: routine(Pointer<U8>, U64, U64, U64) -> Pointer<U8>;
+    alloc_zeroed: routine(U64, U64) -> Pointer<U8>;
+}
+
+// One vtable entry per raw operation.
+expose routine allocator_vtable_fields() -> U64 {
+    give 4;
+}
+
+// The vtable pointer is read once per allocation (§4.6).
+expose routine vtable_reads_per_allocation() -> U64 {
+    give 1;
+}
+
+// Message of the allocation-failure panic raised by core.allocate when the
+// raw operation returns null (§4.5, §10.3).
+expose routine allocation_failure_message() -> Text {
+    give "SABRE: allocation failed";
+}

@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- runtime units for allocator operations, formatting counts, atomics ordering, wait/wake and TLS/thread bookkeeping, with mutated probes.
 - assembler SSE2 scalar double encoders (`sse.sabre`, `sse_memory.sabre`) with XMM helpers and hand-computed probes.
 - tests/spec: 12 cases for defer in nested loops, parameter shadowing, recursion with defer, skip/stop in repeat-until, chained element and Text field stores, file round trip, escape arithmetic and trap ordering; 156/156.
 - tests/compile_fail: 7 rejection cases (unknown record type, duplicate field, empty variant, payload trailing comma, unknown module segment, defer without block, number above I64::MAX); 37/37.

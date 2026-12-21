@@ -1,0 +1,43 @@
+// SABRE runtime: wait and wake primitives.
+// Mirrors specification/runtime.md §5.4. Waiting needs a shared address and
+// an OS call (WaitOnAddress on Windows, futex on Linux), which stage0
+// cannot express; this unit holds the result values and the pure argument
+// rules.
+
+unit runtime.wait;
+
+// The wait primitive's result (§5.4). Woken and TimedOut end a block;
+// NotEqual is returned at once when the word is not the expected value.
+variant WaitResult {
+    Woken,
+    TimedOut,
+    NotEqual,
+}
+
+expose routine wait_result_name(result: WaitResult) -> Text {
+    select result {
+        WaitResult.Woken => { give "Woken"; }
+        WaitResult.TimedOut => { give "TimedOut"; }
+        WaitResult.NotEqual => { give "NotEqual"; }
+    }
+    give "";
+}
+
+// A wait address must be 4-byte aligned (§5.4).
+expose routine wait_address_is_aligned(address: U64) -> I64 {
+    give (address & 3) == 0;
+}
+
+// wait_on_address returns NotEqual immediately when the observed word is
+// not the expected one (§5.4).
+expose routine wait_values_differ(observed: U64, expected: U64) -> I64 {
+    select observed == expected {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+// wake_one and wake_all are idempotent and may run with no waiter (§5.4).
+expose routine wake_requires_waiter() -> I64 {
+    give 0;
+}
