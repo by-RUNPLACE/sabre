@@ -94,3 +94,32 @@ expose routine is_power_of_two(value: I64) -> I64 {
     }
     give 0;
 }
+
+// Parity of the 64-bit word: 1 when an odd number of bits are set, else 0.
+// The parity is the low bit of the set-bit count.
+expose routine parity(value: I64) -> I64 {
+    change ones: I64 = popcount(value);
+    give ones & 1;
+}
+
+// Rotates the 64-bit word left by amount bit positions. The amount is taken
+// modulo 64, so 0 and 64 leave the value unchanged. Bits shifted out of the
+// top return at the bottom; a negative value rotates as its bit pattern.
+// A bit loop avoids building a mask, which would overflow for 63 bits.
+expose routine rotate_left(value: I64, amount: I64) -> I64 {
+    change shift: I64 = amount & 63;
+    select shift == 0 {
+        1 => { give value; }
+    }
+    change result: I64 = 0;
+    change index: I64 = 0;
+    change target: I64 = 0;
+    change bit: I64 = 0;
+    repeat index < 64 {
+        bit = (value >> index) & 1;
+        target = (index + shift) & 63;
+        result = result | (bit << target);
+        index = index + 1;
+    }
+    give result;
+}

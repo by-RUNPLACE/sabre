@@ -1,0 +1,67 @@
+// Unit test: core.integer digit_sum.
+// Routine copied verbatim from stdlib/core/integer.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the failed-check count, so 0 means all checks passed.
+
+expose routine digit_sum(value: I64) -> I64 {
+    change remaining: I64 = value;
+    select remaining < 0 {
+        1 => { remaining = 0 - remaining; }
+    }
+    change total: I64 = 0;
+    repeat remaining > 0 {
+        total = total + remaining % 10;
+        remaining = remaining / 10;
+    }
+    give total;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Zero has no digits to add.
+    actual = digit_sum(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Single digits are their own sum.
+    actual = digit_sum(7);
+    expected = 7;
+    failures = failures + (actual != expected);
+
+    // A zero inside the number adds nothing.
+    actual = digit_sum(10);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = digit_sum(1000);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = digit_sum(99);
+    expected = 18;
+    failures = failures + (actual != expected);
+
+    actual = digit_sum(123);
+    expected = 6;
+    failures = failures + (actual != expected);
+
+    // Negative values sum the digits of their magnitude.
+    actual = digit_sum(0 - 123);
+    expected = 6;
+    failures = failures + (actual != expected);
+
+    actual = digit_sum(0 - 905);
+    expected = 14;
+    failures = failures + (actual != expected);
+
+    // I64::MAX digits: 9+2+2+3+3+7+2+0+3+6+8+5+4+7+7+5+8+0+7 = 88.
+    actual = digit_sum(9223372036854775807);
+    expected = 88;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

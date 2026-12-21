@@ -1,0 +1,89 @@
+// Unit test: core.bits rotate_left.
+// Routine copied verbatim from stdlib/core/bits.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the failed-check count, so 0 means all checks passed.
+
+expose routine rotate_left(value: I64, amount: I64) -> I64 {
+    change shift: I64 = amount & 63;
+    select shift == 0 {
+        1 => { give value; }
+    }
+    change result: I64 = 0;
+    change index: I64 = 0;
+    change target: I64 = 0;
+    change bit: I64 = 0;
+    repeat index < 64 {
+        bit = (value >> index) & 1;
+        target = (index + shift) & 63;
+        result = result | (bit << target);
+        index = index + 1;
+    }
+    give result;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change lowest: I64 = (0 - 9223372036854775807) - 1;
+    change first: I64 = 0;
+    change second: I64 = 0;
+
+    // A single low bit moves up.
+    actual = rotate_left(1, 1);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = rotate_left(256, 8);
+    expected = 65536;
+    failures = failures + (actual != expected);
+
+    // The top and bottom bits swap across the word boundary.
+    actual = rotate_left(1, 63);
+    expected = lowest;
+    failures = failures + (actual != expected);
+
+    actual = rotate_left(lowest, 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Two adjacent bits shift together.
+    actual = rotate_left(6, 1);
+    expected = 12;
+    failures = failures + (actual != expected);
+
+    // Zero and all ones are unchanged by any rotation.
+    actual = rotate_left(0, 25);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = rotate_left(0 - 1, 7);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    // The amount is taken modulo 64.
+    actual = rotate_left(1, 0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = rotate_left(1, 64);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = rotate_left(1, 65);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // Bits 0 and 1 land on the two top bits: 0xC000000000000000.
+    actual = rotate_left(3, 62);
+    expected = 0 - 4611686018427387904;
+    failures = failures + (actual != expected);
+
+    // Rotating by 17 then 47 restores the value.
+    first = rotate_left(12345, 17);
+    second = rotate_left(first, 47);
+    failures = failures + (second != 12345);
+
+    give failures;
+}

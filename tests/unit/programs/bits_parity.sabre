@@ -1,0 +1,85 @@
+// Unit test: core.bits parity.
+// Routines copied verbatim from stdlib/core/bits.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// parity is defined through popcount, so popcount is its dependency and is
+// copied too. Exit code is the failed-check count, so 0 means all checks
+// passed.
+
+expose routine popcount(value: I64) -> I64 {
+    change count: I64 = 0;
+    change index: I64 = 0;
+    repeat index < 64 {
+        count = count + ((value >> index) & 1);
+        index = index + 1;
+    }
+    give count;
+}
+
+expose routine parity(value: I64) -> I64 {
+    change ones: I64 = popcount(value);
+    give ones & 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change lowest: I64 = (0 - 9223372036854775807) - 1;
+
+    // Zero has even parity.
+    actual = parity(0);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // One set bit is odd.
+    actual = parity(1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = parity(2);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Two set bits are even.
+    actual = parity(3);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Three set bits are odd.
+    actual = parity(7);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Byte-wide patterns: 8 bits and 4 bits are even.
+    actual = parity(255);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = parity(170);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = parity(3855);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = parity(65535);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // The highest bit alone is odd.
+    actual = parity(lowest);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // I64::MAX has 63 set bits, all ones has 64.
+    actual = parity(9223372036854775807);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = parity(0 - 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

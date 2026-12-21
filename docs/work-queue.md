@@ -34,7 +34,7 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 425, spec 116, e2e 12, unit 69, compile-fail 24 = 646 cases,
+- tests: stage0 425, spec 116, e2e 12, unit 75, compile-fail 24 = 652 cases,
   linker 36 checks and 32 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
@@ -44,6 +44,8 @@ Every area entry: scope, status, evidence (commit / test result).
   follow it.
 
 ## Done
+
+- stdlib grows by six routines with verbatim unit tests: `parity`, `rotate_left` (bits), `digit_count`, `digit_sum` (integer), `midpoint`, `div_floor` (math); unit suite 75/75.
 
 - compiler front end in SABRE: token ids/predicates, keyword lookup and a recursive-descent parser skeleton in compiler/src (parse-checked by the seed, no driver yet).
 

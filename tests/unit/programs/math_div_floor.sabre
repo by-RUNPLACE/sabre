@@ -1,0 +1,97 @@
+// Unit test: core.math div_floor.
+// Routine copied verbatim from stdlib/core/math.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the failed-check count, so 0 means all checks passed.
+
+expose routine div_floor(left: I64, right: I64) -> I64 {
+    change quotient: I64 = left / right;
+    change remainder: I64 = left % right;
+    select remainder != 0 {
+        1 => {
+            change signs_differ: I64 = (remainder < 0) != (right < 0);
+            select signs_differ {
+                1 => { quotient = quotient - 1; }
+            }
+        }
+    }
+    give quotient;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change highest: I64 = 9223372036854775807;
+
+    // Exact divisions agree with `/`.
+    actual = div_floor(6, 3);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(0 - 6, 3);
+    expected = 0 - 2;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(0, 5);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(5, 5);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(0 - 5, 5);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(7, 1);
+    expected = 7;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(0 - 7, 1);
+    expected = 0 - 7;
+    failures = failures + (actual != expected);
+
+    // Positive dividend, positive divisor: truncation is already the floor.
+    actual = div_floor(7, 2);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // The four sign combinations of inexact division.
+    actual = div_floor(0 - 7, 2);
+    expected = 0 - 4;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(7, 0 - 2);
+    expected = 0 - 4;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(0 - 7, 0 - 2);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // Magnitude below the divisor rounds down to 0 or -1.
+    actual = div_floor(1, 2);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(0 - 1, 2);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(0 - 1, 5);
+    expected = 0 - 1;
+    failures = failures + (actual != expected);
+
+    // Near the limits: I64::MAX / 2 truncates, -I64::MAX / 2 rounds down.
+    actual = div_floor(highest, 2);
+    expected = 4611686018427387903;
+    failures = failures + (actual != expected);
+
+    actual = div_floor(0 - highest, 2);
+    expected = 0 - 4611686018427387904;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

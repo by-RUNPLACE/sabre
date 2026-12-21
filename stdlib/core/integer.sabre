@@ -33,6 +33,36 @@ expose routine isqrt(value: I64) -> I64 {
     give answer;
 }
 
+// Number of decimal digits in the magnitude of value. 0 has 1 digit.
+// Negating the minimum I64 wraps, so its digit count is not reliable.
+expose routine digit_count(value: I64) -> I64 {
+    change remaining: I64 = value;
+    select remaining < 0 {
+        1 => { remaining = 0 - remaining; }
+    }
+    change digits: I64 = 1;
+    repeat remaining >= 10 {
+        remaining = remaining / 10;
+        digits = digits + 1;
+    }
+    give digits;
+}
+
+// Sum of the decimal digits of the magnitude. 0 gives 0.
+// Negating the minimum I64 wraps, so its digit sum is not reliable.
+expose routine digit_sum(value: I64) -> I64 {
+    change remaining: I64 = value;
+    select remaining < 0 {
+        1 => { remaining = 0 - remaining; }
+    }
+    change total: I64 = 0;
+    repeat remaining > 0 {
+        total = total + remaining % 10;
+        remaining = remaining / 10;
+    }
+    give total;
+}
+
 // (base raised to exponent) modulo modulus, by repeated squaring.
 // A negative exponent or a non-positive modulus gives 0.
 // exponent 0 gives 1 % modulus. The base is reduced into [0, modulus).

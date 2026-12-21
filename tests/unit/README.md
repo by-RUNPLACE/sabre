@@ -36,7 +36,7 @@ echo $LASTEXITCODE
 `bootstrap/stage0/seed.exe`:
 
 ```
-68 passed, 0 failed, 68 programs run
+75 passed, 0 failed, 75 programs run
 ```
 
 Exit code 0. The 14 `set_*`, `map_*` and `heap_*` programs were run
@@ -126,8 +126,14 @@ corrected against the documented ring layout and both programs now exit 0.
 | `heap_peek` | `stdlib/core/heap.sabre` | `programs/heap_heap_peek.sabre` |
 | `heap_push` | `stdlib/core/heap.sabre` | `programs/heap_heap_push.sabre` |
 | `heap_pop` | `stdlib/core/heap.sabre` | `programs/heap_heap_pop.sabre` |
+| `parity` | `stdlib/core/bits.sabre` | `programs/bits_parity.sabre` |
+| `rotate_left` | `stdlib/core/bits.sabre` | `programs/bits_rotate_left.sabre` |
+| `digit_count` | `stdlib/core/integer.sabre` | `programs/integer_digit_count.sabre` |
+| `digit_sum` | `stdlib/core/integer.sabre` | `programs/integer_digit_sum.sabre` |
+| `midpoint` | `stdlib/core/math.sabre` | `programs/math_midpoint.sabre` |
+| `div_floor` | `stdlib/core/math.sabre` | `programs/math_div_floor.sabre` |
 
-All 60 exposed routines are covered. Eight further programs (`asm_modrm`, `asm_memory`, `asm_bytes`, `asm_encoder`, `asm_memory_rip`, `asm_memory_base`, `asm_memory_sib`, `asm_memory_pushpop`) embed the `assembler/src` helpers verbatim and check hand-computed encodings; they cover assembler code, not stdlib routines. `prelude_clamp.sabre` also embeds `min`
+All 66 exposed routines are covered. Eight further programs (`asm_modrm`, `asm_memory`, `asm_bytes`, `asm_encoder`, `asm_memory_rip`, `asm_memory_base`, `asm_memory_sib`, `asm_memory_pushpop`) embed the `assembler/src` helpers verbatim and check hand-computed encodings; they cover assembler code, not stdlib routines. `prelude_clamp.sabre` also embeds `min`
 and `max` because `clamp` calls them; `math_lcm.sabre` also embeds `gcd`
 because `lcm` calls it; `sort_sort_array.sabre` also embeds `insertion_sort`
 because `sort_array` calls it; `queue_queue_clear.sabre` also embeds

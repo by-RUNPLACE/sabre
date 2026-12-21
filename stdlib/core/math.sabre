@@ -115,3 +115,29 @@ expose routine pow(base: I64, exponent: I64) -> I64 {
     }
     give result;
 }
+
+// Value halfway between left and right, rounded toward negative infinity.
+// (left & right) + ((left ^ right) >> 1) forms no sum, so nothing overflows.
+// midpoint(-1, 0) is -1 and midpoint(0, 1) is 0.
+expose routine midpoint(left: I64, right: I64) -> I64 {
+    change common: I64 = left & right;
+    change different: I64 = left ^ right;
+    give common + (different >> 1);
+}
+
+// left / right rounded toward negative infinity. `/` truncates toward zero.
+// A non-zero remainder that differs in sign from the divisor means the
+// truncated quotient is one too high. Zero divisors and MIN / -1 trap like `/`.
+expose routine div_floor(left: I64, right: I64) -> I64 {
+    change quotient: I64 = left / right;
+    change remainder: I64 = left % right;
+    select remainder != 0 {
+        1 => {
+            change signs_differ: I64 = (remainder < 0) != (right < 0);
+            select signs_differ {
+                1 => { quotient = quotient - 1; }
+            }
+        }
+    }
+    give quotient;
+}

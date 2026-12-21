@@ -1,0 +1,74 @@
+// Unit test: core.integer digit_count.
+// Routine copied verbatim from stdlib/core/integer.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the failed-check count, so 0 means all checks passed.
+
+expose routine digit_count(value: I64) -> I64 {
+    change remaining: I64 = value;
+    select remaining < 0 {
+        1 => { remaining = 0 - remaining; }
+    }
+    change digits: I64 = 1;
+    repeat remaining >= 10 {
+        remaining = remaining / 10;
+        digits = digits + 1;
+    }
+    give digits;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Zero is one digit.
+    actual = digit_count(0);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Single digits, both sides of the boundary at 10.
+    actual = digit_count(5);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = digit_count(9);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = digit_count(10);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = digit_count(99);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    actual = digit_count(100);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    actual = digit_count(123456789);
+    expected = 9;
+    failures = failures + (actual != expected);
+
+    actual = digit_count(1000000000);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    // Negative values count the digits of their magnitude.
+    actual = digit_count(0 - 1);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = digit_count(0 - 999);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // I64::MAX has 19 digits.
+    actual = digit_count(9223372036854775807);
+    expected = 19;
+    failures = failures + (actual != expected);
+
+    give failures;
+}
