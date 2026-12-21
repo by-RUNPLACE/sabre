@@ -115,3 +115,20 @@ expose routine linear_search(values, needle) -> I64 {
     }
     give found;
 }
+
+// First index whose element is >= needle in the sorted elements, or len
+// when every element is smaller. Signed comparison.
+expose routine lower_bound(sorted, needle) -> I64 {
+    change work: I64 = sorted;
+    change low: I64 = 0;
+    change high: I64 = len(work);
+    change mid: I64 = 0;
+    repeat low < high {
+        mid = low + (high - low) / 2;
+        select work[mid] < needle {
+            1 => { low = mid + 1; }
+            0 => { high = mid; }
+        }
+    }
+    give low;
+}

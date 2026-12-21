@@ -95,3 +95,10 @@ expose routine heap_pop(h) -> I64 {
     }
     give root;
 }
+
+// 1 when the heap holds no elements, otherwise 0.
+// A negative count is invalid metadata and does not count as empty.
+expose routine heap_is_empty(h) -> I64 {
+    change work: I64 = h;
+    give work[0] == 0;
+}

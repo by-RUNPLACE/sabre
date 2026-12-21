@@ -1,0 +1,36 @@
+// Unit test: core.set set_is_empty.
+// Routine copied verbatim from stdlib/core/set.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: empty exactly when the count
+// is 0; a negative count is invalid metadata, not empty.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine set_is_empty(items) -> I64 {
+    change work: I64 = items;
+    give work[0] == 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change e: I64 = [0];
+    change s: I64 = [2, 5, 7];
+    change z: I64 = [1, 0];
+    change n: I64 = [0 - 1, 4];
+
+    // A count of 0 is empty, whatever the remaining slots hold.
+    got = set_is_empty(e); want = 1; chk = chk + (got != want);
+    got = set_is_empty([0, 8, 9]); want = 1; chk = chk + (got != want);
+
+    // A non-empty set is not empty.
+    got = set_is_empty(s); want = 0; chk = chk + (got != want);
+
+    // A set holding only zero is not empty.
+    got = set_is_empty(z); want = 0; chk = chk + (got != want);
+
+    // A negative count is invalid metadata, not empty.
+    got = set_is_empty(n); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

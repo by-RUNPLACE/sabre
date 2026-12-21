@@ -62,3 +62,11 @@ expose routine stack_peek(stack) -> I64 {
     }
     give work[count];
 }
+
+// Drop every element by resetting the count to 0. Gives 0.
+// The element slots keep their old values; a later push overwrites them.
+expose routine stack_clear(stack) -> I64 {
+    change work: I64 = stack;
+    work[0] = 0;
+    give 0;
+}

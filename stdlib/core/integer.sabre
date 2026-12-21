@@ -90,3 +90,38 @@ expose routine pow_mod(base: I64, exponent: I64, modulus: I64) -> I64 {
     }
     give result;
 }
+
+// 1 when value is a perfect square (0, 1, 4, 9, ...), otherwise 0.
+// A negative value gives 0. Calls isqrt, which must be in the same unit.
+// root * root cannot overflow: root <= value for a non-negative value.
+expose routine is_square(value: I64) -> I64 {
+    select value < 0 {
+        1 => { give 0; }
+    }
+    change root: I64 = isqrt(value);
+    select root * root == value {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// Value with the decimal digits of its magnitude reversed, keeping the sign:
+// reverse_digits(120) is 21 and reverse_digits(-13) is -31. 0 gives 0.
+// The reversed magnitude must fit in I64: large values can overflow, and
+// negating the minimum I64 wraps.
+expose routine reverse_digits(value: I64) -> I64 {
+    change remaining: I64 = value;
+    change sign: I64 = 1;
+    select remaining < 0 {
+        1 => {
+            sign = 0 - 1;
+            remaining = 0 - remaining;
+        }
+    }
+    change result: I64 = 0;
+    repeat remaining > 0 {
+        result = result * 10 + remaining % 10;
+        remaining = remaining / 10;
+    }
+    give result * sign;
+}

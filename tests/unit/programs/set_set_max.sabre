@@ -1,0 +1,38 @@
+// Unit test: core.set set_max.
+// Routine copied verbatim from stdlib/core/set.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: the element at slot count, or
+// 0 when count <= 0. A set is sorted, so that element is the largest.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine set_max(items) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    give work[count];
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+
+    // Sorted sets: the largest element is the last one.
+    got = set_max([2, 0 - 5, 3]); want = 3; chk = chk + (got != want);
+    got = set_max([3, 0 - 9, 0 - 4, 0 - 1]); want = 0 - 1;
+    chk = chk + (got != want);
+    got = set_max([1, 42]); want = 42; chk = chk + (got != want);
+    got = set_max([4, 0 - 8, 0 - 3, 5, 6]); want = 6; chk = chk + (got != want);
+
+    // A single stored zero is a real element.
+    got = set_max([1, 0]); want = 0; chk = chk + (got != want);
+    got = set_max([2, 0, 7]); want = 7; chk = chk + (got != want);
+
+    // Empty set and negative count give 0.
+    got = set_max([0]); want = 0; chk = chk + (got != want);
+    got = set_max([0 - 1, 4, 8]); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

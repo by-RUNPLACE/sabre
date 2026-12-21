@@ -109,3 +109,17 @@ expose routine map_remove(m, key) -> I64 {
     }
     give 0;
 }
+
+// Key of pair index, or 0 when index is outside 0..count-1.
+// Iterate with index 0, 1, ... below map_size; a stored key can itself be 0,
+// so an out-of-range result is only distinguishable by the index.
+expose routine map_key_at(m, index) -> I64 {
+    change work: I64 = m;
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index >= work[0] {
+        1 => { give 0; }
+    }
+    give work[1 + index * 2];
+}

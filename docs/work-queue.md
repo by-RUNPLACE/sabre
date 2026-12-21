@@ -31,10 +31,10 @@ Every area entry: scope, status, evidence (commit / test result).
    package manager.
 6. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
 
-## Snapshot (2026-12-20, verified after the last merge)
+## Snapshot (2026-12-21, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 465, spec 129, e2e 18, unit 75, compile-fail 30 = 717 cases,
+- tests: stage0 475, spec 129, e2e 18, unit 75, compile-fail 30 = 727 cases,
   linker 36 checks and 34 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
@@ -44,6 +44,8 @@ Every area entry: scope, status, evidence (commit / test result).
   follow it.
 
 ## Done
+
+- stdlib: nine more routines across sort, stack, queue, set, map, heap and integer, each with a verbatim unit test; unit suite 84/84.
 
 - tests/e2e and tests/compile_fail: 6 whole programs and 6 rejection cases for variants with payloads, array patterns, binding scope, chained assignment and loop scoping; e2e 18/18, compile-fail 30/30.
 
@@ -138,24 +140,26 @@ Every area entry: scope, status, evidence (commit / test result).
 - tests/spec conformance suite, 55 cases (2defe37)
 - docs/compiler-internals.md (414d3b6)
 - targets/windows-x64 definition (38628af)
-- stage0 file.save / file.read (e7c8b3c), verified 98/98 at the time; the
-  harness now has 103 cases
+- stage0 file.save / file.read (e7c8b3c), verified 98/98 at the time (the
+  harness has grown since; see the snapshot)
 
-## Known open defects
+## Fuzz findings
 
-Confirmed 2026-12-21 on the committed seed (found by the structured fuzz
-generator, `tests/fuzz`):
+Found by the structured fuzz generator (`tests/fuzz`) and re-checked
+2026-12-21 on the then-current seed; none of the three still reproduces as
+recorded:
 
-- A parse error inside an array binding initializer prints
-  `SABRE: parse error` but the process exits 0 after ~4 s instead of exiting 1:
-  `unit main() { change v = [1, x]; }`. `[1, x];` alone exits 1.
-- `skip` in a `repeat ... until` body never re-evaluates `until`:
+- A parse error inside an array binding initializer used to print
+  `SABRE: parse error` and exit 0 after ~4 s. `unit main() { change v = [1, x]; }`
+  now exits 1; `[1, x];` alone also exits 1.
+- `skip` in a `repeat ... until` body used to never re-evaluate `until`.
   `unit main() { change j = 0; repeat { j = j + 1; skip; } until j >= 3; }`
-  loops forever; without `skip`, or with `stop`, it exits.
-- The 32-entry Text descriptor table is not count-checked: with 38 escaped
-  Text literals the 38th descriptor overwrites the loop flag at 0x2908, so
+  now exits 0.
+- The 32-entry Text descriptor table used to be overrun by escaped Text
+  literals, overwriting the loop flag at 0x2908. The table is now capped:
   `unit main() { change j = 0; repeat j < 38 { j = j + 1; console.write("\u{41}"); } }`
-  prints 37 `A`s and exits 0 instead of printing 38.
+  prints 32 `A`s and exits 1 with `SABRE: parse error` instead of hanging or
+  corrupting the loop flag.
 
 - git push to origin previously timed out; it now succeeds (push of
   `9f877ae` completed with `$env:GIT_TERMINAL_PROMPT='0'`).

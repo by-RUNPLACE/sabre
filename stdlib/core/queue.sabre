@@ -77,3 +77,15 @@ expose routine queue_clear(queue) -> I64 {
     work[1] = 0;
     give 0;
 }
+
+// 1 when the queue cannot accept another push: the capacity len(queue)-2 is
+// non-positive or the count is at least the capacity; otherwise 0. A
+// negative count is not full (push rejects it separately).
+expose routine queue_is_full(queue) -> I64 {
+    change work: I64 = queue;
+    change capacity: I64 = len(work) - 2;
+    select capacity <= 0 {
+        1 => { give 1; }
+    }
+    give work[1] >= capacity;
+}

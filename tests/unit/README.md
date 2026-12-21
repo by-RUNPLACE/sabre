@@ -36,7 +36,7 @@ echo $LASTEXITCODE
 `bootstrap/stage0/seed.exe`:
 
 ```
-75 passed, 0 failed, 75 programs run
+84 passed, 0 failed, 84 programs run
 ```
 
 Exit code 0. The 14 `set_*`, `map_*` and `heap_*` programs were run
@@ -132,8 +132,17 @@ corrected against the documented ring layout and both programs now exit 0.
 | `digit_sum` | `stdlib/core/integer.sabre` | `programs/integer_digit_sum.sabre` |
 | `midpoint` | `stdlib/core/math.sabre` | `programs/math_midpoint.sabre` |
 | `div_floor` | `stdlib/core/math.sabre` | `programs/math_div_floor.sabre` |
+| `lower_bound` | `stdlib/core/sort.sabre` | `programs/sort_lower_bound.sabre` |
+| `stack_clear` | `stdlib/core/stack.sabre` | `programs/stack_stack_clear.sabre` |
+| `queue_is_full` | `stdlib/core/queue.sabre` | `programs/queue_queue_is_full.sabre` |
+| `set_is_empty` | `stdlib/core/set.sabre` | `programs/set_set_is_empty.sabre` |
+| `set_max` | `stdlib/core/set.sabre` | `programs/set_set_max.sabre` |
+| `map_key_at` | `stdlib/core/map.sabre` | `programs/map_map_key_at.sabre` |
+| `heap_is_empty` | `stdlib/core/heap.sabre` | `programs/heap_heap_is_empty.sabre` |
+| `is_square` | `stdlib/core/integer.sabre` | `programs/integer_is_square.sabre` |
+| `reverse_digits` | `stdlib/core/integer.sabre` | `programs/integer_reverse_digits.sabre` |
 
-All 66 exposed routines are covered. Eight further programs (`asm_modrm`, `asm_memory`, `asm_bytes`, `asm_encoder`, `asm_memory_rip`, `asm_memory_base`, `asm_memory_sib`, `asm_memory_pushpop`) embed the `assembler/src` helpers verbatim and check hand-computed encodings; they cover assembler code, not stdlib routines. `prelude_clamp.sabre` also embeds `min`
+All 75 exposed routines are covered. Eight further programs (`asm_modrm`, `asm_memory`, `asm_bytes`, `asm_encoder`, `asm_memory_rip`, `asm_memory_base`, `asm_memory_sib`, `asm_memory_pushpop`) embed the `assembler/src` helpers verbatim and check hand-computed encodings; they cover assembler code, not stdlib routines. `prelude_clamp.sabre` also embeds `min`
 and `max` because `clamp` calls them; `math_lcm.sabre` also embeds `gcd`
 because `lcm` calls it; `sort_sort_array.sabre` also embeds `insertion_sort`
 because `sort_array` calls it; `queue_queue_clear.sabre` also embeds

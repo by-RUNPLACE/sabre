@@ -1,0 +1,60 @@
+// Unit test: core.stack stack_clear.
+// Routines copied verbatim from stdlib/core/stack.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// stack_push is also copied because this test calls it after clearing.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine stack_push(stack, value) -> I64 {
+    change work: I64 = stack;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count >= capacity {
+        1 => { give 0; }
+    }
+    work[count + 1] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+expose routine stack_clear(stack) -> I64 {
+    change work: I64 = stack;
+    work[0] = 0;
+    give 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change s: I64 = [3, 10, 20, 30];
+    change e: I64 = [0, 7];
+    change n: I64 = [0 - 1, 5];
+
+    // Clear drops the count and gives 0.
+    got = stack_clear(s); want = 0; chk = chk + (got != want);
+    got = s[0]; want = 0; chk = chk + (got != want);
+
+    // Element slots keep their old values.
+    got = s[1]; want = 10; chk = chk + (got != want);
+    got = s[3]; want = 30; chk = chk + (got != want);
+
+    // A push after the clear reuses slot 1.
+    got = stack_push(s, 99); want = 1; chk = chk + (got != want);
+    got = s[0]; want = 1; chk = chk + (got != want);
+    got = s[1]; want = 99; chk = chk + (got != want);
+
+    // Clearing an already empty stack leaves the slots alone.
+    got = stack_clear(e); want = 0; chk = chk + (got != want);
+    got = e[0]; want = 0; chk = chk + (got != want);
+    got = e[1]; want = 7; chk = chk + (got != want);
+
+    // A negative count is reset to 0 too.
+    got = stack_clear(n); want = 0; chk = chk + (got != want);
+    got = n[0]; want = 0; chk = chk + (got != want);
+    got = n[1]; want = 5; chk = chk + (got != want);
+
+    give chk;
+}

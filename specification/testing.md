@@ -1061,25 +1061,26 @@ Fact, exactly:
 
 | Suite | Runner | Cases | Last recorded result | Expectations |
 | --- | --- | --- | --- | --- |
-| `tests/stage0` | `run_tests.ps1` | 465 inline cases | 465 passed, 0 failed (`STATUS.md`) | exit code, optional exact stdout |
+| `tests/stage0` | `run_tests.ps1` | 475 inline cases | 475 passed, 0 failed (run, 2026-12-21) | exit code, optional exact stdout |
 | `tests/spec` | `run_spec_tests.ps1` | 129 manifest cases | 129 passed, 0 failed, 129 run (README, 2026-12-21) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
-| `tests/e2e` | `run_e2e_tests.ps1` | 18 programs | 18 passed, 0 failed, 0 known failures (README, 2026-12-20) | `EXIT` + exact `OUT`; `KNOWN-FAIL` |
-| `tests/unit` | `run_unit_tests.ps1` | 75 programs | 75 passed, 0 failed (README, 2026-12-21) | exit 0 means every check passed |
-| `tests/compile_fail` | `run_compile_fail_tests.ps1` | 30 cases | 30 passed, 0 failed (README, 2026-12-20) | non-zero exit + byte-exact expected output |
+| `tests/e2e` | `run_e2e_tests.ps1` | 18 programs | 18 passed, 0 failed, 0 known failures (README, 2026-12-21) | `EXIT` + exact `OUT`; `KNOWN-FAIL` |
+| `tests/unit` | `run_unit_tests.ps1` | 84 programs | 84 passed, 0 failed (README, 2026-12-20) | exit 0 means every check passed |
+| `tests/compile_fail` | `run_compile_fail_tests.ps1` | 30 cases | 30 passed, 0 failed (README, 2026-12-21) | non-zero exit + byte-exact expected output |
 | `tests/linker` | `run_emit_test.ps1` | 36 checks | 36 passed, 0 failed | emitted PE bytes, headers and run output |
 | `tests/parse` | `run_parse_tests.ps1` | 34 units | 34 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
 
-  Total: 717 recorded cases (465 + 129 + 18 + 75 + 30), plus 36 linker checks
+  Total: 727 recorded cases (475 + 129 + 18 + 75 + 30), plus 36 linker checks
   and 34 parse-checked units.
-- `tests/stage0` has no README. Its 465 cases are an inline `@{ name; source;
+- `tests/stage0` has no README. Its 475 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's
   embedded source and runs it.
 - `tests/README.md` describes every suite, including `unit/`, `e2e/`,
   `compile_fail/`, `fuzz/` and `linker/`, and how to run each one.
 - No `check` item is executed anywhere. stage0 rejects `check` declarations
   ([`../tests/spec/README.md`](../tests/spec/README.md)).
-- No coverage, fuzzing, property-testing, SIR/MIR/assembly/codegen/ABI golden
-  suite or cross-target execution exists.
+- No coverage, property-testing, SIR/MIR/assembly/codegen/ABI golden suite or
+  cross-target execution exists. The only fuzzing is the stage0 random-input
+  harness in `tests/fuzz`.
 - `benchmarks/` holds four stage0 benchmark programs and a runner; it is not a
   test suite and has no pass/fail semantics beyond the checksum exit codes.
 - CI runs the stage0 suite only (§11.1).

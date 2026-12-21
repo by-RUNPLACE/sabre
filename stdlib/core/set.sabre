@@ -89,3 +89,22 @@ expose routine set_remove(items, value) -> I64 {
     }
     give 0;
 }
+
+// 1 when the set holds no elements, otherwise 0.
+// A negative count is invalid metadata and does not count as empty.
+expose routine set_is_empty(items) -> I64 {
+    change work: I64 = items;
+    give work[0] == 0;
+}
+
+// Largest element. An empty set gives 0; the set is sorted, so the largest
+// element is at slot count. Use set_size to tell an empty set from a stored
+// zero.
+expose routine set_max(items) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    give work[count];
+}

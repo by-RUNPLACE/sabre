@@ -1,0 +1,53 @@
+// Unit test: core.integer reverse_digits.
+// Routine copied verbatim from stdlib/core/integer.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each expected result follows the routine comment: the decimal digits of the
+// magnitude reversed, with the sign kept; 0 gives 0.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine reverse_digits(value: I64) -> I64 {
+    change remaining: I64 = value;
+    change sign: I64 = 1;
+    select remaining < 0 {
+        1 => {
+            sign = 0 - 1;
+            remaining = 0 - remaining;
+        }
+    }
+    change result: I64 = 0;
+    repeat remaining > 0 {
+        result = result * 10 + remaining % 10;
+        remaining = remaining / 10;
+    }
+    give result * sign;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+
+    // Zero and single digits are unchanged.
+    got = reverse_digits(0); want = 0; chk = chk + (got != want);
+    got = reverse_digits(7); want = 7; chk = chk + (got != want);
+    got = reverse_digits(0 - 1); want = 0 - 1; chk = chk + (got != want);
+
+    // Trailing zeros become leading zeros, which drop.
+    got = reverse_digits(10); want = 1; chk = chk + (got != want);
+    got = reverse_digits(120); want = 21; chk = chk + (got != want);
+    got = reverse_digits(1000); want = 1; chk = chk + (got != want);
+    got = reverse_digits(0 - 10); want = 0 - 1; chk = chk + (got != want);
+
+    // Multi-digit values reverse every digit.
+    got = reverse_digits(12); want = 21; chk = chk + (got != want);
+    got = reverse_digits(123456789); want = 987654321;
+    chk = chk + (got != want);
+    got = reverse_digits(1000000009); want = 9000000001;
+    chk = chk + (got != want);
+
+    // The sign is kept; palindromes come back unchanged.
+    got = reverse_digits(0 - 13); want = 0 - 31; chk = chk + (got != want);
+    got = reverse_digits(0 - 909); want = 0 - 909; chk = chk + (got != want);
+
+    give chk;
+}

@@ -1,0 +1,36 @@
+// Unit test: core.heap heap_is_empty.
+// Routine copied verbatim from stdlib/core/heap.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: empty exactly when the count
+// is 0; a negative count is invalid metadata, not empty.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine heap_is_empty(h) -> I64 {
+    change work: I64 = h;
+    give work[0] == 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change e: I64 = [0];
+    change h: I64 = [3, 1, 2, 3];
+    change z: I64 = [1, 0];
+    change n: I64 = [0 - 1, 5];
+
+    // A count of 0 is empty, whatever the remaining slots hold.
+    got = heap_is_empty(e); want = 1; chk = chk + (got != want);
+    got = heap_is_empty([0, 9, 8]); want = 1; chk = chk + (got != want);
+
+    // A non-empty heap is not empty.
+    got = heap_is_empty(h); want = 0; chk = chk + (got != want);
+
+    // A heap holding only zero is not empty.
+    got = heap_is_empty(z); want = 0; chk = chk + (got != want);
+
+    // A negative count is invalid metadata, not empty.
+    got = heap_is_empty(n); want = 0; chk = chk + (got != want);
+
+    give chk;
+}
