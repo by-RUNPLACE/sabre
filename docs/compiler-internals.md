@@ -23,7 +23,7 @@ One SABRE implementation executes: the stage0 seed.
 
 | Item | State | Evidence |
 | --- | --- | --- |
-| stage0 seed (PE32+) | TESTED | hand-encoded PE32+ for Windows x64; built-in program exits 46; 103/103 tests in `tests/stage0/run_tests.ps1` |
+| stage0 seed (PE32+) | TESTED | hand-encoded PE32+ for Windows x64; built-in program exits 46; the stage0 suite in `tests/stage0/run_tests.ps1` |
 | stage0 SABRE Core interpreter | IN DEVELOPMENT | subset listed in `STATUS.md` and [`../bootstrap/stage0/README.md`](../bootstrap/stage0/README.md) |
 | Language specification | IN DEVELOPMENT | draft 0.1 in [`../specification/README.md`](../specification/README.md) |
 | Everything else in the pipeline | NOT STARTED | `STATUS.md` |
@@ -533,7 +533,4 @@ Ordered by what blocks the next stage:
 4. No ownership analysis exists; the ownership model is specification only.
 5. No diagnostic infrastructure exists; every stage will need span plumbing
    before its errors can meet the AI-first goal.
-6. Test infrastructure covers only the stage0 seed: `tests/stage0/run_tests.ps1`
-   (103 cases) and the manifest-driven specification suite in `tests/spec`
-   (`run_spec_tests.ps1`). `tests/unit`, `tests/e2e` and `tests/compile_fail`
-   are empty ([`../tests/README.md`](../tests/README.md)).
+6. Test infrastructure runs on the stage0 seed: `tests/stage0`, the manifest-driven specification suite in `tests/spec`, and the `tests/unit`, `tests/e2e`, `tests/compile_fail`, `tests/linker` and `tests/parse` suites ([`../tests/README.md`](../tests/README.md)).
