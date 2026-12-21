@@ -912,23 +912,23 @@ them.
 - `async`, `await`, `gen` and `yield` are not parsed and not executed. They
   are not reserved words, so they lex as identifiers; the grammar addition
   that would make them keywords does not exist.
-- `parallel`, `within`, `defer` and `unsafe` are also not parsed or executed
-  (`bootstrap/stage0/README.md`, `concurrency.md` §9.1).
+- `parallel` and `within` are also not parsed or executed; `defer` and
+  `unsafe` are parsed and run (`bootstrap/stage0/README.md`, `concurrency.md`
+  §9.1).
 - stage0 is single-threaded and has no task, thread, join, cancellation or
   coroutine support (`STATUS.md`).
-- `tests/spec` has cases 01-76; 76/76 pass (`STATUS.md`,
-  `tests/spec/README.md`, 2026-12-20). None covers async, await, gen or yield.
+- `tests/spec` has cases 01-129; 129/129 pass (`STATUS.md`,
+  `tests/spec/README.md`). None covers async, await, gen or yield.
 
 ### 13.2 Compiler, runtime, library and SIR
 
 - Native compiler, type checker, ownership checker, IR, runtime and
   milestone J (concurrency): NOT STARTED (`STATUS.md`).
-- `stdlib/core` has three modules (`prelude`, `array`, `math`); none defines
-  `Future`, `Poll`, `Context`, `Waker`, `Stream` or `Pinned`.
+- `stdlib/core` has eleven modules (`prelude`, `array`, `math`, `sort`, `bits`,
+  `integer`, `stack`, `queue`, `set`, `map`, `heap`); none defines `Future`,
+  `Poll`, `Context`, `Waker`, `Stream` or `Pinned`.
 - `abi.md` has no coroutine layout section; §8 here is a proposal.
 - `sir.md` has no coroutine construct; §11 here is a proposal.
-- `specification/README.md` does not list this document; adding it and a
-  `CHANGELOG.md` entry is a separate change.
 
 ### 13.3 Split
 

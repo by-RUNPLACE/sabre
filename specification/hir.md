@@ -1172,17 +1172,22 @@ What exists today:
   `parse_top`), but it materializes no AST: there is no AST node type, no HIR,
   no IR and no object file. Name handling is a flat 32-entry binding table
   scanned newest-first; there is no resolver. Type annotations are parsed and
-  ignored; every value is a 64-bit integer. The subset has no records,
-  variants, contracts, generics, module resolution, `defer`, `within`,
-  `unsafe`, `parallel` or meta (`STATUS.md`, `bootstrap/stage0/README.md`).
-- **Native compiler** (`compiler/`): NOT STARTED. `compiler/src` contains no
-  HIR implementation. `selfhost/ir/` is planned and empty.
-- **Type checker and IR**: NOT STARTED (`STATUS.md`). `docs/compiler-internals.md`
-  records the HIR/typed IR stage as NOT STARTED.
+  ignored; every value is a 64-bit integer. The subset has basic records and
+  variants and `defer`/`unsafe` blocks, but no contracts, generics, module
+  resolution, `within`, `parallel` or meta (`STATUS.md`,
+  `bootstrap/stage0/README.md`).
+- **Native compiler** (`compiler/`): IN DEVELOPMENT for the front end
+  (`STATUS.md`). `compiler/src/hir.sabre` lowers AST nodes to HIR kind arrays
+  (`hir_lower`, `hir_kind_of`, `hir_jump_kind`); it does no name resolution and
+  no type checking. `selfhost/ir/` is planned and empty.
+- **Type checker and IR**: the type checker is NOT STARTED (`STATUS.md`); the
+  HIR stage has only the lowering helpers above, with no full IR data model,
+  builder, verifier or printer.
 - **`sabrec ast` and `sabrec ir`**: specified CLI surfaces
   ([`tooling.md`](tooling.md)); the CLI is NOT STARTED.
 - The stage0 test suites recorded in `STATUS.md` cover the Core subset the seed
-  interprets. They do not test HIR, because HIR does not exist.
+  interprets. They do not test HIR: the lowering helpers in `compiler/src/hir.sabre`
+  have no test of their output.
 
 Specified in 0.1 but not implemented: everything in this document. No HIR
 owner, node, visitor, dump or fingerprint exists anywhere in the repository.

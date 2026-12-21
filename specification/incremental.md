@@ -1023,8 +1023,9 @@ kind. Concretely:
 
 ### 11.2 Native compiler
 
-`STATUS.md` records the native compiler, type checker, ownership checker, IR
-and optimizer, object writer and linker as NOT STARTED. `compiler/src`
+`STATUS.md` records the native compiler, type checker, ownership checker and
+IR and optimizer as NOT STARTED, and the object writer/linker as IN
+DEVELOPMENT (the minimal PE emitter in `linker/src/emit.sabre`). `compiler/src`
 contains SABRE source but no query system, no cache and no build path
 ([`../docs/compiler-internals.md`](../docs/compiler-internals.md)).
 

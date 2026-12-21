@@ -617,7 +617,8 @@ Implemented today by stage0 (`bootstrap/stage0/seed.hex`; see also
   discarding the line. It does not validate the module path, record an import
   or bind an alias.
 - `module_skip_top` accepts `expose` (length 6) and returns to the top-level
-  loop; the modifier is discarded. `private` (length 7) is rejected.
+  loop; the modifier is discarded. `private` (length 7) is parsed and
+  discarded too (`private_check_ext` at 0x86C0).
 - `parse_program` (0x102A) accepts `unit` followed by a name and jumps to
   `handle_unit_ext` (0x3860), which accepts a dotted name followed by `;` or
   `(`. Both `unit main;` and `unit a.b;` are accepted as bodyless units and run
@@ -636,10 +637,11 @@ name resolution across modules or module linking. `stdlib/core/*.sabre` and
 `compiler/src/*.sabre` contain dotted unit headers but nothing builds or links
 them.
 
-`bootstrap/stage0/README.md` ("modules, `use`, `expose`" not supported) and
-`docs/compiler-internals.md` ("stage0 supports neither `use` nor a dotted unit
-name") describe an earlier seed; the current `seed.hex` contains the routines
-above.
+`bootstrap/stage0/README.md` lists "modules, `use`, `expose`" under "Not
+supported yet", while its supported-subset section records that `use`
+declarations and `expose`/`private` visibility prefixes are parsed and
+ignored; there is no module resolution or visibility enforcement. The current
+`seed.hex` contains the routines above.
 
 Specified in 0.1 but not implemented:
 

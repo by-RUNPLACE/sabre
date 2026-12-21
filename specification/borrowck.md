@@ -1359,10 +1359,12 @@ or borrow checking. Exactly:
   type checker and no ownership checker.
 - Parameter syntax is `name: Type` only. The `borrow`, `mutate` and `take`
   modes are not parsed.
-- `defer`, `within`, `unsafe` and `parallel` are not parsed and not executed
-  (`bootstrap/stage0/README.md`; `concurrency.md` §9.1).
-- All values are 64-bit integers. There are no records, variants, contracts,
-  generics, pointers, modules or meta.
+- `within` and `parallel` are not parsed and not executed; `defer` and
+  `unsafe` are parsed and run (`bootstrap/stage0/README.md`; `concurrency.md`
+  §9.1).
+- All values are 64-bit integers. Records and variants exist only in their
+  basic forms; there are no contracts, generics, pointers, module resolution
+  or meta.
 - There are no moves: assignment and passing copy a 64-bit word. A binding is
   always initialized by its declaration (`change name[: Type] = expression;`);
   there is no uninitialized local.
@@ -1372,9 +1374,8 @@ or borrow checking. Exactly:
 - stage0 emits no diagnostic identifiers. A parse error prints
   `SABRE: parse error` and exits 1; an I/O failure prints `SABRE: io error`
   and exits 2.
-- Last recorded results in `STATUS.md`: 264/264 stage0 tests and 91/91 spec
-  cases (2026-12-20). Counts in other documents may be older; `STATUS.md` is
-  authoritative.
+- Last recorded results: 475/475 stage0 tests and 129/129 spec cases
+  (`tests/` suite runs, 2026-12-21). Counts in other documents may be older.
 
 ### 14.2 Split
 
@@ -1398,9 +1399,10 @@ or borrow checking. Exactly:
 | diagnostics E4020-E4024, E4027-E4031 | [PROPOSED] §12 | no | yes |
 | ownership JSON artifact | [PROPOSED] §12.7 | no | yes |
 
-The native compiler and the ownership checker are NOT STARTED
-(`STATUS.md`); milestone H is NOT STARTED. Everything in §1-§13 is specified
-only. No rule of this document is implemented anywhere in the repository.
+The native compiler front end is IN DEVELOPMENT; the ownership checker is
+NOT STARTED (`STATUS.md`); milestone H is NOT STARTED. Everything in §1-§13 is
+specified only. No rule of this document is implemented anywhere in the
+repository.
 
 ## 15. Open questions
 

@@ -1527,8 +1527,8 @@ Existing proposals that apply: E6005 `runtime-abi-mismatch`, E6006
 
 ### 16.1 stage0 today
 
-[DECIDED] The stage0 seed is the only SABRE implementation: a 29184-byte
-(0x7200) hand-encoded PE32+ executable for Windows x64 that parses and
+[DECIDED] The stage0 seed is the only SABRE implementation: a 45568-byte
+(0xB200) hand-encoded PE32+ executable for Windows x64 that parses and
 interprets a SABRE Core subset (`STATUS.md`, `bootstrap/stage0/README.md`).
 `bootstrap/stage0/seed.hex` is its source of truth; bytes are written directly,
 there is no assembler step and no compiler that produces them. Every
@@ -1541,15 +1541,16 @@ and no object writer. The seed contains one hand-built PE image; it does not
 link objects. It has no `.pdata`, no relocations and a fixed image base
 (`runtime.md` §11.1).
 
-Recorded results: 243/243 stage0 tests, 89/89 spec cases and 12/12
-end-to-end programs (`STATUS.md`, 2026-12-20).
+Recorded results: 475/475 stage0 tests, 129/129 spec cases and 18/18
+end-to-end programs (`tests/` suite runs, 2026-12-21).
 
 ### 16.2 Existing pieces
 
 | Piece | State |
 | --- | --- |
-| `assembler/src/modrm.sabre`, `encoder.sabre` | Source exists; not runnable (stage0 cannot link modules); no memory-operand or SSE encoders |
-| `linker/src/*.sabre` (`pe`, `imports`, `layout`, `image`, `image_header`, `header_check`, `layout_check`) | PE32+ layout arithmetic and header-field helpers only; no bytes are emitted, no consumer, no tests |
+| `assembler/src/*.sabre` (`modrm`, `encoder`, `encoder_extra`, `encoder_more`, `memory`, `memory_alu`) | Source exists; no module build path (stage0 cannot link modules). Memory-operand encoders exist; no SSE encoders. Hand-computed encoding probes run as unit tests |
+| `linker/src/emit.sabre` | Emits a 1536-byte PE32+ executable from SABRE; covered by `tests/linker/run_emit_test.ps1` (36 checks) |
+| `linker/src/*.sabre` (`pe`, `imports`, `layout`, `image`, `image_header`, `header_check`, `layout_check`, ...) | PE32+ layout arithmetic and header-field helpers only, parse-checked; no object writer or general linking |
 | `targets/windows-x64/target.md`, `target.sabre` | Target facts; `target.sabre` runs on the seed |
 | `specification/sir.md` | SIR specified; no SIR producer or consumer |
 | This document | XIR and the x64 backend specified |
@@ -1569,9 +1570,10 @@ Everything in this document other than the facts of §16.1-16.2:
 - the codegen validator and the E5xxx diagnostics;
 - DWARF emission (only its requirement exists, `abi.md`).
 
-`STATUS.md` records the native compiler, IR and optimizer, and object
-writer/linker as NOT STARTED; milestone E (native x86-64 backend) is NOT
-STARTED. No code in this document has been executed.
+`STATUS.md` records the IR and optimizer as NOT STARTED and the object
+writer/linker as IN DEVELOPMENT (the 1536-byte emitter); the native compiler is
+IN DEVELOPMENT for its front end only. Milestone E (native x86-64 backend) is
+NOT STARTED. No code in this document has been executed.
 
 ## 17. Open questions
 

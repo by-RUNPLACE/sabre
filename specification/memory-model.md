@@ -4,9 +4,10 @@ Specification version 0.1.
 
 Implementation state: not implemented. There is no SABRE compiler and no
 runtime (`../STATUS.md`). The only existing implementation, the stage0 seed,
-is a single-threaded interpreter with no type checker, no ownership checker,
-no pointers and no `unsafe` (`../STATUS.md`, `concurrency.md` §9.1), so it
-enforces none of this document. The const-evaluation machine of
+is a single-threaded interpreter with no type checker, no ownership checker
+and no pointers; `unsafe` blocks parse and run, but no unsafe-only operation
+exists yet (`../STATUS.md`, `concurrency.md` §9.1), so it enforces none of this
+document. The const-evaluation machine of
 `const-eval.md` §6 is specified but not implemented.
 
 This document specifies SABRE's memory model: what memory is, which accesses
@@ -1036,12 +1037,12 @@ This section records facts. The normative rules are above.
 | moves and use-after-move | [DECIDED] `ownership.md` | no (no type or ownership checker) |
 | borrow exclusivity, NLL | [DECIDED] `ownership.md` | no |
 | definite initialization | [DECIDED] `ownership.md`, `sir.md` | no |
-| cleanup stack, `defer`, `within` | [DECIDED] `ownership.md` | no (`defer` and `within` are not parsed) |
-| `unsafe` contract | [DECIDED] `ownership.md` | no (`unsafe` is not parsed) |
+| cleanup stack, `defer`, `within` | [DECIDED] `ownership.md` | partial (`defer` runs LIFO at scope exit; `within` is not parsed; no ownership checker) |
+| `unsafe` contract | [DECIDED] `ownership.md` | no (`unsafe` parses and runs, but no unsafe-only operation exists to check) |
 | raw pointer provenance | [DECIDED] for the const machine, `const-eval.md` §6.5 | no (no pointers) |
 | validity invariants | partial: `Bool` [DECIDED], the rest [PROPOSED] | no (no type checker) |
 | `Text`/`Bytes` immutable sharing | [DECIDED] `types.md` | partial: descriptors are shared; no mutation operations exist |
-| array bounds | [DECIDED] checked unless the unsafe API is used | no (stage0 has no bounds check) |
+| array bounds | [DECIDED] checked unless the unsafe API is used | partial (every array index read and write is bounds checked; no type or ownership checker) |
 | heap reclamation | [DECIDED] allocator interface | no (4096-byte bump heap, never reclaimed) |
 | data race definition | [PROPOSED] (C7 open) | no (single-threaded) |
 | happens-before | [PROPOSED] | no |
@@ -1050,12 +1051,14 @@ This section records facts. The normative rules are above.
 | interior-mutability marker | [PROPOSED] (`const-eval.md` §9.3) | no |
 
 stage0 facts (`../STATUS.md`, `concurrency.md` §9.1): single-threaded
-interpreter; all values are 64-bit integers; no records, variants, contracts,
-generics, pointers, modules, `defer`, `within`, `unsafe`, `parallel` or meta;
-arrays are literals, indexing and element assignment with no bounds check and
-no reclamation; `Text` supports literals, bindings, `console.write`, file I/O,
-content equality and `len` only. Last recorded results: 158/158 stage0 tests
-and 71/71 spec cases (2026-12-20).
+interpreter; all values are 64-bit integers; records and variants exist only
+in their basic forms; no contracts, generics, pointers, module resolution,
+`within`, `parallel` or meta; `defer` and `unsafe` blocks are parsed and run;
+arrays are literals, indexing and element assignment with bounds checks and no
+reclamation; `Text` supports literals and escapes, bindings,
+`console.write`, file I/O, content equality and ordering, and `len`. Last
+recorded results: 475/475 stage0 tests and 129/129 spec cases
+(`tests/` suite runs, 2026-12-21).
 
 The const machine, the borrow checker, the Miri-like interpreter and the race
 detector are not implemented. `STATUS.md` records the native compiler, type

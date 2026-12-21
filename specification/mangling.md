@@ -619,7 +619,7 @@ as NOT STARTED. There is no SIR and no `sabrec`.
 | `sabrec symbols` | NOT STARTED |
 
 The stage0 seed (`bootstrap/stage0/seed.hex`) is a hand-encoded PE32+ for
-Windows x64: 29184 bytes (0x7200), fixed image base, no relocations, two
+Windows x64: 45568 bytes (0xB200), fixed image base, no relocations, two
 sections (`.text`, `.idata`) and seven KERNEL32 imports through a hand-built
 IAT ([`../bootstrap/stage0/README.md`](../bootstrap/stage0/README.md)). It is an
 interpreter for a SABRE subset, not a compiler, and it does not mangle
@@ -632,7 +632,7 @@ anything:
   binding table for variables, not a linker symbol table
   ([`../STATUS.md`](../STATUS.md), technical debt).
 - Its own routines are known by hardcoded addresses, not by symbols.
-- The image ends with `.idata` at file offset 0x7200; there is no COFF symbol
+- The image ends with `.idata` at file offset 0xB200; there is no COFF symbol
   table or string table after it, and no export directory for SABRE symbols.
   The only external names are the seven imports. The PE entry point is a
   numeric RVA, not a named `__sabre_start` symbol.

@@ -686,9 +686,9 @@ repository.
 | --- | --- | --- |
 | stage0 PE imports | TESTED | 7 KERNEL32 functions imported through the hand-built IAT |
 | SABRE `foreign` declarations | NOT IMPLEMENTED | stage0 rejects `foreign`; no compiler exists |
-| `unsafe` blocks | NOT IMPLEMENTED | not in the stage0 subset |
+| `unsafe` blocks | PARTIAL | stage0 parses and runs the block; no unsafe-only operation exists yet |
 | Foreign call codegen | NOT IMPLEMENTED | no compiler |
-| Linker import generation | NOT IMPLEMENTED | `linker/src` has layout constants only |
+| Linker import generation | PARTIAL | `linker/src/emit.sabre` writes a fixed import table (GetStdHandle, WriteFile, ExitProcess); the helper units are layout constants only |
 | Runtime C support | NOT IMPLEMENTED | `runtime/README.md` |
 
 ### 10.1 The stage0 seed
@@ -717,8 +717,8 @@ hand. `bootstrap/stage0/README.md` documents the layout.
 stage0 does not parse `foreign` declarations; they are rejected
 (`tests/spec/README.md`, "Blocked by stage0"). No `.sabre` file in the
 repository contains a `foreign` block. `STATUS.md` records that stage0 has no
-`unsafe`, pointers or records, and `modules.md` records that it has no module
-resolution. What exists is specified only: the
+pointers (its `unsafe` blocks parse and run but grant no unsafe-only
+operation), and `modules.md` records that it has no module resolution. What exists is specified only: the
 `foreign` grammar production, the C-ABI rule (`abi.md`), the unsafe-call rule
 (`ownership.md`), block visibility (`modules.md`), the SIR `extern fn`/`call.foreign`
 forms, and the const-eval rejection (E8003).

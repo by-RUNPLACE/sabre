@@ -730,18 +730,20 @@ This section records facts. The normative rules are above.
 
 ### 9.1 stage0 (`bootstrap/stage0/seed.exe`)
 
-- `parallel`, `within`, `defer` and `unsafe` are **not parsed and not
-  executed**. They are in the "Not supported yet" list of
-  `bootstrap/stage0/README.md`, and `tests/spec/README.md` records them as
-  rejected (exit 1). The spec test manifest asserts the exit code, not a
-  message.
+- `parallel` and `within` are **not parsed and not executed**.
+  `tests/spec/README.md` records them as rejected (exit 1). `defer` and
+  `unsafe` are parsed and run (`bootstrap/stage0/README.md`): `defer` runs its
+  blocks LIFO at scope exit, and `unsafe` is an ordinary block because no
+  unsafe-only operation exists yet. The spec test manifest asserts the exit
+  code, not a message.
 - stage0 is single-threaded and has no task, thread, join or cancellation
   support (`STATUS.md`: the runtime is single-threaded).
 - `Sendable`, `Shareable` and `Releasable` do not exist in `stdlib/core`.
-- stage0 has no `Bool` type, records, variants, contracts or generics
-  (`bootstrap/stage0/README.md`); the concurrency checks depend on all of them.
-- Last recorded results: 215/215 stage0 tests and 76/76 spec cases
-  (`STATUS.md`, `tests/spec/README.md`, 2026-12-20).
+- stage0 has no `Bool` type, contracts or generics; records and variants exist
+  only in their basic forms (`bootstrap/stage0/README.md`, `STATUS.md`); the
+  concurrency checks depend on all of them.
+- Last recorded results: 475/475 stage0 tests and 129/129 spec cases
+  (`tests/` suite runs, 2026-12-21).
 
 ### 9.2 Compiler, runtime and SIR
 

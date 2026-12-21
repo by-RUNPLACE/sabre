@@ -1,7 +1,7 @@
 # SABRE compiler internals
 
-Status: engineering reference, 2026-12-20. The document is grounded in the
-repository at that date. State labels (`NOT STARTED`, `PLANNED`,
+Status: engineering reference, 2026-12-20; implementation facts re-checked
+2026-12-21. The document is grounded in the repository at those dates. State labels (`NOT STARTED`, `PLANNED`,
 `IN DEVELOPMENT`, `IMPLEMENTED`, `TESTED`, `STABLE`) are the vocabulary of
 [`../STATUS.md`](../STATUS.md); nothing in the project is `STABLE`.
 
@@ -36,9 +36,10 @@ Consequences that matter for the rest of this document:
   ([`../specification/semantics.md`](../specification/semantics.md), Execution
   model).
 - The `.sabre` sources under `compiler/`, `assembler/`, `linker/` and
-  `stdlib/core/` use declarations outside the stage0 subset (`unit` with a
-  dotted name and no block, `expose`, or `use`) or depend on module linking.
-  Nothing in the repository compiles or runs them.
+  `stdlib/core/` have no module build path: nothing compiles or links them.
+  `tests/parse` does parse-check every unit with the seed, and the unit suite
+  embeds stdlib and assembler routines verbatim, but `use` has no resolution
+  and there is no compiler or linker driver.
 - The only executable image writer is the hand-placed PE header inside the
   seed; `STATUS.md` records this as technical debt.
 - CI is PLANNED. [`../.github/workflows/bootstrap.yml`](../.github/workflows/bootstrap.yml)
@@ -51,16 +52,16 @@ Consequences that matter for the rest of this document:
 | Lexing | IN DEVELOPMENT (milestone C, stage0 front end; no separate lexer) | `specification/lexical.md`; stage0 |
 | Parsing | IN DEVELOPMENT (stage0; milestone C) | `specification/grammar.ebnf`; stage0 |
 | Name resolution (`unit`/`use`/`expose`) | NOT STARTED | `specification/semantics.md` |
-| HIR (typed IR) | NOT STARTED (`IR and optimizer` row) | `compiler/README.md` |
+| HIR (typed IR) | NOT STARTED (`IR and optimizer` row); AST-to-HIR lowering helpers exist in `compiler/src/hir.sabre` | `compiler/README.md`; `compiler/src/hir.sabre` |
 | Type checking | NOT STARTED | `specification/types.md` |
 | Ownership checking | NOT STARTED | `specification/ownership.md` |
 | SIR (SABRE IR) | NOT STARTED (`IR and optimizer` row) | `docs/architecture.md` |
 | Optimization | NOT STARTED | `compiler/README.md` |
-| x64 lowering | NOT STARTED (`Native compiler` row; milestone E) | `specification/abi.md`; `targets/README.md` |
-| SABRE assembler | no `STATUS.md` row; no runnable tool | `assembler/src/encoder.sabre`; `assembler/src/modrm.sabre` |
-| PE/COFF emission | NOT STARTED (`Object writer / linker` row) | `linker/src/pe.sabre` |
-| Linking | NOT STARTED (`Object writer / linker` row; milestone F) | `specification/abi.md`; `linker/src/` |
-| Runtime and standard library | NOT STARTED | `runtime/README.md`; `stdlib/core/` (3 modules, no build path); `standard/README.md` |
+| x64 lowering | NOT STARTED (milestone E; the `Native compiler` row is IN DEVELOPMENT for the front end only) | `specification/abi.md`; `targets/README.md` |
+| SABRE assembler | IN DEVELOPMENT (`Assembler (x86-64 encoders)` row); no driver | `assembler/src/` |
+| PE/COFF emission | IN DEVELOPMENT (`Object writer / linker` row) | `linker/src/emit.sabre`; `linker/src/pe.sabre` |
+| Linking | IN DEVELOPMENT for the minimal emitter (`Object writer / linker` row); general linking NOT STARTED; milestone F NOT STARTED | `specification/abi.md`; `linker/src/` |
+| Runtime and standard library | Runtime NOT STARTED; standard library IN DEVELOPMENT | `runtime/README.md`; `stdlib/core/` (11 modules, no build path); `standard/README.md` |
 | Metadata and packages | NOT STARTED (`Package manager / build system`) | `specification/tooling.md` |
 | Diagnostics | NOT STARTED (CLI); specification IN DEVELOPMENT | `specification/diagnostics.md` |
 
@@ -123,8 +124,8 @@ State: IN DEVELOPMENT. Stage0 parses the SABRE Core subset; the native parser
 
 ## Name resolution: `unit`, `use`, `expose`
 
-State: NOT STARTED. `STATUS.md` lists the native compiler as NOT STARTED;
-stage0 has no modules.
+State: NOT STARTED. `STATUS.md` lists the native compiler as IN DEVELOPMENT
+for its front end only; stage0 has no modules.
 
 - Inputs: AST declarations, `use` declarations, the package manifest and the
   module root.
@@ -145,9 +146,10 @@ stage0 has no modules.
   `unit_decl`, `use_decl` and `visibility`;
   [`../compiler/src/token.sabre`](../compiler/src/token.sabre) has `kw_use`
   and `kw_expose` but no resolver.
-  [`../compiler/src/main.sabre`](../compiler/src/main.sabre) is unverified
-  source: it contains `unit sabre.compiler;` and `use core.prelude;`, and
-  stage0 supports neither `use` nor a dotted unit name.
+  [`../compiler/src/main.sabre`](../compiler/src/main.sabre) is parse-checked
+  by `tests/parse`: it contains `unit sabre.compiler;` and `use
+  core.prelude;`. Stage0 accepts a bodyless dotted unit name and parses `use`
+  without resolving it; there is no module resolution.
 - Stage0 today: the only name handling is a flat 32-entry binding table
   scanned newest-first; duplicate names are allowed and a call restores the
   binding count on return (`STATUS.md`).
@@ -172,10 +174,12 @@ This document uses HIR as the short name for the typed IR stage.
   consumes before SIR construction.
 - Invariants: the typed IR is verified before and after every optimization
   pass; code generation is deterministic (`compiler/README.md`).
-- Owner today: `compiler/README.md` (pipeline description).
+- Owner today: `compiler/README.md` (pipeline description);
+  [`../compiler/src/hir.sabre`](../compiler/src/hir.sabre) (AST-to-HIR lowering
+  helpers, no resolution or type checking).
   [`../selfhost/README.md`](../selfhost/README.md) lists `ir/` in the planned
-  layout. No implementation file exists.
-- Missing: IR data model, builder, verifier, printer and tests. `sabrec ast`,
+  layout.
+- Missing: the full IR data model, builder, verifier, printer and tests. `sabrec ast`,
   `sabrec ir` and `--emit=ir|ast` are specified CLI surfaces
   ([`../specification/tooling.md`](../specification/tooling.md)), but the CLI
   is NOT STARTED.
@@ -219,9 +223,9 @@ NOT STARTED).
   (rules); [`../examples/language/ownership.sabre`](../examples/language/ownership.sabre)
   (design example, not executable).
 - Stage0 today: no ownership analysis. Its parameter subset is `name: Type`
-  only, so `borrow`, `mutate` and `take` modes are not implemented. `defer`,
-  `within`, `unsafe` and `parallel` are listed as unsupported in `STATUS.md`
-  and `bootstrap/stage0/README.md`.
+  only, so `borrow`, `mutate` and `take` modes are not implemented. `within`
+  and `parallel` are not parsed; `defer` and `unsafe` blocks are parsed and run
+  without ownership checks (`STATUS.md`, `bootstrap/stage0/README.md`).
 - Missing: move and initialization analysis, borrow checking, region
   inference, drop elaboration, `Sendable`/`Shareable` checks, diagnostics, and
   the accepted/rejected corpus required by milestone H.
@@ -299,8 +303,8 @@ State: NOT STARTED (`STATUS.md`, `IR and optimizer`).
 
 ## x64 lowering
 
-State: NOT STARTED (`STATUS.md`, `Native compiler (SABRE to x86-64)`; milestone
-E is NOT STARTED).
+State: NOT STARTED (milestone E; `STATUS.md` lists the native compiler as IN
+DEVELOPMENT for its front end only).
 
 - Inputs: optimized SIR.
 - Outputs: machine IR, then x86-64 machine code for `x86_64-windows` (PE32+)
@@ -328,10 +332,11 @@ E is NOT STARTED).
 
 ## The SABRE assembler
 
-State: no runnable assembler, and no `STATUS.md` row of its own. Nothing
-compiles or runs the source in `assembler/src`; the header of
+State: IN DEVELOPMENT (`STATUS.md`, `Assembler (x86-64 encoders)`). There is no
+driver and no module build path; the header of
 [`../assembler/src/encoder.sabre`](../assembler/src/encoder.sabre) records that
-stage0 cannot link modules yet. The tool is NOT STARTED.
+stage0 cannot link modules yet. The encoder routines run embedded verbatim in
+the assembler probe programs of `tests/unit`.
 
 - Inputs: register numbers, ALU and opcode ids, immediates and relative
   displacements, all as `I64` values.
@@ -344,21 +349,26 @@ stage0 cannot link modules yet. The tool is NOT STARTED.
   `encoder.sabre` defines opcode tables and encoders for the listed forms:
   mov, ALU register/register, test, jmp, jcc, call, ret, push, pop and nop.
   `rexWFor` sets REX.W plus the R and B bits; a memory base of `RSP` or `R12`
-  needs a SIB byte; `RBP` or `R13` as base needs `disp8` 0 (`memMod`). There is
-  no memory-operand encoder yet (`encoder.sabre` header).
-- Owner today: [`../assembler/src/encoder.sabre`](../assembler/src/encoder.sabre);
-  [`../assembler/src/modrm.sabre`](../assembler/src/modrm.sabre). There is no
-  driver, README or test.
+  needs a SIB byte; `RBP` or `R13` as base needs `disp8` 0 (`memMod`).
+  `memory.sabre` and `memory_alu.sabre` add memory operands (mov/lea/ALU/push/
+  pop, RIP-relative, disp8/disp32); there is no SSE encoder.
+- Owner today: [`../assembler/src/`](../assembler/src) (`modrm`, `encoder`,
+  `encoder_extra`, `encoder_more`, `memory`, `memory_alu`). There is no driver
+  or README; the tests are the probe programs in `tests/unit`.
 - Missing: an assembly language syntax (the SABRE specification defines none),
-  a driver, label and relocation resolution, memory operands, more instruction
-  forms, tests, and a way to execute the source.
+  a driver, label and relocation resolution, SSE and more instruction forms,
+  and a way to execute the source as a module.
   [`../bootstrap/stage0/README.md`](../bootstrap/stage0/README.md) records why
   the assembler is required: the seed is hand-assembled, and every address
   move requires recomputing displacements by hand.
 
 ## PE/COFF emission
 
-State: NOT STARTED (`STATUS.md`, `Object writer / linker`).
+State: IN DEVELOPMENT (`STATUS.md`, `Object writer / linker`).
+[`../linker/src/emit.sabre`](../linker/src/emit.sabre) emits a 1536-byte
+Windows x64 console PE32+ executable from SABRE, covered by
+`tests/linker/run_emit_test.ps1` (36 checks). The other linker units are
+parse-checked helpers.
 
 - Inputs: sections with bytes, symbol and import information, image base and
   entry point.
@@ -372,23 +382,25 @@ State: NOT STARTED (`STATUS.md`, `Object writer / linker`).
   and `.idata`, imports through the IAT, an entry stub `__sabre_start`, no C
   runtime, and base relocations when position-independent
   ([`../specification/abi.md`](../specification/abi.md)).
-- Owner today: [`../linker/src/pe.sabre`](../linker/src/pe.sabre) (header
+- Owner today: [`../linker/src/emit.sabre`](../linker/src/emit.sabre) (the
+  minimal emitter); [`../linker/src/pe.sabre`](../linker/src/pe.sabre) (header
   offsets, alignment constants, data-directory indices, section flags);
   [`../linker/src/imports.sabre`](../linker/src/imports.sabre) (import
   descriptor, ILT, IAT and hint/name sizes);
   [`../linker/src/layout.sabre`](../linker/src/layout.sabre) (alignment and
-  RVA-to-file-offset arithmetic). These are constant and arithmetic helpers
-  with no consumer and no tests; `pe.sabre` states that full binary emission
-  needs stage1+ language and standard-library support (byte buffers,
-  `file.write`).
-- Missing: a byte-buffer type, a section builder, header serialization, import
-  table construction, symbol and relocation tables, checksum, file output and
-  loader tests. The only PE writer that exists is the hand-placed header in
-  `bootstrap/stage0/seed.hex` (`STATUS.md` technical debt).
+  RVA-to-file-offset arithmetic). The helper units are constant and arithmetic
+  helpers with no consumer; `pe.sabre` states that full binary emission needs
+  stage1+ language and standard-library support (byte buffers, `file.write`).
+- Missing: a byte-buffer type, a general section builder, header
+  serialization, general import table construction, symbol and relocation
+  tables, and loader tests for arbitrary inputs. Two PE writers exist:
+  the hand-placed header in `bootstrap/stage0/seed.hex` (`STATUS.md` technical
+  debt) and the minimal `emit.sabre`.
 
 ## Linking
 
-State: NOT STARTED (`STATUS.md`, `Object writer / linker`; milestone F is NOT
+State: general linking is NOT STARTED; the minimal PE emitter is IN
+DEVELOPMENT (`STATUS.md`, `Object writer / linker`; milestone F is NOT
 STARTED).
 
 - Inputs: object files, compiled libraries, the runtime, import libraries and
@@ -403,6 +415,7 @@ STARTED).
   supports ASLR and relocations; the seed has a fixed image base and no
   relocations.
 - Owner today: `specification/abi.md`;
+  [`../linker/src/emit.sabre`](../linker/src/emit.sabre) (minimal emitter);
   [`../linker/src/imports.sabre`](../linker/src/imports.sabre),
   [`../linker/src/layout.sabre`](../linker/src/layout.sabre) and
   [`../linker/src/pe.sabre`](../linker/src/pe.sabre) (helpers only). The
@@ -410,8 +423,8 @@ STARTED).
   ([`../bootstrap/stage0/README.md`](../bootstrap/stage0/README.md)).
 - Missing: an object file format, symbol resolution, section merging,
   relocation processing, library/archive handling, entry-stub generation, a
-  linker driver and tests. No SABRE object format is defined anywhere in the
-  repository.
+  linker driver and tests for general linking. No SABRE object format is
+  defined anywhere in the repository.
 
 ## Metadata, packages and library artifacts (`rlibs`)
 
@@ -487,13 +500,15 @@ consumed by agents and tools as much as by people.
 What exists today: stage0 prints fixed strings, `SABRE: parse error` (exit 1)
 and `SABRE: io error` (exit 2), with no id, span, JSON or suggestion
 ([`../bootstrap/stage0/README.md`](../bootstrap/stage0/README.md)). There is no
-diagnostic type or catalog in `compiler/src`. No compile-fail cases are
-tracked and no compile-fail runner exists.
+diagnostic type or catalog in `compiler/src`. The stage0 compile-fail suite
+(`tests/compile_fail`, 30 cases) pins those exact strings, but there is no
+structured diagnostic, id, span, JSON form or suggestion.
 
 - Owner today: `specification/diagnostics.md`; `compiler/README.md` (the
   invariant).
 - Missing: the diagnostic data type, catalog, human and JSON renderers,
-  `explain`, span plumbing through every stage, compile-fail tests, and LSP
+  `explain`, span plumbing through every stage, structured compile-fail tests,
+  and LSP
   diagnostic push/pull ([`../specification/tooling.md`](../specification/tooling.md)).
 
 ## Bootstrap and self-hosting gates
@@ -528,8 +543,9 @@ Ordered by what blocks the next stage:
    only the Core subset and cannot link modules.
 2. No IR is defined. HIR/typed IR and SIR exist only as pipeline sketches and
    names.
-3. No object file format or linker exists, so no compiled library artifact can
-   be produced or consumed.
+3. No object file format or general linker exists (only the minimal PE emitter
+   `linker/src/emit.sabre`), so no compiled library artifact can be produced or
+   consumed.
 4. No ownership analysis exists; the ownership model is specification only.
 5. No diagnostic infrastructure exists; every stage will need span plumbing
    before its errors can meet the AI-first goal.

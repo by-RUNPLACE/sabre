@@ -919,9 +919,9 @@ What exists today:
     and the I/O error (`SABRE: io error`, exit 2). No E/W/N identifier is
     emitted.
   - `STATUS.md` records the stage0 suites as passing for this subset.
-- Native compiler (`compiler/`): NOT STARTED. The type checker is NOT STARTED
-  (`STATUS.md`). Milestone D "type system and semantic analysis" is NOT
-  STARTED.
+- Native compiler (`compiler/`): IN DEVELOPMENT for the front end
+  (`STATUS.md`). The type checker is NOT STARTED. Milestone D "type system and
+  semantic analysis" is NOT STARTED.
 
 Everything in this document is specified only. No rule of §2-§11 is
 implemented anywhere in the repository.

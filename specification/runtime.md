@@ -1204,8 +1204,8 @@ Exact facts (`bootstrap/stage0/README.md`, `STATUS.md`, `seed.hex`):
 - There are no constructors or destructors. Every exit goes through
   `ExitProcess`, so no cleanup runs.
 
-Recorded results: 215/215 stage0 tests, 76/76 spec cases and 12/12 end-to-end
-programs (`STATUS.md`, 2026-12-20).
+Recorded results: 475/475 stage0 tests, 129/129 spec cases and 18/18
+end-to-end programs (`tests/` suite runs, 2026-12-21).
 
 ### 11.2 Specified only
 

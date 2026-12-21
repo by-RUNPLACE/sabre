@@ -1217,7 +1217,7 @@ W5002: `{ "rounds": 8 }`.
 Fact, exactly: stage0 is an interpreter with no SIR and no optimizer.
 
 - The only runnable SABRE implementation is `bootstrap/stage0/seed.exe`, a
-  29184-byte hand-encoded PE32+ for Windows x64 generated from `seed.hex`. It
+  45568-byte hand-encoded PE32+ for Windows x64 generated from `seed.hex`. It
   parses and evaluates a SABRE Core subset of source text directly.
 - It has no SIR producer, no SIR consumer, no `built`/`analyzed`/`optimized`/
   `lowered` phases, no pass manager, no dataflow framework, no optimization
@@ -1236,8 +1236,9 @@ Fact, exactly: stage0 is an interpreter with no SIR and no optimizer.
 
 ### 12.2 Native compiler
 
-`STATUS.md` records the native compiler, type checker, ownership checker, IR
-and optimizer, object writer and linker as NOT STARTED. There is no SABRE
+`STATUS.md` records the native compiler, type checker, ownership checker and
+IR and optimizer as NOT STARTED, and the object writer/linker as IN
+DEVELOPMENT (the minimal PE emitter in `linker/src/emit.sabre`). There is no SABRE
 compiler written in any language, so no pass of this document has an
 implementation.
 

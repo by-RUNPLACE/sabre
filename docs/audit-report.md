@@ -11,6 +11,10 @@ READMEs, `STATUS.md`, `CHANGELOG.md`, `docs/`, `specification/README.md`, the
 stage0 code map, the test suites and the source tree.
 All paths are relative to the repository root.
 
+Note (2026-12-21): this report is a snapshot of revision `65e5c6f`. Seed
+size, suite counts and line references below have changed since; treat them
+as historical.
+
 ## Summary
 
 21 findings: 5 high, 10 medium, 6 low.

@@ -577,12 +577,12 @@ The message `cannot infer type` is already used by `types.md` for empty array li
 What exists today:
 
 - stage0 seed (`bootstrap/stage0/seed.hex`): nothing. It has no generics and no contracts.
-  - A generic parameter list (`routine id<T>(...)`, `unit main<T>()`), a generic argument in any type annotation (`value a: Pair<I32>`), and a `contract`, `record` or `variant` declaration are parse errors: `SABRE: parse error`, exit 1.
+  - A generic parameter list (`routine id<T>(...)`, `unit main<T>()`), a generic argument in any type annotation (`value a: Pair<I32>`) and a `contract` declaration are parse errors: `SABRE: parse error`, exit 1. Basic `record` and `variant` declarations are accepted.
   - Type annotations are parsed and ignored (`STATUS.md`); the accepted form is a single identifier word, so `<` or `.` inside an annotation is a parse error, not an ignored type.
   - `extend` has no semantics. The top-level skip path dispatches by word length (`modules.md` §10: `use` is length 3, `expose` length 6), so some lines are skipped silently (observed: `extend I32;` exits 0) while others are parse errors (observed: `extend User { ... }`, `contract Serializable { ... }`). In no case is an implementation recorded or a member added.
-  - `tests/spec` has no generic or contract case; its `README.md` lists "generic parameters and arguments, `conforms` contract lists" and the `record`/`variant`/`contract`/`extend`/`alias` declarations as rejected by stage0.
+  - `tests/spec` has no generic or contract case; its `README.md` lists "generic parameters and arguments, `conforms` contract lists" as rejected by stage0. It has `record` and `variant` cases (99-106, 117-121).
   - `examples/language/generics.sabre` and `examples/language/contracts.sabre` are design examples marked "not yet executable".
-- Native compiler (`compiler/`): NOT STARTED (`STATUS.md`). The type checker is NOT STARTED. Milestone I ("generics, contracts, meta") is NOT STARTED.
+- Native compiler (`compiler/`): IN DEVELOPMENT for the front end (`STATUS.md`); it has no generic support. The type checker is NOT STARTED. Milestone I ("generics, contracts, meta") is NOT STARTED.
 - No metadata artifact exists (`modules.md` §7 is proposed). No SIR exists, so no monomorphization output exists.
 
 Everything in this document is specified only. There is no parse-and-ignore behavior for generics in stage0: the syntax is rejected.
