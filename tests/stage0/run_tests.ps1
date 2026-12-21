@@ -100,6 +100,8 @@ $cases = @(
     @{ name = 'select Char literal pattern'; source = "unit main() -> I32 { select 'A' { 'A' => { give 9; } _ => { give 0; } } }"; exit = 9 },
     @{ name = 'select true literal pattern'; source = 'unit main() -> I32 { select 1 { true => { give 4; } } give 0; }'; exit = 4 },
     @{ name = 'select integer literal pattern still runs'; source = 'unit main() -> I32 { select 2 { 1 => { give 1; } 2 => { give 20; } } give 0; }'; exit = 20 },
+    @{ name = 'reject empty select'; source = 'unit main() -> I32 { select 1 { } give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject empty select with whitespace'; source = "unit main() -> I32 { select 1 {`n`n} give 7; }"; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'select binding pattern'; source = 'unit main() -> I32 { select 5 { x => { give x; } } }'; exit = 5 },
     @{ name = 'select binding shadows then restores'; source = 'unit main() -> I32 { value x = 9; select 5 { x => { console.write(x); } } give x; }'; exit = 9; output = '5' },
     @{ name = 'select binding underscore name'; source = 'unit main() -> I32 { select 6 { _x => { give _x; } } }'; exit = 6 },

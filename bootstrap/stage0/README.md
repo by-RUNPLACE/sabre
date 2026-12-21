@@ -123,7 +123,8 @@ Statements and declarations:
   `true`/`false`, which are literals, and not `_`) is an irrefutable binding: it
   matches any value, is immutable, shadows enclosing names and is removed when
   the arm block ends, including after `stop`/`skip`. No variant, record or
-  payload patterns and no exhaustiveness check.
+  payload patterns and no exhaustiveness check. The grammar's rule that a
+  select has at least one arm is enforced: an empty select is a parse error.
 - `routine name(params) [-> Type] { ... }` declarations before the unit, and
   calls `name(args)`; up to 4 comma-separated parameters written `name: Type`
   (the type is parsed and ignored), arguments by value; recursion works;
@@ -234,7 +235,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 384 passed, 0 failed. The harness patches a copy of
+Last recorded result: 386 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -273,7 +274,9 @@ The unit-literal cases check that `()` parses as a value while `(expr)` is
 unchanged.
 The cast cases cover truncation, sign extension, chained casts, precedence and
 rejected targets. The select cases cover a matched arm with a non-`give` body
-followed by more arms, wildcard continuation and skipped later arms; identifier
+followed by more arms, wildcard continuation and skipped later arms, an empty
+select (with and without whitespace) rejected as the grammar requires;
+identifier
 bindings (matching, shadowing and restoring the outer name, `_x` as a name,
 later binding arms skipped, no leak after the arm, immutability, restoration
 after `stop` and `skip`, nested selects, visibility to `defer`, Text values);

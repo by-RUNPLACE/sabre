@@ -7,6 +7,11 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 select: an empty select is now a parse error, as the grammar requires
+  at least one arm. `parse_select3` parses the first arm unconditionally
+  (do-while) and checks for `}` only before later arms. 2 stage0 cases
+  (386/386) and 1 spec case (114/114).
+
 - stdlib `core.array`: `array_contains`, `array_index_of`, `array_count`,
   `array_reverse` and `array_fill` (equality uses `==`, so Text compares by
   content; the in-place routines mutate through the array pointer), each with

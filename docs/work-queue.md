@@ -34,7 +34,7 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 384, spec 113, e2e 12, unit 59, compile-fail 24 = 592 cases,
+- tests: stage0 386, spec 114, e2e 12, unit 59, compile-fail 24 = 595 cases,
   linker 36 checks, all passing; fuzz 440 inputs (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
@@ -43,6 +43,8 @@ Every area entry: scope, status, evidence (commit / test result).
   follow it.
 
 ## Done
+
+- stage0 select: an empty select is a parse error (grammar: at least one arm); `parse_select3` is a do-while over arms. stage0 386/386, spec 114/114.
 
 - stdlib `core.array`: `array_contains`, `array_index_of`, `array_count`, `array_reverse`, `array_fill` with verbatim unit programs; unit suite 59/59.
 

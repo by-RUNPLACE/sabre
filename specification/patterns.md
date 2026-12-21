@@ -757,8 +757,8 @@ Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
 - A select that matches nothing falls through to the code after it. This
   contradicts the specification, which requires exhaustiveness, but only
   non-exhaustive selects are affected, and those are ill-formed.
-- An empty select is accepted by stage0 although the grammar requires one
-  arm.
+- An empty select is rejected with a parse error, as the grammar requires at
+  least one arm.
 - No type checking: `select true { 1 => { } }` matches, because `true` is the
   integer 1 at runtime.
 - No payload binding, no variant patterns, no guards, no

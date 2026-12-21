@@ -3646,10 +3646,8 @@ E9 ED F0 FF FF                                   ; 0x8725 jmp match (0x7817)
 ; 0x872A..0x872F spare
 zeros 6
 ; ---- parse_select3 @0x8730: select with literal, wildcard and binding patterns ----
-; A bare identifier pattern (not true/false, not _) matches any value and binds
-; the scrutinee to that name for the arm block only. The binding count is saved
-; before add_var and restored after parse_block, so the name is gone after the
-; arm on the normal and stop/skip paths; give restores the call record instead.
+; The first arm is parsed unconditionally (do-while), so an empty select is a
+; parse error as the grammar requires; later arms stop at '}'.
 55                                              ; 0x8730 push rbp
 48 89 E5                                        ; 0x8731 mov rbp,rsp
 48 83 EC 70                                     ; 0x8734 sub rsp,0x70
@@ -3658,105 +3656,107 @@ E8 A7 EE FF FF                                  ; 0x8738 call parse_logic (0x75E
 B1 7B                                           ; 0x8741 mov cl,'{'
 E8 4F 8B FF FF                                  ; 0x8743 call expect_char (0x1297)
 48 C7 45 E8 00 00 00 00                          ; 0x8748 mov qword [rbp-24],0 (matched flag)
-; arm loop @0x8750
 E8 58 8B FF FF                                  ; 0x8750 call skip_ws (0x12AD)
-80 3B 7D                                        ; 0x8755 cmp byte [rbx],'}'
-0F 84 5F 01 00 00                               ; 0x8758 je done (0x88BD)
-48 C7 45 E0 00 00 00 00                          ; 0x875E mov qword [rbp-32],0 (pattern kind: 0 literal)
-0F B6 03                                        ; 0x8766 movzx eax,byte [rbx]
-3C 5F                                           ; 0x8769 cmp al,'_'
-74 18                                           ; 0x876B je word_pattern (0x8785)
-0C 20                                           ; 0x876D or al,0x20
-3C 61                                           ; 0x876F cmp al,'a'
-72 04                                           ; 0x8771 jb numeric_pattern (0x8777)
-3C 7A                                           ; 0x8773 cmp al,'z'
-76 0E                                           ; 0x8775 jbe word_pattern (0x8785)
-; numeric or literal pattern @0x8777
-E8 C0 8C FF FF                                  ; 0x8777 call parse_primary (0x143C)
-48 89 45 F0                                     ; 0x877C mov [rbp-16],rax (pattern value)
-E9 80 00 00 00                                  ; 0x8780 jmp arrow (0x8805)
-; word pattern @0x8785: "_" is wildcard, true/false are literals, else a binding
-E8 70 8A FF FF                                  ; 0x8785 call read_word (0x11FA)
-48 89 45 F0                                     ; 0x878A mov [rbp-16],rax (name pointer)
-48 89 55 D8                                     ; 0x878E mov [rbp-40],rdx (name length)
-48 83 FA 01                                     ; 0x8792 cmp rdx,1
-75 07                                           ; 0x8796 jne not_wild (0x879F)
-80 38 5F                                        ; 0x8798 cmp byte [rax],'_'
-75 02                                           ; 0x879B jne not_wild (0x879F)
-EB 59                                           ; 0x879D jmp wild_set (0x87F8)
-; not wildcard @0x879F
-48 8B 45 F0                                     ; 0x879F mov rax,[rbp-16]
-48 8B 55 D8                                     ; 0x87A3 mov rdx,[rbp-40]
-48 8D 35 C6 AB FF FF                            ; 0x87A7 lea rsi,[rip-0x543A] (true 0x3374)
-B9 04 00 00 00                                  ; 0x87AE mov ecx,4
-E8 A6 8A FF FF                                  ; 0x87B3 call word_eq (0x125E)
-85 C0                                           ; 0x87B8 test eax,eax
-75 2A                                           ; 0x87BA jnz literal_pattern (0x87E6)
-48 8B 45 F0                                     ; 0x87BC mov rax,[rbp-16]
-48 8B 55 D8                                     ; 0x87C0 mov rdx,[rbp-40]
-48 8D 35 AD AB FF FF                            ; 0x87C4 lea rsi,[rip-0x5453] (false 0x3378)
-B9 05 00 00 00                                  ; 0x87CB mov ecx,5
-E8 89 8A FF FF                                  ; 0x87D0 call word_eq (0x125E)
-85 C0                                           ; 0x87D5 test eax,eax
-75 0D                                           ; 0x87D7 jnz literal_pattern (0x87E6)
-48 C7 45 E0 02 00 00 00                          ; 0x87D9 mov qword [rbp-32],2 (binding)
-E9 1F 00 00 00                                  ; 0x87E1 jmp arrow (0x8805)
-; literal pattern @0x87E6: rewind to the word and evaluate it
-48 8B 5D F0                                     ; 0x87E6 mov rbx,[rbp-16]
-E8 4D 8C FF FF                                  ; 0x87EA call parse_primary (0x143C)
-48 89 45 F0                                     ; 0x87EF mov [rbp-16],rax
-E9 0D 00 00 00                                  ; 0x87F3 jmp arrow (0x8805)
-; wildcard @0x87F8
-48 C7 45 E0 01 00 00 00                          ; 0x87F8 mov qword [rbp-32],1 (wildcard)
-E9 00 00 00 00                                  ; 0x8800 jmp arrow (0x8805)
-; arrow @0x8805
-B1 3D                                           ; 0x8805 mov cl,'='
-E8 8B 8A FF FF                                  ; 0x8807 call expect_char (0x1297)
-B1 3E                                           ; 0x880C mov cl,'>'
-E8 84 8A FF FF                                  ; 0x880E call expect_char (0x1297)
-48 83 7D E8 00                                  ; 0x8813 cmp qword [rbp-24],0
-0F 85 90 00 00 00                               ; 0x8818 jne skip_arm (0x88AE)
-48 83 7D E0 00                                  ; 0x881E cmp qword [rbp-32],0
-0F 85 15 00 00 00                               ; 0x8823 jne match (0x883E)
-; literal comparison @0x8829
-48 8B 45 F8                                     ; 0x8829 mov rax,[rbp-8]
-48 8B 4D F0                                     ; 0x882D mov rcx,[rbp-16]
-E8 D6 EC FF FF                                  ; 0x8831 call values_equal (0x750C)
-85 C0                                           ; 0x8836 test eax,eax
-0F 84 70 00 00 00                               ; 0x8838 je skip_arm (0x88AE)
-; match @0x883E
-48 C7 45 E8 01 00 00 00                          ; 0x883E mov qword [rbp-24],1 (matched)
-48 83 7D E0 02                                  ; 0x8846 cmp qword [rbp-32],2
-0F 85 36 00 00 00                               ; 0x884B jne after_bind (0x8887)
-48 8B 0D B4 98 FF FF                            ; 0x8851 mov rcx,[rip-0x674C] (var_count 0x210C)
-48 89 4D D0                                     ; 0x8858 mov [rbp-48],rcx (binding base)
-48 8B 45 F0                                     ; 0x885C mov rax,[rbp-16]
-48 8B 55 D8                                     ; 0x8860 mov rdx,[rbp-40]
-E8 CE 8A FF FF                                  ; 0x8864 call add_var (0x1337)
-48 8D 3D A4 9A FF FF                            ; 0x8869 lea rdi,[rip-0x655C] (var_values 0x2314)
-48 8B 4D F8                                     ; 0x8870 mov rcx,[rbp-8]
-48 89 0C C7                                     ; 0x8874 mov [rdi+rax*8],rcx
-48 8D 3D 95 9B FF FF                            ; 0x8878 lea rdi,[rip-0x646B] (var_mut 0x2414)
-48 C7 04 C7 00 00 00 00                          ; 0x887F mov qword [rdi+rax*8],0 (immutable)
-; after bind @0x8887
-B1 7B                                           ; 0x8887 mov cl,'{'
-E8 09 8A FF FF                                  ; 0x8889 call expect_char (0x1297)
-E8 F9 87 FF FF                                  ; 0x888E call parse_block (0x108C)
-48 83 7D E0 02                                  ; 0x8893 cmp qword [rbp-32],2
-0F 85 B2 FE FF FF                               ; 0x8898 jne arm_loop (0x8750)
-48 8B 4D D0                                     ; 0x889E mov rcx,[rbp-48]
-48 89 0D 63 98 FF FF                            ; 0x88A2 mov [rip-0x679D],rcx (var_count 0x210C)
-E9 A2 FE FF FF                                  ; 0x88A9 jmp arm_loop (0x8750)
-; skip arm @0x88AE
-E8 FA 89 FF FF                                  ; 0x88AE call skip_ws (0x12AD)
-E8 78 8F FF FF                                  ; 0x88B3 call skip_block (0x1830)
-E9 93 FE FF FF                                  ; 0x88B8 jmp arm_loop (0x8750)
-; done @0x88BD
-B1 7D                                           ; 0x88BD mov cl,'}'
-E8 D3 89 FF FF                                  ; 0x88BF call expect_char (0x1297)
-C9                                              ; 0x88C4 leave
-C3                                              ; 0x88C5 ret
-zeros 10
+E9 0E 00 00 00                                  ; 0x8755 jmp arm_body (0x8768)
+; arm loop @0x875A
+E8 4E 8B FF FF                                  ; 0x875A call skip_ws (0x12AD)
+80 3B 7D                                        ; 0x875F cmp byte [rbx],'}'
+0F 84 5A 01 00 00                               ; 0x8762 je done (0x88C2)
+; arm body @0x8768
+48 C7 45 E0 00 00 00 00                          ; 0x8768 mov qword [rbp-32],0 (pattern kind: 0 literal)
+0F B6 03                                        ; 0x8770 movzx eax,byte [rbx]
+3C 5F                                           ; 0x8773 cmp al,'_'
+74 18                                           ; 0x8775 je word_pattern (0x878F)
+0C 20                                           ; 0x8777 or al,0x20
+3C 61                                           ; 0x8779 cmp al,'a'
+72 04                                           ; 0x877B jb numeric_pattern (0x8781)
+3C 7A                                           ; 0x877D cmp al,'z'
+76 0E                                           ; 0x877F jbe word_pattern (0x878F)
+; numeric or literal pattern @0x8781
+E8 B6 8C FF FF                                  ; 0x8781 call parse_primary (0x143C)
+48 89 45 F0                                     ; 0x8786 mov [rbp-16],rax (pattern value)
+E9 7B 00 00 00                                  ; 0x878A jmp arrow (0x880A)
+; word pattern @0x878F: "_" is wildcard, true/false are literals, else a binding
+E8 66 8A FF FF                                  ; 0x878F call read_word (0x11FA)
+48 89 45 F0                                     ; 0x8794 mov [rbp-16],rax (name pointer)
+48 89 55 D8                                     ; 0x8798 mov [rbp-40],rdx (name length)
+48 83 FA 01                                     ; 0x879C cmp rdx,1
+75 07                                           ; 0x87A0 jne not_wild (0x87A9)
+80 38 5F                                        ; 0x87A2 cmp byte [rax],'_'
+75 02                                           ; 0x87A5 jne not_wild (0x87A9)
+EB 59                                           ; 0x87A7 jmp wild_set (0x8802)
+; not wildcard @0x87A9
+48 8B 45 F0                                     ; 0x87A9 mov rax,[rbp-16]
+48 8B 55 D8                                     ; 0x87AD mov rdx,[rbp-40]
+48 8D 35 BC AB FF FF                            ; 0x87B1 lea rsi,[rip-0x5444] (true 0x3374)
+B9 04 00 00 00                                  ; 0x87B8 mov ecx,4
+E8 9C 8A FF FF                                  ; 0x87BD call word_eq (0x125E)
+85 C0                                           ; 0x87C2 test eax,eax
+75 2A                                           ; 0x87C4 jnz literal_pattern (0x87F0)
+48 8B 45 F0                                     ; 0x87C6 mov rax,[rbp-16]
+48 8B 55 D8                                     ; 0x87CA mov rdx,[rbp-40]
+48 8D 35 A3 AB FF FF                            ; 0x87CE lea rsi,[rip-0x545D] (false 0x3378)
+B9 05 00 00 00                                  ; 0x87D5 mov ecx,5
+E8 7F 8A FF FF                                  ; 0x87DA call word_eq (0x125E)
+85 C0                                           ; 0x87DF test eax,eax
+75 0D                                           ; 0x87E1 jnz literal_pattern (0x87F0)
+48 C7 45 E0 02 00 00 00                          ; 0x87E3 mov qword [rbp-32],2 (binding)
+E9 1A 00 00 00                                  ; 0x87EB jmp arrow (0x880A)
+; literal pattern @0x87F0: rewind to the word and evaluate it
+48 8B 5D F0                                     ; 0x87F0 mov rbx,[rbp-16]
+E8 43 8C FF FF                                  ; 0x87F4 call parse_primary (0x143C)
+48 89 45 F0                                     ; 0x87F9 mov [rbp-16],rax
+E9 08 00 00 00                                  ; 0x87FD jmp arrow (0x880A)
+; wildcard @0x8802
+48 C7 45 E0 01 00 00 00                          ; 0x8802 mov qword [rbp-32],1 (wildcard)
+; arrow @0x880A
+B1 3D                                           ; 0x880A mov cl,'='
+E8 86 8A FF FF                                  ; 0x880C call expect_char (0x1297)
+B1 3E                                           ; 0x8811 mov cl,'>'
+E8 7F 8A FF FF                                  ; 0x8813 call expect_char (0x1297)
+48 83 7D E8 00                                  ; 0x8818 cmp qword [rbp-24],0
+0F 85 90 00 00 00                               ; 0x881D jne skip_arm (0x88B3)
+48 83 7D E0 00                                  ; 0x8823 cmp qword [rbp-32],0
+0F 85 15 00 00 00                               ; 0x8828 jne match (0x8843)
+; literal comparison @0x882E
+48 8B 45 F8                                     ; 0x882E mov rax,[rbp-8]
+48 8B 4D F0                                     ; 0x8832 mov rcx,[rbp-16]
+E8 D1 EC FF FF                                  ; 0x8836 call values_equal (0x750C)
+85 C0                                           ; 0x883B test eax,eax
+0F 84 70 00 00 00                               ; 0x883D je skip_arm (0x88B3)
+; match @0x8843
+48 C7 45 E8 01 00 00 00                          ; 0x8843 mov qword [rbp-24],1 (matched)
+48 83 7D E0 02                                  ; 0x884B cmp qword [rbp-32],2
+0F 85 36 00 00 00                               ; 0x8850 jne after_bind (0x888C)
+48 8B 0D AF 98 FF FF                            ; 0x8856 mov rcx,[rip-0x6751] (var_count 0x210C)
+48 89 4D D0                                     ; 0x885D mov [rbp-48],rcx (binding base)
+48 8B 45 F0                                     ; 0x8861 mov rax,[rbp-16]
+48 8B 55 D8                                     ; 0x8865 mov rdx,[rbp-40]
+E8 C9 8A FF FF                                  ; 0x8869 call add_var (0x1337)
+48 8D 3D 9F 9A FF FF                            ; 0x886E lea rdi,[rip-0x6561] (var_values 0x2314)
+48 8B 4D F8                                     ; 0x8875 mov rcx,[rbp-8]
+48 89 0C C7                                     ; 0x8879 mov [rdi+rax*8],rcx
+48 8D 3D 90 9B FF FF                            ; 0x887D lea rdi,[rip-0x6470] (var_mut 0x2414)
+48 C7 04 C7 00 00 00 00                          ; 0x8884 mov qword [rdi+rax*8],0 (immutable)
+; after bind @0x888C
+B1 7B                                           ; 0x888C mov cl,'{'
+E8 04 8A FF FF                                  ; 0x888E call expect_char (0x1297)
+E8 F4 87 FF FF                                  ; 0x8893 call parse_block (0x108C)
+48 83 7D E0 02                                  ; 0x8898 cmp qword [rbp-32],2
+0F 85 B7 FE FF FF                               ; 0x889D jne arm_loop (0x875A)
+48 8B 4D D0                                     ; 0x88A3 mov rcx,[rbp-48]
+48 89 0D 5E 98 FF FF                            ; 0x88A7 mov [rip-0x67A2],rcx (var_count 0x210C)
+E9 A7 FE FF FF                                  ; 0x88AE jmp arm_loop (0x875A)
+; skip arm @0x88B3
+E8 F5 89 FF FF                                  ; 0x88B3 call skip_ws (0x12AD)
+E8 73 8F FF FF                                  ; 0x88B8 call skip_block (0x1830)
+E9 98 FE FF FF                                  ; 0x88BD jmp arm_loop (0x875A)
+; done @0x88C2
+B1 7D                                           ; 0x88C2 mov cl,'}'
+E8 CE 89 FF FF                                  ; 0x88C4 call expect_char (0x1297)
+C9                                              ; 0x88C9 leave
+C3                                              ; 0x88CA ret
+zeros 5
 ; ---- record_store_chain_ext @0x88D0: field store through a chain a.b.c = v ----
 ; Entry from parse_assignment2 with r15 = root binding index and rbx at '.'
 ; (or '=' for a plain assignment, which goes back to the simple path).
