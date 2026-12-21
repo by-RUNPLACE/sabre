@@ -45,6 +45,8 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Done
 
+- compiler SIR lowering and structured diagnostics units in compiler/src, parse-checked with probes.
+
 - stdlib: nine more routines across sort, stack, queue, set, map, heap and integer, each with a verbatim unit test; unit suite 84/84.
 
 - tests/e2e and tests/compile_fail: 6 whole programs and 6 rejection cases for variants with payloads, array patterns, binding scope, chained assignment and loop scoping; e2e 18/18, compile-fail 30/30.

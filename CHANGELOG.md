@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- compiler SIR lowering and structured diagnostics units (compiler/src/sir.sabre, diagnostics.sabre), parse-checked with mutated probes.
 - runtime core in SABRE (`runtime/src`: exit codes, panic, trap, memory, start contract), parse-checked with 93 probe checks; `tests/parse` now scans `runtime/`.
 - assembler `memory_more`: ALU/test/imul/inc/dec/mov memory-immediate forms on top of `encMem`, with hand-computed probes.
 - selfhost driver skeleton: `pipeline.sabre`, `dispatch.sabre`, `main.sabre` (stage ids, handler table, argument record, stage walk), parse-checked and probe-tested.

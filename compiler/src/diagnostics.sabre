@@ -1,0 +1,87 @@
+// SABRE compiler - structured diagnostics (bootstrap source).
+// specification/diagnostics.md: a message is a structured diagnostic.
+// stage0 has no text indexing and no JSON, so this unit models the id,
+// severity, span and a tagged payload as I64 data.
+
+unit sabre.compiler.diagnostics;
+
+// Severities: 1 error, 2 warning, 3 note; 0 is none.
+expose routine diag_error() -> I64 { give 1; }
+expose routine diag_warning() -> I64 { give 2; }
+expose routine diag_note() -> I64 { give 3; }
+
+// Families (diagnostics.md table): 0 lexical, 1 syntax, 2 names,
+// 3 types, 4 ownership, 5 codegen, 6 object, 7 package, 8 meta.
+// The numeric id is family * 1000 + number, so E4001 is 4001.
+expose routine diag_code(family: I64, number: I64) -> I64 {
+    give family * 1000 + number;
+}
+
+expose routine diag_family(code: I64) -> I64 { give code / 1000; }
+expose routine diag_number(code: I64) -> I64 { give code % 1000; }
+
+// A family is 0..8 and the three digits are 001..999.
+expose routine diag_code_valid(code: I64) -> I64 {
+    give code >= 1 && diag_family(code) <= 8 && diag_number(code) >= 1;
+}
+
+// Payload tags for the structured details named by the specification:
+// 1 name and 2 movedAt (the E4001 example), 3 expected and 4 found (the
+// structured example), 5 invariant, 6 symbol and 7 block (sir.md 9.3).
+// 0 means no payload.
+expose routine diag_payload_none() -> I64 { give 0; }
+expose routine diag_payload_name() -> I64 { give 1; }
+expose routine diag_payload_moved_at() -> I64 { give 2; }
+expose routine diag_payload_expected() -> I64 { give 3; }
+expose routine diag_payload_found() -> I64 { give 4; }
+expose routine diag_payload_invariant() -> I64 { give 5; }
+expose routine diag_payload_symbol() -> I64 { give 6; }
+expose routine diag_payload_block() -> I64 { give 7; }
+
+// Build a record. A span is [start, end] and a payload [tag, value]; tag 0
+// means no payload. Records are [code, severity, span, payload].
+expose routine diag_span(start: I64, end: I64) -> I64 { give [start, end]; }
+expose routine diag_payload(tag: I64, value: I64) -> I64 { give [tag, value]; }
+
+expose routine diag_make(code, severity, span, payload) -> I64 {
+    give [code, severity, span, payload];
+}
+
+// 1 when the code is well formed, the severity is one of the three and the
+// span start does not pass its end; else 0.
+expose routine diag_valid(rec) -> I64 {
+    give diag_code_valid(rec[0]) * (rec[1] >= 1 && rec[1] <= 3) * (rec[2][0] <= rec[2][1]);
+}
+
+expose routine diag_code_of(rec) -> I64 { give rec[0]; }
+expose routine diag_severity_of(rec) -> I64 { give rec[1]; }
+expose routine diag_start_of(rec) -> I64 { give rec[2][0]; }
+expose routine diag_end_of(rec) -> I64 { give rec[2][1]; }
+expose routine diag_payload_tag_of(rec) -> I64 { give rec[3][0]; }
+expose routine diag_payload_value_of(rec) -> I64 { give rec[3][1]; }
+
+// Order two records of one file: by span start, then by id (diagnostics.md
+// orders by file, byte offset, id). Gives -1, 0 or 1.
+expose routine diag_compare(a, b) -> I64 {
+    value start_a = a[2][0];
+    value start_b = b[2][0];
+    select start_a < start_b { 1 => { give 0 - 1; } }
+    select start_a > start_b { 1 => { give 1; } }
+    value code_a = a[0];
+    value code_b = b[0];
+    select code_a < code_b { 1 => { give 0 - 1; } }
+    select code_a > code_b { 1 => { give 1; } }
+    give 0;
+}
+
+// Number of records with a severity in a [record, next] list; tail
+// recursive because stage0 cannot call routines from a repeat body.
+expose routine diag_count(list, severity) -> I64 {
+    give diag_count_at(list, severity, 0);
+}
+
+routine diag_count_at(list, severity, count) -> I64 {
+    select list == 0 { 1 => { give count; } }
+    value next = count + (list[0][1] == severity);
+    give diag_count_at(list[1], severity, next);
+}

@@ -1,0 +1,111 @@
+// SABRE compiler - HIR to SIR lowering skeleton (bootstrap source).
+// SIR follows specification/sir.md; nodes are I64 arrays [kind, ...] like
+// AST and HIR nodes, 0 none and -1 an error. Ids in table order: rvalues
+// 1..15, statements 16..19, terminators 21..28, places 41..45, phases
+// 61..64. HIR kinds are in hir.sabre.
+
+unit sabre.compiler.sir;
+
+// SIR kind per HIR kind, indexed by the HIR kind ids of hir.sabre.
+expose routine sir_kind_of(hir: I64) -> I64 {
+    select hir < 0 { 1 => { give 0; } }
+    select hir > 14 { 1 => { give 0; } }
+    give [0, 2, 1, 2, 8, 9, 11, 43, 44, 51, 26, 21, 21, 52, 53][hir];
+}
+
+expose routine sir_is_rvalue(kind: I64) -> I64 { give kind >= 1 && kind <= 15; }
+expose routine sir_is_terminator(kind: I64) -> I64 { give kind >= 21 && kind <= 28; }
+
+// trap/unreachable are noreturn (sir.md 3.6).
+expose routine sir_is_noreturn(kind: I64) -> I64 { give kind == 27 || kind == 28; }
+
+// Only analyzed (62) and optimized (63) carry the ownership block (9.1).
+expose routine sir_phase_has_ownership(phase: I64) -> I64 {
+    give phase == 62 || phase == 63;
+}
+
+expose routine sir_phase_next(phase: I64) -> I64 {
+    select phase == 61 { 1 => { give 62; } }
+    select phase == 62 { 1 => { give 63; } }
+    select phase == 63 { 1 => { give 64; } }
+    give 0;
+}
+
+expose routine sir_last_kind(kinds) -> I64 {
+    value n = len(kinds);
+    select n == 0 { 1 => { give 0; } }
+    give kinds[n - 1];
+}
+
+// Tail recursive: stage0 has no calls inside repeat bodies.
+expose routine sir_terminator_count(kinds) -> I64 {
+    give sir_term_count_at(kinds, 0, len(kinds), 0);
+}
+
+routine sir_term_count_at(kinds, i, n, count) -> I64 {
+    select i >= n { 1 => { give count; } }
+    value next = count + sir_is_terminator(kinds[i]);
+    give sir_term_count_at(kinds, i + 1, n, next);
+}
+
+// S1: one terminator, as the block's last instruction.
+expose routine sir_block_terminates(kinds) -> I64 {
+    give (sir_terminator_count(kinds) == 1) * sir_is_terminator(sir_last_kind(kinds));
+}
+
+// HIR to SIR mapping (sir.md 11.1): give a return, stop/skip a goto (the
+// cleanup chain of 7.5 is not built). 0 lowers to 0, unknown to -1.
+expose routine sir_lower(node) -> I64 {
+    select node == 0 { 1 => { give 0; } }
+    select node == 0 - 1 { 1 => { give 0 - 1; } }
+    value kind = node[0];
+    value sir = sir_kind_of(kind);
+    select (kind == 1 || kind == 3) {
+        1 => {
+            value base = (kind == 1) * node[1];
+            give [sir, [41, base]];
+        }
+    }
+    select kind == 2 { 1 => { give [sir, node[1], node[2]]; } }
+    select kind == 4 { 1 => { give [sir, node[1], sir_lower(node[2])]; } }
+    select kind == 5 {
+        1 => { give [sir, node[1], sir_lower(node[2]), sir_lower(node[3])]; }
+    }
+    select kind == 6 {
+        1 => { give [sir, sir_lower(node[1]), sir_lower_args(node[2])]; }
+    }
+    select kind == 7 { 1 => { give [sir, sir_lower(node[1]), node[2]]; } }
+    select kind == 8 {
+        1 => { give [sir, sir_lower(node[1]), sir_lower(node[2])]; }
+    }
+    select kind == 9 { 1 => { give [sir, sir_lower_stmts(node[1])]; } }
+    select kind == 10 {
+        1 => {
+            select len(node) == 1 { 1 => { give [sir]; } }
+            give [sir, sir_lower(node[1])];
+        }
+    }
+    select (kind == 11 || kind == 12) { 1 => { give [sir, kind - 11]; } }
+    select kind == 13 { 1 => { give [sir_lower(node[1]), sir_lower(node[2])]; } }
+    select kind == 14 {
+        1 => { give [sir_lower(node[1]), sir_lower_stmts(node[2])]; }
+    }
+    give 0 - 1;
+}
+
+// HIR args are reversed cons cells; prepending restores source order.
+expose routine sir_lower_args(list) -> I64 {
+    give sir_args_into(list, 0);
+}
+
+routine sir_args_into(list, acc) -> I64 {
+    select list == 0 { 1 => { give acc; } }
+    give sir_args_into(list[1], [sir_lower(list[2]), acc]);
+}
+
+// HIR statements are in source order: keep it as a [node, next] list.
+expose routine sir_lower_stmts(list) -> I64 {
+    select list == 0 { 1 => { give 0; } }
+    value head = sir_lower(list[1]);
+    give [head, sir_lower_stmts(list[2])];
+}

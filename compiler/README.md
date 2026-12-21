@@ -47,6 +47,6 @@ Front-end source exists in `compiler/src`: token ids and predicates
 (`token.sabre`), keyword lookup (`keyword.sabre`) and a recursive-descent
 expression/statement-skeleton parser over an integer token stream
 (`parser.sabre`), the AST node layer (`ast.sabre`) and AST-to-HIR lowering
-(`hir.sabre`). The stage0 seed parse-checks these units (`tests/parse`);
+(`hir.sabre`), SIR lowering (`sir.sabre`) and structured diagnostics (`diagnostics.sabre`). The stage0 seed parse-checks these units (`tests/parse`);
 there is no compiler driver, HIR lowering or code generation yet. See
 `../STATUS.md`.
