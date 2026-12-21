@@ -70,3 +70,43 @@ expose routine stack_clear(stack) -> I64 {
     work[0] = 0;
     give 0;
 }
+
+// 1 when the stack cannot accept another push: the capacity len(stack)-1 is
+// non-positive or the count is at least the capacity; otherwise 0.
+// A negative count is not full (stack_push rejects it separately).
+expose routine stack_is_full(stack) -> I64 {
+    change work: I64 = stack;
+    change capacity: I64 = len(work) - 1;
+    select capacity <= 0 {
+        1 => { give 1; }
+    }
+    give work[0] >= capacity;
+}
+
+// Element at index counted from the bottom (0 is the bottom), or 0 when
+// index is outside 0..count-1. Use stack_size to tell a stored zero from an
+// out-of-range index.
+expose routine stack_get(stack, index) -> I64 {
+    change work: I64 = stack;
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index >= work[0] {
+        1 => { give 0; }
+    }
+    give work[index + 1];
+}
+
+// 1 when value is on the stack, otherwise 0.
+expose routine stack_contains(stack, value) -> I64 {
+    change work: I64 = stack;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => { give 1; }
+        }
+        index = index + 1;
+    }
+    give 0;
+}

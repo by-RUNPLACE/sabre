@@ -1,0 +1,48 @@
+// Unit test: core.stack stack_get.
+// Routine copied verbatim from stdlib/core/stack.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: index 0 is the bottom
+// element, and an index outside 0..count-1 gives 0.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine stack_get(stack, index) -> I64 {
+    change work: I64 = stack;
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index >= work[0] {
+        1 => { give 0; }
+    }
+    give work[index + 1];
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change s: I64 = [3, 10, 20, 30];
+    change z: I64 = [1, 0];
+    change e: I64 = [0];
+    change n: I64 = [0 - 1, 7];
+
+    // Elements from the bottom up.
+    got = stack_get(s, 0); want = 10; chk = chk + (got != want);
+    got = stack_get(s, 1); want = 20; chk = chk + (got != want);
+    got = stack_get(s, 2); want = 30; chk = chk + (got != want);
+
+    // Out of range: index == count and a negative index give 0.
+    got = stack_get(s, 3); want = 0; chk = chk + (got != want);
+    got = stack_get(s, 0 - 1); want = 0; chk = chk + (got != want);
+
+    // Reading changes nothing.
+    got = s[0]; want = 3; chk = chk + (got != want);
+
+    // A stored zero is returned as 0.
+    got = stack_get(z, 0); want = 0; chk = chk + (got != want);
+
+    // Empty stack and negative count: every index is out of range.
+    got = stack_get(e, 0); want = 0; chk = chk + (got != want);
+    got = stack_get(n, 0); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

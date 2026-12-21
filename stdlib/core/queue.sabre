@@ -89,3 +89,36 @@ expose routine queue_is_full(queue) -> I64 {
     }
     give work[1] >= capacity;
 }
+
+// Give the most recently pushed element without removing it. An empty queue
+// gives 0. The head index must be in 0..capacity-1 and the capacity positive
+// when the queue is non-empty.
+expose routine queue_back(queue) -> I64 {
+    change work: I64 = queue;
+    change count: I64 = work[1];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change capacity: I64 = len(work) - 2;
+    give work[2 + (work[0] + count - 1) % capacity];
+}
+
+// 1 when value is in the queue, otherwise 0. Elements are scanned from the
+// front to the back. A non-positive capacity holds nothing.
+expose routine queue_contains(queue, value) -> I64 {
+    change work: I64 = queue;
+    change count: I64 = work[1];
+    change capacity: I64 = len(work) - 2;
+    select capacity <= 0 {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < count {
+        change slot: I64 = (work[0] + index) % capacity;
+        select work[2 + slot] == value {
+            1 => { give 1; }
+        }
+        index = index + 1;
+    }
+    give 0;
+}

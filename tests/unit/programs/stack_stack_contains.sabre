@@ -1,0 +1,54 @@
+// Unit test: core.stack stack_contains.
+// Routine copied verbatim from stdlib/core/stack.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: 1 when value is on the
+// stack, otherwise 0; slots above the count are not elements.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine stack_contains(stack, value) -> I64 {
+    change work: I64 = stack;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => { give 1; }
+        }
+        index = index + 1;
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change s: I64 = [3, 10, 20, 30];
+    change z: I64 = [2, 0, 5];
+    change d: I64 = [3, 7, 7, 9];
+    change e: I64 = [0];
+    change n: I64 = [0 - 1, 4];
+    change stale: I64 = [0, 33, 44];
+
+    // Present at the bottom, middle and top.
+    got = stack_contains(s, 10); want = 1; chk = chk + (got != want);
+    got = stack_contains(s, 20); want = 1; chk = chk + (got != want);
+    got = stack_contains(s, 30); want = 1; chk = chk + (got != want);
+
+    // Absent value.
+    got = stack_contains(s, 5); want = 0; chk = chk + (got != want);
+
+    // Stored zero and a duplicate.
+    got = stack_contains(z, 0); want = 1; chk = chk + (got != want);
+    got = stack_contains(z, 5); want = 1; chk = chk + (got != want);
+    got = stack_contains(z, 7); want = 0; chk = chk + (got != want);
+    got = stack_contains(d, 7); want = 1; chk = chk + (got != want);
+
+    // Empty stack and negative count hold nothing.
+    got = stack_contains(e, 0); want = 0; chk = chk + (got != want);
+    got = stack_contains(n, 4); want = 0; chk = chk + (got != want);
+
+    // Slots above the count are stale, not elements.
+    got = stack_contains(stale, 33); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

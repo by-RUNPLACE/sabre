@@ -1,0 +1,49 @@
+// Unit test: core.queue queue_back.
+// Routine copied verbatim from stdlib/core/queue.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: the most recently pushed
+// element without removing it, 0 for an empty queue.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine queue_back(queue) -> I64 {
+    change work: I64 = queue;
+    change count: I64 = work[1];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change capacity: I64 = len(work) - 2;
+    give work[2 + (work[0] + count - 1) % capacity];
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change q: I64 = [0, 3, 10, 20, 30];
+    change w: I64 = [2, 3, 10, 20, 30];
+    change one: I64 = [1, 1, 0, 42];
+    change e: I64 = [0, 0, 0, 0];
+    change stale: I64 = [1, 0, 33, 44];
+    change n: I64 = [0, 0 - 1, 5];
+
+    // Head 0: the tail is slot (0 + 3 - 1) % 3 = 2.
+    got = queue_back(q); want = 30; chk = chk + (got != want);
+    // Reading changes nothing.
+    got = q[0]; want = 0; chk = chk + (got != want);
+    got = q[1]; want = 3; chk = chk + (got != want);
+
+    // Wrapped ring, head 2: elements are 30, 10, 20, so the back is 20.
+    got = queue_back(w); want = 20; chk = chk + (got != want);
+
+    // One element at a wrapped slot.
+    got = queue_back(one); want = 42; chk = chk + (got != want);
+
+    // Empty queue gives 0, even with stale slots.
+    got = queue_back(e); want = 0; chk = chk + (got != want);
+    got = queue_back(stale); want = 0; chk = chk + (got != want);
+
+    // Negative count gives 0.
+    got = queue_back(n); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

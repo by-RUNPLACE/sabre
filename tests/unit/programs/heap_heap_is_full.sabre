@@ -1,0 +1,46 @@
+// Unit test: core.heap heap_is_full.
+// Routine copied verbatim from stdlib/core/heap.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: full when the capacity
+// len(heap)-1 is non-positive or the count is at least the capacity; a
+// negative count is not full.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine heap_is_full(h) -> I64 {
+    change work: I64 = h;
+    change capacity: I64 = len(work) - 1;
+    select capacity <= 0 {
+        1 => { give 1; }
+    }
+    give work[0] >= capacity;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change z: I64 = [0];
+    change e: I64 = [0, 5];
+    change f: I64 = [1, 5];
+    change o: I64 = [2, 5];
+    change n: I64 = [0 - 1, 5];
+    change b: I64 = [0, 1, 2];
+
+    // Capacity 0 is always full, whatever the count.
+    got = heap_is_full(z); want = 1; chk = chk + (got != want);
+    got = heap_is_full([0 - 1]); want = 1; chk = chk + (got != want);
+
+    // Capacity 1: empty is not full, one element is full.
+    got = heap_is_full(e); want = 0; chk = chk + (got != want);
+    got = heap_is_full(f); want = 1; chk = chk + (got != want);
+
+    // A count above the capacity is still full; a negative count is not.
+    got = heap_is_full(o); want = 1; chk = chk + (got != want);
+    got = heap_is_full(n); want = 0; chk = chk + (got != want);
+
+    // Capacity 2.
+    got = heap_is_full(b); want = 0; chk = chk + (got != want);
+    got = heap_is_full([2, 1, 2]); want = 1; chk = chk + (got != want);
+
+    give chk;
+}

@@ -1,0 +1,60 @@
+// Unit test: core.queue queue_contains.
+// Routine copied verbatim from stdlib/core/queue.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: 1 when value is in the
+// queue scanned from the front, otherwise 0; a non-positive capacity
+// holds nothing.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine queue_contains(queue, value) -> I64 {
+    change work: I64 = queue;
+    change count: I64 = work[1];
+    change capacity: I64 = len(work) - 2;
+    select capacity <= 0 {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < count {
+        change slot: I64 = (work[0] + index) % capacity;
+        select work[2 + slot] == value {
+            1 => { give 1; }
+        }
+        index = index + 1;
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+    change q: I64 = [0, 3, 10, 20, 30];
+    change w: I64 = [2, 3, 10, 20, 30];
+    change d: I64 = [0, 4, 6, 6, 7, 8];
+    change e: I64 = [0, 0, 0, 0];
+    change c0: I64 = [0, 0];
+    change stale: I64 = [1, 0, 33, 44];
+
+    // Every element is found, a missing one is not.
+    got = queue_contains(q, 10); want = 1; chk = chk + (got != want);
+    got = queue_contains(q, 30); want = 1; chk = chk + (got != want);
+    got = queue_contains(q, 5); want = 0; chk = chk + (got != want);
+
+    // Wrapped ring, head 2: the elements are 30, 10, 20 in head order.
+    got = queue_contains(w, 30); want = 1; chk = chk + (got != want);
+    got = queue_contains(w, 10); want = 1; chk = chk + (got != want);
+    got = queue_contains(w, 20); want = 1; chk = chk + (got != want);
+    got = queue_contains(w, 5); want = 0; chk = chk + (got != want);
+
+    // Duplicates and a full ring.
+    got = queue_contains(d, 6); want = 1; chk = chk + (got != want);
+    got = queue_contains(d, 8); want = 1; chk = chk + (got != want);
+    got = queue_contains(d, 9); want = 0; chk = chk + (got != want);
+
+    // Empty queue, capacity 0 and stale slots hold nothing.
+    got = queue_contains(e, 0); want = 0; chk = chk + (got != want);
+    got = queue_contains(c0, 5); want = 0; chk = chk + (got != want);
+    got = queue_contains(stale, 33); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

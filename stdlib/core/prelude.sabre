@@ -40,3 +40,27 @@ expose routine abs(value: I64) -> I64 {
         0 => { give value; }
     }
 }
+
+// Three-way comparison: -1 when left is smaller, 0 when equal, 1 when left
+// is larger.
+expose routine compare(left: I64, right: I64) -> I64 {
+    select left < right {
+        1 => { give 0 - 1; }
+    }
+    select left > right {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// 1 when lower <= value <= upper, otherwise 0.
+// An inverted range (lower > upper) contains no value.
+expose routine in_range(value: I64, lower: I64, upper: I64) -> I64 {
+    select value < lower {
+        1 => { give 0; }
+    }
+    select value > upper {
+        1 => { give 0; }
+    }
+    give 1;
+}

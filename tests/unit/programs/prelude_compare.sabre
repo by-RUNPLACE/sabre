@@ -1,0 +1,42 @@
+// Unit test: core.prelude compare.
+// Routine copied verbatim from stdlib/core/prelude.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: -1 when left is smaller,
+// 0 when equal, 1 when left is larger.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine compare(left: I64, right: I64) -> I64 {
+    select left < right {
+        1 => { give 0 - 1; }
+    }
+    select left > right {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+
+    // Distinct positive values.
+    got = compare(1, 2); want = 0 - 1; chk = chk + (got != want);
+    got = compare(2, 1); want = 1; chk = chk + (got != want);
+
+    // Equal values, including zero.
+    got = compare(2, 2); want = 0; chk = chk + (got != want);
+    got = compare(0, 0); want = 0; chk = chk + (got != want);
+
+    // Mixed signs.
+    got = compare(0 - 5, 5); want = 0 - 1; chk = chk + (got != want);
+    got = compare(5, 0 - 5); want = 1; chk = chk + (got != want);
+    got = compare(0, 0 - 1); want = 1; chk = chk + (got != want);
+    got = compare(0 - 1, 0); want = 0 - 1; chk = chk + (got != want);
+
+    // Two negative values.
+    got = compare(0 - 5, 0 - 6); want = 1; chk = chk + (got != want);
+    got = compare(0 - 6, 0 - 5); want = 0 - 1; chk = chk + (got != want);
+
+    give chk;
+}

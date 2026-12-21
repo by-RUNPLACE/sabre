@@ -1,0 +1,46 @@
+// Unit test: core.prelude in_range.
+// Routine copied verbatim from stdlib/core/prelude.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected results follow the routine comment: both bounds are inclusive
+// and an inverted range contains no value.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine in_range(value: I64, lower: I64, upper: I64) -> I64 {
+    select value < lower {
+        1 => { give 0; }
+    }
+    select value > upper {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change want: I64 = 0;
+
+    // Inside the range.
+    got = in_range(5, 1, 10); want = 1; chk = chk + (got != want);
+
+    // Both bounds are included.
+    got = in_range(1, 1, 10); want = 1; chk = chk + (got != want);
+    got = in_range(10, 1, 10); want = 1; chk = chk + (got != want);
+
+    // Just outside each bound.
+    got = in_range(0, 1, 10); want = 0; chk = chk + (got != want);
+    got = in_range(11, 1, 10); want = 0; chk = chk + (got != want);
+
+    // Negative range.
+    got = in_range(0 - 3, 0 - 5, 0 - 1); want = 1; chk = chk + (got != want);
+    got = in_range(0 - 6, 0 - 5, 0 - 1); want = 0; chk = chk + (got != want);
+
+    // A single-point range.
+    got = in_range(0, 0, 0); want = 1; chk = chk + (got != want);
+
+    // An inverted range contains nothing, even its own endpoints.
+    got = in_range(0, 1, 0); want = 0; chk = chk + (got != want);
+    got = in_range(1, 1, 0); want = 0; chk = chk + (got != want);
+
+    give chk;
+}

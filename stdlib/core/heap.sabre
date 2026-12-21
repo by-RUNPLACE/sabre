@@ -102,3 +102,30 @@ expose routine heap_is_empty(h) -> I64 {
     change work: I64 = h;
     give work[0] == 0;
 }
+
+// 1 when the heap cannot accept another push: the capacity len(heap)-1 is
+// non-positive or the count is at least the capacity; otherwise 0.
+// A negative count is not full (heap_push rejects it separately).
+expose routine heap_is_full(h) -> I64 {
+    change work: I64 = h;
+    change capacity: I64 = len(work) - 1;
+    select capacity <= 0 {
+        1 => { give 1; }
+    }
+    give work[0] >= capacity;
+}
+
+// 1 when value is in the heap, otherwise 0. The scan is linear: the heap
+// order does not make lookup cheaper.
+expose routine heap_contains(h, value) -> I64 {
+    change work: I64 = h;
+    change count: I64 = work[0];
+    change index: I64 = 1;
+    repeat index <= count {
+        select work[index] == value {
+            1 => { give 1; }
+        }
+        index = index + 1;
+    }
+    give 0;
+}
