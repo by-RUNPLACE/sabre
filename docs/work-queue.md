@@ -170,3 +170,12 @@ recorded:
 
 - git push to origin previously timed out; it now succeeds (push of
   `9f877ae` completed with `$env:GIT_TERMINAL_PROMPT='0'`).
+
+## Found by source probes (2026-12-21)
+
+- `select a && b { ... }` is a parse error when `a` is false at run time:
+  the short-circuit scan of the skipped operand runs into the arm brace.
+  Bind the condition first (`value ok = a && b;`) or parenthesize it.
+- `value.field[index]` did not work in a package probe; bind the field first.
+- Storing an element through a routine parameter is a parse error; the
+  routines copy the parameter to a `change` binding first.
