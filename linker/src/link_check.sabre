@@ -1,0 +1,120 @@
+// Checks for link_object.sabre and the REL32 path of link_layout.sabre; exit
+// code = failed check count. Stage0 has no module linking, so the routines are
+// mirrored here. Synthetic COFF object (102 bytes): 1 .text section, raw 8 at
+// 60, 1 REL32 relocation at 68 against symbol "func".
+
+unit sabre.linker.link_check;
+
+routine byte_at(bytes, size, offset) -> I64 {
+    select (offset < 0 || offset >= size || offset >= len(bytes) * 8) {
+        1 => { give 0 - 1; }
+    }
+    give (bytes[offset / 8] >> ((offset % 8) * 8)) & 255;
+}
+
+routine read_u16(bytes, size, offset) -> I64 {
+    change lo = byte_at(bytes, size, offset);
+    change hi = byte_at(bytes, size, offset + 1);
+    select (lo < 0 || hi < 0) {
+        1 => { give 0 - 1; }
+    }
+    give lo + hi * 256;
+}
+
+routine read_u32(bytes, size, offset) -> I64 {
+    change lo = read_u16(bytes, size, offset);
+    change hi = read_u16(bytes, size, offset + 2);
+    select (lo < 0 || hi < 0) {
+        1 => { give 0 - 1; }
+    }
+    give lo + hi * 65536;
+}
+
+// Error ids: 0 ok, 1 Machine, 2 section table, 3 symbol table, 6 truncated.
+routine check_header(obj, size) -> I64 {
+    select size < 20 {
+        1 => { give 6; }
+    }
+    select read_u16(obj, size, 0) != 34404 {
+        1 => { give 1; }
+    }
+    change table_end = 20 + read_u16(obj, size, 2) * 40 + read_u16(obj, size, 16);
+    select table_end > size {
+        1 => { give 2; }
+    }
+    change symbols = read_u32(obj, size, 8);
+    change count = read_u32(obj, size, 12);
+    select (count > 0 && (symbols < table_end || symbols + count * 18 > size)) {
+        1 => { give 3; }
+    }
+    give 0;
+}
+
+routine fits_i32(value) -> I64 {
+    give value >= 0 - 2147483648 && value <= 2147483647;
+}
+
+// REL32 displacement S + A - (field + 4), codegen.md 9.7.
+routine rel32_value(symbol, addend, field) -> I64 {
+    give symbol + addend - field - 4;
+}
+
+routine write_u8(image, offset, value) -> I64 {
+    change words = image;
+    change shift = (offset % 8) * 8;
+    words[offset / 8] = (words[offset / 8] & ~(255 << shift)) | ((value & 255) << shift);
+    give 0;
+}
+
+routine write_u32(image, offset, value) -> I64 {
+    write_u8(image, offset, value);
+    write_u8(image, offset + 1, value >> 8);
+    write_u8(image, offset + 2, value >> 16);
+    write_u8(image, offset + 3, value >> 24);
+    give 0;
+}
+
+// Error ids: 0 ok, 1 bounds, 2 REL32 overflow.
+routine apply_rel32(image, size, offset, value) -> I64 {
+    select (offset < 0 || offset + 4 > size || (offset + 4 + 7) / 8 > len(image)) {
+        1 => { give 1; }
+    }
+    select fits_i32(value) == 0 {
+        1 => { give 2; }
+    }
+    write_u32(image, offset, value);
+    give 0;
+}
+
+unit main() -> I32 {
+    change obj = [99940, 4294967376, 8675467998116446208, 34359738484, 34359738368, 292057776188, 4294967296, 998043025440, 4304441488, 17179869184, 1668183398, 9007203549708288, 262146];
+    change bad = [0, 0, 0];
+    change img = [0, 0, 0, 0, 0, 0, 0, 0];
+    give (check_header(obj, 102) != 0)
+        + (check_header(obj, 19) != 6)
+        + (check_header(bad, 24) != 1)
+        + (read_u16(obj, 102, 0) != 34404)
+        + (read_u16(obj, 102, 2) != 1)
+        + (read_u32(obj, 102, 8) != 80)
+        + (byte_at(obj, 102, 102) != 0 - 1)
+        + (read_u32(obj, 102, 20) != 2019914798)
+        + (read_u32(obj, 102, 28) != 8)
+        + (read_u32(obj, 102, 36) != 8)
+        + (read_u32(obj, 102, 40) != 60)
+        + (read_u32(obj, 102, 88) != 0)
+        + (read_u16(obj, 102, 92) != 1)
+        + (byte_at(obj, 102, 96) != 2)
+        + (read_u32(obj, 102, 68) != 1)
+        + (read_u32(obj, 102, 72) != 0)
+        + (read_u16(obj, 102, 76) != 4)
+        + (fits_i32(2147483647) != 1)
+        + (fits_i32(2147483648) != 0)
+        + (rel32_value(4096, 0, 4097) != 0 - 5)
+        + (apply_rel32(img, 64, 13, 0 - 5) != 0)
+        + (byte_at(img, 64, 13) != 251)
+        + (byte_at(img, 64, 14) != 255)
+        + (byte_at(img, 64, 15) != 255)
+        + (byte_at(img, 64, 16) != 255)
+        + (apply_rel32(img, 64, 62, 0) != 1)
+        + (apply_rel32(img, 64, 0, 2147483648) != 2);
+}

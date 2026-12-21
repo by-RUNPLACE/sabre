@@ -1,0 +1,119 @@
+// SABRE COFF object reader over a caller byte array (codegen.md 12, abi.md).
+// Bytes are packed 8 per word: byte o is (words[o / 8] >> ((o % 8) * 8)) & 255.
+// Error ids: 0 ok, 1 Machine, 2 section table, 3 symbol table, 4 index,
+// 5 relocation table, 6 truncated; byte_at returns -1 out of range.
+
+unit sabre.linker.link_object;
+
+// File header 20 bytes, section header 40, symbol 18, relocation 10.
+
+routine byte_at(bytes, size, offset) -> I64 {
+    select (offset < 0 || offset >= size || offset >= len(bytes) * 8) {
+        1 => { give 0 - 1; }
+    }
+    give (bytes[offset / 8] >> ((offset % 8) * 8)) & 255;
+}
+
+routine read_u16(bytes, size, offset) -> I64 {
+    change lo = byte_at(bytes, size, offset);
+    change hi = byte_at(bytes, size, offset + 1);
+    select (lo < 0 || hi < 0) {
+        1 => { give 0 - 1; }
+    }
+    give lo + hi * 256;
+}
+
+routine read_u32(bytes, size, offset) -> I64 {
+    change lo = read_u16(bytes, size, offset);
+    change hi = read_u16(bytes, size, offset + 2);
+    select (lo < 0 || hi < 0) {
+        1 => { give 0 - 1; }
+    }
+    give lo + hi * 65536;
+}
+
+// Machine 34404 (0x8664) at 0, NumberOfSections at 2, PointerToSymbolTable at
+// 8, NumberOfSymbols at 12, SizeOfOptionalHeader at 16.
+routine check_header(obj, size) -> I64 {
+    select size < 20 {
+        1 => { give 6; }
+    }
+    select read_u16(obj, size, 0) != 34404 {
+        1 => { give 1; }
+    }
+    change table_end = 20 + read_u16(obj, size, 2) * 40 + read_u16(obj, size, 16);
+    select table_end > size {
+        1 => { give 2; }
+    }
+    change symbols = read_u32(obj, size, 8);
+    change count = read_u32(obj, size, 12);
+    select (count > 0 && (symbols < table_end || symbols + count * 18 > size)) {
+        1 => { give 3; }
+    }
+    give 0;
+}
+
+// 32-bit header field: Name 0/4, VirtualSize 8, VirtualAddress 12,
+// SizeOfRawData 16, PointerToRawData 20, PointerToRelocations 24,
+// NumberOfRelocations 32, Characteristics 36.
+routine section_field(obj, size, index, field) -> I64 {
+    change count = read_u16(obj, size, 2);
+    select (index < 0 || index >= count) {
+        1 => { give 0 - 1; }
+    }
+    give read_u32(obj, size, 20 + index * 40 + field);
+}
+
+// out: name low, name high, value, section number, storage class.
+routine read_symbol(obj, size, index, out) -> I64 {
+    change table = read_u32(obj, size, 8);
+    change count = read_u32(obj, size, 12);
+    select (index < 0 || index >= count || table < 0 || table + count * 18 > size) {
+        1 => { give 4; }
+    }
+    change base = table + index * 18;
+    change o = out;
+    o[0] = read_u32(obj, size, base);
+    o[1] = read_u32(obj, size, base + 4);
+    o[2] = read_u32(obj, size, base + 8);
+    o[3] = read_u16(obj, size, base + 12);
+    o[4] = byte_at(obj, size, base + 16);
+    give 0;
+}
+
+routine section_relocation_base(obj, size, index) -> I64 {
+    change count = read_u16(obj, size, 2);
+    select (index < 0 || index >= count) {
+        1 => { give 0 - 1; }
+    }
+    change base = 20 + index * 40;
+    change pointer = read_u32(obj, size, base + 24);
+    change count2 = read_u16(obj, size, base + 32);
+    select (count2 > 0 && (pointer < 0 || pointer + count2 * 10 > size)) {
+        1 => { give 0 - 1; }
+    }
+    give pointer;
+}
+
+// req: section, relocation. out: VirtualAddress, SymbolTableIndex, Type.
+routine read_relocation(obj, size, req, out) -> I64 {
+    change r = req;
+    change base = section_relocation_base(obj, size, r[0]);
+    select base < 0 {
+        1 => { give 5; }
+    }
+    change count = section_field(obj, size, r[0], 32);
+    select count < 0 {
+        1 => { give 5; }
+    }
+    count = count & 65535;
+    select (r[1] < 0 || r[1] >= count) {
+        1 => { give 4; }
+    }
+    change offset = base + r[1] * 10;
+    change o = out;
+    o[0] = read_u32(obj, size, offset);
+    o[1] = read_u32(obj, size, offset + 4);
+    o[2] = read_u16(obj, size, offset + 8);
+    give 0;
+}

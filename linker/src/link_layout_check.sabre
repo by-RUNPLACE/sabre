@@ -1,0 +1,98 @@
+// Checks for the placement and ADDR64 paths of link_layout.sabre. Exit code =
+// failed check count. Stage0 has no module linking, so the routines are
+// mirrored here; the original is the source of truth.
+// Two sections: VirtualSize 100 then 9000, raw size 100 then 9000.
+// SizeOfHeaders 512, RVAs 4096 and 8192, SizeOfImage 20480,
+// raw offsets 512 and 1024, file size 10240.
+
+unit sabre.linker.link_layout_check;
+
+routine byte_at(bytes, size, offset) -> I64 {
+    select (offset < 0 || offset >= size || offset >= len(bytes) * 8) {
+        1 => { give 0 - 1; }
+    }
+    give (bytes[offset / 8] >> ((offset % 8) * 8)) & 255;
+}
+
+routine align_up(value, align) -> I64 {
+    give (value + align - 1) / align * align;
+}
+
+routine size_of_headers(section_count) -> I64 {
+    give align_up(328 + section_count * 40, 512);
+}
+
+routine assign_rvas(out, count, virtual_sizes, headers_size) -> I64 {
+    change addresses = out;
+    addresses[0] = (headers_size + 4095) / 4096 * 4096;
+    change i: I64 = 1;
+    repeat i < count {
+        addresses[i] = (addresses[i - 1] + virtual_sizes[i - 1] + 4095) / 4096 * 4096;
+        i = i + 1;
+    }
+    give (addresses[count - 1] + virtual_sizes[count - 1] + 4095) / 4096 * 4096;
+}
+
+routine assign_file_offsets(out, count, raw_sizes, headers_size) -> I64 {
+    change offsets = out;
+    offsets[0] = headers_size;
+    change i: I64 = 1;
+    repeat i < count {
+        offsets[i] = offsets[i - 1] + (raw_sizes[i - 1] + 511) / 512 * 512;
+        i = i + 1;
+    }
+    give offsets[count - 1] + (raw_sizes[count - 1] + 511) / 512 * 512;
+}
+
+routine in_image(image, size, offset, width) -> I64 {
+    give offset >= 0 && width >= 0 && offset + width <= size && (offset + width + 7) / 8 <= len(image);
+}
+
+routine write_u8(image, offset, value) -> I64 {
+    change words = image;
+    change shift = (offset % 8) * 8;
+    words[offset / 8] = (words[offset / 8] & ~(255 << shift)) | ((value & 255) << shift);
+    give 0;
+}
+
+routine write_u32(image, offset, value) -> I64 {
+    write_u8(image, offset, value);
+    write_u8(image, offset + 1, value >> 8);
+    write_u8(image, offset + 2, value >> 16);
+    write_u8(image, offset + 3, value >> 24);
+    give 0;
+}
+
+// Error ids: 0 ok, 1 bounds.
+routine apply_addr64(image, size, offset, value) -> I64 {
+    select in_image(image, size, offset, 8) == 0 {
+        1 => { give 1; }
+    }
+    write_u32(image, offset, value);
+    write_u32(image, offset + 4, value >> 32);
+    give 0;
+}
+
+unit main() -> I32 {
+    change rvas = [0, 0];
+    change raws = [0, 0];
+    change img = [0, 0, 0, 0, 0, 0, 0, 0];
+    change failures: I64 = 0;
+    failures = failures + (size_of_headers(1) != 512);
+    failures = failures + (size_of_headers(5) != 1024);
+    failures = failures + (assign_rvas(rvas, 2, [100, 9000], 512) != 20480);
+    failures = failures + (rvas[0] != 4096);
+    failures = failures + (rvas[1] != 8192);
+    failures = failures + (assign_file_offsets(raws, 2, [100, 9000], 512) != 10240);
+    failures = failures + (raws[0] != 512);
+    failures = failures + (raws[1] != 1024);
+    // ADDR64: 0x140001000 + 8 written at image offset 32.
+    failures = failures + (apply_addr64(img, 64, 32, 5368713224) != 0);
+    failures = failures + (byte_at(img, 64, 32) != 8);
+    failures = failures + (byte_at(img, 64, 33) != 16);
+    failures = failures + (byte_at(img, 64, 35) != 64);
+    failures = failures + (byte_at(img, 64, 36) != 1);
+    failures = failures + (byte_at(img, 64, 39) != 0);
+    failures = failures + (apply_addr64(img, 64, 60, 0) != 1);
+    give failures;
+}

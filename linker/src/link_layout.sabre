@@ -1,0 +1,115 @@
+// SABRE linker section placement and relocation application (PE32+, abi.md).
+// Images are packed byte arrays: byte o is
+// (words[o / 8] >> ((o % 8) * 8)) & 255. Stage0 has no module linking, so
+// link_check.sabre mirrors these routines. Error ids: 0 ok, 1 bounds,
+// 2 REL32 overflow, 3 unsupported relocation type.
+
+unit sabre.linker.link_layout;
+
+routine section_alignment() -> I64 { give 4096; }
+routine file_alignment() -> I64 { give 512; }
+routine header_fixed_size() -> I64 { give 328; } // DOS + PE + COFF + PE32+
+routine section_header_size() -> I64 { give 40; }
+
+routine align_up(value, align) -> I64 {
+    give (value + align - 1) / align * align;
+}
+
+// SizeOfHeaders = align_up(328 + 40 per section, FileAlignment).
+routine size_of_headers(section_count) -> I64 {
+    give align_up(header_fixed_size() + section_count * section_header_size(), file_alignment());
+}
+
+// out[i] = RVA of section i; returns SizeOfImage. count must be at least 1.
+routine assign_rvas(out, count, virtual_sizes, headers_size) -> I64 {
+    change addresses = out;
+    addresses[0] = (headers_size + 4095) / 4096 * 4096;
+    change i: I64 = 1;
+    repeat i < count {
+        addresses[i] = (addresses[i - 1] + virtual_sizes[i - 1] + 4095) / 4096 * 4096;
+        i = i + 1;
+    }
+    give (addresses[count - 1] + virtual_sizes[count - 1] + 4095) / 4096 * 4096;
+}
+
+// out[i] = file offset of section i; returns the total file size.
+routine assign_file_offsets(out, count, raw_sizes, headers_size) -> I64 {
+    change offsets = out;
+    offsets[0] = headers_size;
+    change i: I64 = 1;
+    repeat i < count {
+        offsets[i] = offsets[i - 1] + (raw_sizes[i - 1] + 511) / 512 * 512;
+        i = i + 1;
+    }
+    give offsets[count - 1] + (raw_sizes[count - 1] + 511) / 512 * 512;
+}
+
+routine rel_amd64_addr64() -> I64 { give 1; }
+routine rel_amd64_rel32() -> I64 { give 4; }
+
+// REL32 displacement S + A - (field + 4), the x86 RIP-relative convention
+// (codegen.md 9.7).
+routine rel32_value(symbol, addend, field) -> I64 {
+    give symbol + addend - field - 4;
+}
+
+routine fits_i32(value) -> I64 {
+    give value >= 0 - 2147483648 && value <= 2147483647;
+}
+
+// 1 when [offset, offset + width) is inside the image bytes and words.
+routine in_image(image, size, offset, width) -> I64 {
+    give offset >= 0 && width >= 0 && offset + width <= size && (offset + width + 7) / 8 <= len(image);
+}
+
+routine write_u8(image, offset, value) -> I64 {
+    change words = image;
+    change shift = (offset % 8) * 8;
+    words[offset / 8] = (words[offset / 8] & ~(255 << shift)) | ((value & 255) << shift);
+    give 0;
+}
+
+routine write_u32(image, offset, value) -> I64 {
+    write_u8(image, offset, value);
+    write_u8(image, offset + 1, value >> 8);
+    write_u8(image, offset + 2, value >> 16);
+    write_u8(image, offset + 3, value >> 24);
+    give 0;
+}
+
+routine write_u64(image, offset, value) -> I64 {
+    write_u32(image, offset, value);
+    write_u32(image, offset + 4, value >> 32);
+    give 0;
+}
+
+routine apply_rel32(image, size, offset, value) -> I64 {
+    select in_image(image, size, offset, 4) == 0 {
+        1 => { give 1; }
+    }
+    select fits_i32(value) == 0 {
+        1 => { give 2; }
+    }
+    write_u32(image, offset, value);
+    give 0;
+}
+
+routine apply_addr64(image, size, offset, value) -> I64 {
+    select in_image(image, size, offset, 8) == 0 {
+        1 => { give 1; }
+    }
+    write_u64(image, offset, value);
+    give 0;
+}
+
+// request: [write offset, relocation type, symbol address, addend, field RVA].
+routine apply_relocation(image, size, request) -> I64 {
+    change r = request;
+    select r[1] == rel_amd64_addr64() {
+        1 => { give apply_addr64(image, size, r[0], r[2] + r[3]); }
+    }
+    select r[1] == rel_amd64_rel32() {
+        1 => { give apply_rel32(image, size, r[0], rel32_value(r[2], r[3], r[4])); }
+    }
+    give 3;
+}

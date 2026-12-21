@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- linker object reader and image layout units (link_object, link_layout) with relocation application and two check units.
 - formatter units in SABRE (tools/src/fmt_options, fmt_style, fmt_dispatch): option/mode parsing, canonical style rules and the outcome/exit contract; probes with mutation.
 - compiler ownership unit in SABRE: places, loans, conflicts, init state and checker stack, with four mutated probes.
 - tests/runtime: permanent probes for all 58 routines of the runtime units (18 programs, mutation-checked).
