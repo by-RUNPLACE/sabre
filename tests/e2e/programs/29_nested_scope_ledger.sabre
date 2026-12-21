@@ -1,0 +1,89 @@
+// e2e 29: a quarterly payroll ledger with 40+ bindings across nested scopes.
+// Covers: many bindings declared at unit level, a routine with four
+// parameters and several locals, loop bodies that redeclare bindings every
+// iteration, an inner loop, select arms with arm-scoped bindings, and values
+// declared after the inner loop in the outer body.
+routine payroll(rate: I32, heads: I32, bonus: I32, cap: I32) -> I32 {
+    value gross = rate * heads;
+    value withBonus = gross + bonus;
+    value taxed = withBonus * 17 / 100;
+    change capped = withBonus - taxed;
+    select capped > cap {
+        1 => { capped = cap; }
+        _ => { }
+    }
+    value afterFloor = capped + 100;
+    give afterFloor;
+}
+
+unit main() -> I32 {
+    value rates = [120, 95, 80, 60];
+    value heads = [4, 3, 5, 6];
+    value bonuses = [500, 350, 250, 150];
+    value taxPct = 17;
+    value cap = 900;
+    value quarters = 4;
+    value ceiling = 5000;
+    value shift = 2;
+    change total = 0;
+    change quarter = 0;
+    repeat quarter < quarters {
+        value prefix = quarter * 1000;
+        change quarterTotal = 0;
+        change dept = 0;
+        repeat dept < 4 {
+            value rate = rates[dept];
+            value count = heads[dept];
+            value bonus = bonuses[dept];
+            value pay = payroll(rate, count, bonus, cap);
+            value net = pay - pay * taxPct / 100;
+            select dept {
+                0 => {
+                    value tag = "eng";
+                    value weight = 3;
+                    value note = 1;
+                    console.write(tag);
+                    console.write(" ");
+                    quarterTotal = quarterTotal + net * weight + note;
+                }
+                1 => {
+                    value tag = "des";
+                    value weight = 2;
+                    value note = 2;
+                    console.write(tag);
+                    console.write(" ");
+                    quarterTotal = quarterTotal + net * weight + note;
+                }
+                2 => {
+                    value tag = "sal";
+                    value weight = 2;
+                    value note = 3;
+                    console.write(tag);
+                    console.write(" ");
+                    quarterTotal = quarterTotal + net * weight + note;
+                }
+                _ => {
+                    value tag = "sup";
+                    value weight = 1;
+                    value note = 4;
+                    console.write(tag);
+                    console.write(" ");
+                    quarterTotal = quarterTotal + net * weight + note;
+                }
+            }
+            dept = dept + 1;
+        }
+        value shifted = quarterTotal >> shift;
+        value bounded = shifted % ceiling;
+        console.write("q");
+        console.write(quarter);
+        console.write("=");
+        console.write(bounded);
+        console.write(" ");
+        total = total + bounded + prefix;
+        quarter = quarter + 1;
+    }
+    console.write("total ");
+    console.write(total);
+    give total;
+}

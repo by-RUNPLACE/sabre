@@ -30,3 +30,9 @@
 22_linked_list_records.sabre | EXIT 108 | OUT 4 8 15 16 23 42 | 42 23 16 15 8 4 
 23_text_tokenizer.sabre | EXIT 6 | OUT 2 2 2 3 2 2 6
 24_crc8_checksum.sabre | EXIT 244 | OUT 244 123
+25_variant_expression_calculator.sabre | EXIT 25 | OUT 5 20 -10 10 total 25
+26_contract_shape_area.sabre | EXIT 162 | OUT shape 12 shape 27 rect 20 rect 42 square 25 square 36 area 162 perimeter 74
+27_module_alias_permissions.sabre | EXIT 3 | OUT 640 417 385 601 7
+28_packed_color_bits.sabre | EXIT 112 | OUT 255 64 128 192 112 1082179839 -64 192 166 89 4 3 240 15
+29_nested_scope_ledger.sabre | EXIT 10828 | OUT eng des sal sup q0=1207 eng des sal sup q1=1207 eng des sal sup q2=1207 eng des sal sup q3=1207 total 10828
+30_record_priority_queue.sabre | EXIT 293 | OUT 55 22 44 77 33 99 11 100 88 66 cost 293

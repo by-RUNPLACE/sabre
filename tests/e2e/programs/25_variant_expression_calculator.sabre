@@ -1,0 +1,49 @@
+// e2e 25: a small expression calculator over a pooled variant syntax tree.
+// Covers: variant declarations with payloads, a node pool held in an array,
+// recursive evaluation with select path patterns and payload bindings, an
+// alias used as a routine parameter type, named construction, a wildcard arm,
+// and signed integer output.
+variant Expr {
+    Num(value: I32),
+    Add(left: I32, right: I32),
+    Sub(left: I32, right: I32),
+    Mul(left: I32, right: I32),
+    Neg(inner: I32)
+}
+
+alias ExprList = [Expr];
+
+routine evaluate(pool: ExprList, at: I32) -> I32 {
+    select pool[at] {
+        Expr.Num(value) => { give value; }
+        Expr.Add(left, right) => { give evaluate(pool, left) + evaluate(pool, right); }
+        Expr.Sub(left, right) => { give evaluate(pool, left) - evaluate(pool, right); }
+        Expr.Mul(left, right) => { give evaluate(pool, left) * evaluate(pool, right); }
+        Expr.Neg(inner) => { give 0 - evaluate(pool, inner); }
+        _ => { give 0; }
+    }
+}
+
+unit main() -> I32 {
+    value pool = [
+        Expr.Num(2),
+        Expr.Num(3),
+        Expr.Add(0, 1),
+        Expr.Num(4),
+        Expr.Mul(2, 3),
+        Expr.Num(10),
+        Expr.Sub(5, 4),
+        Expr.Neg(6)
+    ];
+    value roots = [2, 4, 6, 7];
+    change total = 0;
+    repeat root in roots {
+        change result = evaluate(pool, root);
+        console.write(result);
+        console.write(" ");
+        total = total + result;
+    }
+    console.write("total ");
+    console.write(total);
+    give total;
+}

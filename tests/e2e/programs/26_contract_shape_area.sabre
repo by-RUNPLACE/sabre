@@ -1,0 +1,73 @@
+// e2e 26: area and perimeter of a mixed shape set through contracts.
+// Covers: contract declarations with a required routine, a default routine
+// body and an associated type, extend with one and with two contracts,
+// method dispatch per receiver type, self field access, contract defaults,
+// and record arrays iterated with repeat item in.
+contract HasArea {
+    alias Unit;
+    routine area() -> I32;
+    routine label() -> Text { give "shape"; }
+}
+
+contract HasPerimeter {
+    routine perimeter() -> I32;
+}
+
+record Circle { radius: I32; }
+record Rect { width: I32; height: I32; }
+record Square { side: I32; }
+
+extend Circle conforms HasArea + HasPerimeter {
+    alias Unit = I32;
+    routine area() -> I32 { give self.radius * self.radius * 3; }
+    routine perimeter() -> I32 { give self.radius * 6; }
+}
+
+extend Rect conforms HasArea + HasPerimeter {
+    alias Unit = I32;
+    routine area() -> I32 { give self.width * self.height; }
+    routine perimeter() -> I32 { give (self.width + self.height) * 2; }
+    routine label() -> Text { give "rect"; }
+}
+
+extend Square conforms HasArea {
+    alias Unit = I32;
+    routine area() -> I32 { give self.side * self.side; }
+    routine label() -> Text { give "square"; }
+}
+
+unit main() -> I32 {
+    value circles = [Circle { radius: 2 }, Circle { radius: 3 }];
+    value rects = [Rect { width: 4, height: 5 }, Rect { width: 6, height: 7 }];
+    value squares = [Square { side: 5 }, Square { side: 6 }];
+    change totalArea = 0;
+    change totalPerimeter = 0;
+    repeat c in circles {
+        console.write(c.label());
+        console.write(" ");
+        console.write(c.area());
+        console.write(" ");
+        totalArea = totalArea + c.area();
+        totalPerimeter = totalPerimeter + c.perimeter();
+    }
+    repeat r in rects {
+        console.write(r.label());
+        console.write(" ");
+        console.write(r.area());
+        console.write(" ");
+        totalArea = totalArea + r.area();
+        totalPerimeter = totalPerimeter + r.perimeter();
+    }
+    repeat s in squares {
+        console.write(s.label());
+        console.write(" ");
+        console.write(s.area());
+        console.write(" ");
+        totalArea = totalArea + s.area();
+    }
+    console.write("area ");
+    console.write(totalArea);
+    console.write(" perimeter ");
+    console.write(totalPerimeter);
+    give totalArea;
+}

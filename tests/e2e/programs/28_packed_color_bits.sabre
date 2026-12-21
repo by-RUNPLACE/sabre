@@ -1,0 +1,77 @@
+// e2e 28: unpack a 32-bit RGBA colour word, decode a binary flag byte, and
+// exercise bit tricks.
+// Covers: hexadecimal and binary literals with digit separators, & | ^ << >>
+// ~, integer casts as I8/U8, popcount, byte reversal and the XOR swap.
+routine channel(word: I32, shift: I32) -> I32 {
+    give (word >> shift) & 0xFF;
+}
+
+routine popcount(bits: I32) -> I32 {
+    change n = bits;
+    change count = 0;
+    repeat n != 0 {
+        count = count + (n & 1);
+        n = n >> 1;
+    }
+    give count;
+}
+
+routine reverseByte(bits: I32) -> I32 {
+    change n = bits & 0xFF;
+    change out = 0;
+    change i = 0;
+    repeat i < 8 {
+        out = (out << 1) | (n & 1);
+        n = n >> 1;
+        i = i + 1;
+    }
+    give out;
+}
+
+unit main() -> I32 {
+    value packed = 0xFF_40_80_C0;
+    value alpha = channel(packed, 24);
+    value red = channel(packed, 16);
+    value green = channel(packed, 8);
+    value blue = channel(packed, 0);
+    value luminance = (red * 3 + green * 4 + blue) >> 3;
+    value rotated = ((packed << 8) | (packed >> 24)) & 0xFFFF_FFFF;
+    value lowSigned = (packed & 0xFF) as I8;
+    value lowUnsigned = (packed & 0xFF) as U8;
+    value flags = 0b1010_0110;
+    value inverted = ~flags & 0xFF;
+    value reversed = reverseByte(blue);
+    change x = 0x0F;
+    change y = 0xF0;
+    x = x ^ y;
+    y = x ^ y;
+    x = x ^ y;
+    console.write(alpha);
+    console.write(" ");
+    console.write(red);
+    console.write(" ");
+    console.write(green);
+    console.write(" ");
+    console.write(blue);
+    console.write(" ");
+    console.write(luminance);
+    console.write(" ");
+    console.write(rotated);
+    console.write(" ");
+    console.write(lowSigned);
+    console.write(" ");
+    console.write(lowUnsigned);
+    console.write(" ");
+    console.write(flags);
+    console.write(" ");
+    console.write(inverted);
+    console.write(" ");
+    console.write(popcount(flags));
+    console.write(" ");
+    console.write(reversed);
+    console.write(" ");
+    console.write(x);
+    console.write(" ");
+    console.write(y);
+    give luminance;
+}

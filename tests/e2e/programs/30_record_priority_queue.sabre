@@ -1,0 +1,124 @@
+// e2e 30: a binary min-heap priority queue of task records.
+// Covers: records with a nested record field and an array field, whole-record
+// element swaps, field stores on a mutable local copy, record parameters,
+// repeat with &&, select used as an if/else, and a priority update through
+// read-modify-store.
+record Task { priority: I32; label: I32; }
+record Queue { items: [Task]; size: I32; top: Task; }
+
+routine push(q: Queue, task: Task) -> Queue {
+    change next = q;
+    change items = next.items;
+    change at = next.size;
+    items[at] = task;
+    change done = 0;
+    repeat at > 0 && done == 0 {
+        change parent = (at - 1) / 2;
+        select items[at].priority < items[parent].priority {
+            1 => {
+                change tmp = items[at];
+                items[at] = items[parent];
+                items[parent] = tmp;
+                at = parent;
+            }
+            _ => { done = 1; }
+        }
+    }
+    next.size = next.size + 1;
+    give next;
+}
+
+routine pop(q: Queue) -> Queue {
+    change next = q;
+    change items = next.items;
+    change last = next.size - 1;
+    next.top = items[0];
+    items[0] = items[last];
+    next.size = last;
+    change at = 0;
+    change done = 0;
+    repeat done == 0 {
+        change left = at * 2 + 1;
+        select left < last {
+            1 => {
+                change child = left;
+                change right = left + 1;
+                select right < last && items[right].priority < items[left].priority {
+                    1 => { child = right; }
+                    _ => { }
+                }
+                select items[child].priority < items[at].priority {
+                    1 => {
+                        change tmp = items[at];
+                        items[at] = items[child];
+                        items[child] = tmp;
+                        at = child;
+                    }
+                    _ => { done = 1; }
+                }
+            }
+            _ => { done = 1; }
+        }
+    }
+    give next;
+}
+
+routine age(q: Queue, label: I32, delta: I32) -> Queue {
+    change next = q;
+    change items = next.items;
+    change i = 0;
+    repeat i < next.size {
+        select items[i].label == label {
+            1 => {
+                change task = items[i];
+                task.priority = task.priority - delta;
+                items[i] = task;
+            }
+            _ => { }
+        }
+        i = i + 1;
+    }
+    give next;
+}
+
+unit main() -> I32 {
+    change q = Queue {
+        items: [
+            Task { priority: 0, label: 0 },
+            Task { priority: 0, label: 0 },
+            Task { priority: 0, label: 0 },
+            Task { priority: 0, label: 0 },
+            Task { priority: 0, label: 0 },
+            Task { priority: 0, label: 0 },
+            Task { priority: 0, label: 0 },
+            Task { priority: 0, label: 0 },
+            Task { priority: 0, label: 0 },
+            Task { priority: 0, label: 0 }
+        ],
+        size: 0,
+        top: Task { priority: 0, label: 0 }
+    };
+    q = push(q, Task { priority: 5, label: 11 });
+    q = push(q, Task { priority: 2, label: 22 });
+    q = push(q, Task { priority: 8, label: 33 });
+    q = push(q, Task { priority: 2, label: 44 });
+    q = push(q, Task { priority: 1, label: 55 });
+    q = push(q, Task { priority: 9, label: 66 });
+    q = push(q, Task { priority: 3, label: 77 });
+    q = push(q, Task { priority: 7, label: 88 });
+    q = push(q, Task { priority: 4, label: 99 });
+    q = push(q, Task { priority: 6, label: 100 });
+    q = age(q, 33, 6);
+    change order = 0;
+    change cost = 0;
+    repeat q.size > 0 {
+        q = pop(q);
+        order = order + 1;
+        console.write(q.top.label);
+        console.write(" ");
+        cost = cost + q.top.priority * order;
+    }
+    console.write("cost ");
+    console.write(cost);
+    give cost;
+}

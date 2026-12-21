@@ -28,14 +28,14 @@ Every program runs with the scratch directory as its working directory, so
 `file.save`/`file.read` never touch the repository. File outputs are removed
 between programs unless `-KeepScratch` is set.
 
-Last recorded result (2026-12-21): **24 passed, 0 failed, 0 known failures,
-24 programs run**, exit 0.
+Last recorded result (2026-12-21): **30 passed, 0 failed, 0 known failures,
+30 programs run**, exit 0.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `programs/` | one complete `.sabre` program per case, ASCII, LF line endings, well under the seed's 4096-byte source buffer |
+| `programs/` | one complete `.sabre` program per case, ASCII, LF line endings, well under the seed's 8192-byte source buffer |
 | `manifest.txt` | expected exit code and exact stdout per program, observed from real runs |
 | `run_e2e_tests.ps1` | runs every manifest program in a scratch directory and compares the result |
 
@@ -89,6 +89,12 @@ stdout below are the observed values in `manifest.txt`.
 | `22_linked_list_records.sabre` | linked list as records in an array, `next` traversal, whole-record element assignment, in-place reversal | 108 | `4 8 15 16 23 42 \| 42 23 16 15 8 4 ` |
 | `23_text_tokenizer.sabre` | Char array tokenizer, `' '`/`'\n'` comparisons, nested `select`, word lengths | 6 | `2 2 2 3 2 2 6` |
 | `24_crc8_checksum.sabre` | CRC-8 (poly 0x07) in a routine taking a record with an array field, bitwise `^ << >> &`, standard check value 244 for `123456789` | 244 | `244 123` |
+| `25_variant_expression_calculator.sabre` | pooled variant expression tree, recursive `select` on path patterns with payload bindings, alias as a parameter type | 25 | `5 20 -10 10 total 25` |
+| `26_contract_shape_area.sabre` | contracts with required, default and associated-type members, `extend ... conforms A + B`, per-type method dispatch, `self` | 162 | `shape 12 shape 27 rect 20 rect 42 square 25 square 36 area 162 perimeter 74` |
+| `27_module_alias_permissions.sabre` | `unit app.permissions;` header, `use ... as` alias, plain `use`, `expose`, alias calls inside and outside the module, octal literals | 3 | `640 417 385 601 7` |
+| `28_packed_color_bits.sabre` | hex/binary literals with separators, `& \| ^ << >> ~`, `as I8`/`as U8`, popcount, byte reversal, XOR swap | 112 | `255 64 128 192 112 1082179839 -64 192 166 89 4 3 240 15` |
+| `29_nested_scope_ledger.sabre` | 41 bindings across unit, routine, loop, inner loop and select-arm scopes, four-parameter routine | 10828 | `eng des sal sup q0=1207 eng des sal sup q1=1207 eng des sal sup q2=1207 eng des sal sup q3=1207 total 10828` |
+| `30_record_priority_queue.sabre` | record min-heap with a nested record field and a record array, whole-record swaps, priority update by read-modify-store | 293 | `55 22 44 77 33 99 11 100 88 66 cost 293` |
 
 Stdout for `01`, `04`, `08`, `20`, `21` and `22` ends with a space. `02` prints
 `title: stage0 report`, `status: ok`, the two body lines read back from the

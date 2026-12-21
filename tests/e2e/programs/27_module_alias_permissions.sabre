@@ -1,0 +1,60 @@
+// e2e 27: a permission bit field managed through a module alias.
+// Covers: a dotted unit header, use with an as alias and a plain use, expose
+// visibility, calls through the alias inside and outside the module, octal
+// and shift/mask bit operations, and a popcount loop.
+unit app.permissions;
+
+use app.permissions as perms;
+use core.console;
+
+expose routine hasBit(mode: I32, bit: I32) -> I32 {
+    give (mode >> bit) & 1;
+}
+
+expose routine grant(mode: I32, bit: I32) -> I32 {
+    give mode | (1 << bit);
+}
+
+expose routine revoke(mode: I32, bit: I32) -> I32 {
+    give mode & ~(1 << bit);
+}
+
+expose routine countBits(mode: I32) -> I32 {
+    change n = mode;
+    change count = 0;
+    repeat n != 0 {
+        count = count + (n & 1);
+        n = n >> 1;
+    }
+    give count;
+}
+
+expose routine describe(mode: I32) -> I32 {
+    change digits = 0;
+    change place = 1;
+    change group = 0;
+    repeat group < 3 {
+        change base = group * 3;
+        change digit = perms.hasBit(mode, base + 2) * 4 + perms.hasBit(mode, base + 1) * 2 + perms.hasBit(mode, base);
+        digits = digits + digit * place;
+        place = place * 10;
+        group = group + 1;
+    }
+    give digits;
+}
+
+unit main() -> I32 {
+    change mode = 0o640;
+    console.write(perms.describe(mode));
+    console.write(" ");
+    mode = perms.grant(mode, 0);
+    console.write(mode);
+    console.write(" ");
+    mode = perms.revoke(mode, 5);
+    console.write(mode);
+    console.write(" ");
+    console.write(perms.describe(mode));
+    console.write(" ");
+    console.write(perms.countBits(0o755));
+    give perms.countBits(mode);
+}

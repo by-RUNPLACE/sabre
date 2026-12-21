@@ -41,7 +41,7 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 ## Snapshot (2026-12-21, verified after the last merge)
 
 - seed: exit 46; 61952 bytes (image 0x10000).
-- tests: stage0 657, spec 168, e2e 24, unit 115, compile-fail 37 = 1001 cases,
+- tests: stage0 657, spec 168, e2e 30, unit 115, compile-fail 37 = 1007 cases,
   linker 36 checks and 99 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
@@ -51,6 +51,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
   follow it.
 
 ## Done
+
+- tests/e2e: 6 whole programs exercising variants, contracts, module aliases, bit literals, deep scopes and a record priority queue; 30/30.
 
 - stage0 hex/binary/octal literals with `_` separators (`parse_number_ext` 0xF280); stage0 657/657, every suite green.
 
@@ -204,5 +206,7 @@ recorded:
   the short-circuit scan of the skipped operand runs into the arm brace.
   Bind the condition first (`value ok = a && b;`) or parenthesize it.
 - `value.field[index]` did not work in a package probe; bind the field first.
+- Field-then-index assignment (`q.items[i] = v`) is a parse error; alias the array first.
+- Array types in routine parameter lists are a parse error; use an `alias`.
 - Storing an element through a routine parameter is a parse error; the
   routines copy the parameter to a `change` binding first.
