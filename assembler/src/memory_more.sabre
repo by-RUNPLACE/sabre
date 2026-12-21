@@ -1,0 +1,105 @@
+unit sabre.assembler.memory_more;
+
+// More x86-64 memory-operand encoders, built on the ModRM/displacement
+// helpers in memory.sabre: encMem, memMod, rex, regLow, regHigh, lowByte and
+// byteAt. Results are byte arrays, lowest address first, like memory.sabre.
+// Stage0 cannot link modules, so a unit repeats the small helpers it needs.
+//
+// Stage0 allows four parameters: a routine that needs an opcode and a
+// ModRM reg field takes code = opcode * 16 + regField and unpacks it.
+//
+// Forms: ALU r/m64, imm32 81 /op (test F7 /0); mov r/m64, imm32 C7 /0;
+// imul r64, r/m64 0F AF /r; inc/dec r/m64 FF /0, /1.
+
+// Displacement size in bytes for [base + disp]: 0, 1 or 4. The rule is
+// memMod's: base RBP/R13 with disp 0 still uses a disp8 of 0, -128..127 is
+// disp8, anything else disp32.
+expose routine dispSize(disp: I64, baseLow: I64) -> I64 {
+    select memMod(disp, baseLow) {
+        0 => { give 0; }
+        1 => { give 1; }
+        _ => { give 4; }
+    }
+}
+
+// Group-1 /op extension for an ALU id: add 0, or 1, and 4, sub 5, xor 6,
+// cmp 7. test has no 81 form; it uses F7 /0.
+expose routine aluImmExt(op: I64) -> I64 {
+    value table = [0, 1, 4, 5, 6, 7, 0];
+    give table[op];
+}
+
+// Packed opcode and extension (opcode * 16 + /op) for ALU r/m64, imm32:
+// add 2064, or 2065, and 2068, sub 2069, xor 2070, cmp 2071, test 3952.
+expose routine aluImmCode(op: I64) -> I64 {
+    value table = [2064, 2065, 2068, 2069, 2070, 2071, 3952];
+    give table[op];
+}
+
+// Append a 32-bit little-endian immediate to a memory form. encMem returns
+// 3, 4, 5, 7 or 8 bytes (3/4/7 without SIB, 4/5/8 with it); any other
+// length is returned unchanged.
+expose routine appendImm32(m: I64, imm: I64) -> I64 {
+    value i0 = byteAt(imm, 0);
+    value i1 = byteAt(imm, 1);
+    value i2 = byteAt(imm, 2);
+    value i3 = byteAt(imm, 3);
+    select len(m) {
+        3 => { give [m[0], m[1], m[2], i0, i1, i2, i3]; }
+        4 => { give [m[0], m[1], m[2], m[3], i0, i1, i2, i3]; }
+        5 => { give [m[0], m[1], m[2], m[3], m[4], i0, i1, i2, i3]; }
+        7 => { give [m[0], m[1], m[2], m[3], m[4], m[5], m[6], i0, i1, i2, i3]; }
+        8 => { give [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], i0, i1, i2, i3]; }
+        _ => { give m; }
+    }
+}
+
+// Memory form with an imm32: REX.W opcode ModRM SIB? disp? imm32.
+// code = opcode * 16 + regField.
+expose routine encMemImm(code: I64, base: I64, disp: I64, imm: I64) -> I64 {
+    give appendImm32(encMem(code / 16, code % 16, base, disp), imm);
+}
+
+// Two-byte-opcode memory form: REX.W 0F opcode2 ModRM SIB? disp?.
+// Inserts 0F after the REX byte of encMem's result.
+expose routine encMem0F(opcode2: I64, regField: I64, base: I64, disp: I64) -> I64 {
+    value m = encMem(opcode2, regField, base, disp);
+    select len(m) {
+        3 => { give [m[0], 15, m[1], m[2]]; }
+        4 => { give [m[0], 15, m[1], m[2], m[3]]; }
+        5 => { give [m[0], 15, m[1], m[2], m[3], m[4]]; }
+        7 => { give [m[0], 15, m[1], m[2], m[3], m[4], m[5], m[6]]; }
+        8 => { give [m[0], 15, m[1], m[2], m[3], m[4], m[5], m[6], m[7]]; }
+        _ => { give m; }
+    }
+}
+
+// add/or/and/sub/xor/cmp [base+disp], imm32: REX.W 81 /op id; test: F7 /0.
+expose routine encodeAluMemImm32(op: I64, base: I64, disp: I64, imm: I64) -> I64 {
+    give encMemImm(aluImmCode(op), base, disp, imm);
+}
+
+// test [base+disp], reg: REX.W 85 /r.
+expose routine encodeTestMemReg(base: I64, disp: I64, reg: I64) -> I64 {
+    give encMem(133, reg, base, disp);
+}
+
+// inc [base+disp]: REX.W FF /0.
+expose routine encodeIncMem(base: I64, disp: I64) -> I64 {
+    give encMem(255, 0, base, disp);
+}
+
+// dec [base+disp]: REX.W FF /1.
+expose routine encodeDecMem(base: I64, disp: I64) -> I64 {
+    give encMem(255, 1, base, disp);
+}
+
+// imul r64, [base+disp]: REX.W 0F AF /r.
+expose routine encodeImulMemReg(base: I64, disp: I64, reg: I64) -> I64 {
+    give encMem0F(175, reg, base, disp);
+}
+
+// mov [base+disp], imm32 (sign-extended to 64 bits): REX.W C7 /0.
+expose routine encodeMovMemImm32(base: I64, disp: I64, imm: I64) -> I64 {
+    give encMemImm(199 * 16, base, disp, imm);
+}
