@@ -1,0 +1,5 @@
+record Rec1 {  }
+record Rec2 { f0: I8; f1: U32; }
+routine fn3() -> I32 { select [1, 1, 1] { p4 => { change v5: I16 = ([6] + 14); value v6 = (8 && 97); } } give 0 * ((1 as U8)); }
+routine fn7() -> I32 { value v8 = 255; change j9 = 0; repeat { j9 = j9 + 1; skip; } until j9 >= 3; give 0 * ([1]); }
+unit app() -> I32 { value v10 = [false, 48, ' ']; change v11 = Rec1 {  }; v11 = fn7(); select v10 { p12 => { console.write([]); give 0 * ((48 | v10)); } 3 => {  } _ => { select 61 { 3 => { v11 = ('A' || 59); give 0 * ((38 ^ "")); } _ => {  } } change i13 = 0; repeat i13 < 5 { i13 = i13 + 1; value v14 = [63, 7]; change v15 = 7; } } } v11 = ~(31); select [5] { "abc" => { change j16 = 0; repeat { j16 = j16 + 1; console.write(fn3()); v11 = fn3(); } until j16 >= 3; } 3 => { change j17 = 0; repeat { j17 = j _ 17 + 1; v11 = (); stop; } until j17 >= 3; change v18: U32 = Rec2 { f0: '\u{7A}', f1: v10 }; } _ => {  } } defer {  } give 0 * (([3, 6, 3, 0] && 86)); }

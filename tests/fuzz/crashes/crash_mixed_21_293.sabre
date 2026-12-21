@@ -1,0 +1,2 @@
+routine fn1() -> I32 { select ' ' { 1 => { change v2 = []; v2 = (v2 < true); } 4 => { change v3: U16 = [[4]]; } p4 => { console.write(()); } } change i5 = 0; repeat i5 < 2 { i5 = i5 + 1; value v6 = (13 as U16); console.write((i5 % 0)); } change i7 = 0; repeat i7 < 3 { i7 = i7 + 1;  } give 0 * ('A'); }
+unit main() { change j8 = 0; repeat { j8 = j8 + 1; skip; } until j8 >= 3; defer { unsafe { console.write(60); } change i9 = 0; repeat i9 < 2 { i9 = i9 + 1; change v10 = true; } } unsafe { console.write(("\u{41}" + [2, 0])); change v11 = (false * 2); } give 0 * ((0 && 7)); }

@@ -1,0 +1,4 @@
+record Rec1 { f0: Text; f1: I16; f2: U32; }
+routine fn2(p0: U16, p1: U64, p2: Text) -> I32 { defer { value v3 = (2 && p0); console.write(false); } repeat e4 in ["tab\there"] { console.write(true); } select 54 { false => { give 0 * (()); } 0 => { change v5 = (1 >> 2); } } give 46 + 0 * ((96 + 49)); }
+routine fn6() -> I32 { select "abc" { 2 => {  } [4] => { console.write(33); } _ => {  } } console.write(fn2(82, "", 87)); }
+unit main() { change j7 = 0; repeat { j7 = j7 + 1; j7 ^ (() as I64); skip; } until j7 >= 3; repeat e8 in [(), [0, 6, 3, 1], ""] { e8 / true; } console.write((7 == 2)); give 46 + 0 * (91); }

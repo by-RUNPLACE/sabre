@@ -10,6 +10,7 @@ result.
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Seed 7 -Iterations 300 -Minimize
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Mode structured -Seed 11 -Iterations 300
 ```
 
 Parameters:
@@ -18,15 +19,22 @@ Parameters:
 - `-Iterations` (default 100): number of inputs to generate and run.
 - `-TimeoutMs` (default 3000): per-input timeout. A timeout is classified as a
   crash-class failure and the input is saved.
+- `-Mode` (default `mixed`): `soup`, `structured` or `mixed`. `soup` is the
+  original token generator, `structured` generates grammar-aware programs, and
+  `mixed` picks per input, half soup and half structured. Every mode is
+  deterministic for a given seed.
 - `-Minimize`: shrink each crashing input (line removal, then character-chunk
   removal) while it still reproduces the same crash class, and save the
-  minimized input as `crash_<seed>_<n>.min.sabre`.
+  minimized input as `crash_<mode>_<seed>_<n>.min.sabre`.
 - `-KeepTemp`: keep the temporary working directory under `%TEMP%`.
 
 Generated inputs are written to a temporary directory under `%TEMP%`, never
-into the repository. Only crashing inputs are saved, under `crashes/`.
+into the repository. Only crashing inputs are saved, under `crashes/`, as
+`crash_<mode>_<seed>_<n>.sabre`.
 
 ## Generator
+
+### soup
 
 Inputs are built from a weighted token alphabet: SABRE keywords (implemented and
 not yet implemented), identifiers, small and out-of-range number literals
@@ -41,6 +49,38 @@ Four shapes are mixed:
 - mostly valid program skeletons with random holes;
 - general token soup of 1-14 tokens, weighted to start with a keyword.
 
+### structured
+
+Grammar-aware programs for the stage0 subset documented in
+`bootstrap/stage0/README.md`. Every choice comes from the same seeded
+`System.Random`, so a seed reproduces the corpus. A program combines:
+
+- a unit header (`unit main() -> I32` most of the time), optionally preceded
+  by `use` lines, record declarations (0-2, up to 3 fields each) and routine
+  declarations (0-2, 0-3 parameters);
+- `value`/`change` bindings with an optional type, plain assignments, element
+  stores and record field stores;
+- select with literal, identifier-binding, array-literal and `_` arms;
+- bounded repeat loops (top-tested counter, do-until counter, and
+  `repeat item in [array]`), `defer` and `unsafe` blocks;
+- routine calls with the declared arity, array literals and indexing, Text and
+  Char literals with escapes, arithmetic, comparison, logic, bitwise operators
+  and `as` casts.
+
+Loops are bounded: the counter is incremented before the body and is protected
+from assignment inside it. Routines only call routines declared before them,
+so generated programs do not recurse.
+
+`give` is emitted as `0 * (expr)`, `46 + 0 * (expr)`, `give 0` or `give 46`, so
+a successful program exits 0 or 46 instead of an arbitrary value that the
+classification below would call a crash. A trap inside `expr` is still a
+documented runtime diagnostic.
+
+About one structured input in eight gets one corruption (removed `;`,
+truncated tail, inserted token or replaced character) and one in twenty gets a
+`variant` declaration, which stage0 does not implement. Both are expected to
+end in the documented parse error.
+
 ## Classification
 
 Each run captures the exit code and combined stdout/stderr:
@@ -54,7 +94,9 @@ Each run captures the exit code and combined stdout/stderr:
 | documented code without its message, any other exit code (including negative codes such as access violation `0xC0000005`), or timeout | crash |
 
 The harness exits 1 when any crash was found and prints the saved file and a
-repro command. Exit 0 means no crash was found in that run.
+repro command. Exit 0 means no crash was found in that run. The `crashes` line
+of the summary counts non-timeout crash-class exits; timeouts have their own
+line and are crash-class as well.
 
 ## Recorded runs
 
@@ -101,6 +143,95 @@ Earlier runs on the same seed, before the fix, passed argv[1] unquoted:
 40 iterations (0 accepted, 40 rejected) and 400 iterations (4 accepted, 396
 rejected); both had 0 crashes.
 
+2026-12-21, after adding `-Mode`, the soup generator re-run on four fresh
+seeds. The counts are identical to the pre-mode runs of the same seeds.
+
+```
+fuzz stage0: seed=4 iterations=400 timeout_ms=3000 mode=soup
+iterations: 400
+accepted:   5
+rejected:   395
+runtime:    0
+timeout:    0
+crashes:    0
+
+fuzz stage0: seed=5 iterations=400 timeout_ms=3000 mode=soup
+iterations: 400
+accepted:   10
+rejected:   390
+runtime:    0
+timeout:    0
+crashes:    0
+
+fuzz stage0: seed=6 iterations=400 timeout_ms=3000 mode=soup
+iterations: 400
+accepted:   7
+rejected:   393
+runtime:    0
+timeout:    0
+crashes:    0
+
+fuzz stage0: seed=7 iterations=400 timeout_ms=3000 mode=soup
+iterations: 400
+accepted:   5
+rejected:   395
+runtime:    0
+timeout:    0
+crashes:    0
+```
+
+2026-12-21, `-Mode structured`, four fresh seeds, 300 inputs each:
+
+```
+fuzz stage0: seed=11 iterations=300 timeout_ms=3000 mode=structured
+iterations: 300
+accepted:   214
+rejected:   52
+runtime:    30
+timeout:    4
+crashes:    0
+
+fuzz stage0: seed=12 iterations=300 timeout_ms=3000 mode=structured
+iterations: 300
+accepted:   204
+rejected:   50
+runtime:    38
+timeout:    8
+crashes:    0
+
+fuzz stage0: seed=13 iterations=300 timeout_ms=3000 mode=structured
+iterations: 300
+accepted:   207
+rejected:   49
+runtime:    42
+timeout:    2
+crashes:    0
+
+fuzz stage0: seed=14 iterations=300 timeout_ms=3000 mode=structured
+iterations: 300
+accepted:   218
+rejected:   42
+runtime:    34
+timeout:    6
+crashes:    0
+```
+
+The 20 timeouts (4 + 8 + 2 + 6) are saved as
+`crashes/crash_structured_<seed>_<n>.sabre` and exit the harness with code 1.
+They fall into the three hang classes below.
+
+2026-12-21, `-Mode mixed`, seed 21, 300 inputs:
+
+```
+fuzz stage0: seed=21 iterations=300 timeout_ms=3000 mode=mixed
+iterations: 300
+accepted:   112
+rejected:   155
+runtime:    28
+timeout:    5
+crashes:    0
+```
+
 ## Finding: quoted source path (fixed)
 
 While validating the harness, a direct run against the original seed showed
@@ -122,3 +253,49 @@ without the quotes into the 0x7408 scratch buffer (at most 259 bytes) before
 `tests/stage0/run_tests.ps1`: quoted path with spaces (exit 37), quoted path
 without spaces (exit 38), quoted missing path (built-in fallback, exit 46).
 The seed size stays 29184 bytes.
+
+## Open findings: hangs in the seed
+
+The structured generator found three classes of hanging inputs. A hang is a
+timeout, and the classification treats a timeout as a crash. Each repro was run
+directly against `bootstrap\stage0\seed.exe` with a 3000 ms limit; none is fixed
+in the seed.
+
+### 1. Parse error in an array binding initializer does not exit
+
+```
+unit main() { change v = [1, x]; }
+```
+
+The seed writes `SABRE: parse error` and then never exits (killed at the
+timeout). `unit main() { change v = [1, 1]; }` exits 0, and
+`unit main() { [1, x]; }` exits 1 with the message, so the hang needs the array
+literal inside a binding initializer and an error after at least one element.
+Saved inputs: `crashes/crash_structured_8_16.sabre`,
+`crashes/crash_structured_11_123.sabre`,
+`crashes/crash_structured_12_197.sabre`.
+
+### 2. skip in a repeat-until body never evaluates until
+
+```
+unit main() { change j = 0; repeat { j = j + 1; skip; } until j >= 3; }
+```
+
+never exits. The same loop without `skip` exits, and with `stop` it exits.
+`specification/semantics.md` says `skip;` starts the next iteration, which for
+`repeat { ... } until cond;` must evaluate `cond`; the seed re-enters the body
+without evaluating it. Saved input: `crashes/crash_structured_14_180.sabre`.
+
+### 3. Text descriptor table overflow corrupts runtime state
+
+The descriptor table holds 32 entries at 0x26B8 (512 bytes) and the count is
+not checked. 32 escaped Text literals run; the 38th hangs:
+
+```
+unit main() { change j = 0; repeat j < 38 { j = j + 1; console.write("\u{41}"); } }
+```
+
+prints 37 `A`s and then never exits, while `j < 37` exits 0. The 38th entry
+starts at 0x2908, the loop flag documented in `bootstrap/stage0/README.md`.
+A loop with 40 plain (no escape) Text literals exits 0.
+Saved input: `crashes/crash_structured_11_178.sabre`.

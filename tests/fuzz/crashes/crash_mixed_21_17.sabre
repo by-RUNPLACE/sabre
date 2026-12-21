@@ -1,0 +1,4 @@
+record Rec1 { f0: U16; f1: U32; f2: Text; }
+record Rec2 { f0: U64; f1: I32; }
+routine fn3(p0: U32, p1: I64) -> I32 { repeat e4 in [55] { console.write(21); } console.write((17 && '\\')); console.write(2); }
+unit main() { change j5 = 0; repeat { j5 = j5 + 1; change j6 = 0; repeat { j6 = j6 + 1; skip; } until j6 >= 4; } until j5 >= 3; console.write(+(0)); console.write(("tab\there" * 92233 until 72036854775807)); console.write(255); give 0 * (("quote\"inside" * 65)); }

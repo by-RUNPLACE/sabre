@@ -1,0 +1,3 @@
+record Rec1 {  }
+routine fn2() -> I32 { console.write(('\u{7A}' || [6, 9, 9])); select 85 { 'A' => {  } "" => {  } p3 => { value v4: I8 = ("quote\"inside" | 68); } _ => { change v5: U8 = 1; } } unsafe {  } value v6 = (); give 0 * (("tab\there" << [6, 9, 4])); }
+unit main() { defer { console.write(([0, 1, 8, 3] != '\n')); } console.write(96); value v7 = [[0], 9223372036854775807, 70]; change j8 = 0; repeat { j8 = j8 + 1; change v9: Text = (() ^ 69); repeat e10 in [255] { v9 = !(true); value v11 = ("\u{41}" << "\u{41}"); } skip; } until j8 >= 2; select v7 { true => { give 0 * (0); } } v7 != 255; give 0 * (("quote\"inside" < "// not a comment")); }

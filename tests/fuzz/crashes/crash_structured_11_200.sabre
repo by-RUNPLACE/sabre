@@ -1,0 +1,3 @@
+record Rec1 { f0: U32; }
+record Rec2 { f0: I8; }
+unit main() { console.write(([8] - 6)); console.write((2 != 2)); select 2 { "" => { value v3 = (() || [0, 0, 3]); give 0; } 2 => { value v4 = [58, true, 77, false]; change j5 = 0; repeat { j5 = j5 + 1; skip; } until j5 >= 2; give 0 * ((82 * 94)); } p6 => { change i7 = 0; repeat i7 < 3 { i7 = i7 + 1;  } console.write([p6][2]); give 46; } } unsafe { select '\u{7A}' { p8 => {  } 3 => { console.write("abc"); give 46; } } } select "// not a comment" { [2] => { true > ["\u{41}", "\u{41}", 7][1]; unsafe {  } } true => { give 46 + 0 * (-([2, 3])); } _ => {  } } value v9 = "quote\"inside"; console.write((false && true)); give 0 * (('\n' / 27)); }

@@ -1,0 +1,4 @@
+record Rec1 { f0: U32; f1: Bool; f2: U64; }
+record Rec2 { f0: Bool; f1: I32; }
+routine fn3(p0: U16, p1: U16, p2: I16) -> I32 { console.write(()); change v4 = Rec2 { f0: p1, f1: 46 }; defer { console.write((2 | 26)); v4.f0 = (52 | v4); } p1 / ("\u{41}"); give 0 * (("\u{41}" * 57)); }
+unit main() { change j5 = 0; repeat { j5 = j5 + 1; skip; } until j5 >= 3; console.write(fn3("a\nb", '\\', 99)); defer {  } give 0 * ("abc"); }

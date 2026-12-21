@@ -1,0 +1,2 @@
+record Rec1 { f0: U32; }
+unit app() -> I32 { console.write(!(94)); change v2: I16 = ["", v2]; give 0 * (!(9223372036854775807)); }

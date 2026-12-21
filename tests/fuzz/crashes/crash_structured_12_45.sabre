@@ -1,0 +1,5 @@
+record Rec1 { f0: U32; f1: Bool; }
+record Rec2 {  }
+routine fn3(p0: Bool) -> I32 { give 0 * ((255 + 7)); }
+routine fn4(p0: U8) -> I32 { console.write(23); give 0 * (fn3("tab\there")); }
+unit app() { change i5 = 0; repeat i5 < 2 { i5 = i5 + 1; change j6 = 0; repeat { j6 = j6 + 1; change v7 = (' ' as I32); j6; skip; } until j6 >= 2; console.write((i5 / "")); } give 0; }

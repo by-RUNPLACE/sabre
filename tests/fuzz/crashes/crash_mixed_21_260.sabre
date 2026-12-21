@@ -1,0 +1,5 @@
+record Rec1 { f0: I16; f1: U16; f2: U32; }
+record Rec2 { f0: U16; f1: U16; }
+routine fn3(p0: I8) -> I32 {  }
+routine fn4(p0: Bool) -> I32 { change i5 = 0; repeat i5 < 2 { i5 = i5 + 1;  } select "abc" { p6 => {  } } fn3(26); give 0 * ((p0 && 0)); }
+unit main() { change j7 = 0; repeat { j7 = j7 + 1; skip; } until j7 >= 4; select () { p8 => { repeat e9 in [] {  } console.write((false | p8)); give 46 + 0 * (()); } p10 => { console.write((11 as U64)); } p11 => { select 79 { 4 => { fn3(' '); console.write(35); give 0 * (!(p11)); } p12 => { give 46 + 0 * ([0, 4]); } } console.write(97); give 0 * ((255 as U8)); } } change i13 = 0; repeat i13 < 3 { i13 = i13 + 1;  } console.write((true >> 2)); defer { change v14: I32 = [74, 0, 0, 20]; } select [8, 1, 7, 0] { 3 => { give 0 * ((44 % 83)); } _ => {  } } select ' ' { "" => { console.write(2); change v15 = (92 - "abc"); } } give 0 * (fn3("")); }

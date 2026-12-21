@@ -1,0 +1,3 @@
+record Rec1 {  }
+record Rec2 { f0: I32; }
+unit main() -> I32 { console.write(([7, 

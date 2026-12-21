@@ -1,0 +1,3 @@
+record Rec1 { f0: I64; f1: I8; }
+routine fn2() -> I32 { value v3 = ("" % '\u{7A}'); select 94 { p4 => { give 46 + 0 * (+(61)); } [3, 1] => { v3; console.write((74 / 90)); } } give 0 * (["quote\"inside", "", 50, 69][3]); }
+unit main() -> I32 { fn2(); console.write((1 + 56)); change j5 = 0; repeat { j5 = j5 + 1; change v6: I64 = (57 != true); skip; } until j5 >= 4; fn2(); fn2(); give 46 + 0 * ('\u{7A}'); }

@@ -1,0 +1,2 @@
+routine fn1(p0: I32) -> I32 { give 0 * ((p0 < 2)); }
+unit main() -> I32 { change j2 = 0; repeat { j2 = j2 + 1; skip; } until j2 >= 3; change v3: I8 = [20, 0]; give 0 * (~(77)); }

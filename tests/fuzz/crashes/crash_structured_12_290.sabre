@@ -1,0 +1,2 @@
+routine fn1() -> I32 { select () { [3] => { value v2 = ("abc" >= true); } } }
+unit main() -> I32 { fn1(); console.write((() + '\u{7A}')); change j3 = 0; repeat { j3 = j3 + 1; j3 / 94; skip; } until j3 >= 3; repeat e4 in [51, 34] { console.write("quote\"inside"); } console.write(("// not a comment" & 1)); unsafe { defer { change v5: Bool = (90 as U16); console.write((true as U32)); } console.write(fn1()); } change i6 = 0; repeat i6 < 3 { i6 = i6 + 1; console.write(['A'][2]); stop; } give 0 * ((9223372036854775807 && ())); }

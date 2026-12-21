@@ -1,0 +1,4 @@
+use std.core;
+record Rec1 { f0: I8; f1: U32; f2: I32; }
+record Rec2 { f0: Text; }
+unit app() { select false { p3 => { change j4 = 0; repeat { j4 = j4 + 1; skip; } until j4 >= 4; } } console.write((1 * false)); console.write([2, 3]); console.write(([])); give 46 + 0 * (+(16)); }

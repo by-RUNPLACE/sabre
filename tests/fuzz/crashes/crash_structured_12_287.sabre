@@ -1,0 +1,2 @@
+routine fn1() -> I32 { select 9223372036854775807 { p2 => { console.write((p2 || 1)); give 0 * ((() >> 7)); } p3 => { console.write(84); console.write(0); give 0 * ((41 >= [])); } p4 => { change v5 = +("\u{41}"); } _ => { console.write(('\n' as U8)); } } give 0 * (!(255)); }
+unit main() { defer { change i6 = 0; repeat i6 < 2 { i6 = i6 + 1; fn1(); console.write(39); } } value v7: U64 = ["quote\"inside"]; defer {  } unsafe {  } repeat e8 in [8
