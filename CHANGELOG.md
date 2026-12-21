@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- compiler AST and HIR lowering units: `ast.sabre` node kinds/constructors/classification and `hir.sabre` AST-to-HIR mapping with recursive lowering (parse suite 34/34).
 - tests/spec: 13 conformance cases for variant path patterns, array literal patterns, binding shadowing/release and chained field assignment (129/129).
 - stdlib: `parity` and `rotate_left` (bits), `digit_count` and `digit_sum` (integer), `midpoint` and `div_floor` (math), each with a verbatim unit test; unit suite 75/75.
 - compiler front end in SABRE: `compiler/src/token.sabre` (all 35 keyword ids and token predicates), `compiler/src/keyword.sabre` (length-grouped keyword lookup over Text) and `compiler/src/parser.sabre` (recursive-descent expression chain over an I64 token stream). Parse-checked by the seed; no compiler driver yet.

@@ -46,6 +46,7 @@ architecture-level extensions described in `../targets/`.
 Front-end source exists in `compiler/src`: token ids and predicates
 (`token.sabre`), keyword lookup (`keyword.sabre`) and a recursive-descent
 expression/statement-skeleton parser over an integer token stream
-(`parser.sabre`). The stage0 seed parse-checks these units (`tests/parse`);
+(`parser.sabre`), the AST node layer (`ast.sabre`) and AST-to-HIR lowering
+(`hir.sabre`). The stage0 seed parse-checks these units (`tests/parse`);
 there is no compiler driver, HIR lowering or code generation yet. See
 `../STATUS.md`.

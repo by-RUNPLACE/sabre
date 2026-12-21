@@ -1,0 +1,60 @@
+// SABRE compiler - AST node kinds, constructors and accessors.
+// A node is an I64 array: node[0] is the kind, later slots are children.
+// The ids and shapes mirror the encoding in parser.sabre (sync: keep both
+// units in step): atom [token kind, payload] with token kinds from
+// token.sabre; 20 binary [op, lhs, rhs]; 21 unary [op, operand];
+// 30 call [callee, args]; 31 field [base, name]; 32 index [base, index];
+// 33 args [previous, argument] (previous 33 or 0); 100 statements
+// [statement, next] (next 100 or 0); 101 block [statements];
+// 103 give [value] or []; 104 jump [token kind] (126 stop, 127 skip).
+// -1 is the parser's error value, not a node.
+unit sabre.compiler.ast;
+
+// Node kind ids.
+expose routine ast_binary() -> I64 { give 20; }
+expose routine ast_unary() -> I64 { give 21; }
+expose routine ast_call() -> I64 { give 30; }
+expose routine ast_field() -> I64 { give 31; }
+expose routine ast_index() -> I64 { give 32; }
+expose routine ast_args() -> I64 { give 33; }
+expose routine ast_stmts() -> I64 { give 100; }
+expose routine ast_block() -> I64 { give 101; }
+expose routine ast_give() -> I64 { give 103; }
+expose routine ast_jump() -> I64 { give 104; }
+
+// Slot access. A well-formed node has the slots of its kind; a missing
+// slot is an index error at run time, like any array read.
+expose routine ast_kind(node: I64) -> I64 { give node[0]; }
+expose routine ast_child1(node: I64) -> I64 { give node[1]; }
+expose routine ast_child2(node: I64) -> I64 { give node[2]; }
+expose routine ast_child3(node: I64) -> I64 { give node[3]; }
+
+// Slot count including the kind; 0 for the error value.
+expose routine ast_arity(node: I64) -> I64 {
+    select node == 0 - 1 { 1 => { give 0; } }
+    give len(node);
+}
+
+// 1 when node is the parser's error value.
+expose routine ast_is_error(node: I64) -> I64 { give node == 0 - 1; }
+
+// Constructors.
+expose routine ast_leaf(kind: I64) -> I64 { give [kind]; }
+expose routine ast_node1(kind: I64, a: I64) -> I64 { give [kind, a]; }
+expose routine ast_node2(kind: I64, a: I64, b: I64) -> I64 { give [kind, a, b]; }
+expose routine ast_node3(kind: I64, a: I64, b: I64, c: I64) -> I64 { give [kind, a, b, c]; }
+
+// Classification. Atom kinds are token kinds that stand for a value.
+expose routine ast_is_atom(kind: I64) -> I64 {
+    give (kind >= 1 && kind <= 3) || kind == 116 || kind == 117 || kind == 131;
+}
+expose routine ast_is_expr(kind: I64) -> I64 {
+    value atom = ast_is_atom(kind);
+    give atom || kind == 20 || kind == 21 || kind == 30 || kind == 31 || kind == 32;
+}
+expose routine ast_is_stmt(kind: I64) -> I64 {
+    give kind == 101 || kind == 103 || kind == 104;
+}
+expose routine ast_is_list(kind: I64) -> I64 {
+    give kind == 33 || kind == 100;
+}
