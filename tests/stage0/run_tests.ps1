@@ -766,7 +766,62 @@ $cases = @(
 
     # Source capacity regression: 0x2F00 source offset holds 8192 bytes now, so
     # a source well over the old 4096-byte limit loads and runs.
-    @{ name = 'source well over 4096 bytes'; source = $longSource; exit = 300 }
+    @{ name = 'source well over 4096 bytes'; source = $longSource; exit = 300 },
+
+    # Module support (stage A): `use` declarations are recorded. The alias is
+    # the last path segment or the identifier after `as`; the module path is
+    # kept as a source span. 16 imports fit, a 17th is a parse error, and the
+    # declaration must be a dotted path, an optional `as` alias and `;`.
+    @{ name = 'use declaration runs'; source = 'use core.array; unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'use single segment'; source = 'use core; unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'use as alias'; source = 'use core.array as arr; unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'exposed use declaration runs'; source = 'expose use core.array; unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'use after a routine declaration'; source = 'routine f() -> I32 { give 3; } use m.n; unit main() -> I32 { give f(); }'; exit = 3 },
+    @{ name = 'dotted unit header runs'; source = 'unit core.array; unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'dotted unit header with use'; source = 'unit app.main; use core.array; unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'reject use without semicolon'; source = 'use core.array unit main() { }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject use without a path'; source = 'use ; unit main() { }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject use with an empty segment'; source = 'use a..b; unit main() { }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject as without an alias'; source = 'use a as ; unit main() { }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'use is still a binding name'; source = 'unit main() -> I32 { value use = 5; give use; }'; exit = 5 },
+    @{ name = '16 use declarations fit'; source = (((0..15 | ForEach-Object { "use m$_;" }) -join ' ') + ' unit main() -> I32 { give 7; }'); exit = 7 },
+    @{ name = 'reject 17th use declaration'; source = (((0..16 | ForEach-Object { "use m$_;" }) -join ' ') + ' unit main() { }'); exit = 1; output = 'SABRE: parse error' },
+
+    # Module support (stage B): a dotted call whose prefix is a use alias
+    # resolves to the routine named by the method segment, through the normal
+    # argument/parameter path. Without such a routine the method-name builtin
+    # dispatch still runs (console.write keeps working even if an alias is
+    # named console).
+    @{ name = 'use alias resolves a routine call'; source = 'expose routine f() -> I32 { give 5; } use m; unit main() -> I32 { give m.f(); }'; exit = 5 },
+    @{ name = 'use alias call with arguments'; source = 'expose routine add(a: I32, b: I32) -> I32 { give a + b; } use m; unit main() -> I32 { give m.add(40, 2); }'; exit = 42 },
+    @{ name = 'use alias call in an expression'; source = 'expose routine double(x: I32) -> I32 { give x * 2; } use m; unit main() -> I32 { give m.double(21) + 1; }'; exit = 43 },
+    @{ name = 'as alias resolves a routine call'; source = 'expose routine f() -> I32 { give 6; } use a.b as c; unit main() -> I32 { give c.f(); }'; exit = 6 },
+    @{ name = 'last segment is the default alias'; source = 'expose routine f() -> I32 { give 7; } use a.b; unit main() -> I32 { give b.f(); }'; exit = 7 },
+    @{ name = 'alias call recursion'; source = 'expose routine sum(n: I32) -> I32 { select n { 0 => { give 0; } } give n + sum(n - 1); } use m; unit main() -> I32 { give m.sum(4); }'; exit = 10 },
+    @{ name = 'reject alias call argument count'; source = 'expose routine f(a: I32) -> I32 { give a; } use m; unit main() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown routine through an alias'; source = 'use m; unit main() -> I32 { give m.nope(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown module alias'; source = 'unit main() -> I32 { give nosuch.nope(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'console write still dispatches by method name'; source = 'unit main() { console.write("ok"); }'; exit = 0; output = 'ok' },
+    @{ name = 'alias named console keeps console write'; source = 'use core.console; unit main() { console.write("ok2"); }'; exit = 0; output = 'ok2' },
+
+    # Module support (stage C): top-level declarations are private by default;
+    # an expose prefix marks the next declaration public. A private routine is
+    # rejected when reached through a use alias of another module, but stays
+    # callable directly and through an alias of this file's own module header.
+    @{ name = 'reject private routine through an alias'; source = 'routine f() -> I32 { give 3; } use m; unit main() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'exposed routine runs through an alias'; source = 'expose routine f() -> I32 { give 3; } use m; unit main() -> I32 { give m.f(); }'; exit = 3 },
+    @{ name = 'private routine is callable directly'; source = 'routine f() -> I32 { give 3; } unit main() -> I32 { give f(); }'; exit = 3 },
+    @{ name = 'private item visible in its own module'; source = 'unit m; use m; routine f() -> I32 { give 4; } unit main() -> I32 { give m.f(); }'; exit = 4 },
+    @{ name = 'own module through an as alias'; source = 'unit a.b; use a.b as c; routine f() -> I32 { give 12; } unit main() -> I32 { give c.f(); }'; exit = 12 },
+    @{ name = 'reject private routine from another module'; source = 'unit x.y; expose routine g() -> I32 { give 3; } routine f() -> I32 { give 4; } use a.b; unit main() -> I32 { give b.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'expose before alias does not leak'; source = 'expose alias X = I32; routine f() -> I32 { give 6; } use m; unit main() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'expose before extend does not leak'; source = 'record R { } expose extend R { } routine f() -> I32 { give 12; } use m; unit main() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'expose before record does not leak'; source = 'expose record R { x: I32; } routine f() -> I32 { give 9; } use m; unit main() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'expose before variant does not leak'; source = 'expose variant V { A } routine f() -> I32 { give 10; } use m; unit main() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'expose before contract does not leak'; source = 'expose contract C { } routine f() -> I32 { give 11; } use m; unit main() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'expose unit body keeps later routines private'; source = 'expose unit main() { } routine f() -> I32 { give 13; } use m; unit main2() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'exposed header keeps private items visible'; source = 'expose unit a.b; routine f() -> I32 { give 7; } use a.b; unit main() -> I32 { give b.f(); }'; exit = 7 },
+    @{ name = 'explicit private prefix through own alias'; source = 'unit m; use m; private routine f() -> I32 { give 8; } unit main() -> I32 { give m.f(); }'; exit = 8 }
 )
 
 # The patched copy lives outside the repository: a file that has just been

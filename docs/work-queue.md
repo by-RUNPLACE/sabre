@@ -52,6 +52,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 
 ## Done
 
+- stage0 module support: `use` aliases, single-file dotted call resolution and recorded visibility (self-module exception); stage0 638/638, every suite green.
+
 - binding table 128 entries (names at 0x2114, lengths/values/mutability at 0xE000/0xE400/0xE800), image 0x10000, seed 61952 bytes; two fixtures moved to the 129th binding; stage0 599/599 and every suite green.
 
 - stage0 capacity: heap 8192 and 56 Text descriptors (cursor/loop flag at 0xBD00/0xBD08), seed 53760 bytes; all suites green, stage0 597/597.

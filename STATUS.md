@@ -66,7 +66,7 @@ claim.
 - Only the listed subset: no generics, pointers, module
   resolution, `within`, `parallel` or meta. Records and variants exist in
   their basic forms.
-- `use` does not resolve modules; `expose`/`private` visibility prefixes are
+- `use` resolves aliases only within one source file; there is no module graph;
   parsed and ignored, so visibility is not enforced.
 - `()` parses as the unit literal but is represented as the integer 0; stage0
   has no `Unit` type.

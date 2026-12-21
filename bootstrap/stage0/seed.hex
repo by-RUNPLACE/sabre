@@ -68,14 +68,14 @@ FF 15 26 2C 00 00                                ; 0x1024 call [rip+0x2C26] (Exi
 ; ---- parse_program @0x102A ----
 55                                               ; 0x102A push rbp
 48 89 E5                                         ; 0x102B mov rbp,rsp
-E8 C7 01 00 00                                   ; 0x102E call read_word (0x102E)
+E8 9E 9D 00 00                                   ; 0x102E call unit_reset_read_word (cave 0xADD1): clear pending visibility, then read_word
 48 8D 35 2F 05 00 00                             ; 0x1033 lea rsi,[rip+0x1033] (kw_unit 0x1033)
 B9 04 00 00 00                                   ; 0x103A mov ecx,4
 E8 1A 02 00 00                                   ; 0x103F call word_eq (0x103F)
 85 C0                                            ; 0x1044 test eax,eax
 0F 84 A5 0F 00 00                                ; 0x1046 jz error_thunk (0x1046)
 E8 A9 01 00 00                                   ; 0x104C call read_word (0x104C)
-E9 0A 28 00 00 90 90                             ; 0x1051 jmp handle_unit_ext (0x3860)
+E9 61 9E 00 00 90 90                             ; 0x1051 jmp unit_header_start (cave 0xAEB7); nop x2: r13 = first module segment
 B1 29                                            ; 0x1058 mov cl,')'
 E8 38 02 00 00                                   ; 0x105A call expect_char (0x105A)
 E8 49 02 00 00                                   ; 0x105F call skip_ws (0x105F)
@@ -859,7 +859,7 @@ E8 E4 F5 FF FF                                   ; 0x1C11 call read_word (0x11FA
 48 89 55 F0                                      ; 0x1C1A mov [rbp-16],rdx
 B1 28                                            ; 0x1C1E mov cl,'('
 E8 72 F6 FF FF                                   ; 0x1C20 call expect_char (0x1297)
-E9 36 1B 00 00                                   ; 0x1C25 jmp module_call_ext (cave 0x3760)
+E9 BD 90 00 00                                   ; 0x1C25 jmp module_dot_ext (cave 0xACE7)
 90 90 90 90 90 90 90 90 90 90                    ; 0x1C2A padding
 48 8D 35 67 F9 FF FF                             ; 0x1C34 lea rsi,[rip-0x699] (kw_write 0x15A2)
 B9 05 00 00 00                                   ; 0x1C3B mov ecx,5
@@ -1262,7 +1262,7 @@ E8 D7 E7 FF FF                                   ; 0x2AD1 call skip_ws (0x12AD)
 48 8D 73 01                                      ; 0x2ADF lea rsi,[rbx+1]
 4C 89 E8                                         ; 0x2AE3 mov rax,r13
 4C 89 F2                                         ; 0x2AE6 mov rdx,r14
-E8 02 EF FF FF                                   ; 0x2AE9 call add_routine (0x19F0)
+E8 17 83 00 00                                   ; 0x2AE9 call add_routine_vis (cave 0xAE05): add, then record visibility
 48 8D 3D 13 41 00 00                             ; 0x2AEE lea rdi,[rip+0x4113] (param_ptrs 0x6C08)
 48 8B 55 F8                                      ; 0x2AF5 mov rdx,[rbp-8]
 48 89 14 C7                                      ; 0x2AF9 mov [rdi+rax*8],rdx
@@ -2011,19 +2011,14 @@ E9 C3 45 00 00                                   ; 0x37DF jmp 0x7DA7
 ; 0x37E4..0x37FF spare
 zeros 28
 
-; ---- module_skip_top @0x3800: use(len3)->skip to ';'; expose(len6)->modifier ----
+; ---- module_skip_top @0x3800: len3 -> module_use_ext; len6 -> expose_ext ----
 4C 89 F0                                         ; 0x3800 mov rax,r14
 48 83 F8 03                                      ; 0x3803 cmp rax,3
 75 12                                            ; 0x3807 jne check_expose (0x381B)
-80 3B 3B                                         ; 0x3809 cmp byte [rbx],';'
-74 05                                            ; 0x380C je 0x3813
-48 FF C3                                         ; 0x380E inc rbx
-EB F6                                            ; 0x3811 jmp 0x3809
-48 FF C3                                         ; 0x3813 inc rbx
-E9 E9 E0 FF FF                                   ; 0x3816 jmp 0x1904
+E9 58 73 00 00 90 90 90 90 90 90 90 90 90 90 90 90 90  ; 0x3809 jmp module_use_ext (cave 0xAB66); nop x13 (old skip-to-';' scan retired)
 48 83 F8 06                                      ; 0x381B cmp rax,6
 0F 85 CC E7 FF FF                                ; 0x381F jne 0x1FF1
-E9 DA E0 FF FF                                   ; 0x3825 jmp 0x1904
+E9 77 75 00 00                                   ; 0x3825 jmp expose_ext (cave 0xADA1): record expose, then the top loop
 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90  ; 0x382A pad (16)
 90 90 90 90 90 90                                ; 0x383A pad (6) total 22
 
@@ -2041,11 +2036,11 @@ E9 DD D7 FF FF                                   ; 0x3876 jmp 0x1058
 48 FF C3                                         ; 0x387B inc rbx
 E8 77 D9 FF FF                                   ; 0x387E call read_ident (0x11FA)
 EB DB                                            ; 0x3883 jmp 0x3860
-48 FF C3                                         ; 0x3885 inc rbx
-C9                                               ; 0x3888 leave
-C3                                               ; 0x3889 ret
+EB 13 90                                         ; 0x3885 jmp 0x389A (record this module header); nop
+C9                                               ; 0x3888 leave (dead)
+C3                                               ; 0x3889 ret (dead)
 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90  ; 0x388A pad (16)
-90 90 90 90 90 90                                ; 0x389A pad (6)
+E9 42 75 00 00 90                                ; 0x389A jmp header_record (cave 0xADE1); nop
 
 ; ---- dispatch_ext @0x38A0: method-name dispatch for module calls ----
 ; r15 = argument array (arg1 at [r15], arg2 at [r15+8]). The module name is
@@ -3409,7 +3404,7 @@ EB AE                                            ; 0x83AB jmp prd_field_loop
 48 8B 4D F8                                      ; 0x83BE mov rcx,[rbp-8]
 48 8D 3D 9F FC FF FF                             ; 0x83C2 lea rdi,[rip+record_field_counts]
 48 89 04 CF                                      ; 0x83C9 mov [rdi+rcx*8],rax
-48 8B 05 2C FC FF FF                             ; 0x83CD mov rax,[rip+record_count]
+E8 61 2A 00 00 90 90                             ; 0x83CD call record_vis_store (cave 0xAE33); nop x2: record visibility, then count
 48 FF C0                                         ; 0x83D4 inc rax
 48 89 05 22 FC FF FF                             ; 0x83D7 mov [rip+record_count],rax
 C9                                               ; 0x83DE leave
@@ -3611,7 +3606,7 @@ E8 87 8B FF FF                                   ; 0x86D2 call word_eq (0x125E)
 85 C0                                            ; 0x86D7 test eax,eax
 75 05                                            ; 0x86D9 jne private_skip
 E9 58 92 FF FF                                   ; 0x86DB jmp 0x1938
-E9 1F 92 FF FF                                   ; 0x86E0 jmp 0x1904
+E9 CC 26 00 00                                   ; 0x86E0 jmp private_ext (cave 0xADB1): record private, then the top loop
 ; 0x86E5..0xBFFF spare
 ; 0x86E5..0x86EF spare
 zeros 11
@@ -3994,7 +3989,7 @@ EB B1                    ; 0x8DCC jmp 0x8D7F (case loop)
 48 8B 4D F8              ; 0x8DE8 mov rcx,[rbp-8]
 48 8D 3D 75 FD FF FF     ; 0x8DEC lea rdi,[rip-0x28B] (variant_case_counts 0x8B68)
 48 89 04 CF              ; 0x8DF3 mov [rdi+rcx*8],rax
-48 8B 05 02 FD FF FF     ; 0x8DF7 mov rax,[rip-0x2FE] (variant_count 0x8B00)
+E8 63 20 00 00 90 90     ; 0x8DF7 call variant_vis_store (cave 0xAE5F); nop x2: record visibility, then count
 48 FF C0                 ; 0x8DFE inc rax
 48 89 05 F8 FC FF FF     ; 0x8E01 mov [rip-0x308],rax (variant_count 0x8B00)
 C9                       ; 0x8E08 leave
@@ -4708,9 +4703,9 @@ E9 AE ED FF FF ; 0x9F4D jmp variant_or_private_ext
 E8 4D 02 00 00 ; 0x9F52 dd_contract: call parse_contract_decl
 E9 A8 79 FF FF ; 0x9F57 jmp parse_top loop
 E8 F8 04 00 00 ; 0x9F5C dd_extend: call parse_extend_decl
-E9 9E 79 FF FF ; 0x9F61 jmp parse_top loop
+E9 5B 0E 00 00 ; 0x9F61 jmp reset_pending_ext (cave 0xADC1)
 E8 BA 04 00 00 ; 0x9F66 dd_alias: call parse_alias_decl
-E9 94 79 FF FF ; 0x9F6B jmp parse_top loop
+E9 51 0E 00 00 ; 0x9F6B jmp reset_pending_ext (cave 0xADC1)
 31 C9 ; 0x9F70 sgp: xor ecx,ecx
 0F B6 03 ; 0x9F72 sgp_loop: movzx eax,byte [rbx]
 84 C0 ; 0x9F75 test al,al
@@ -4990,7 +4985,7 @@ E9 80 FE FF FF ; 0xA3EB jmp pcd_item
 48 8B 4D E8 ; 0xA3FE mov rcx,[rbp-24]
 48 8D 3D 5F 0C 00 00 ; 0xA402 lea rdi,[rip+contract_member_counts]
 48 89 04 CF ; 0xA409 mov [rdi+rcx*8],rax
-48 8B 05 EC 0B 00 00 ; 0xA40D mov rax,[rip+contract_count]
+E8 79 0A 00 00 90 90 ; 0xA40D call contract_vis_store (cave 0xAE8B); nop x2: record visibility, then count
 48 FF C0 ; 0xA414 inc rax
 48 89 05 E2 0B 00 00 ; 0xA417 mov [rip+contract_count],rax
 C9 ; 0xA41E leave
@@ -5391,7 +5386,256 @@ E8 77 67 FF FF ; 0xAB1B call expect_char
 E9 8A 80 FF FF ; 0xAB57 jmp 0x2BE6 (bind params, call body)
 E9 90 74 FF FF ; 0xAB5C mof_err: jmp error_thunk
 E9 8B 74 FF FF ; 0xAB61 mof_err2: jmp error_thunk
-zeros 1178 ; 0xAB66 filler to tables
+; =====================================================================
+; Module support: use aliases and declaration visibility.
+; `use a.b as c;` records alias c (default: the last segment) with its
+; module path. Routines resolve through an alias as c.r(...).
+; =====================================================================
+
+; ---- module_use_ext @0xAB66: a 3-letter top-level word ----
+; Reached from module_skip_top when the word length is 3. A real `use`
+; declaration is parsed and recorded by parse_use_ext; any other 3-letter
+; word keeps the old behaviour (skip to ';').
+66 41 81 7D 00 75 73                             ; 0xAB66 cmp word [r13],0x7375 ("us")
+75 0C                                            ; 0xAB6D jne fallback (0xAB7B)
+41 80 7D 02 65                                   ; 0xAB6F cmp byte [r13+2],'e'
+75 05                                            ; 0xAB74 jne fallback (0xAB7B)
+E9 12 00 00 00                                   ; 0xAB76 jmp parse_use_ext (cave 0xAB8D)
+80 3B 3B                                         ; 0xAB7B fallback: cmp byte [rbx],';'
+74 05                                            ; 0xAB7E je consume (0xAB85)
+48 FF C3                                         ; 0xAB80 inc rbx
+EB F6                                            ; 0xAB83 jmp fallback (0xAB7B)
+48 FF C3                                         ; 0xAB85 consume: inc rbx
+E9 77 6D FF FF                                   ; 0xAB88 jmp 0x1904 (parse_top loop)
+
+; ---- parse_use_ext @0xAB8D: record `use path [as alias] ;` ----
+; The path is one or more dotted segments. The alias is the identifier after
+; `as`, else the last segment. Path and alias stay as spans into the source.
+; 16 imports fit; a 17th is a parse error. A use clears any pending
+; visibility prefix (re-exports are not tracked).
+55                                               ; 0xAB8D push rbp
+48 89 E5                                         ; 0xAB8E mov rbp,rsp
+48 83 EC 40                                      ; 0xAB91 sub rsp,0x40
+E8 13 67 FF FF                                   ; 0xAB95 call skip_ws (0x12AD)
+E8 5B 66 FF FF                                   ; 0xAB9A call read_word (0x11FA)
+48 89 45 F8                                      ; 0xAB9F mov [rbp-8],rax (path start)
+48 89 45 E8                                      ; 0xABA3 mov [rbp-24],rax (last segment)
+48 89 55 E0                                      ; 0xABA7 mov [rbp-32],rdx (last length)
+E8 FD 66 FF FF                                   ; 0xABAB seg_loop: call skip_ws
+80 3B 2E                                         ; 0xABB0 cmp byte [rbx],'.'
+75 17                                            ; 0xABB3 jne path_done (0xABCC)
+48 FF C3                                         ; 0xABB5 inc rbx
+E8 F0 66 FF FF                                   ; 0xABB8 call skip_ws
+E8 38 66 FF FF                                   ; 0xABBD call read_word
+48 89 45 E8                                      ; 0xABC2 mov [rbp-24],rax
+48 89 55 E0                                      ; 0xABC6 mov [rbp-32],rdx
+EB DF                                            ; 0xABCA jmp seg_loop (0xABAB)
+48 8B 45 E8                                      ; 0xABCC path_done: mov rax,[rbp-24]
+48 03 45 E0                                      ; 0xABD0 add rax,[rbp-32]
+48 2B 45 F8                                      ; 0xABD4 sub rax,[rbp-8]
+48 89 45 F0                                      ; 0xABD8 mov [rbp-16],rax (path length)
+80 3B 61                                         ; 0xABDC cmp byte [rbx],'a'
+75 3A                                            ; 0xABDF jne no_as (0xAC1B)
+80 7B 01 73                                      ; 0xABE1 cmp byte [rbx+1],'s'
+75 34                                            ; 0xABE5 jne no_as (0xAC1B)
+0F B6 4B 02                                      ; 0xABE7 movzx ecx,byte [rbx+2]
+89 CA                                            ; 0xABEB mov edx,ecx
+83 CA 20                                         ; 0xABED or edx,0x20
+83 EA 61                                         ; 0xABF0 sub edx,0x61
+83 FA 19                                         ; 0xABF3 cmp edx,25
+76 23                                            ; 0xABF6 jbe no_as (letter: not the keyword)
+83 F9 5F                                         ; 0xABF8 cmp ecx,'_'
+74 1E                                            ; 0xABFB je no_as
+83 E9 30                                         ; 0xABFD sub ecx,'0'
+83 F9 09                                         ; 0xAC00 cmp ecx,9
+76 16                                            ; 0xAC03 jbe no_as (digit)
+48 83 C3 02                                      ; 0xAC05 add rbx,2 (past "as")
+E8 9F 66 FF FF                                   ; 0xAC09 call skip_ws
+E8 E7 65 FF FF                                   ; 0xAC0E call read_word
+48 89 45 E8                                      ; 0xAC13 mov [rbp-24],rax (alias)
+48 89 55 E0                                      ; 0xAC17 mov [rbp-32],rdx
+80 3B 3B                                         ; 0xAC1B no_as: cmp byte [rbx],';'
+75 67                                            ; 0xAC1E jne err (0xAC87)
+48 FF C3                                         ; 0xAC20 inc rbx
+48 8B 05 D6 3F 00 00                             ; 0xAC23 mov rax,[rip+0x3FD6] (use_count 0xEC00)
+48 83 F8 10                                      ; 0xAC2A cmp rax,16 (use table capacity)
+73 57                                            ; 0xAC2E jae err (0xAC87)
+48 8D 3D D1 3F 00 00                             ; 0xAC30 lea rdi,[rip+0x3FD1] (use_alias_ptrs 0xEC08)
+48 8B 4D E8                                      ; 0xAC37 mov rcx,[rbp-24]
+48 89 0C C7                                      ; 0xAC3B mov [rdi+rax*8],rcx
+48 8D 3D 42 40 00 00                             ; 0xAC3F lea rdi,[rip+0x4042] (use_alias_lens 0xEC88)
+48 8B 4D E0                                      ; 0xAC46 mov rcx,[rbp-32]
+48 89 0C C7                                      ; 0xAC4A mov [rdi+rax*8],rcx
+48 8D 3D B3 40 00 00                             ; 0xAC4E lea rdi,[rip+0x40B3] (use_path_ptrs 0xED08)
+48 8B 4D F8                                      ; 0xAC55 mov rcx,[rbp-8]
+48 89 0C C7                                      ; 0xAC59 mov [rdi+rax*8],rcx
+48 8D 3D 24 41 00 00                             ; 0xAC5D lea rdi,[rip+0x4124] (use_path_lens 0xED88)
+48 8B 4D F0                                      ; 0xAC64 mov rcx,[rbp-16]
+48 89 0C C7                                      ; 0xAC68 mov [rdi+rax*8],rcx
+48 FF C0                                         ; 0xAC6C inc rax
+48 89 05 8A 3F 00 00                             ; 0xAC6F mov [rip+0x3F8A],rax (use_count 0xEC00)
+48 C7 05 87 41 00 00 00 00 00 00                 ; 0xAC76 mov qword [rip+0x4187],0 (pending_vis 0xEE08)
+C9                                               ; 0xAC81 leave
+E9 7D 6C FF FF                                   ; 0xAC82 jmp 0x1904 (parse_top loop)
+E9 65 73 FF FF                                   ; 0xAC87 err: jmp error_thunk (0x1FF1)
+
+; ---- use_find_ext @0xAC8C: alias word in rax/rdx -> eax = import index or -1 ----
+; Linear search of the 16-entry use table. word_eq preserves r9 (index).
+55                                               ; 0xAC8C push rbp
+48 89 E5                                         ; 0xAC8D mov rbp,rsp
+48 83 EC 10                                      ; 0xAC90 sub rsp,0x10
+48 89 45 F8                                      ; 0xAC94 mov [rbp-8],rax (alias pointer)
+48 89 55 F0                                      ; 0xAC98 mov [rbp-16],rdx (alias length)
+45 31 C9                                         ; 0xAC9C xor r9d,r9d
+48 8B 05 5A 3F 00 00                             ; 0xAC9F loop: mov rax,[rip+0x3F5A] (use_count 0xEC00)
+49 39 C1                                         ; 0xACA6 cmp r9,rax
+0F 83 31 00 00 00                                ; 0xACA9 jae notfound (0xACE0)
+48 8D 3D D2 3F 00 00                             ; 0xACAF lea rdi,[rip+0x3FD2] (use_alias_lens 0xEC88)
+4A 8B 0C CF                                      ; 0xACB6 mov rcx,[rdi+r9*8]
+48 8D 3D 47 3F 00 00                             ; 0xACBA lea rdi,[rip+0x3F47] (use_alias_ptrs 0xEC08)
+4A 8B 34 CF                                      ; 0xACC1 mov rsi,[rdi+r9*8]
+48 8B 45 F8                                      ; 0xACC5 mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0xACC9 mov rdx,[rbp-16]
+E8 8C 65 FF FF                                   ; 0xACCD call word_eq (0x125E)
+85 C0                                            ; 0xACD2 test eax,eax
+75 05                                            ; 0xACD4 jnz found (0xACDB)
+49 FF C1                                         ; 0xACD6 inc r9
+EB C4                                            ; 0xACD9 jmp loop (0xAC9F)
+44 89 C8                                         ; 0xACDB found: mov eax,r9d
+C9                                               ; 0xACDE leave
+C3                                               ; 0xACDF ret
+B8 FF FF FF FF                                   ; 0xACE0 notfound: mov eax,-1
+C9                                               ; 0xACE5 leave
+C3                                               ; 0xACE6 ret
+
+; ---- module_dot_ext @0xACE7: prefix.method(args) where prefix may be a use alias ----
+; Entry from console_write 0x1C25. r13/r14 = prefix, [rbp-8]/[rbp-16] = method,
+; rbx after '('. If the prefix is a recorded use alias, a routine named
+; `method` is called through the ordinary call path (0x2B36) with the
+; arguments parsed there. Without such a routine the method-name builtin
+; dispatch still runs, so console.write/file.save/file.read keep working.
+4C 89 E8                                         ; 0xACE7 mov rax,r13
+4C 89 F2                                         ; 0xACEA mov rdx,r14
+E8 9A FF FF FF                                   ; 0xACED call use_find_ext (0xAC8C)
+83 F8 FF                                         ; 0xACF2 cmp eax,-1
+0F 84 2E 00 00 00                                ; 0xACF5 je builtin (0xAD29)
+48 83 EC 08                                      ; 0xACFB sub rsp,8 (keep the call aligned)
+50                                               ; 0xACFF push rax (alias index)
+48 8B 45 F8                                      ; 0xAD00 mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0xAD04 mov rdx,[rbp-16]
+E8 33 6D FF FF                                   ; 0xAD08 call find_routine (0x1A40)
+59                                               ; 0xAD0D pop rcx (alias index)
+48 83 C4 08                                      ; 0xAD0E add rsp,8
+48 83 F8 FF                                      ; 0xAD12 cmp rax,-1
+0F 84 0D 00 00 00                                ; 0xAD16 je builtin (0xAD29)
+4C 8B 6D F8                                      ; 0xAD1C mov r13,[rbp-8] (routine name)
+4C 8B 75 F0                                      ; 0xAD20 mov r14,[rbp-16]
+E9 0A 00 00 00                                   ; 0xAD24 jmp vis_check_ext (cave 0xAD33)
+E9 32 8A FF FF                                   ; 0xAD29 builtin: jmp module_call_ext (0x3760)
+E9 BE 72 FF FF                                   ; 0xAD2E err: jmp error_thunk (0x1FF1)
+
+; ---- vis_check_ext @0xAD33: private item reached through a use alias ----
+; rax = routine index, rcx = use alias index. An exposed routine (routine_vis
+; nonzero) is callable. A private routine is callable only when the alias's
+; module path is exactly this file's module header path (the module imports
+; itself, where private items stay visible); otherwise it is a parse error.
+48 8D 3D D6 40 00 00                             ; 0xAD33 lea rdi,[rip+0x40D6] (routine_vis 0xEE10)
+48 83 3C C7 00                                   ; 0xAD3A cmp qword [rdi+rax*8],0 (exposed?)
+0F 85 52 00 00 00                                ; 0xAD3F jne ok (0xAD97)
+48 8B 15 2C 45 00 00                             ; 0xAD45 mov rdx,[rip+0x452C] (module_header_path_len 0xF278)
+48 85 D2                                         ; 0xAD4C test rdx,rdx
+0F 84 47 00 00 00                                ; 0xAD4F jz err (0xAD9C: no header, so a foreign module)
+48 8D 3D 2C 40 00 00                             ; 0xAD55 lea rdi,[rip+0x402C] (use_path_lens 0xED88)
+48 3B 14 CF                                      ; 0xAD5C cmp rdx,[rdi+rcx*8]
+0F 85 36 00 00 00                                ; 0xAD60 jne err (0xAD9C: different module path)
+48 8D 3D 9B 3F 00 00                             ; 0xAD66 lea rdi,[rip+0x3F9B] (use_path_ptrs 0xED08)
+48 8B 34 CF                                      ; 0xAD6D mov rsi,[rdi+rcx*8]
+48 8B 3D F8 44 00 00                             ; 0xAD71 mov rdi,[rip+0x44F8] (module_header_path_ptr 0xF270)
+45 31 C0                                         ; 0xAD78 xor r8d,r8d
+49 39 D0                                         ; 0xAD7B cmp_loop: cmp r8,rdx
+0F 83 13 00 00 00                                ; 0xAD7E jae ok (0xAD97)
+42 8A 04 06                                      ; 0xAD84 mov al,[rsi+r8]
+42 3A 04 07                                      ; 0xAD88 cmp al,[rdi+r8]
+0F 85 0A 00 00 00                                ; 0xAD8C jne err (0xAD9C)
+49 FF C0                                         ; 0xAD92 inc r8
+EB E4                                            ; 0xAD95 jmp cmp_loop (0xAD7B)
+E9 9A 7D FF FF                                   ; 0xAD97 ok: jmp 0x2B36 (parse arguments and call)
+E9 50 72 FF FF                                   ; 0xAD9C err: jmp error_thunk (0x1FF1)
+
+; ---- expose_ext @0xADA1: record an expose prefix ----
+48 C7 05 5C 40 00 00 01 00 00 00                 ; 0xADA1 mov qword [rip+0x405C],1 (pending_vis 0xEE08)
+E9 53 6B FF FF                                   ; 0xADAC jmp 0x1904 (parse_top loop)
+
+; ---- private_ext @0xADB1: record an explicit private prefix ----
+48 C7 05 4C 40 00 00 00 00 00 00                 ; 0xADB1 mov qword [rip+0x404C],0 (pending_vis 0xEE08)
+E9 43 6B FF FF                                   ; 0xADBC jmp 0x1904
+
+; ---- reset_pending_ext @0xADC1: a prefix that is not kept (alias, extend) ----
+48 C7 05 3C 40 00 00 00 00 00 00                 ; 0xADC1 mov qword [rip+0x403C],0 (pending_vis 0xEE08)
+E9 33 6B FF FF                                   ; 0xADCC jmp 0x1904
+
+; ---- unit_reset_read_word @0xADD1: a unit header never takes a visibility prefix ----
+48 C7 05 2C 40 00 00 00 00 00 00                 ; 0xADD1 mov qword [rip+0x402C],0 (pending_vis 0xEE08)
+E9 19 64 FF FF                                   ; 0xADDC jmp read_word (0x11FA)
+
+; ---- header_record @0xADE1: remember `unit a.b;` as this file's module path ----
+; r13 = first segment start, rbx at the ';'. The path span is first segment
+; start to last segment end.
+48 89 D8                                         ; 0xADE1 mov rax,rbx
+4C 29 E8                                         ; 0xADE4 sub rax,r13
+48 89 05 8A 44 00 00                             ; 0xADE7 mov [rip+0x448A],rax (module_header_path_len 0xF278)
+4C 89 2D 7B 44 00 00                             ; 0xADEE mov [rip+0x447B],r13 (module_header_path_ptr 0xF270)
+48 C7 05 08 40 00 00 00 00 00 00                 ; 0xADF5 mov qword [rip+0x4008],0 (pending_vis 0xEE08)
+48 FF C3                                         ; 0xAE00 inc rbx (past ';')
+C9                                               ; 0xAE03 leave
+C3                                               ; 0xAE04 ret
+
+; ---- add_routine_vis @0xAE05: add_routine, then store the pending visibility ----
+48 83 EC 08                                      ; 0xAE05 sub rsp,8 (align before the call)
+E8 E2 6B FF FF                                   ; 0xAE09 call add_routine (0x19F0)
+48 89 C1                                         ; 0xAE0E mov rcx,rax (new routine index)
+48 8B 15 F0 3F 00 00                             ; 0xAE11 mov rdx,[rip+0x3FF0] (pending_vis 0xEE08)
+48 8D 3D F1 3F 00 00                             ; 0xAE18 lea rdi,[rip+0x3FF1] (routine_vis 0xEE10)
+48 89 14 CF                                      ; 0xAE1F mov [rdi+rcx*8],rdx
+48 C7 05 DA 3F 00 00 00 00 00 00                 ; 0xAE23 mov qword [rip+0x3FDA],0 (pending_vis 0xEE08)
+48 83 C4 08                                      ; 0xAE2E add rsp,8
+C3                                               ; 0xAE32 ret
+
+; ---- record_vis_store @0xAE33: record visibility, return the count in rax ----
+48 8B 0D C6 D1 FF FF                             ; 0xAE33 mov rcx,[rip-0x2E3A] (record_count 0x8000)
+48 8B 15 C7 3F 00 00                             ; 0xAE3A mov rdx,[rip+0x3FC7] (pending_vis 0xEE08)
+48 8D 3D C8 43 00 00                             ; 0xAE41 lea rdi,[rip+0x43C8] (record_vis 0xF210)
+48 89 14 CF                                      ; 0xAE48 mov [rdi+rcx*8],rdx
+48 C7 05 B1 3F 00 00 00 00 00 00                 ; 0xAE4C mov qword [rip+0x3FB1],0 (pending_vis 0xEE08)
+48 8B 05 A2 D1 FF FF                             ; 0xAE57 mov rax,[rip-0x2E5E] (record_count 0x8000)
+C3                                               ; 0xAE5E ret
+
+; ---- variant_vis_store @0xAE5F: record visibility, return the count in rax ----
+48 8B 0D 9A DC FF FF                             ; 0xAE5F mov rcx,[rip-0x2366] (variant_count 0x8B00)
+48 8B 15 9B 3F 00 00                             ; 0xAE66 mov rdx,[rip+0x3F9B] (pending_vis 0xEE08)
+48 8D 3D BC 43 00 00                             ; 0xAE6D lea rdi,[rip+0x43BC] (variant_vis 0xF230)
+48 89 14 CF                                      ; 0xAE74 mov [rdi+rcx*8],rdx
+48 C7 05 85 3F 00 00 00 00 00 00                 ; 0xAE78 mov qword [rip+0x3F85],0 (pending_vis 0xEE08)
+48 8B 05 76 DC FF FF                             ; 0xAE83 mov rax,[rip-0x238A] (variant_count 0x8B00)
+C3                                               ; 0xAE8A ret
+
+; ---- contract_vis_store @0xAE8B: record visibility, return the count in rax ----
+48 8B 0D 6E 01 00 00                             ; 0xAE8B mov rcx,[rip+0x16E] (contract_count 0xB000)
+48 8B 15 6F 3F 00 00                             ; 0xAE92 mov rdx,[rip+0x3F6F] (pending_vis 0xEE08)
+48 8D 3D B0 43 00 00                             ; 0xAE99 lea rdi,[rip+0x43B0] (contract_vis 0xF250)
+48 89 14 CF                                      ; 0xAEA0 mov [rdi+rcx*8],rdx
+48 C7 05 59 3F 00 00 00 00 00 00                 ; 0xAEA4 mov qword [rip+0x3F59],0 (pending_vis 0xEE08)
+48 8B 05 4A 01 00 00                             ; 0xAEAF mov rax,[rip+0x14A] (contract_count 0xB000)
+C3                                               ; 0xAEB6 ret
+
+; ---- unit_header_start @0xAEB7: make r13 the first module-path segment ----
+; Reached from parse_program 0x1051 instead of handle_unit_ext. rax is the
+; first segment read there; handle_unit_ext reads the rest.
+49 89 C5                                         ; 0xAEB7 mov r13,rax
+E9 A1 89 FF FF                                   ; AEBA jmp handle_unit_ext (0x3860)
+
+; 0xAEBF..0xB000 filler to the contract tables (321)
+zeros 321
 ; ---- contract/extend tables @0xB000 ----
 ; 0xB000 contract_count
 zeros 8
@@ -5804,7 +6048,33 @@ zeros 760
 zeros 8192
 ; ---- .idata tail 0xE000..0x10000 (section extended by 0x2000) ----
 ; 0xE000 var_lens[128]   (1024)
+zeros 1024
 ; 0xE400 var_values[128] (1024)
+zeros 1024
 ; 0xE800 var_mut[128]    (1024)
-; 0xEC00..0x10000 spare (5120)
-zeros 8192
+zeros 1024
+; ---- module support tables at 0xEC00 ----
+; 0xEC00 use_count (8)
+zeros 8
+; 0xEC08 use_alias_ptrs[16] (128)
+zeros 128
+; 0xEC88 use_alias_lens[16] (128)
+zeros 128
+; 0xED08 use_path_ptrs[16] (128)
+zeros 128
+; 0xED88 use_path_lens[16] (128)
+zeros 128
+; 0xEE08 pending_vis (8)
+zeros 8
+; 0xEE10 routine_vis[128] (1024)
+zeros 1024
+; 0xF210 record_vis[4] (32)
+zeros 32
+; 0xF230 variant_vis[4] (32)
+zeros 32
+; 0xF250 contract_vis[4] (32)
+zeros 32
+; 0xF270 module_header_path (16: pointer, length)
+zeros 16
+; 0xF280..0x10000 spare (3456)
+zeros 3456
