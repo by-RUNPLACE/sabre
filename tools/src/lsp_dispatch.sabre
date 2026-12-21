@@ -1,0 +1,96 @@
+// SABRE language server - method dispatch and lifecycle errors.
+// Mirrors specification/editor.md 2.5: before initialize a request gets
+// ServerNotInitialized and notifications other than exit are dropped; after
+// shutdown no new request is accepted except exit; unknown requests get
+// MethodNotFound and unknown notifications are ignored.
+// Method ids come from tools/src/lsp_protocol.sabre.
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.lsp_dispatch;
+
+// Handler ids: one per method family. 0 = no handler.
+expose routine handlerNone() -> I32 { give 0; }
+expose routine handlerLifecycle() -> I32 { give 1; }
+expose routine handlerTextSync() -> I32 { give 2; }
+expose routine handlerLanguage() -> I32 { give 3; }
+expose routine handlerCustom() -> I32 { give 4; }
+
+// Dispatch outcome ids. 0 = no error. 1-3 name a JSON-RPC error response;
+// 4 is not an error: the message is dropped without a response (a
+// notification, or anything but exit before initialize or after shutdown).
+expose routine errNone() -> I32 { give 0; }
+expose routine errServerNotInitialized() -> I32 { give 1; }
+expose routine errMethodNotFound() -> I32 { give 2; }
+expose routine errInvalidRequest() -> I32 { give 3; }
+expose routine errDropped() -> I32 { give 4; }
+
+// Handler for a method id, by protocol family.
+expose routine handlerFor(method: I32) -> I32 {
+    change inRange: I64 = method >= methodInitialize() && method <= methodCancelRequest();
+    select inRange {
+        1 => { give handlerLifecycle(); }
+    }
+    inRange = method >= methodDidOpen() && method <= methodPublishDiagnostics();
+    select inRange {
+        1 => { give handlerTextSync(); }
+    }
+    inRange = method >= methodCompletion() && method <= methodDiagnostic();
+    select inRange {
+        1 => { give handlerLanguage(); }
+    }
+    inRange = method >= methodSirView() && method <= methodOwnershipExplanation();
+    select inRange {
+        1 => { give handlerCustom(); }
+    }
+    give handlerNone();
+}
+
+// Outcome for a message with this method id. errNone runs handlerFor;
+// errDropped is ignored; any other id is the JSON-RPC error to answer with.
+expose routine dispatchError(method: I32, initialized: I64, shutdownRequested: I64, isRequest: I64) -> I32 {
+    change handler: I32 = handlerFor(method);
+    select method == methodExit() {
+        1 => { give errNone(); }
+    }
+    select shutdownRequested != 0 {
+        1 => {
+            select isRequest != 0 {
+                1 => { give errInvalidRequest(); }
+            }
+            give errDropped();
+        }
+    }
+    select initialized == 0 {
+        1 => {
+            select method == methodInitialize() {
+                1 => { give errNone(); }
+            }
+            select isRequest == 0 {
+                1 => { give errDropped(); }
+            }
+            give errServerNotInitialized();
+        }
+    }
+    select method == methodInitialize() {
+        1 => { give errInvalidRequest(); }
+    }
+    change unknownRequest: I64 = isRequest != 0 && handler == handlerNone();
+    select unknownRequest {
+        1 => { give errMethodNotFound(); }
+    }
+    give errNone();
+}
+
+// 1 when the message is dispatched without an error response.
+expose routine dispatchAccepts(method: I32, initialized: I64, shutdownRequested: I64, isRequest: I64) -> I64 {
+    give dispatchError(method, initialized, shutdownRequested, isRequest) == errNone();
+}
+
+// Process exit code for exit (editor.md 2.2): 0 after shutdown, 1 without.
+// End of file on stdin is treated as exit with the same rule.
+expose routine exitCode(shutdownRequested: I64) -> I32 {
+    select shutdownRequested != 0 {
+        1 => { give 0; }
+    }
+    give 1;
+}

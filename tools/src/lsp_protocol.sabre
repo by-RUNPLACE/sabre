@@ -1,0 +1,77 @@
+// SABRE language server - JSON-RPC and LSP protocol ids.
+// Mirrors specification/editor.md 2.2 (transport), 2.5 (lifecycle) and
+// specification/compiler-api.md 10.1: JSON-RPC 2.0 over stdio, LSP 3.17.
+// Ids only; lsp_dispatch.sabre routes them, lsp_state.sabre holds state.
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.lsp_protocol;
+
+// Message kinds (JSON-RPC 2.0): a request has an id and a method, a
+// notification has a method only, a response has an id only.
+expose routine kindRequest() -> I32 { give 0; }
+expose routine kindResponse() -> I32 { give 1; }
+expose routine kindNotification() -> I32 { give 2; }
+
+expose routine messageKind(hasId: I64, hasMethod: I64) -> I32 {
+    select hasMethod != 0 {
+        1 => {
+            select hasId != 0 { 1 => { give kindRequest(); } }
+            give kindNotification();
+        }
+    }
+    give kindResponse();
+}
+
+// JSON-RPC 2.0 and LSP 3.17 error codes.
+expose routine errParse() -> I32 { give -32700; }
+expose routine errInvalidRequest() -> I32 { give -32600; }
+expose routine errMethodNotFound() -> I32 { give -32601; }
+expose routine errInvalidParams() -> I32 { give -32602; }
+expose routine errInternal() -> I32 { give -32603; }
+expose routine errServerNotInitialized() -> I32 { give -32002; }
+expose routine errRequestCancelled() -> I32 { give -32800; }
+expose routine errContentModified() -> I32 { give -32801; }
+
+// 1 when code is in the JSON-RPC reserved server error range -32099..-32000.
+// ServerNotInitialized is in it; MethodNotFound and the LSP codes are not.
+expose routine errIsServerRange(code: I32) -> I64 {
+    give code >= -32099 && code <= -32000;
+}
+
+// Method name ids, grouped by family: 0 none, 1..5 lifecycle, 10..14 text
+// document synchronization, 20..23 language features, 30..31 custom.
+expose routine methodNone() -> I32 { give 0; }
+
+// Lifecycle (editor.md 2.5).
+expose routine methodInitialize() -> I32 { give 1; }
+expose routine methodInitialized() -> I32 { give 2; }
+expose routine methodShutdown() -> I32 { give 3; }
+expose routine methodExit() -> I32 { give 4; }
+expose routine methodCancelRequest() -> I32 { give 5; }
+
+// Text document synchronization (editor.md 4.1). publishDiagnostics is the
+// server-to-client notification carrying the pull request's set.
+expose routine methodDidOpen() -> I32 { give 10; }
+expose routine methodDidChange() -> I32 { give 11; }
+expose routine methodDidSave() -> I32 { give 12; }
+expose routine methodDidClose() -> I32 { give 13; }
+expose routine methodPublishDiagnostics() -> I32 { give 14; }
+
+// Language features (editor.md 3.1, request mapping 6.2).
+expose routine methodCompletion() -> I32 { give 20; }
+expose routine methodHover() -> I32 { give 21; }
+expose routine methodDefinition() -> I32 { give 22; }
+expose routine methodDiagnostic() -> I32 { give 23; }
+
+// Custom requests (editor.md 11).
+expose routine methodSirView() -> I32 { give 30; }
+expose routine methodOwnershipExplanation() -> I32 { give 31; }
+
+// 1 for a notification: sent without an id, no response expected.
+// initialized, exit, $/cancelRequest and the did* methods are notifications.
+expose routine methodIsNotification(method: I32) -> I64 {
+    give method == methodInitialized() || method == methodExit()
+        || method == methodCancelRequest() || method == methodDidOpen()
+        || method == methodDidChange() || method == methodDidSave()
+        || method == methodDidClose() || method == methodPublishDiagnostics();
+}

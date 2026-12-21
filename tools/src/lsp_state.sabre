@@ -1,0 +1,130 @@
+// SABRE language server - server state, capabilities and document table.
+// Mirrors specification/editor.md 2.5, 3.1 and 4.1-4.2. State is caller-owned:
+// one ServerState record and the document table array (the stdlib pattern).
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.lsp_state;
+
+record ServerState {
+    initialized: I64;
+    shutdownRequested: I64;
+    documentCount: I64;
+}
+
+expose routine stateNew() -> ServerState {
+    give ServerState { initialized: 0, shutdownRequested: 0, documentCount: 0 };
+}
+
+// The change binding aliases the caller's heap record, so the update is seen
+// by the caller. Gives 0.
+expose routine stateMarkInitialized(state) -> I64 {
+    change work = state;
+    work.initialized = 1;
+    give 0;
+}
+
+expose routine stateMarkShutdown(state) -> I64 {
+    change work = state;
+    work.shutdownRequested = 1;
+    give 0;
+}
+
+// 1 while a new request is accepted: not after shutdown.
+expose routine stateAcceptsRequest(state) -> I64 {
+    give state.shutdownRequested == 0;
+}
+
+// Capability flags returned by initialize (editor.md 3.1). The 3.2 methods
+// are not advertised in 0.1 and have no flag.
+expose routine capTextSync() -> I64 { give 0; }
+expose routine capDiagnosticsPush() -> I64 { give 1; }
+expose routine capDiagnosticsPull() -> I64 { give 2; }
+expose routine capCompletion() -> I64 { give 3; }
+expose routine capHover() -> I64 { give 4; }
+expose routine capDefinition() -> I64 { give 5; }
+expose routine capDocumentSymbol() -> I64 { give 6; }
+expose routine capConfiguration() -> I64 { give 7; }
+
+// 1 when editor.md 0.1 advertises the capability; the ids are ordered so the
+// advertised set is one range.
+expose routine capabilitySupported(flag: I64) -> I64 {
+    give flag >= capTextSync() && flag <= capConfiguration();
+}
+
+// Advertised capability mask for initialize: one bit per supported flag.
+expose routine capabilitiesMask() -> I64 {
+    change mask: I64 = 0;
+    change flag: I64 = 0;
+    repeat flag <= capConfiguration() {
+        mask = mask | (capabilitySupported(flag) << flag);
+        flag = flag + 1;
+    }
+    give mask;
+}
+
+// Document table: two parallel columns in one caller-owned array (the
+// stdlib/core/map layout) - slot 2*i is document i's URI (Text), slot 2*i+1
+// its client version. state.documentCount is the documents in use.
+
+// Index of uri in the table, or -1.
+expose routine documentFind(docs, count: I64, uri: Text) -> I64 {
+    change work = docs;
+    change i: I64 = 0;
+    repeat i < count {
+        select work[i * 2] == uri { 1 => { give i; } }
+        i = i + 1;
+    }
+    give 0 - 1;
+}
+
+// Add uri with version: its index, or -1 when full.
+expose routine documentOpen(state, docs, uri: Text, version: I64) -> I64 {
+    change work = docs;
+    change s = state;
+    change index: I64 = s.documentCount;
+    select index * 2 + 1 >= len(work) {
+        1 => { give 0 - 1; }
+    }
+    work[index * 2] = uri;
+    work[index * 2 + 1] = version;
+    s.documentCount = index + 1;
+    give index;
+}
+
+// Remove document index by shifting later pairs down: 1, or 0 for an
+// invalid index (nothing changes).
+expose routine documentClose(state, docs, index: I64) -> I64 {
+    change work = docs;
+    change s = state;
+    change count: I64 = s.documentCount;
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index >= count {
+        1 => { give 0; }
+    }
+    change i: I64 = index;
+    repeat i + 1 < count {
+        work[i * 2] = work[(i + 1) * 2];
+        work[i * 2 + 1] = work[(i + 1) * 2 + 1];
+        i = i + 1;
+    }
+    s.documentCount = count - 1;
+    give 1;
+}
+
+// Store version when it is newer: 1; stale or out of range: 0, no change.
+expose routine documentSetVersion(docs, index: I64, version: I64) -> I64 {
+    change work = docs;
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index * 2 + 1 >= len(work) {
+        1 => { give 0; }
+    }
+    select work[index * 2 + 1] >= version {
+        1 => { give 0; }
+    }
+    work[index * 2 + 1] = version;
+    give 1;
+}
