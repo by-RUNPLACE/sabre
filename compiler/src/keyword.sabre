@@ -1,0 +1,91 @@
+// SABRE compiler - reserved word lookup (bootstrap compiler source).
+// Maps a Text word to its keyword id from compiler/src/token.sabre, or 0 when
+// the word is not reserved. stage0 has no module imports and cannot index a
+// Text value, so this unit mirrors the ids and compares whole words with ==.
+// The ids must stay in sync with compiler/src/token.sabre.
+
+unit sabre.compiler.keyword;
+
+expose routine keyword_id(word: Text) -> I64 {
+    // Dispatch on length first: only words of the same length are compared,
+    // so one lookup evaluates a small group of Text literals. A select arm
+    // after a match is skipped.
+    select len(word) {
+        2 => {
+            select word {
+                "as" => { give 132; }
+                "in" => { give 134; }
+                _ => { give 0; }
+            }
+        }
+        3 => {
+            select word {
+                "use" => { give 108; }
+                _ => { give 0; }
+            }
+        }
+        4 => {
+            select word {
+                "unit" => { give 100; }
+                "meta" => { give 123; }
+                "give" => { give 104; }
+                "stop" => { give 126; }
+                "skip" => { give 127; }
+                "take" => { give 130; }
+                "self" => { give 131; }
+                "true" => { give 116; }
+                _ => { give 0; }
+            }
+        }
+        5 => {
+            select word {
+                "value" => { give 102; }
+                "alias" => { give 119; }
+                "check" => { give 122; }
+                "until" => { give 107; }
+                "defer" => { give 115; }
+                "false" => { give 117; }
+                _ => { give 0; }
+            }
+        }
+        6 => {
+            select word {
+                "change" => { give 103; }
+                "record" => { give 110; }
+                "extend" => { give 113; }
+                "expose" => { give 109; }
+                "select" => { give 105; }
+                "repeat" => { give 106; }
+                "within" => { give 124; }
+                "unsafe" => { give 114; }
+                "borrow" => { give 128; }
+                "mutate" => { give 129; }
+                _ => { give 0; }
+            }
+        }
+        7 => {
+            select word {
+                "routine" => { give 101; }
+                "variant" => { give 111; }
+                "private" => { give 120; }
+                "foreign" => { give 121; }
+                "attempt" => { give 133; }
+                _ => { give 0; }
+            }
+        }
+        8 => {
+            select word {
+                "contract" => { give 112; }
+                "conforms" => { give 118; }
+                "parallel" => { give 125; }
+                _ => { give 0; }
+            }
+        }
+        _ => { give 0; }
+    }
+}
+
+// 1 when word is a reserved word, else 0.
+expose routine keyword_is_reserved(word: Text) -> I64 {
+    give keyword_id(word) != 0;
+}

@@ -1,0 +1,136 @@
+// SABRE compiler - recursive-descent parser skeleton (bootstrap source).
+// Tokens: I64 array, word = kind + payload * 256 (kind = t & 255, payload = t >> 8).
+// Kinds 0..6 and keywords 100..134 mirror token.sabre (sync: keep both in
+// step); symbols 136..148 punctuation, 240/241 !/~; binary 160..239 encode
+// precedence as id = 160 + (precedence - 1) * 8 + slot (1 || .. 9 */%).
+// ctx = [cursor, tokens]; nodes are arrays; -1 is an error.
+unit sabre.compiler.parser;
+
+expose routine peek(ctx) -> I64 { give ctx[1][ctx[0]] & 255; }
+
+expose routine bump(ctx) -> I64 { change c: I64 = ctx; c[0] = c[0] + 1; give c[0]; }
+
+expose routine parse_primary(ctx) -> I64 {
+    value kind = peek(ctx);
+    select kind == 136 { 1 => { give group(ctx); } }
+    select (kind >= 1 && kind <= 3 || kind == 116 || kind == 117 || kind == 131) {
+        1 => { give atom(ctx, kind); }
+    }
+    give 0 - 1;
+}
+
+routine atom(ctx, kind) -> I64 {
+    change c: I64 = ctx;
+    value payload = c[1][c[0]] >> 8;
+    c[0] = c[0] + 1;
+    give [kind, payload];
+}
+
+routine group(ctx) -> I64 {
+    bump(ctx);
+    value inner = parse_expr(ctx);
+    bump(ctx);
+    give inner;
+}
+
+routine ptail(ctx, base) -> I64 {
+    value kind = peek(ctx);
+    select kind == 136 { 1 => { give ptail(ctx, call(ctx, base)); } }
+    select kind == 140 {
+        1 => { bump(ctx); value node = [32, base, parse_expr(ctx)]; bump(ctx); give ptail(ctx, node); }
+    }
+    select kind == 145 {
+        1 => { bump(ctx); give ptail(ctx, [31, base, atom(ctx, 1)]); }
+    }
+    give base;
+}
+
+routine call(ctx, base) -> I64 {
+    bump(ctx);
+    give [30, base, args(ctx, 0)];
+}
+
+routine args(ctx, list) -> I64 {
+    select peek(ctx) == 137 { 1 => { bump(ctx); give list; } }
+    value node = [33, list, parse_expr(ctx)];
+    select peek(ctx) == 142 { 1 => { bump(ctx); give args(ctx, node); } }
+    bump(ctx);
+    give node;
+}
+
+expose routine parse_unary(ctx) -> I64 {
+    value kind = peek(ctx);
+    select (kind == 216 || kind == 217 || kind == 240 || kind == 241 || kind == 133) {
+        1 => { bump(ctx); give [21, kind, parse_unary(ctx)]; }
+    }
+    give ptail(ctx, parse_primary(ctx));
+}
+
+expose routine bin_prec(kind: I64) -> I64 {
+    give (kind >= 160 && kind < 240) * ((kind - 152) / 8);
+}
+
+expose routine parse_expr(ctx) -> I64 { give bin_tail(ctx, 1, parse_unary(ctx)); }
+
+expose routine parse_term(ctx) -> I64 { give bin_tail(ctx, 9, parse_unary(ctx)); }
+
+routine bin_tail(ctx, min, left) -> I64 {
+    value prec = bin_prec(peek(ctx));
+    select prec < min { 1 => { give left; } }
+    value op = peek(ctx);
+    bump(ctx);
+    give bin_tail(ctx, min, [20, op, left, bin_tail(ctx, prec + 1, parse_unary(ctx))]);
+}
+
+expose routine stmt_kind(kind: I64) -> I64 {
+    select (kind >= 102 && kind <= 106) {
+        1 => { give kind - 101; }
+    }
+    select (kind == 126 || kind == 127) {
+        1 => { give 10; }
+    }
+    select (kind == 114 || kind == 115 || kind == 124 || kind == 125) {
+        1 => { give kind - 108; }
+    }
+    give (kind == 138) * 12;
+}
+
+expose routine parse_statement(ctx) -> I64 {
+    select stmt_kind(peek(ctx)) {
+        3 => {
+            bump(ctx);
+            select peek(ctx) == 144 { 1 => { bump(ctx); give [103]; } }
+            value node = parse_expr(ctx);
+            bump(ctx);
+            give [103, node];
+        }
+        10 => { give jump(ctx); }
+        12 => { give block(ctx); }
+        0 => {
+            value node = parse_expr(ctx);
+            select peek(ctx) == 144 { 1 => { bump(ctx); give node; } }
+            give 0 - 1;
+        }
+        _ => { give 0 - 1; }
+    }
+}
+
+routine jump(ctx) -> I64 {
+    value kind = peek(ctx);
+    bump(ctx);
+    bump(ctx);
+    give [104, kind];
+}
+
+expose routine block(ctx) -> I64 { bump(ctx); give [101, block_tail(ctx)]; }
+
+routine block_tail(ctx) -> I64 {
+    select peek(ctx) == 139 { 1 => { bump(ctx); give 0; } }
+    change c: I64 = ctx;
+    value start = c[0];
+    value stmt = parse_statement(ctx);
+    select c[0] == start {
+        1 => { give 0 - 1; }
+    }
+    give [100, stmt, block_tail(ctx)];
+}

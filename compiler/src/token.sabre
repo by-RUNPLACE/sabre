@@ -29,3 +29,46 @@ expose routine kw_unsafe() -> I64 { give 114; }
 expose routine kw_defer() -> I64 { give 115; }
 expose routine kw_true() -> I64 { give 116; }
 expose routine kw_false() -> I64 { give 117; }
+
+// Remaining reserved words, ids 118..134, in the order of the keyword table
+// in specification/lexical.md. Keyword ids start at 100 so they never collide
+// with the base token kinds above.
+expose routine kw_conforms() -> I64 { give 118; }
+expose routine kw_alias() -> I64 { give 119; }
+expose routine kw_private() -> I64 { give 120; }
+expose routine kw_foreign() -> I64 { give 121; }
+expose routine kw_check() -> I64 { give 122; }
+expose routine kw_meta() -> I64 { give 123; }
+expose routine kw_within() -> I64 { give 124; }
+expose routine kw_parallel() -> I64 { give 125; }
+expose routine kw_stop() -> I64 { give 126; }
+expose routine kw_skip() -> I64 { give 127; }
+expose routine kw_borrow() -> I64 { give 128; }
+expose routine kw_mutate() -> I64 { give 129; }
+expose routine kw_take() -> I64 { give 130; }
+expose routine kw_self() -> I64 { give 131; }
+expose routine kw_as() -> I64 { give 132; }
+expose routine kw_attempt() -> I64 { give 133; }
+expose routine kw_in() -> I64 { give 134; }
+
+// Token kind predicates. A token kind is a base kind (0..6) or a keyword id
+// (100..134); a lexer may also report the generic keyword kind 4 while the
+// keyword id is carried separately. Predicates give 1 or 0.
+expose routine tok_is_eof(kind: I64) -> I64 { give kind == 0; }
+expose routine tok_is_ident(kind: I64) -> I64 { give kind == 1; }
+expose routine tok_is_number(kind: I64) -> I64 { give kind == 2; }
+expose routine tok_is_text(kind: I64) -> I64 { give kind == 3; }
+expose routine tok_is_symbol(kind: I64) -> I64 { give kind == 5; }
+expose routine tok_is_newline(kind: I64) -> I64 { give kind == 6; }
+expose routine tok_is_keyword(kind: I64) -> I64 {
+    give kind == 4 || kind >= 100;
+}
+expose routine tok_is_base_kind(kind: I64) -> I64 {
+    give kind >= 0 && kind <= 6;
+}
+expose routine tok_is_word(kind: I64) -> I64 {
+    give kind == 1 || kind == 4 || kind >= 100;
+}
+expose routine tok_is_literal(kind: I64) -> I64 {
+    give kind == 2 || kind == 3 || kind == 116 || kind == 117;
+}

@@ -45,6 +45,8 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Done
 
+- compiler front end in SABRE: token ids/predicates, keyword lookup and a recursive-descent parser skeleton in compiler/src (parse-checked by the seed, no driver yet).
+
 - stage0 variants: `variant Name { Case, ... }` declarations, `Name.Case` tagged heap construction and `Name.Case` path patterns in select (no payload fields yet); 23 stage0 cases, stage0 425/425 and spec 116/116.
 
 - tests/parse: every `.sabre` unit under assembler, linker, compiler, stdlib, selfhost and targets is parse-checked by the seed (26 units, 0 failed).
