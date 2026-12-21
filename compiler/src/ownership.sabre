@@ -1,0 +1,100 @@
+// SABRE compiler - ownership/borrow-check bookkeeping.
+// Rules: specification/ownership.md; analysis: borrowck.md.
+// Place [root, projs]: root is a local id; projs is a cons list
+// [kind, value, next] from the root outward. Loan [id, place, kind, region,
+// state]: kind 0 shared, 1 exclusive; state 0 ended, 1 reserved, 2 active.
+// Event [kind, place]: 1 read, 2 write, 3 move, 4 drop, 5 borrow shared,
+// 6 borrow exclusive. Init state [definite, maybe].
+
+unit sabre.compiler.ownership;
+
+// Projection kinds (4.2): 0 field i, 1 index i (-1 unknown), 2 deref.
+expose routine proj_field() { give 0; }
+expose routine proj_index() { give 1; }
+expose routine proj_deref() { give 2; }
+
+// Places.
+expose routine place_local(root) { give [root, 0]; }
+expose routine place_field(p, i) { give [p[0], proj_append(p[1], 0, i)]; }
+expose routine place_index(p, i) { give [p[0], proj_append(p[1], 1, i)]; }
+expose routine place_deref(p) { give [p[0], proj_append(p[1], 2, 0)]; }
+
+routine proj_append(list, kind, value) {
+    select list == 0 { 1 => { give [kind, value, 0]; } }
+    give [list[0], list[1], proj_append(list[2], kind, value)];
+}
+
+// Overlap (6.2, 6.4): same root and common prefix; fields equal, indices
+// alias unless both are distinct constants.
+expose routine place_overlaps(a, b) {
+    select a[0] != b[0] { 1 => { give 0; } }
+    give proj_overlaps(a[1], b[1]);
+}
+
+routine proj_overlaps(a, b) {
+    select a == 0 { 1 => { give 1; } }
+    select b == 0 { 1 => { give 1; } }
+    select a[0] != b[0] { 1 => { give 1; } }
+    select a[0] == 0 {
+        1 => {
+            select a[1] != b[1] { 1 => { give 0; } }
+        }
+    }
+    select a[0] == 1 {
+        1 => {
+            select (a[1] != b[1]) * (a[1] >= 0) * (b[1] >= 0) { 1 => { give 0; } }
+        }
+    }
+    give proj_overlaps(a[2], b[2]);
+}
+
+// Loans (4.4); a reservation is activated at its call (7).
+expose routine loan_shared() { give 0; }
+expose routine loan_exclusive() { give 1; }
+expose routine loan_make(id, place, kind, region) { give [id, place, kind, region, 2]; }
+expose routine loan_reserve(id, place, region) { give [id, place, 1, region, 1]; }
+expose routine loan_activate(l) { give [l[0], l[1], 1, l[3], 2]; }
+
+// New loan of kind on place against l (6.3): exclusive excludes any
+// overlapping loan, shared only a new exclusive one; a reservation allows
+// only a new shared loan.
+expose routine loan_conflicts(l, kind, place) {
+    select l[4] == 0 { 1 => { give 0; } }
+    select place_overlaps(l[1], place) == 0 { 1 => { give 0; } }
+    select l[4] == 1 { 1 => { give kind == 1; } }
+    give (l[2] == 1) || (kind == 1);
+}
+
+// Access events (4.3).
+expose routine event_move(place) { give [3, place]; }
+expose routine event_borrow(place, kind) { give [5 + kind, place]; }
+
+// Initialization (5.1): parameters start [1, 1], a declared slot [0, 0]. At a
+// merge definite is the intersection and maybe the union; a move clears the
+// place, a store or assign writes it.
+expose routine init_uninit() { give [0, 0]; }
+expose routine init_param() { give [1, 1]; }
+expose routine init_join(a, b) { give [a[0] * b[0], a[1] + b[1] - a[1] * b[1]]; }
+expose routine init_after_move(s) { give [0, 0]; }
+expose routine init_after_write(s) { give [1, 1]; }
+// A maybe-initialized place at a drop needs a drop flag guard (9.1).
+expose routine init_needs_guard(s) { give s[1] * (s[0] == 0); }
+
+// Checker state [loans]: a stack of live loans, newest first.
+expose routine checker_new() { give [0]; }
+expose routine checker_push(state, loan) { give [[loan, state[0]]]; }
+expose routine checker_pop(state) {
+    select state[0] == 0 { 1 => { give 0; } }
+    give [state[0][1]];
+}
+
+// Id of the first loan conflicting with a new loan, -1 when none (5.5).
+expose routine checker_conflict(state, kind, place) {
+    give conflict_scan(state[0], kind, place);
+}
+
+routine conflict_scan(list, kind, place) {
+    select list == 0 { 1 => { give 0 - 1; } }
+    select loan_conflicts(list[0], kind, place) { 1 => { give list[0][0]; } }
+    give conflict_scan(list[1], kind, place);
+}

@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- compiler ownership unit in SABRE: places, loans, conflicts, init state and checker stack, with four mutated probes.
 - tests/runtime: permanent probes for all 58 routines of the runtime units (18 programs, mutation-checked).
 - LSP server units in SABRE (tools/src/lsp_protocol, lsp_state, lsp_dispatch): method/error ids, server state and document table, lifecycle dispatch; probes with mutation.
 - permanent probe suites for tools/src and packages/src (26 + 30 programs, every routine exercised, non-vacuity checked); WebAssembly target definition and wasm binary encoders with a V8-validated minimal module.
