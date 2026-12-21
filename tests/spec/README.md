@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
 ```
 
 The runner exits 0 only when every manifest case matches. Last recorded result
-(2026-12-21): **116 passed, 0 failed, 116 manifest cases run**, exit 0.
+(2026-12-21): **129 passed, 0 failed, 129 manifest cases run**, exit 0.
 
 ## Layout
 

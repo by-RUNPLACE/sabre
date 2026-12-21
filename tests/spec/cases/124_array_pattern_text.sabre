@@ -1,0 +1,6 @@
+unit main() -> I32 {
+    select ["ab", "cd"] {
+        ["ab", "cd"] => { give 5; }
+        _ => { give 0; }
+    }
+}

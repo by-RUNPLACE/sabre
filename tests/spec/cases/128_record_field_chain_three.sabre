@@ -1,0 +1,9 @@
+record Leaf { v: I32; }
+record Mid { leaf: Leaf; }
+record Top { mid: Mid; }
+
+unit main() -> I32 {
+    change t = Top { mid: Mid { leaf: Leaf { v: 1 } } };
+    t.mid.leaf.v = 41;
+    give t.mid.leaf.v + 1;
+}

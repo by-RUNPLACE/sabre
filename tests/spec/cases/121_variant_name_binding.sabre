@@ -1,0 +1,13 @@
+variant State { Idle, Busy }
+
+unit main() -> I32 {
+    change seen = 0;
+    select State.Busy {
+        State.Idle => { seen = 1; }
+        State => { seen = 2; }
+    }
+    select State.Idle {
+        Idle => { seen = seen + 10; }
+    }
+    give seen;
+}

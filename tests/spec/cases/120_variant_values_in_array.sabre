@@ -1,0 +1,9 @@
+variant V { A, B, C }
+
+unit main() -> I32 {
+    value items = [V.A, V.C];
+    select items[1] {
+        V.C => { give 7; }
+        _ => { give 0; }
+    }
+}

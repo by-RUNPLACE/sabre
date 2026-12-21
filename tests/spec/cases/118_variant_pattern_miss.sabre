@@ -1,0 +1,8 @@
+variant V { A, B }
+
+unit main() -> I32 {
+    select V.B {
+        V.A => { give 3; }
+    }
+    give 4;
+}

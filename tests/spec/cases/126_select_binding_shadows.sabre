@@ -1,0 +1,8 @@
+unit main() -> I32 {
+    value n = 4;
+    change r = 0;
+    select 9 {
+        n => { r = n; }
+    }
+    give r + n;
+}

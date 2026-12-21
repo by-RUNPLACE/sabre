@@ -1,0 +1,11 @@
+variant State { Idle, Busy, Failed }
+
+unit main() -> I32 {
+    value s = State.Busy;
+    select s {
+        State.Idle => { give 1; }
+        State.Busy => { give 2; }
+        State.Failed => { give 3; }
+    }
+    give 0;
+}

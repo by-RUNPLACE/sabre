@@ -120,3 +120,16 @@
 114_select_empty.sabre | REJECT | the grammar requires at least one select arm
 115_block_scope.sabre | EXIT 40 | a loop body binding is released each iteration
 116_array_pattern.sabre | EXIT 7 | an array literal pattern matches element-wise
+117_variant_several_arms.sabre | EXIT 2 | three unit-case arms; the second case of the value matches
+118_variant_pattern_miss.sabre | EXIT 4 | a non-matching variant path is skipped and the next statement runs
+119_variant_tag_distinction.sabre | EXIT 2 | the tag distinguishes two variant types that share a case name
+120_variant_values_in_array.sabre | EXIT 7 | variant values stored in an array match after indexing
+121_variant_name_binding.sabre | EXIT 12 | a bare Name is a binding, not a unit case (State and Idle both bind)
+122_array_pattern_length_miss.sabre | EXIT 2 | an array pattern of the wrong length is skipped; a later length matches
+123_array_pattern_nested.sabre | EXIT 6 | nested array literal patterns match recursively
+124_array_pattern_text.sabre | EXIT 5 | Text elements of an array pattern compare by content
+125_array_pattern_empty.sabre | EXIT 4 | the empty array pattern matches a zero-length array
+126_select_binding_shadows.sabre | EXIT 13 | a binding pattern shadows an enclosing name for the arm only
+127_loop_binding_shadowed.sabre | EXIT 9 | a loop-body binding shadows an outer name and is released at the body end
+128_record_field_chain_three.sabre | EXIT 42 | chained field assignment stores through three nested records
+129_reject_select_empty_whitespace.sabre | REJECT | an empty select is rejected even with whitespace and newlines between the braces
