@@ -1,0 +1,13 @@
+record Box { w: I32; h: I32; }
+extend Box {
+    routine grow() -> I32 {
+        change area = self.w * self.h;
+        area = area + self.w;
+        give area;
+    }
+}
+
+unit main() -> I32 {
+    change b = Box { w: 6, h: 7 };
+    give b.grow();
+}

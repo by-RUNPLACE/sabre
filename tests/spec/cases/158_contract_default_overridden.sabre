@@ -1,0 +1,13 @@
+record A { }
+record B { }
+contract C {
+    routine f() -> I32 { give 1; }
+}
+extend A conforms C { routine f() -> I32 { give 9; } }
+extend B conforms C { }
+
+unit main() -> I32 {
+    value a = A { };
+    value b = B { };
+    give a.f() * 10 + b.f();
+}

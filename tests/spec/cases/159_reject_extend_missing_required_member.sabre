@@ -1,0 +1,5 @@
+record R { }
+contract C { routine f() -> I32; }
+extend R conforms C { }
+
+unit main() -> I32 { give 7; }

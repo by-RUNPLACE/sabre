@@ -1,0 +1,11 @@
+record A { x: I32; }
+record B { y: I32; }
+contract Getter { routine get() -> I32; }
+extend A conforms Getter { routine get() -> I32 { give self.x + 1; } }
+extend B conforms Getter { routine get() -> I32 { give self.y + 2; } }
+
+unit main() -> I32 {
+    value a = A { x: 10 };
+    value b = B { y: 20 };
+    give a.get() + b.get();
+}

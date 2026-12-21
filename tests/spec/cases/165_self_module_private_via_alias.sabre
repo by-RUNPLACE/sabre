@@ -1,0 +1,5 @@
+unit m;
+use m;
+private routine f() -> I32 { give 8; }
+
+unit main() -> I32 { give m.f(); }

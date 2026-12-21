@@ -1,0 +1,4 @@
+routine secret() -> I32 { give 5; }
+use m;
+
+unit main() -> I32 { give m.secret(); }

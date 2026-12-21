@@ -1,0 +1,12 @@
+record R { x: I32; }
+contract A { routine f() -> I32; }
+contract B { routine g() -> I32; }
+extend R conforms A + B {
+    routine f() -> I32 { give self.x + 1; }
+    routine g() -> I32 { give self.x + 2; }
+}
+
+unit main() -> I32 {
+    value r = R { x: 40 };
+    give r.f() + r.g();
+}

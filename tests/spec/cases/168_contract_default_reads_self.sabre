@@ -1,0 +1,8 @@
+record R { x: I32; }
+contract C { routine f() -> I32 { give self.x + 1; } }
+extend R conforms C { }
+
+unit main() -> I32 {
+    value r = R { x: 41 };
+    give r.f();
+}

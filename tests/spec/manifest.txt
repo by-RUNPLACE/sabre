@@ -160,3 +160,15 @@
 154_overflow_index_expression.sabre | EXIT 5 OUT SABRE: integer overflow | an overflowing index expression traps before the bounds check runs
 155_divide_by_zero_call_argument.sabre | EXIT 4 OUT SABRE: division by zero | a zero divisor nested inside a routine call argument traps with exit 4
 156_bounds_chained_store.sabre | EXIT 3 OUT SABRE: index out of bounds | a chained element store checks the second index before writing
+157_contract_dispatch_two_types.sabre | EXIT 33 | one contract method dispatches per receiver type: A returns self.x + 1, B returns self.y + 2
+158_contract_default_overridden.sabre | EXIT 91 | A overrides the contract default f (9) while B keeps it (1): 9 * 10 + 1
+159_reject_extend_missing_required_member.sabre | REJECT | extend conforms to a contract without implementing its required routine
+160_extend_two_contracts.sabre | EXIT 83 | one extend block conforms to two contracts and both methods dispatch with self
+161_method_chain.sabre | EXIT 42 | a method result is the receiver of the next call: o.inner().get()
+162_self_fields_in_method.sabre | EXIT 48 | a method reads two self fields and updates a local change binding derived from them
+163_use_alias_public_routine.sabre | EXIT 42 | a use alias calls an exposed routine: p.triple(14)
+164_reject_private_routine_through_alias.sabre | REJECT | a private routine is not reachable through a use alias
+165_self_module_private_via_alias.sabre | EXIT 8 | a private routine stays visible in its own module through its own use alias
+166_hex_binary_octal_arithmetic.sabre | EXIT 283 | hex with a separator, binary and octal literals in arithmetic: 16 + 5 + 7 + 255
+167_hex_binary_octal_patterns.sabre | EXIT 123 | hex, binary and octal literals are select patterns and call arguments
+168_contract_default_reads_self.sabre | EXIT 42 | a contract default method reads a self field: 41 + 1

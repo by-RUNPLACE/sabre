@@ -1,0 +1,9 @@
+record Inner { v: I32; }
+record Outer { w: I32; }
+extend Outer { routine inner() -> Inner { give Inner { v: self.w + 1 }; } }
+extend Inner { routine get() -> I32 { give self.v; } }
+
+unit main() -> I32 {
+    value o = Outer { w: 41 };
+    give o.inner().get();
+}

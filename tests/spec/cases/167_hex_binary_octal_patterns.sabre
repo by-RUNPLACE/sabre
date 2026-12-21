@@ -1,0 +1,12 @@
+routine classify(x: I32) -> I32 {
+    select x {
+        0x10 => { give 1; }
+        0b1010 => { give 2; }
+        0o7 => { give 3; }
+        _ => { give 0; }
+    }
+}
+
+unit main() -> I32 {
+    give classify(0x10) * 100 + classify(0b1010) * 10 + classify(0o7);
+}

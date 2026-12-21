@@ -1,0 +1,4 @@
+expose routine triple(x: I32) -> I32 { give x * 3; }
+use module.path as p;
+
+unit main() -> I32 { give p.triple(14); }
