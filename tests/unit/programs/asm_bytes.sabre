@@ -1,0 +1,37 @@
+// Unit test: assembler modrm/rex/sib helpers.
+// Routines copied verbatim from assembler/src/modrm.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected values are hand-computed from the x86-64 encoding rules.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine lowByte(n: I64) -> I64 {
+    value r = n - (n / 256) * 256;
+    select r < 0 {
+        1 => { give r + 256; }
+        _ => { give r; }
+    }
+    give r;
+}
+expose routine highByte(n: I64) -> I64 {
+    give (n - lowByte(n)) / 256;
+}
+expose routine byteAt(n: I64, index: I64) -> I64 {
+    select index {
+        0 => { give lowByte(n); }
+        _ => { give byteAt(highByte(n), index - 1); }
+    }
+}
+unit main() -> I64 {
+    change failures: I64 = 0;
+
+    failures = failures + (lowByte(0) != 0);
+    failures = failures + (lowByte(0 - 1) != 255);
+    failures = failures + (lowByte(300) != 44);
+    failures = failures + (highByte(300) != 1);
+    failures = failures + (highByte(0 - 1) != 0 - 1);
+    failures = failures + (byteAt(4660, 0) != 52);
+    failures = failures + (byteAt(4660, 1) != 18);
+    failures = failures + (byteAt(72623859790382856, 7) != 1);
+
+    give failures;
+}

@@ -1,0 +1,60 @@
+// Unit test: assembler modrm/rex/sib helpers.
+// Routines copied verbatim from assembler/src/modrm.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected values are hand-computed from the x86-64 encoding rules.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine regLow(reg: I64) -> I64 {
+    give reg % 8;
+}
+expose routine fitsI8(n: I64) -> I64 {
+    give (n + 128 >= 0) * (n < 128);
+}
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + regLow(reg) * 8 + regLow(rm);
+}
+expose routine memMod(disp: I64, baseLow: I64) -> I64 {
+    value zero = (disp == 0) * (baseLow != 5);
+    give (1 - zero) * (2 - fitsI8(disp));
+}
+expose routine modrmMem(reg: I64, base: I64, disp: I64) -> I64 {
+    give modrm(memMod(disp, regLow(base)), reg, base);
+}
+expose routine memHasSib(base: I64) -> I64 {
+    give regLow(base) == 4;
+}
+expose routine dispSize(disp: I64, baseLow: I64) -> I64 {
+    select memMod(disp, baseLow) {
+        0 => { give 0; }
+        1 => { give 1; }
+        _ => { give 4; }
+    }
+}
+unit main() -> I64 {
+    change failures: I64 = 0;
+
+    failures = failures + (fitsI8(0) != 1);
+    failures = failures + (fitsI8(127) != 1);
+    failures = failures + (fitsI8(128) != 0);
+    failures = failures + (fitsI8(0 - 128) != 1);
+    failures = failures + (fitsI8(0 - 129) != 0);
+
+    failures = failures + (memMod(0, 0) != 0);
+    failures = failures + (memMod(0, 5) != 1);
+    failures = failures + (memMod(8, 0) != 1);
+    failures = failures + (memMod(200, 0) != 2);
+    failures = failures + (memMod(0 - 100, 3) != 1);
+
+    failures = failures + (modrmMem(0, 0, 0) != 0);
+    failures = failures + (modrmMem(1, 5, 0) != 77);
+
+    failures = failures + (memHasSib(4) != 1);
+    failures = failures + (memHasSib(12) != 1);
+    failures = failures + (memHasSib(3) != 0);
+
+    failures = failures + (dispSize(0, 0) != 0);
+    failures = failures + (dispSize(0, 5) != 1);
+    failures = failures + (dispSize(200, 0) != 4);
+
+    give failures;
+}

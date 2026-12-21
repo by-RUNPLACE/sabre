@@ -7,6 +7,11 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- assembler probes as permanent unit tests: three programs embed the
+  `assembler/src/modrm.sabre` helpers verbatim
+  (`modrm`/`rex`/`sib`, memory ModRM/displacement, little-endian byte
+  extraction) with hand-computed expectations; unit suite 62/62.
+
 - stage0 select array patterns: an array literal pattern matches an array value
   by length and element-wise, recursively for nested arrays and by content for
   Text elements (`values_equal_ext` 0x8A70; the numeric pattern path uses

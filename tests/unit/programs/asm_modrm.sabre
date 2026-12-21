@@ -1,0 +1,58 @@
+// Unit test: assembler modrm/rex/sib helpers.
+// Routines copied verbatim from assembler/src/modrm.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected values are hand-computed from the x86-64 encoding rules.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine regLow(reg: I64) -> I64 {
+    give reg % 8;
+}
+expose routine regHigh(reg: I64) -> I64 {
+    give reg / 8;
+}
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+expose routine rexWFor(reg: I64, rm: I64) -> I64 {
+    give rex(1, regHigh(reg), 0, regHigh(rm));
+}
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + regLow(reg) * 8 + regLow(rm);
+}
+expose routine modrmReg(reg: I64, rm: I64) -> I64 {
+    give modrm(3, reg, rm);
+}
+expose routine sib(scale: I64, index: I64, base: I64) -> I64 {
+    give scale * 64 + regLow(index) * 8 + regLow(base);
+}
+expose routine sibNoIndex(base: I64) -> I64 {
+    give sib(0, 4, base);
+}
+unit main() -> I64 {
+    change failures: I64 = 0;
+
+    failures = failures + (regLow(13) != 5);
+    failures = failures + (regHigh(13) != 1);
+    failures = failures + (regLow(8) != 0);
+    failures = failures + (regHigh(8) != 1);
+    failures = failures + (regLow(0) != 0);
+    failures = failures + (regHigh(0) != 0);
+
+    failures = failures + (rex(1, 0, 0, 0) != 72);
+    failures = failures + (rex(0, 1, 1, 0) != 70);
+    failures = failures + (rex(0, 0, 0, 1) != 65);
+    failures = failures + (rexWFor(8, 0) != 76);
+    failures = failures + (rexWFor(0, 8) != 73);
+
+    failures = failures + (modrm(0, 0, 0) != 0);
+    failures = failures + (modrm(3, 1, 2) != 202);
+    failures = failures + (modrm(1, 2, 3) != 83);
+    failures = failures + (modrmReg(0, 0) != 192);
+    failures = failures + (modrmReg(7, 6) != 254);
+
+    failures = failures + (sib(0, 4, 0) != 32);
+    failures = failures + (sib(2, 3, 4) != 156);
+    failures = failures + (sibNoIndex(5) != 37);
+
+    give failures;
+}
