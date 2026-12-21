@@ -60,11 +60,15 @@ SABRE also owns its assembler, linker, runtime and standard library.
 ## Current state
 
 The project is at the bootstrap stage. `bootstrap/stage0/` contains a working
-hand-encoded Windows PE32+ interpreter for a subset of SABRE: integer
-expressions, bindings, assignment, comparisons, `repeat` and `give`. The
-compiler, runtime and tools are specified but not yet implemented; the
-standard library is three core modules in `stdlib/` with no build path. SABRE
-is not self-hosted yet.
+hand-encoded Windows PE32+ interpreter for a growing subset of SABRE: integer
+and Text/Char values, bindings with block scoping, assignment, control flow
+(`repeat`, `select` with literal, binding, array and variant patterns),
+routines and recursion, records, variants with payload fields, `defer`,
+`unsafe`, arrays with bounds checks, file I/O and comments. The compiler front
+end, runtime, assembler, linker, CLI and package manager exist as SABRE source
+in their directories but cannot be built yet; the standard library is eleven
+core modules exercised by the stage0 seed through unit-test programs. SABRE is
+not self-hosted yet.
 
 See [STATUS.md](STATUS.md) for the subsystem-by-subsystem state.
 
@@ -80,6 +84,7 @@ See [STATUS.md](STATUS.md) for the subsystem-by-subsystem state.
 | `stdlib/` | standard library modules |
 | `assembler/` | SABRE assembler source |
 | `linker/` | SABRE linker and PE writer source |
+| `packages/` | package manager source |
 | `tools/` | official toolchain |
 | `targets/` | per-architecture backend notes |
 | `tests/` | stage0 harness and specification conformance cases |
