@@ -1,0 +1,23 @@
+// Defer and block scoping: 600 loop iterations, each registering two
+// deferred blocks that run LIFO at the end of the body, and a select arm
+// that shadows a loop binding which is restored afterwards.
+unit main() -> I32 {
+    change total = 0;
+    change i = 0;
+    repeat i < 600 {
+        change x = i % 7;
+        defer { total = total + x; }
+        change y = x + 1;
+        defer { total = total + y * 2; }
+        select x {
+            0 => { total = total + 100; }
+            _ => {
+                change x = x + 10;
+                total = total + x;
+            }
+        }
+        total = total + x;
+        i = i + 1;
+    }
+    give total;
+}

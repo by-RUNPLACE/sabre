@@ -1,0 +1,42 @@
+// Variant state machine: 96 select-driven transitions.
+// Exercises variant payload construction and path patterns that bind
+// payload fields, a nested select and arm-scoped bindings in a loop body.
+variant State {
+    Idle,
+    Work(n: I32, acc: I32),
+    Halt
+}
+
+unit main() -> I32 {
+    change state = State.Idle;
+    change seed = 27;
+    change steps = 0;
+    change total = 0;
+    repeat steps < 96 {
+        select state {
+            State.Idle => {
+                total = total + seed;
+                state = State.Work(seed, 0);
+            }
+            State.Work(n, acc) => {
+                total = total + n + acc;
+                change parity = n % 3;
+                select parity {
+                    0 => { state = State.Work((n / 2) + 1, acc + n); }
+                    1 => { state = State.Halt; }
+                    _ => { state = State.Work(n + 2, acc + 3); }
+                }
+            }
+            State.Halt => {
+                total = total + 1;
+                seed = seed + 5;
+                state = State.Idle;
+            }
+        }
+        steps = steps + 1;
+    }
+    select state {
+        State.Work(n, acc) => { give total + n + acc; }
+        _ => { give total + steps; }
+    }
+}

@@ -1,0 +1,26 @@
+// Select-heavy dispatch over array patterns: 2 sweeps of 7 literal arrays,
+// each classified by an 8-arm select. Exercises array literal patterns,
+// nested array patterns, the empty array and the wildcard. Every re-parse of
+// an arm allocates its pattern array on the 4096-byte heap, so 2 sweeps is the
+// heap limit for this shape; a third sweep exits 6 (heap exhausted).
+unit main() -> I32 {
+    value cases = [[1, 2], [3, 4], [1, 4], [2, 2], [5, 1], [[1, 2], [3]], []];
+    change total = 0;
+    change round = 0;
+    repeat round < 2 {
+        repeat c in cases {
+            select c {
+                [1, 2] => { total = total + 1; }
+                [3, 4] => { total = total + 3; }
+                [1, 4] => { total = total + 5; }
+                [2, 2] => { total = total + 7; }
+                [5, 1] => { total = total + 11; }
+                [[1, 2], [3]] => { total = total + 13; }
+                [] => { total = total + 17; }
+                _ => { total = total + 100; }
+            }
+        }
+        round = round + 1;
+    }
+    give total;
+}

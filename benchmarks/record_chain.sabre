@@ -1,0 +1,19 @@
+// Nested record field updates: 2000 rounds of chained stores and reads
+// through Top -> Mid -> Leaf. Exercises field assignment through three
+// levels, field reads in the same expression and checked arithmetic.
+record Leaf { value: I32; hits: I32; }
+record Mid { leaf: Leaf; weight: I32; }
+record Top { mid: Mid; total: I32; }
+
+unit main() -> I32 {
+    change t = Top { mid: Mid { leaf: Leaf { value: 3, hits: 0 }, weight: 7 }, total: 0 };
+    change i = 0;
+    repeat i < 2000 {
+        t.mid.leaf.value = (t.mid.leaf.value * 5 + i) % 97;
+        t.mid.leaf.hits = t.mid.leaf.hits + 1;
+        t.mid.weight = (t.mid.weight + t.mid.leaf.value) % 89;
+        t.total = t.total + t.mid.leaf.value + t.mid.weight;
+        i = i + 1;
+    }
+    give t.total;
+}

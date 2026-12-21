@@ -29,7 +29,11 @@ $benchmarks = @(
     @{ file = 'fib_recursive.sabre'; expect = 54120 },
     @{ file = 'gcd_pairs.sabre'; expect = 50000 },
     @{ file = 'array_sum_max.sabre'; expect = 544000029 },
-    @{ file = 'nested_loops.sabre'; expect = 321169 }
+    @{ file = 'nested_loops.sabre'; expect = 321169 },
+    @{ file = 'variant_machine.sabre'; expect = 7047 },
+    @{ file = 'record_chain.sabre'; expect = 185407 },
+    @{ file = 'pattern_dispatch.sabre'; expect = 114 },
+    @{ file = 'defer_scopes.sabre'; expect = 23915 }
 )
 
 function Get-Median([double[]]$values) {
