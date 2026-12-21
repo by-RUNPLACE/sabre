@@ -1,0 +1,131 @@
+// SABRE sampling profiler - sample records, bucket aggregation and summary.
+// Mirrors specification/tooling.md ("Debugger and profiler") and debug-info.md
+// 12. Real toolchain source: stage0 parses this unit; modules are not linked
+// yet.
+
+unit sabre.tools.prof_report;
+
+// Attribution kinds. 0 = unattributed.
+expose routine kindFunction() -> I32 { give 1; }
+expose routine kindLine() -> I32 { give 2; }
+expose routine kindInline() -> I32 { give 3; }
+
+// One sample: attribution kind, address bucket and hits.
+record ProfileSample {
+    kind: I64;
+    bucket: I64;
+    count: I64;
+}
+
+expose routine sampleNew(kind: I32, bucket: I64, count: I64) -> ProfileSample {
+    give ProfileSample { kind: kind, bucket: bucket, count: count };
+}
+
+// Bucket table: two columns per bucket in one caller-owned array - slot 2*i
+// is the bucket id, 2*i+1 the hit count. Samples with one bucket merge, so
+// the table keeps no per-kind split. count is the buckets in use.
+
+expose routine bucketCapacity(table) -> I64 {
+    give len(table) / 2;
+}
+
+// Hits aggregated into bucket index.
+expose routine bucketCountAt(table, index: I64) -> I64 {
+    give table[index * 2 + 1];
+}
+
+// Index of bucket, or -1.
+expose routine bucketFind(table, count: I64, bucket: I64) -> I64 {
+    change i: I64 = 0;
+    repeat i < count {
+        select table[i * 2] == bucket { 1 => { give i; } }
+        i = i + 1;
+    }
+    give 0 - 1;
+}
+
+// Add one sample to its bucket: the bucket index, or -1 when the table is
+// full. An existing bucket accumulates the hits. The caller sets
+// count = count + 1 when the result equals count.
+expose routine sampleAdd(table, count: I64, sample: ProfileSample) -> I64 {
+    change work = table;
+    value index = bucketFind(work, count, sample.bucket);
+    select index >= 0 {
+        1 => {
+            change hits = work[index * 2 + 1];
+            work[index * 2 + 1] = hits + sample.count;
+            give index;
+        }
+    }
+    select count >= bucketCapacity(work) { 1 => { give 0 - 1; } }
+    work[count * 2] = sample.bucket;
+    work[count * 2 + 1] = sample.count;
+    give count;
+}
+
+// Swap the rows of two buckets in place; gives 1.
+expose routine swapRows(table, first: I64, second: I64) -> I64 {
+    change work = table;
+    change c: I64 = 0;
+    repeat c < 2 {
+        change swap: I64 = work[first * 2 + c];
+        work[first * 2 + c] = work[second * 2 + c];
+        work[second * 2 + c] = swap;
+        c = c + 1;
+    }
+    give 1;
+}
+
+// Sort buckets by hit count, descending (bubble sort; the report lists the
+// hottest first). Gives count.
+expose routine sortByCount(table, count: I64) -> I64 {
+    change work = table;
+    change pass: I64 = 0;
+    repeat pass < count {
+        change i: I64 = 0;
+        repeat i + 1 < count - pass {
+            select bucketCountAt(work, i) < bucketCountAt(work, i + 1) {
+                1 => { swapRows(work, i, i + 1); }
+            }
+            i = i + 1;
+        }
+        pass = pass + 1;
+    }
+    give count;
+}
+
+// Summary field ids, in report order.
+expose routine summaryTotalSamples() -> I32 { give 1; }
+expose routine summaryHottestBucket() -> I32 { give 2; }
+expose routine summaryPercentage() -> I32 { give 3; }
+
+// Total hits over every bucket.
+expose routine totalSamples(table, count: I64) -> I64 {
+    change total: I64 = 0;
+    change i: I64 = 0;
+    repeat i < count {
+        total = total + bucketCountAt(table, i);
+        i = i + 1;
+    }
+    give total;
+}
+
+// Index of the hottest bucket, or -1 when there is none.
+expose routine hottestBucket(table, count: I64) -> I64 {
+    select count <= 0 { 1 => { give 0 - 1; } }
+    change best: I64 = 0;
+    change i: I64 = 1;
+    repeat i < count {
+        select bucketCountAt(table, i) > bucketCountAt(table, best) {
+            1 => { best = i; }
+        }
+        i = i + 1;
+    }
+    give best;
+}
+
+// Percentage of total that part is, rounded down; 0 when total is 0.
+expose routine percentage(part: I64, total: I64) -> I64 {
+    select total <= 0 { 1 => { give 0; } }
+    give part * 100 / total;
+}

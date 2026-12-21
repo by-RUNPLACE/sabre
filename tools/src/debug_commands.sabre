@@ -1,0 +1,119 @@
+// SABRE debugger - command ids, argument shapes and command lookup.
+// Mirrors specification/tooling.md and editor.md 10.3-10.5. Real toolchain
+// source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.debug_commands;
+
+// Command ids. 0 = no command.
+expose routine commandNone() -> I32 { give 0; }
+expose routine commandBreak() -> I32 { give 1; }
+expose routine commandRun() -> I32 { give 2; }
+expose routine commandContinue() -> I32 { give 3; }
+expose routine commandStep() -> I32 { give 4; }
+expose routine commandNext() -> I32 { give 5; }
+expose routine commandFinish() -> I32 { give 6; }
+expose routine commandBacktrace() -> I32 { give 7; }
+expose routine commandPrint() -> I32 { give 8; }
+expose routine commandFrame() -> I32 { give 9; }
+expose routine commandQuit() -> I32 { give 10; }
+
+// Highest command id.
+expose routine commandCount() -> I32 { give 10; }
+
+// Command name for an id, "" when not a command.
+expose routine commandName(id: I32) -> Text {
+    select id {
+        1 => { give "break"; }
+        2 => { give "run"; }
+        3 => { give "continue"; }
+        4 => { give "step"; }
+        5 => { give "next"; }
+        6 => { give "finish"; }
+        7 => { give "backtrace"; }
+        8 => { give "print"; }
+        9 => { give "frame"; }
+        10 => { give "quit"; }
+        _ => { give ""; }
+    }
+}
+
+// Command id of an exact word, 0 when not a command.
+expose routine commandId(word: Text) -> I32 {
+    change i: I64 = 1;
+    repeat i <= commandCount() {
+        select word == commandName(i) { 1 => { give i; } }
+        i = i + 1;
+    }
+    give commandNone();
+}
+
+// 1 when text begins with prefix (byte-wise).
+expose routine startsWith(text: Text, prefix: Text) -> I64 {
+    select len(prefix) > len(text) { 1 => { give 0; } }
+    change i: I64 = 0;
+    repeat i < len(prefix) {
+        select text[i] != prefix[i] { 1 => { give 0; } }
+        i = i + 1;
+    }
+    give 1;
+}
+
+// Match status: the id for an exact command or its only prefix, -1 when
+// several share the prefix, 0 for no match.
+expose routine matchCommand(word: Text) -> I32 {
+    value exact = commandId(word);
+    select exact != 0 { 1 => { give exact; } }
+    change found: I32 = 0;
+    change matches: I64 = 0;
+    change i: I64 = 1;
+    repeat i <= commandCount() {
+        select startsWith(commandName(i), word) {
+            1 => {
+                found = i;
+                matches = matches + 1;
+            }
+        }
+        i = i + 1;
+    }
+    select matches > 1 { 1 => { give 0 - 1; } }
+    give found;
+}
+
+// Command error ids. 0 = no error.
+expose routine errNone() -> I32 { give 0; }
+expose routine errUnknownCommand() -> I32 { give 1; }
+expose routine errAmbiguousCommand() -> I32 { give 2; }
+expose routine errMissingArgument() -> I32 { give 3; }
+expose routine errExtraArgument() -> I32 { give 4; }
+
+// Error for a bare command word: unknown, ambiguous or none.
+expose routine commandError(word: Text) -> I32 {
+    value match = matchCommand(word);
+    select match > 0 { 1 => { give errNone(); } }
+    select match < 0 { 1 => { give errAmbiguousCommand(); } }
+    give errUnknownCommand();
+}
+
+// Argument shape ids: what a command's arguments are.
+expose routine shapeNone() -> I32 { give 0; }
+expose routine shapeLine() -> I32 { give 1; }
+expose routine shapeExpression() -> I32 { give 2; }
+expose routine shapeFrame() -> I32 { give 3; }
+
+// Shape of a command's arguments; the other commands take none.
+expose routine argumentShape(command: I32) -> I32 {
+    select command {
+        1 => { give shapeLine(); }
+        8 => { give shapeExpression(); }
+        9 => { give shapeFrame(); }
+        _ => { give shapeNone(); }
+    }
+}
+
+// Error for a command and its argument count: a non-bare command takes one.
+expose routine argumentError(command: I32, argc: I64) -> I32 {
+    value wanted: I64 = argumentShape(command) != shapeNone();
+    select argc < wanted { 1 => { give errMissingArgument(); } }
+    select argc > wanted { 1 => { give errExtraArgument(); } }
+    give errNone();
+}

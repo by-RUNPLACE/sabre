@@ -1,0 +1,124 @@
+// SABRE debugger - debugger state and the breakpoint table.
+// State is caller-owned: one DebuggerState record and the table array.
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.debug_state;
+
+record DebuggerState {
+    running: I64;
+    stopped: I64;
+    breakpointCount: I64;
+    frameIndex: I64;
+}
+
+// State before the first stop.
+expose routine stateNew() -> DebuggerState {
+    give DebuggerState { running: 0, stopped: 0, breakpointCount: 0, frameIndex: 0 };
+}
+
+// Updates the caller's heap record; gives 0.
+expose routine stateMarkRunning(state) -> I64 {
+    change work = state;
+    work.running = 1;
+    work.stopped = 0;
+    give 0;
+}
+
+// A stop clears running and selects the innermost frame.
+expose routine stateMarkStopped(state) -> I64 {
+    change work = state;
+    work.running = 0;
+    work.stopped = 1;
+    work.frameIndex = 0;
+    give 0;
+}
+
+// 1 when execution is stopped and can continue.
+expose routine stateCanContinue(state) -> I64 {
+    give state.stopped != 0 && state.running == 0;
+}
+
+// Select frame in 0..frameCount-1: 1, or 0 for an invalid frame (unchanged).
+expose routine stateSelectFrame(state, frame: I64, frameCount: I64) -> I64 {
+    change work = state;
+    select frame < 0 || frame >= frameCount { 1 => { give 0; } }
+    work.frameIndex = frame;
+    give 1;
+}
+
+// Move the selected frame by delta (negative = innermost): 1 when it moved.
+expose routine stateMoveFrame(state, delta: I64, frameCount: I64) -> I64 {
+    change work = state;
+    value frame = work.frameIndex + delta;
+    select frame < 0 || frame >= frameCount { 1 => { give 0; } }
+    work.frameIndex = frame;
+    give 1;
+}
+
+// Breakpoint table: two columns per entry in one caller-owned array (the
+// stdlib/core/map layout) - slot 2*i is the code address, 2*i+1 the source
+// line. state.breakpointCount is the entries in use.
+
+// Entries the table can hold.
+expose routine breakpointCapacity(table) -> I64 {
+    give len(table) / 2;
+}
+
+// Source line of entry index.
+expose routine breakpointLineAt(table, index: I64) -> I64 {
+    give table[index * 2 + 1];
+}
+
+// Index of the first breakpoint at address, or -1.
+expose routine breakpointFind(table, count: I64, address: I64) -> I64 {
+    change i: I64 = 0;
+    repeat i < count {
+        select table[i * 2] == address { 1 => { give i; } }
+        i = i + 1;
+    }
+    give 0 - 1;
+}
+
+// Add a breakpoint at address: its index, or -1 when the address exists or
+// the table is full. The caller's state count is updated.
+expose routine breakpointAdd(state, table, address: I64, line: I64) -> I64 {
+    change work = state;
+    select breakpointFind(table, work.breakpointCount, address) >= 0 { 1 => { give 0 - 1; } }
+    value index = work.breakpointCount;
+    select index >= breakpointCapacity(table) { 1 => { give 0 - 1; } }
+    change slots = table;
+    slots[index * 2] = address;
+    slots[index * 2 + 1] = line;
+    work.breakpointCount = index + 1;
+    give index;
+}
+
+// Remove entry index by shifting later entries down: 1, or 0 for an invalid
+// index (nothing changes).
+expose routine breakpointRemove(state, table, index: I64) -> I64 {
+    change work = state;
+    value count = work.breakpointCount;
+    select index < 0 || index >= count { 1 => { give 0; } }
+    change slots = table;
+    change i: I64 = index;
+    repeat i + 1 < count {
+        slots[i * 2] = slots[(i + 1) * 2];
+        slots[i * 2 + 1] = slots[(i + 1) * 2 + 1];
+        i = i + 1;
+    }
+    work.breakpointCount = count - 1;
+    give 1;
+}
+
+// Stop reasons of a stopped event (editor.md 10.4). 0 = no stop.
+expose routine stopNone() -> I32 { give 0; }
+expose routine stopEntry() -> I32 { give 1; }
+expose routine stopBreakpoint() -> I32 { give 2; }
+expose routine stopStep() -> I32 { give 3; }
+expose routine stopPause() -> I32 { give 4; }
+expose routine stopException() -> I32 { give 5; }
+
+// 1 when reason is a stopped-event reason.
+expose routine stopReasonIsValid(reason: I32) -> I64 {
+    give reason >= stopEntry() && reason <= stopException();
+}

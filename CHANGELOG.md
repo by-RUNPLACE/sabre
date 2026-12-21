@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- debugger and profiler source units (debug_commands, debug_state, prof_report) with probe-verified tables and helpers.
 - linker executable image builder (image_build.sabre): DOS/COFF/PE32+ headers, data directories, section headers and the PE checksum, with a check unit.
 - selfhost driver options, compilation session and diagnostic rendering units (options.sabre, session.sabre, diagnostics_print.sabre), probe-verified.
 - runtime concurrency, async task-state and IO error units (concurrency.sabre, async.sabre, error.sabre), probe-verified with mutation.
