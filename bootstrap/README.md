@@ -5,8 +5,11 @@ foundation, including assembly. The bootstrap starts from hand-encoded
 x86-64 machine code and grows into SABRE itself.
 
 Current state: **stage0 seed works**. It is a hand-encoded PE32+ executable
-that parses and evaluates a subset of SABRE (integer expressions, bindings,
-assignment, comparisons, `repeat`, `give`). The SABRE Core interpreter is
+that parses and evaluates a growing subset of SABRE: integer and Text/Char
+values, bindings with block scoping, assignment, control flow (`repeat`,
+`select` with literal, binding, array and variant patterns), routines and
+recursion, records, variants with payload fields, `defer`, `unsafe`, arrays
+with bounds checks, file I/O and comments. The SABRE Core interpreter is
 still growing. Self-hosting is not claimed.
 
 ## Audit (2026-12-19)
