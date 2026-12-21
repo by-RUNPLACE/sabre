@@ -1,0 +1,50 @@
+unit sabre.assembler.encoder_more;
+
+// More x86-64 instruction encoders. Values are I64; multi-byte encoders
+// return an array of bytes (lowest address first).
+// Uses sabre.assembler.modrm; stage0 cannot link modules yet.
+//
+// Forms: movzx r64,r/m8 0F B6 /r; movzx r64,r/m16 0F B7 /r;
+// imul r64,r/m64 0F AF /r; xchg r/m64,r64 87 /r; cdqe 98; cqo 99;
+// div r/m64 F7 /6; idiv r/m64 F7 /7. Every form carries REX.W; the r/m
+// operand is a register here (the memory encoders are in memory.sabre).
+
+// movzx r64, r/m8: REX.W 0F B6 /r.
+expose routine encodeMovzxR64Rm8(reg: I64, rm: I64) -> I64 {
+    give [rexWFor(reg, rm), 15, 182, modrmReg(reg, rm)];
+}
+
+// movzx r64, r/m16: REX.W 0F B7 /r.
+expose routine encodeMovzxR64Rm16(reg: I64, rm: I64) -> I64 {
+    give [rexWFor(reg, rm), 15, 183, modrmReg(reg, rm)];
+}
+
+// imul r64, r/m64 (two-operand): REX.W 0F AF /r.
+expose routine encodeImulR64Rm(reg: I64, rm: I64) -> I64 {
+    give [rexWFor(reg, rm), 15, 175, modrmReg(reg, rm)];
+}
+
+// xchg r/m64, r64: REX.W 87 /r. The two operands are symmetric.
+expose routine encodeXchgRmR64(rm: I64, reg: I64) -> I64 {
+    give [rexWFor(reg, rm), 135, modrmReg(reg, rm)];
+}
+
+// cdqe: sign-extend EAX into RAX: REX.W 98.
+expose routine encodeCdqe() -> I64 {
+    give [72, 152];
+}
+
+// cqo: sign-extend RAX into RDX:RAX: REX.W 99.
+expose routine encodeCqo() -> I64 {
+    give [72, 153];
+}
+
+// div r/m64 (unsigned): REX.W F7 /6.
+expose routine encodeDivR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 247, modrmReg(6, reg)];
+}
+
+// idiv r/m64 (signed): REX.W F7 /7.
+expose routine encodeIdivR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 247, modrmReg(7, reg)];
+}
