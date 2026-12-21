@@ -142,7 +142,7 @@ corrected against the documented ring layout and both programs now exit 0.
 | `is_square` | `stdlib/core/integer.sabre` | `programs/integer_is_square.sabre` |
 | `reverse_digits` | `stdlib/core/integer.sabre` | `programs/integer_reverse_digits.sabre` |
 
-All 75 exposed routines are covered. Eight further programs (`asm_modrm`, `asm_memory`, `asm_bytes`, `asm_encoder`, `asm_memory_rip`, `asm_memory_base`, `asm_memory_sib`, `asm_memory_pushpop`) embed the `assembler/src` helpers verbatim and check hand-computed encodings; they cover assembler code, not stdlib routines. `prelude_clamp.sabre` also embeds `min`
+All 75 exposed routines are covered. Nine further programs (`asm_modrm`, `asm_memory`, `asm_bytes`, `asm_encoder`, `asm_encoder_more`, `asm_memory_rip`, `asm_memory_base`, `asm_memory_sib`, `asm_memory_pushpop`) embed the `assembler/src` helpers verbatim and check hand-computed encodings; they cover assembler code, not stdlib routines. `prelude_clamp.sabre` also embeds `min`
 and `max` because `clamp` calls them; `math_lcm.sabre` also embeds `gcd`
 because `lcm` calls it; `sort_sort_array.sabre` also embeds `insertion_sort`
 because `sort_array` calls it; `queue_queue_clear.sabre` also embeds
