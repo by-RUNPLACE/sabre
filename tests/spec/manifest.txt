@@ -133,3 +133,30 @@
 127_loop_binding_shadowed.sabre | EXIT 9 | a loop-body binding shadows an outer name and is released at the body end
 128_record_field_chain_three.sabre | EXIT 42 | chained field assignment stores through three nested records
 129_reject_select_empty_whitespace.sabre | REJECT | an empty select is rejected even with whitespace and newlines between the braces
+130_payload_construct_mixed_order.sabre | EXIT 36 | payload construction mixes positional and named arguments out of declaration order
+131_payload_pattern_literal_falls_through.sabre | EXIT 2 | a literal payload subpattern that mismatches falls through to the next arm
+132_payload_pattern_wildcard.sabre | EXIT 7 | _ as a named payload subpattern matches any payload value
+133_payload_binding_scope.sabre | EXIT 100 OUT 7 | a payload field binding shadows in its arm and is restored after it
+134_payload_unit_case_ignores_payload.sabre | EXIT 3 | a bare payload case matches and ignores the payload
+135_payload_same_case_two_variants.sabre | EXIT 12 | two variant types sharing a case name are told apart by tag and matched by their own payload
+136_payload_positional_fields.sabre | EXIT 42 | several payload fields bound positionally in declaration order
+137_payload_len_and_index.sabre | EXIT 404 | a payload value is [tag][case][fields...]: len is 4 and index 3 reads the second field
+138_payload_arm_stop_in_loop.sabre | EXIT 5 | stop inside a payload arm leaves the loop body at once
+139_payload_arm_defer.sabre | EXIT 0 OUT d7 | defer inside a payload arm runs at arm exit, before the code after the select
+140_reject_payload_missing_field.sabre | REJECT | a payload pattern that does not cover every field is a parse error
+141_reject_payload_33rd_binding.sabre | REJECT | the 33rd simultaneous binding (true/false pre-bound, 28 values + 3 payload fields) is a parse error
+142_payload_named_binding_subpattern.sabre | EXIT 8 | a named payload subpattern binds the field to a new name
+143_payload_construct_named_then_positional.sabre | EXIT 35 | a named field before a positional one still fills fields by declaration order
+144_payload_arm_nested_select.sabre | EXIT 33 | a select nested inside a payload arm matches the bound field value
+145_defer_nested_loop_scope.sabre | EXIT 0 OUT xBxByAxBxByA | a defer runs at the end of each iteration of its own loop body, LIFO within the iteration, in nested loops
+146_routine_parameter_shadowing.sabre | EXIT 19 | a parameter shadows an outer name, a loop binding shadows the parameter, and both are restored after the call
+147_recursion_defer.sabre | EXIT 3 OUT 0123 | each recursive frame runs its deferred block on give, innermost frame first, and the sum value survives
+148_repeat_until_skip_rechecks.sabre | EXIT 4 | skip in an until loop jumps to the condition, so the loop exits at i = 4 instead of overshooting
+149_repeat_until_stop.sabre | EXIT 2 | stop in an until loop body leaves the loop at once without evaluating the until condition
+150_array_element_assignment_chain.sabre | EXIT 84 | chained element stores into a nested array, with a stored element read back as an index operand
+151_record_text_field_chain.sabre | EXIT 36 OUT Grace Hopper | chained field stores replace Text fields through two nested records and the reads return the new content
+152_file_roundtrip_escapes.sabre | EXIT 9 | file.save/file.read round trip preserves escaped content including NUL, newline and tab, len 7 plus two content equalities
+153_escapes_and_char_arithmetic.sabre | EXIT 146 | Char escapes and Text escapes feed arithmetic: 84 + 53 + 1 + 4 + 4
+154_overflow_index_expression.sabre | EXIT 5 OUT SABRE: integer overflow | an overflowing index expression traps before the bounds check runs
+155_divide_by_zero_call_argument.sabre | EXIT 4 OUT SABRE: division by zero | a zero divisor nested inside a routine call argument traps with exit 4
+156_bounds_chained_store.sabre | EXIT 3 OUT SABRE: index out of bounds | a chained element store checks the second index before writing

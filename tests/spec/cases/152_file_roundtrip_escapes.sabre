@@ -1,0 +1,6 @@
+unit main() -> I32 {
+    file.save("spec152_roundtrip.txt", "a\0b\nc\td");
+    value t = file.read("spec152_roundtrip.txt");
+    value u = file.read("spec152_roundtrip.txt");
+    give len(t) + (t == u) + (t == "a\0b\nc\td");
+}

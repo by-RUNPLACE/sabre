@@ -1,0 +1,16 @@
+variant Maybe {
+    None,
+    Some(value: I32)
+}
+
+unit main() -> I32 {
+    select Maybe.Some(value: 3) {
+        Maybe.Some(value) => {
+            select value {
+                3 => { give 33; }
+                _ => { give 0; }
+            }
+        }
+        Maybe.None => { give 1; }
+    }
+}

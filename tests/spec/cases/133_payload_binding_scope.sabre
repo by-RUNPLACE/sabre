@@ -1,0 +1,13 @@
+variant Box {
+    Full(item: I32),
+    Empty
+}
+
+unit main() -> I32 {
+    value item = 100;
+    select Box.Full(item: 7) {
+        Box.Full(item) => { console.write(item); }
+        Box.Empty => { }
+    }
+    give item;
+}

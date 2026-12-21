@@ -1,0 +1,9 @@
+variant Pair {
+    P(a: I32, b: I32)
+}
+
+unit main() -> I32 {
+    select Pair.P(1, 2) {
+        Pair.P(a) => { give a; }
+    }
+}

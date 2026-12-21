@@ -1,0 +1,37 @@
+variant Many {
+    M(a: I32, b: I32, c: I32)
+}
+
+unit main() -> I32 {
+    value v1 = 1;
+    value v2 = 2;
+    value v3 = 3;
+    value v4 = 4;
+    value v5 = 5;
+    value v6 = 6;
+    value v7 = 7;
+    value v8 = 8;
+    value v9 = 9;
+    value v10 = 10;
+    value v11 = 11;
+    value v12 = 12;
+    value v13 = 13;
+    value v14 = 14;
+    value v15 = 15;
+    value v16 = 16;
+    value v17 = 17;
+    value v18 = 18;
+    value v19 = 19;
+    value v20 = 20;
+    value v21 = 21;
+    value v22 = 22;
+    value v23 = 23;
+    value v24 = 24;
+    value v25 = 25;
+    value v26 = 26;
+    value v27 = 27;
+    value v28 = 28;
+    select Many.M(1, 2, 3) {
+        Many.M(x, y, z) => { give x + y + z; }
+    }
+}

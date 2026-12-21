@@ -1,0 +1,11 @@
+unit main() -> I32 {
+    change i = 0;
+    repeat {
+        i = i + 1;
+        select i {
+            2 => { stop; }
+            _ => { i = i + 0; }
+        }
+    } until i >= 5;
+    give i;
+}

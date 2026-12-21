@@ -1,0 +1,10 @@
+variant Shape {
+    Point(x: I32, y: I32, label: Text)
+}
+
+unit main() -> I32 {
+    value p = Shape.Point(y: 4, 3, label: "a");
+    select p {
+        Shape.Point(x, y, label) => { give x * 10 + y + len(label); }
+    }
+}

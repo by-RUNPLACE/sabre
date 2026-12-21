@@ -1,0 +1,6 @@
+unit main() -> I32 {
+    value a = 'A' + '\n' + '\t';
+    value b = '\\' - '\'';
+    value c = '\u{1F600}';
+    give a + b + (c == 128512) + len("\u{1F600}") + len("q\"z\'");
+}

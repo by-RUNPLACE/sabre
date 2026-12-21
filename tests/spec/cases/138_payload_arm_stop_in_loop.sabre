@@ -1,0 +1,16 @@
+variant Maybe {
+    None,
+    Some(value: I32)
+}
+
+unit main() -> I32 {
+    change total = 0;
+    repeat 1 {
+        select Maybe.Some(value: 5) {
+            Maybe.Some(value) => { total = total + value; stop; }
+            Maybe.None => { total = 99; }
+        }
+        total = total + 100;
+    }
+    give total;
+}

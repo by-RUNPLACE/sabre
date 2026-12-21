@@ -1,0 +1,14 @@
+routine scale(x: I32, factor: I32) -> I32 {
+    change result = x * factor;
+    repeat result > 10 {
+        value x = 1;
+        result = result - 10 + x;
+    }
+    give result + factor;
+}
+
+unit main() -> I32 {
+    change x = 4;
+    change factor = 3;
+    give scale(2, 7) + x + factor;
+}

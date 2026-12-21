@@ -1,0 +1,9 @@
+variant Triple {
+    T(a: I32, b: I32, c: I32)
+}
+
+unit main() -> I32 {
+    select Triple.T(10, 20, 12) {
+        Triple.T(a, b, c) => { give a + b + c; }
+    }
+}

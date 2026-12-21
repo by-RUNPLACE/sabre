@@ -1,0 +1,12 @@
+record Name { first: Text; last: Text; }
+record Person { name: Name; age: I32; }
+
+unit main() -> I32 {
+    change p = Person { name: Name { first: "Ada", last: "Lovelace" }, age: 36 };
+    p.name.first = "Grace";
+    p.name.last = "Hopper";
+    console.write(p.name.first);
+    console.write(" ");
+    console.write(p.name.last);
+    give p.age;
+}

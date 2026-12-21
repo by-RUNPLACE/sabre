@@ -1,0 +1,16 @@
+variant Maybe {
+    None,
+    Some(value: I32)
+}
+
+unit main() -> I32 {
+    value m = Maybe.Some(value: 5);
+    change r = 0;
+    select m {
+        Maybe.Some(value: 0) => { r = 1; }
+        Maybe.Some(value: 5) => { r = 2; }
+        Maybe.None => { r = 3; }
+        _ => { r = 4; }
+    }
+    give r;
+}

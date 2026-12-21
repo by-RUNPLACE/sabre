@@ -1,0 +1,8 @@
+variant Pair {
+    P(a: I32, b: I32)
+}
+
+unit main() -> I32 {
+    value p = Pair.P(3, 4);
+    give len(p) * 100 + p[3];
+}

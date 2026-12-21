@@ -1,0 +1,15 @@
+variant A {
+    X(n: I32)
+}
+
+variant B {
+    X(n: I32, m: I32)
+}
+
+unit main() -> I32 {
+    value b = B.X(1, 2);
+    select b {
+        A.X(n) => { give n; }
+        B.X(n, m) => { give n * 10 + m; }
+    }
+}

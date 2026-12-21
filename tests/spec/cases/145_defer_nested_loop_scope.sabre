@@ -1,0 +1,15 @@
+unit main() -> I32 {
+    change i = 0;
+    repeat i < 2 {
+        defer { console.write("A"); }
+        change j = 0;
+        repeat j < 2 {
+            defer { console.write("B"); }
+            console.write("x");
+            j = j + 1;
+        }
+        console.write("y");
+        i = i + 1;
+    }
+    give 0;
+}

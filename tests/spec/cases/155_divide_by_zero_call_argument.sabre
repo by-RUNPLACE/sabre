@@ -1,0 +1,7 @@
+routine half(n: I32) -> I32 {
+    give n / 2;
+}
+
+unit main() -> I32 {
+    give half(10 / (3 - 3));
+}

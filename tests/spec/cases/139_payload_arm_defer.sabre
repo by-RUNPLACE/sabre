@@ -1,0 +1,17 @@
+variant Maybe {
+    None,
+    Some(value: I32)
+}
+
+unit main() -> I32 {
+    change r = 0;
+    select Maybe.Some(value: 7) {
+        Maybe.Some(value) => {
+            defer { console.write("d"); }
+            r = value;
+        }
+        Maybe.None => { }
+    }
+    console.write(r);
+    give 0;
+}

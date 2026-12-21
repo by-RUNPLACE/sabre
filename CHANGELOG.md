@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- tests/spec: 12 cases for defer in nested loops, parameter shadowing, recursion with defer, skip/stop in repeat-until, chained element and Text field stores, file round trip, escape arithmetic and trap ordering; 156/156.
 - tests/compile_fail: 7 rejection cases (unknown record type, duplicate field, empty variant, payload trailing comma, unknown module segment, defer without block, number above I64::MAX); 37/37.
 - compiler SIR lowering and structured diagnostics units (compiler/src/sir.sabre, diagnostics.sabre), parse-checked with mutated probes.
 - runtime core in SABRE (`runtime/src`: exit codes, panic, trap, memory, start contract), parse-checked with 93 probe checks; `tests/parse` now scans `runtime/`.
