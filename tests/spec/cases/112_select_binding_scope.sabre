@@ -1,0 +1,1 @@
+unit main() -> I32 { value x = 3; select 8 { x => { console.write(x); } } give x; }

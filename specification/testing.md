@@ -1051,28 +1051,29 @@ whether a skipped test is a warning at all or only a report field.
 
 Fact, exactly:
 
-- The only implementation is `bootstrap/stage0/seed.exe`: a 29184-byte
-  (0x7200) hand-encoded PE32+ for Windows x64, generated from
+- The only implementation is `bootstrap/stage0/seed.exe`: a 45568-byte
+  (0xB200) hand-encoded PE32+ for Windows x64, generated from
   `bootstrap/stage0/seed.hex`. There is no SABRE compiler, runtime, package
   manager, `sabre` or `sabrec` executable, and no `sabre-test`.
-- Five test suites exist under `tests/`, all PowerShell harnesses that run the
+- Six test suites exist under `tests/`, all PowerShell harnesses that run the
   seed on SABRE source:
 
 | Suite | Runner | Cases | Last recorded result | Expectations |
 | --- | --- | --- | --- | --- |
-| `tests/stage0` | `run_tests.ps1` | 243 inline cases | 243 passed, 0 failed (`STATUS.md`) | exit code, optional exact stdout |
-| `tests/spec` | `run_spec_tests.ps1` | 89 manifest cases | 89 passed, 0 failed, 89 run (README, 2026-12-20) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
+| `tests/stage0` | `run_tests.ps1` | 378 inline cases | 378 passed, 0 failed (`STATUS.md`) | exit code, optional exact stdout |
+| `tests/spec` | `run_spec_tests.ps1` | 112 manifest cases | 112 passed, 0 failed, 112 run (README, 2026-12-20) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
 | `tests/e2e` | `run_e2e_tests.ps1` | 12 programs | 12 passed, 0 failed, 0 known failures (README, 2026-12-20) | `EXIT` + exact `OUT`; `KNOWN-FAIL` |
-| `tests/unit` | `run_unit_tests.ps1` | 16 programs | 16 passed, 0 failed (README, 2026-12-20) | exit 0 means every check passed |
+| `tests/unit` | `run_unit_tests.ps1` | 54 programs | 54 passed, 0 failed (README, 2026-12-20) | exit 0 means every check passed |
 | `tests/compile_fail` | `run_compile_fail_tests.ps1` | 24 cases | 24 passed, 0 failed (README, 2026-12-20) | non-zero exit + byte-exact expected output |
+| `tests/linker` | `run_emit_test.ps1` | 36 checks | 36 passed, 0 failed | emitted PE bytes, headers and run output |
 
-  Total: 384 recorded cases (243 + 89 + 12 + 16 + 24).
-- `tests/stage0` has no README. Its 243 cases are an inline `@{ name; source;
+  Total: 580 recorded cases (378 + 112 + 12 + 54 + 24), plus 36 linker checks.
+- `tests/stage0` has no README. Its 378 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's
   embedded source and runs it.
 - `tests/README.md` is stale: it says `unit/`, `e2e/` and `compile_fail/` hold
-  no files and that git tracks no content in them. They contain 16, 12 and 24
-  cases, and 83 files under those three directories are tracked.
+  no files and that git tracks no content in them. They contain 54, 12 and 24
+  cases, and 121 files under those three directories are tracked.
 - No `check` item is executed anywhere. stage0 rejects `check` declarations
   ([`../tests/spec/README.md`](../tests/spec/README.md)).
 - No coverage, fuzzing, property-testing, SIR/MIR/assembly/codegen/ABI golden

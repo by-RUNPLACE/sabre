@@ -749,8 +749,10 @@ and its catalog before use. Stage0 does not emit identifiers: it prints
 
 Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
 
-- `select expression { pattern => { ... } }` with decimal integer literal and
-  `_` patterns; the first matching arm runs.
+- `select expression { pattern => { ... } }` with `_`, integer, Text, Char and
+  `true`/`false` literal patterns and identifier binding patterns; the first
+  matching arm runs. A binding is irrefutable, immutable, shadows enclosing
+  names and is visible only inside its arm block.
 - No exhaustiveness check and no arm reachability check.
 - A select that matches nothing falls through to the code after it. This
   contradicts the specification, which requires exhaustiveness, but only
@@ -759,15 +761,18 @@ Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
   arm.
 - No type checking: `select true { 1 => { } }` matches, because `true` is the
   integer 1 at runtime.
-- No payload binding, no binding patterns, no variant patterns, no guards, no
+- No payload binding, no variant patterns, no guards, no
   rest, or, range or record patterns.
 - Evidence: `tests/spec/cases/13_select_integer_arm.sabre` through
-  `17_select_nested.sabre`, `tests/spec/manifest.txt`, `tests/stage0/run_tests.ps1`.
+  `17_select_nested.sabre`, `109_text_pattern.sabre`, `110_char_pattern.sabre`,
+  `111_select_binding.sabre`, `112_select_binding_scope.sabre`,
+  `tests/spec/manifest.txt`, `tests/stage0/run_tests.ps1`.
 
 Specified in 0.1 but not implemented:
 
-- Every pattern form in the 0.1 grammar beyond integer literals and `_`:
-  float, bool, char, text, bytes and array literals; identifier bindings;
+- Every pattern form in the 0.1 grammar beyond `_`, integer/Text/Char/
+  `true`/`false` literals and identifier bindings:
+  float, bytes and array literals;
   qualified variant paths with positional and named payload patterns.
 - Payload field coverage rules.
 - Typing of patterns against the scrutinee type.

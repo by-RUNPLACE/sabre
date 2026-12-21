@@ -7,7 +7,16 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
-- stage0 select literal patterns: Text, Char and `true`/`false` now parse through `parse_primary` and compare with `values_equal`; identifier binding patterns remain unsupported.
+- stage0 select binding patterns: a bare identifier (not `true`/`false`, which
+  stay literal patterns, and not `_`, which stays a wildcard) matches any value
+  and binds the scrutinee to that name for the arm block only. The binding count
+  is saved before `add_var` and restored after the arm block, so the name is gone
+  after the arm on the normal and `stop`/`skip` paths; `give` restores the call
+  record instead. The binding is immutable and shadows enclosing names inside
+  the arm. New `parse_select3` at 0x8730; `parse_select2` and `match_literal_ext`
+  are superseded. 11 stage0 cases (378/378) and 2 spec cases (112/112).
+
+- stage0 select literal patterns: Text, Char and `true`/`false` now parse through `parse_primary` and compare with `values_equal`.
 
 - stage0 visibility: `private` before a top-level declaration is parsed and
   ignored, like `expose`; visibility is not enforced.

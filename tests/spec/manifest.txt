@@ -114,3 +114,5 @@
 108_parse_unit_literal.sabre | EXIT 6 | the unit literal () parses as a value
 109_text_pattern.sabre | EXIT 7 | a Text literal is a select pattern
 110_char_pattern.sabre | EXIT 9 | a Char literal is a select pattern
+111_select_binding.sabre | EXIT 42 | an identifier pattern binds the scrutinee in its arm
+112_select_binding_scope.sabre | EXIT 3 OUT 8 | a pattern binding is removed when the arm ends

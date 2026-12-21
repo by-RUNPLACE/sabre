@@ -117,9 +117,13 @@ Statements and declarations:
 - `unsafe { ... }`: parses and runs the block. Stage0 has no raw pointer or
   foreign operation, so `unsafe` currently grants nothing beyond an ordinary
   block; it does not bypass any check.
-- `select expression { pattern => { ... } }` with integer literal and `_`
-  patterns; the first matching arm runs and every later arm is skipped
-  (including arms after a matched `_`)
+- `select expression { pattern => { ... } }` with wildcard `_`, literal and
+  identifier binding patterns; the first matching arm runs and every later arm
+  is skipped (including arms after a matched `_`). A bare identifier (not
+  `true`/`false`, which are literals, and not `_`) is an irrefutable binding: it
+  matches any value, is immutable, shadows enclosing names and is removed when
+  the arm block ends, including after `stop`/`skip`. No variant, record or
+  payload patterns and no exhaustiveness check.
 - `routine name(params) [-> Type] { ... }` declarations before the unit, and
   calls `name(args)`; up to 4 comma-separated parameters written `name: Type`
   (the type is parsed and ignored), arguments by value; recursion works;
@@ -229,7 +233,7 @@ earlier ones. Duplicate names are not rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 367 passed, 0 failed. The harness patches a copy of
+Last recorded result: 378 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -266,8 +270,11 @@ The unit-literal cases check that `()` parses as a value while `(expr)` is
 unchanged.
 The cast cases cover truncation, sign extension, chained casts, precedence and
 rejected targets. The select cases cover a matched arm with a non-`give` body
-followed by more arms, wildcard continuation and skipped later arms; the
-routine cases cover an unclosed body at EOF. The bounds cases assert the
+followed by more arms, wildcard continuation and skipped later arms; identifier
+bindings (matching, shadowing and restoring the outer name, `_x` as a name,
+later binding arms skipped, no leak after the arm, immutability, restoration
+after `stop` and `skip`, nested selects, visibility to `defer`, Text values);
+the routine cases cover an unclosed body at EOF. The bounds cases assert the
 stable diagnostic and exit 3 for index equal to the length, a negative index,
 a huge index, an empty array, a nested read, a plain element store, a negative
 store index and a chained store descent, and exit 30 for the valid last
@@ -362,7 +369,7 @@ addresses are the ones the generated code actually references:
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
 | 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
-| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, spare after |
+| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, `parse_select3` at 0x8730..0x88C5, spare after |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -468,7 +475,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x768E | `skip_expression` | scan (without evaluating) the operand short-circuited away |
 | 0x7701 | `len_hook` | `len(value)` builtin, reached from `resolve_name` |
 | 0x7785 | `parse_logic_keep_r15` | `parse_logic` preserving `r15` across an assignment RHS or index |
-| 0x7790 | `parse_select2` | first matching arm runs, later arms are skipped; patterns are parsed by `parse_primary` |
+| 0x7790 | `parse_select2` (superseded) | dead copy; `repeat_or_assignment` calls `parse_select3` at 0x8730 |
 | 0x7848 | `values_order` | Text content ordering, else signed integer; `eax` = -1/0/1 |
 | 0x78D5 | `parse_bit_or` | `|` over `parse_bit_xor`, excluding `||` |
 | 0x791C | `parse_bit_xor` | `^` over `parse_bit_and` |
@@ -518,7 +525,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x85FE | `record_store_ext` | direct `.field = expression` store on a mutable record binding |
 | 0x86C0 | `private_check_ext` | parse and ignore a `private` visibility prefix |
 | 0x86F0 | `unit_paren_ext` | `()` evaluates to 0; otherwise call `parse_logic` for `(expr)` |
-| 0x8710 | `match_literal_ext` | compare select scrutinee and pattern with `values_equal` |
+| 0x8710 | `match_literal_ext` (superseded) | compare select scrutinee and pattern with `values_equal`; reached only from the dead `parse_select2` |
+| 0x8730 | `parse_select3` | select: `_`, literal, `true`/`false` and identifier binding patterns; an arm binding is scoped to its block and restored after it |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.
