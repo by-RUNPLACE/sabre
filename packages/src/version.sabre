@@ -89,7 +89,7 @@ expose routine versionCompare(a: Version, b: Version) -> I64 {
     change bPre = b.pre;
     change aCount: I64 = len(aPre);
     change bCount: I64 = len(bPre);
-    select aCount == 0 && bCount == 0 { 1 => { give 0; } }
+    select aCount + bCount == 0 { 1 => { give 0; } }
     select aCount == 0 { 1 => { give 1; } }
     select bCount == 0 { 1 => { give -1; } }
     give prereleaseCompare(aPre, bPre);
