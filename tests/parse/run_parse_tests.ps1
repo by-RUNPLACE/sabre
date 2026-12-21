@@ -11,7 +11,7 @@ if (-not (Test-Path $seed)) {
     throw "seed.exe not found at $seed. Generate it with: powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1"
 }
 
-$sourceRoots = @('assembler', 'linker', 'compiler', 'stdlib', 'selfhost', 'targets')
+$sourceRoots = @('assembler', 'linker', 'compiler', 'stdlib', 'selfhost', 'targets', 'runtime')
 $files = @()
 foreach ($name in $sourceRoots) {
     $dir = Join-Path $root $name

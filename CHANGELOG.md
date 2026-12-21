@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- runtime core in SABRE (`runtime/src`: exit codes, panic, trap, memory, start contract), parse-checked with 93 probe checks; `tests/parse` now scans `runtime/`.
 - assembler `memory_more`: ALU/test/imul/inc/dec/mov memory-immediate forms on top of `encMem`, with hand-computed probes.
 - selfhost driver skeleton: `pipeline.sabre`, `dispatch.sabre`, `main.sabre` (stage ids, handler table, argument record, stage walk), parse-checked and probe-tested.
 - stdlib: `lower_bound` (sort), `stack_clear`, `queue_is_full`, `set_is_empty`, `set_max`, `map_key_at`, `heap_is_empty`, `is_square`, `reverse_digits`, each with a verbatim unit test; unit suite 84/84.

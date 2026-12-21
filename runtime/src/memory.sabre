@@ -1,0 +1,87 @@
+// SABRE runtime: allocator bookkeeping.
+// Mirrors specification/runtime.md §4.3-§4.6 (raw allocator semantics,
+// alignment, size zero, overflow and the allocator shim). The platform
+// backing (VirtualAlloc/VirtualFree on Windows, mmap/munmap on Linux) is
+// not expressible in the stage0 subset, so this unit holds the size and
+// alignment rules the raw allocator applies before it touches memory.
+
+unit runtime.memory;
+
+// 1 when align is a power of two and at least 1, otherwise 0 (§4.4).
+expose routine is_valid_alignment(align: U64) -> I64 {
+    select align == 0 {
+        1 => { give 0; }
+    }
+    change below: U64 = align - 1;
+    select (align & below) == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// 1 when size rounded up to align does not overflow, otherwise 0 (§4.4).
+expose routine rounding_fits(size: U64, align: U64) -> I64 {
+    change mask: U64 = align - 1;
+    select size <= 9223372036854775807 - mask {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// size rounded up to a multiple of align, which must be a valid alignment.
+// Gives 0 when the rounding would overflow: the allocation fails instead
+// of wrapping (§4.4). A zero size rounds to 0.
+expose routine align_up(size: U64, align: U64) -> U64 {
+    change fits: I64 = rounding_fits(size, align);
+    select fits {
+        1 => { give (size + (align - 1)) & (0 - align); }
+    }
+    give 0;
+}
+
+// Bytes preserved by realloc: the first min(old_size, new_size) (§4.3).
+expose routine realloc_preserved(old_size: U64, new_size: U64) -> U64 {
+    select old_size < new_size {
+        1 => { give old_size; }
+    }
+    give new_size;
+}
+
+// 1 when a realloc with this new size releases the allocation and gives
+// null, otherwise 0 (§4.3).
+expose routine realloc_releases(new_size: U64) -> I64 {
+    select new_size == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// alloc(0, align) gives the non-null dangling pointer align, and
+// dealloc(align, 0, align) is valid (§4.4).
+expose routine zero_size_pointer(align: U64) -> U64 {
+    give align;
+}
+
+// 1 when __sabre_set_allocator may still replace the global allocator:
+// only before the first allocation and before any thread other than the
+// main thread exists (§4.6).
+expose routine can_set_allocator(allocation_count: U64, thread_count: U64) -> I64 {
+    select allocation_count != 0 {
+        1 => { give 0; }
+    }
+    select thread_count > 1 {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+// 1 when a deallocation argument set is plausible: the pointer is not null
+// and the alignment is valid (§4.3, §4.4). A pointer, size or alignment
+// that does not match the original allocation is a programming error the
+// caller must not make.
+expose routine dealloc_arguments_valid(pointer: U64, align: U64) -> I64 {
+    select pointer == 0 {
+        1 => { give 0; }
+    }
+    give is_valid_alignment(align);
+}

@@ -1,0 +1,80 @@
+// SABRE runtime: panic state and reporting.
+// Mirrors specification/runtime.md §3.1-§3.3 and §10.3. The exact
+// PanicInfo layout, hook signature and payload kinds are OPEN (R9); the
+// declarations follow the illustrative shape of §3.2.
+// Stage0 limits: variant payload fields must be named
+// (Integer(value: U64), not Integer(U64)), and there are no pointers, so
+// the Pointer<Unit> fields are type text only.
+
+unit runtime.panic;
+
+// Payload kinds carried by a panic (§3.2). None and Integer own nothing;
+// Message owns a Text and Object owns a contract object whose table starts
+// with size, alignment and a release routine.
+variant PanicPayload {
+    None,
+    Integer(value: U64),
+    Message(text: Text),
+    Object(data: Pointer<Unit>, table: Pointer<Unit>),
+}
+
+record PanicInfo {
+    message: Text;
+    file: Text;
+    line: U32;
+    column: U32;
+    payload: PanicPayload;
+}
+
+// 1 when the payload must be released after the hook returns: Message is
+// released with the global allocator, Object also through its table's
+// release routine (§3.2). None and Integer own nothing.
+expose routine payload_needs_release(payload: PanicPayload) -> I64 {
+    select payload {
+        PanicPayload.None => { give 0; }
+        PanicPayload.Integer => { give 0; }
+        PanicPayload.Message => { give 1; }
+        PanicPayload.Object => { give 1; }
+    }
+    give 0;
+}
+
+// 1 when the panic hook may run. A panic raised while the payload is
+// built, allocated or released, or a panic inside the hook, aborts
+// immediately and is never reported recursively (§3.2, §3.3).
+expose routine panic_hook_allowed(in_panic: I64, in_hook: I64) -> I64 {
+    select in_panic != 0 {
+        1 => { give 0; }
+    }
+    select in_hook != 0 {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+// A panic exits 101 after the hook returns (§2.9).
+expose routine panic_exit_code() -> I32 {
+    value PANIC: I32 = 101;
+    give PANIC;
+}
+
+// The default hook writes
+// SABRE: panic: <message> (<file>:<line>:<column>) to stderr (§3.3,
+// §10.3). Stage0 has no Text concatenation, so the fixed parts are
+// separate routines; each returns a Text literal without allocating,
+// which the panic path requires.
+expose routine panic_message_prefix() -> Text {
+    give "SABRE: panic: ";
+}
+
+expose routine panic_location_open() -> Text {
+    give " (";
+}
+
+expose routine panic_location_separator() -> Text {
+    give ":";
+}
+
+expose routine panic_location_close() -> Text {
+    give ")";
+}

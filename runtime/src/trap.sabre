@@ -1,0 +1,40 @@
+// SABRE runtime: trap reasons.
+// Mirrors specification/runtime.md §3.1 (kinds of abnormal termination).
+// A trap is a defined abort with a SIR reason (sir.md §3.6), not
+// undefined behavior. It exits 101 like a panic (§2.9).
+
+unit runtime.trap;
+
+variant TrapReason {
+    Overflow,
+    DivideByZero,
+    Bounds,
+    InvalidCast,
+    InvalidBool,
+    NullDeref,
+    Alignment,
+    Abort,
+}
+
+// The SIR reason name reported for each trap.
+expose routine trap_reason_name(reason: TrapReason) -> Text {
+    select reason {
+        TrapReason.Overflow => { give "overflow"; }
+        TrapReason.DivideByZero => { give "divide_by_zero"; }
+        TrapReason.Bounds => { give "bounds"; }
+        TrapReason.InvalidCast => { give "invalid_cast"; }
+        TrapReason.InvalidBool => { give "invalid_bool"; }
+        TrapReason.NullDeref => { give "null_deref"; }
+        TrapReason.Alignment => { give "alignment"; }
+        TrapReason.Abort => { give "abort"; }
+    }
+    // Every case is handled above; this is for stage0, which has no
+    // exhaustiveness check.
+    give "abort";
+}
+
+// A trap is an abort: it exits 101 like a panic (§2.9).
+expose routine trap_exit_code() -> I32 {
+    value TRAP: I32 = 101;
+    give TRAP;
+}

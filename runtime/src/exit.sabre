@@ -1,0 +1,39 @@
+// SABRE runtime: process exit codes.
+// Mirrors specification/runtime.md §2.9 (shutdown and exit codes) and
+// §10.2 (process exit codes). Stage0 has no module-level `value`
+// declaration, so each constant is the result of a routine.
+
+unit runtime.exit;
+
+// Exit code of a normal return from main: main returning I32 yields that
+// value unchanged (the runtime does not clamp or remap it), and main
+// returning Unit yields 0.
+expose routine exit_code_from_main(main_code: I32) -> I32 {
+    give main_code;
+}
+
+expose routine exit_code_success() -> I32 {
+    value SUCCESS: I32 = 0;
+    give SUCCESS;
+}
+
+// Panic, abort, trap, allocation failure and runtime startup failure all
+// exit 101. The value is PROPOSED (R7): the specification records it in
+// this runtime's README and does not settle whether trap and abort share
+// it.
+expose routine exit_code_abnormal() -> I32 {
+    value ABNORMAL: I32 = 101;
+    give ABNORMAL;
+}
+
+// Code observed by the parent process. On Windows ExitProcess takes a U32
+// and the parent sees all 32 bits; on Linux exit_group takes an int and the
+// shell sees only the low 8 bits, so 256 is observed as 0 and -1 as 255
+// (§2.9, DECIDED consequence of the platform exit ABI).
+expose routine observed_exit_code_windows(code: I32) -> I32 {
+    give code;
+}
+
+expose routine observed_exit_code_linux(code: I32) -> I32 {
+    give code & 255;
+}
