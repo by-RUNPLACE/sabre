@@ -20,17 +20,24 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Next areas (in order)
 
-1. stage0 seed: record patterns and structural
-   equality; variants; contracts; `expose`; modules.
-2. HIR and type checking in SABRE (compiler source, then runnable).
-3. Ownership/borrow checking and SIR lowering.
-4. Assembler/linker: wire the x86-64 encoders and PE emitter into a real
-   two-stage tool (object writer, relocation emission, separate
-   `.pdata`/`.reloc` sections), then x64 lowering.
-5. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger,
-   package manager.
-6. Cross-targets (ELF/Linux, ARM64), incremental compilation, debug info.
+Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 
+1. stage0 seed P0: Text byte indexing `text[i]`, then slicing and
+   concatenation; argv access; short-circuit `&&`/`||` inside a `select`
+   condition; verify routine calls in `repeat` bodies; a larger source
+   buffer; Text descriptor and heap capacity. These unblock the lexer.
+2. stage0 seed P1: module/`use` resolution, array structural equality,
+   deeper binding table, routine table above 128.
+3. stage0 seed, remaining language: contracts, `within`, `parallel`, floats,
+   Bytes, Char type, hex literals, global values, generics, meta.
+4. HIR and type checking in SABRE (compiler source, then runnable).
+5. Ownership/borrow checking and SIR lowering.
+6. Assembler/linker: driver, object reader, relocation application, then
+   x64 lowering.
+7. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger,
+   package manager.
+8. Cross-targets (ELF/Linux, ARM64, WASM, Darwin), incremental compilation,
+   debug info.
 ## Snapshot (2026-12-21, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
