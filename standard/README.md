@@ -7,8 +7,7 @@ The library source lives in `stdlib/`. Eleven core modules are tracked:
 `bits.sabre`, `integer.sabre`, `stack.sabre`, `queue.sabre`, `set.sabre`,
 `map.sabre` and `heap.sabre`. No compiler or runtime can link modules, so the
 routines do not run as imports; stage0 runs each routine through the unit-test
-programs in `tests/unit/`, which embed the routine source verbatim. All 54
-exposed routines are covered. `stack.sabre`, `queue.sabre`, `set.sabre`,
+programs in `tests/unit/`, which embed the routine source verbatim. All 66 exposed routines are covered. `stack.sabre`, `queue.sabre`, `set.sabre`,
 `map.sabre` and `heap.sabre` use caller-owned arrays for state and capacity
 (no dynamic allocation exists in stage0); they stay under `core` beside
 `array`/`sort` until module linking allows the planned `collections/` layer.
@@ -39,5 +38,5 @@ Rules:
   practical.
 - Cryptography uses reviewed implementations and published test vectors.
 
-Status: eleven core modules, 54/54 routines covered by stage0-run unit tests;
+Status: eleven core modules, 66/66 routines covered by stage0-run unit tests;
 not buildable as modules. See `../STATUS.md`.
