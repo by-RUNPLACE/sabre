@@ -1,0 +1,70 @@
+// SABRE self-hosted compiler - stage dispatch table.
+// A stage id (pipeline.sabre) selects a handler id; the driver switches on
+// the handler id once the stage implementations exist. Handler ids are
+// grouped by pipeline area and are deliberately not stage ids: one handler
+// may serve several stages, and a stage may gain a second handler.
+// Sync: the stage id arms mirror pipeline.sabre (stage0 has no modules, so
+// the ids are repeated as literals with their names).
+
+unit sabre.selfhost.dispatch;
+
+expose routine handler_none() -> I64 { give 0 - 1; }
+expose routine handler_driver() -> I64 { give 0; }
+expose routine handler_lexer() -> I64 { give 10; }
+expose routine handler_parser() -> I64 { give 11; }
+expose routine handler_resolver() -> I64 { give 12; }
+expose routine handler_type_checker() -> I64 { give 13; }
+expose routine handler_ownership() -> I64 { give 14; }
+expose routine handler_lowering() -> I64 { give 20; }
+expose routine handler_optimizer() -> I64 { give 21; }
+expose routine handler_codegen() -> I64 { give 30; }
+expose routine handler_object() -> I64 { give 31; }
+expose routine handler_linker() -> I64 { give 32; }
+
+// Stage name; "unknown" for an id outside the chain.
+expose routine stage_name(id: I64) -> Text {
+    select id {
+        0 => { give "source"; }
+        1 => { give "lexer"; }
+        2 => { give "parser"; }
+        3 => { give "resolver"; }
+        4 => { give "type_checker"; }
+        5 => { give "ownership"; }
+        6 => { give "lowering"; }
+        7 => { give "optimizer"; }
+        8 => { give "codegen"; }
+        9 => { give "object"; }
+        10 => { give "linker"; }
+        _ => { give "unknown"; }
+    }
+}
+
+// Handler id for a stage id; handler_none for an unknown stage.
+expose routine stage_handler(id: I64) -> I64 {
+    select id {
+        0 => { give handler_driver(); }
+        1 => { give handler_lexer(); }
+        2 => { give handler_parser(); }
+        3 => { give handler_resolver(); }
+        4 => { give handler_type_checker(); }
+        5 => { give handler_ownership(); }
+        6 => { give handler_lowering(); }
+        7 => { give handler_optimizer(); }
+        8 => { give handler_codegen(); }
+        9 => { give handler_object(); }
+        10 => { give handler_linker(); }
+        _ => { give handler_none(); }
+    }
+}
+
+// 1 when id is the handler of some stage, 0 for handler_none or anything
+// unknown. Handler ids are grouped, not contiguous, so test membership.
+expose routine handler_valid(id: I64) -> I64 {
+    change found: I64 = 0;
+    repeat sid in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] {
+        select stage_handler(sid) == id {
+            1 => { found = 1; }
+        }
+    }
+    give found;
+}

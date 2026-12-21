@@ -1,0 +1,71 @@
+// SABRE self-hosted compiler - driver.
+// The command line is split before it reaches SABRE: stage0 consumes argv
+// itself and the language has no argv access, so the argument shape is a
+// record the caller fills. main reads the source unit and walks the stage
+// range up to the requested stop stage. Stage handlers do not exist yet, so
+// the walk prints the stage ids; it does not claim to compile.
+// Sync: first/last are stage ids from pipeline.sabre, passed in by the
+// caller because stage0 has no modules.
+
+record DriverArgs {
+    path: Text;
+    first: I64;
+    last: I64;
+    stop: I64;
+}
+
+unit sabre.selfhost.main;
+
+// stop limited to [first, last].
+expose routine driver_stop(first: I64, last: I64, stop: I64) -> I64 {
+    select stop < first {
+        1 => { give first; }
+    }
+    select stop > last {
+        1 => { give last; }
+    }
+    give stop;
+}
+
+// Checked argument shape: the source path and the stage range to run.
+expose routine driver_args(path: Text, first: I64, last: I64, stop: I64) -> I64 {
+    give DriverArgs {
+        path: path,
+        first: first,
+        last: last,
+        stop: driver_stop(first, last, stop)
+    };
+}
+
+// Number of stages in [first, last] up to and including stop; 0 when the
+// range is empty or stop is before first.
+expose routine driver_walk(first: I64, last: I64, stop: I64) -> I64 {
+    change id: I64 = first;
+    change seen: I64 = 0;
+    repeat id <= last && id <= stop {
+        seen = seen + 1;
+        id = id + 1;
+    }
+    give seen;
+}
+
+// Run the driver over one source unit: read the path, print it and the
+// stages the stop stage covers, give 0. A read failure is the stage0 io
+// error (exit 2). The seed does not call main; the entry unit will.
+expose routine main(args: I64) -> I32 {
+    value source: Text = file.read(args.path);
+    console.write("sabre: ");
+    console.write(args.path);
+    console.write("\n");
+    console.write("source bytes: ");
+    console.write(len(source));
+    console.write("\n");
+    change id: I64 = args.first;
+    repeat id <= args.last && id <= args.stop {
+        console.write("stage ");
+        console.write(id);
+        console.write("\n");
+        id = id + 1;
+    }
+    give 0;
+}

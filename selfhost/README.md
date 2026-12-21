@@ -27,4 +27,8 @@ selfhost/
   backend/
 ```
 
-Status: not started. See `../STATUS.md`.
+Status: the driver skeleton exists - `pipeline.sabre` (stage ids and a pipeline
+record), `dispatch.sabre` (stage name/handler tables) and `main.sabre` (driver
+argument record and a stage walk that reads a source file). They are
+parse-checked by the seed and probe-tested; no stage does real compilation yet.
+See `../STATUS.md`.

@@ -1,0 +1,84 @@
+// SABRE self-hosted compiler - pipeline stage model.
+// Stage ids are data: the driver walks them and dispatch.sabre maps each id
+// to a handler id. The chain is the one documented in compiler/README.md
+// (source, lexer, parser, resolver, type checker, ownership, lowering,
+// optimizer, codegen, object, linker); no stage is added here that the
+// architecture does not name.
+
+// The six driver checkpoints, each field holding the stage id that produces
+// the artifact: source (driver input), tokens (lexer), ast (parser; resolver,
+// type checker and ownership refine it), hir (lowering's typed IR), sir (the
+// optimizer's SABRE IR form), codegen (instruction selection; object and
+// linker follow).
+record Pipeline {
+    source: I64;
+    tokens: I64;
+    ast: I64;
+    hir: I64;
+    sir: I64;
+    codegen: I64;
+}
+
+unit sabre.selfhost.pipeline;
+
+// Stage ids, in pipeline order. stage_none is the end sentinel.
+expose routine stage_none() -> I64 { give 0 - 1; }
+expose routine stage_source() -> I64 { give 0; }
+expose routine stage_lexer() -> I64 { give 1; }
+expose routine stage_parser() -> I64 { give 2; }
+expose routine stage_resolver() -> I64 { give 3; }
+expose routine stage_type_checker() -> I64 { give 4; }
+expose routine stage_ownership() -> I64 { give 5; }
+expose routine stage_lowering() -> I64 { give 6; }
+expose routine stage_optimizer() -> I64 { give 7; }
+expose routine stage_codegen() -> I64 { give 8; }
+expose routine stage_object() -> I64 { give 9; }
+expose routine stage_linker() -> I64 { give 10; }
+
+// Number of stages in the chain.
+expose routine stage_count() -> I64 { give 11; }
+
+// 1 when id names a stage, 0 for stage_none or anything out of range.
+expose routine stage_valid(id: I64) -> I64 {
+    give id >= stage_source() && id <= stage_linker();
+}
+
+// Next stage id; stage_none after the last stage. stage_none maps back to
+// the first stage so a walk can start from the sentinel.
+expose routine stage_next(id: I64) -> I64 {
+    select id < stage_source() {
+        1 => { give stage_source(); }
+    }
+    select id >= stage_linker() {
+        1 => { give stage_none(); }
+    }
+    give id + 1;
+}
+
+// A Pipeline over the documented chain, in checkpoint order.
+expose routine pipeline_default() -> I64 {
+    give Pipeline {
+        source: stage_source(),
+        tokens: stage_lexer(),
+        ast: stage_parser(),
+        hir: stage_lowering(),
+        sir: stage_optimizer(),
+        codegen: stage_codegen()
+    };
+}
+
+// Number of checkpoint fields in a Pipeline.
+expose routine pipeline_count() -> I64 { give 6; }
+
+// Checkpoint stage id at slot 0..5; stage_none for another slot.
+expose routine pipeline_stage_at(p: I64, slot: I64) -> I64 {
+    select slot {
+        0 => { give p.source; }
+        1 => { give p.tokens; }
+        2 => { give p.ast; }
+        3 => { give p.hir; }
+        4 => { give p.sir; }
+        5 => { give p.codegen; }
+        _ => { give stage_none(); }
+    }
+}
