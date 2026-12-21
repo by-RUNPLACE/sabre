@@ -11,6 +11,7 @@ result.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Seed 7 -Iterations 300 -Minimize
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Mode structured -Seed 11 -Iterations 300
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Replay tests/fuzz/crashes
 ```
 
 Parameters:
@@ -27,6 +28,12 @@ Parameters:
   removal) while it still reproduces the same crash class, and save the
   minimized input as `crash_<mode>_<seed>_<n>.min.sabre`.
 - `-KeepTemp`: keep the temporary working directory under `%TEMP%`.
+- `-Replay <directory>`: run every `*.sabre` file in the directory through the
+  same classification instead of generating new inputs, and print one line per
+  file (class and exit code, plus the output for crash-class results) and a
+  summary. Nothing is saved or deleted. The harness exits 1 if any file is
+  still crash-class (crash or timeout) and 0 otherwise. A missing directory
+  exits 2.
 
 Generated inputs are written to a temporary directory under `%TEMP%`, never
 into the repository. Only crashing inputs are saved, under `crashes/`, as
@@ -232,6 +239,55 @@ timeout:    5
 crashes:    0
 ```
 
+2026-12-21, `-Replay tests/fuzz/crashes` on the current seed (45568 bytes;
+injecting `seed.hex` reproduces the existing `seed.exe` byte for byte). All 28
+saved inputs finished, and none is still crash-class:
+
+```
+fuzz stage0 replay: dir=tests\fuzz\crashes files=28 timeout_ms=3000
+rejected  crash_mixed_21_17.sabre  1 (0x00000001)
+accepted  crash_mixed_21_260.sabre  46 (0x0000002E)
+accepted  crash_mixed_21_264.sabre  0 (0x00000000)
+accepted  crash_mixed_21_293.sabre  0 (0x00000000)
+accepted  crash_mixed_21_69.sabre  0 (0x00000000)
+accepted  crash_mixed_99_3.sabre  0 (0x00000000)
+rejected  crash_structured_11_123.sabre  1 (0x00000001)
+rejected  crash_structured_11_178.sabre  1 (0x00000001)
+accepted  crash_structured_11_200.sabre  0 (0x00000000)
+accepted  crash_structured_11_294.sabre  46 (0x0000002E)
+accepted  crash_structured_12_102.sabre  0 (0x00000000)
+rejected  crash_structured_12_197.sabre  1 (0x00000001)
+accepted  crash_structured_12_210.sabre  0 (0x00000000)
+accepted  crash_structured_12_243.sabre  0 (0x00000000)
+rejected  crash_structured_12_287.sabre  1 (0x00000001)
+runtime   crash_structured_12_290.sabre  3 (0x00000003)
+accepted  crash_structured_12_45.sabre  0 (0x00000000)
+accepted  crash_structured_12_89.sabre  0 (0x00000000)
+accepted  crash_structured_13_201.sabre  46 (0x0000002E)
+accepted  crash_structured_13_87.sabre  0 (0x00000000)
+accepted  crash_structured_14_122.sabre  46 (0x0000002E)
+runtime   crash_structured_14_130.sabre  3 (0x00000003)
+accepted  crash_structured_14_148.sabre  46 (0x0000002E)
+accepted  crash_structured_14_180.sabre  0 (0x00000000)
+rejected  crash_structured_14_203.sabre  1 (0x00000001)
+accepted  crash_structured_14_42.sabre  46 (0x0000002E)
+rejected  crash_structured_8_16.sabre  1 (0x00000001)
+accepted  crash_structured_8_25.sabre  0 (0x00000000)
+
+files:      28
+accepted:   19
+rejected:   7
+runtime:    2
+timeout:    0
+crashes:    0
+```
+
+Counts: 19 accepted, 7 rejected, 2 runtime (exit 3, `SABRE: index out of
+bounds`), 0 timeout, 0 crash. No saved input still hangs or crashes, so there
+is no remaining defect from this corpus. The saved inputs are kept as
+regression files; replay never deletes them. The two runs of this replay
+produced identical output.
+
 ## Finding: quoted source path (fixed)
 
 While validating the harness, a direct run against the original seed showed
@@ -254,12 +310,16 @@ without the quotes into the 0x7408 scratch buffer (at most 259 bytes) before
 without spaces (exit 38), quoted missing path (built-in fallback, exit 46).
 The seed size stays 29184 bytes.
 
-## Open findings: hangs in the seed
+## Findings: hangs in the seed (saved inputs no longer reproduce)
 
 The structured generator found three classes of hanging inputs. A hang is a
 timeout, and the classification treats a timeout as a crash. Each repro was run
-directly against `bootstrap\stage0\seed.exe` with a 3000 ms limit; none is fixed
-in the seed.
+directly against `bootstrap\stage0\seed.exe` with a 3000 ms limit at the time it
+was found. Replaying all saved inputs on 2026-12-21 (see Recorded runs) now
+finishes every one of them with no timeout, so none of the repros below still
+hangs; the descriptions are kept for history. The replay does not establish
+that every possible input of each class is fixed, only that these saved inputs
+no longer reproduce.
 
 ### 1. Parse error in an array binding initializer does not exit
 

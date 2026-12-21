@@ -17,6 +17,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Seed 7 -Iterations 300 -Minimize
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Mode structured -Seed 11 -Iterations 400
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Replay tests/fuzz/crashes
 #
 # Parameters:
 #   -Seed        RNG seed (default 1)
@@ -25,6 +26,9 @@
 #   -Mode        soup, structured or mixed (default mixed)
 #   -Minimize    shrink each crashing input before saving it
 #   -KeepTemp    keep the per-run temp directory for inspection
+#   -Replay      run every *.sabre input in a directory through the same
+#                classification instead of generating new inputs; nothing is
+#                saved or deleted
 
 [CmdletBinding()]
 param(
@@ -33,6 +37,7 @@ param(
     [int]$TimeoutMs = 3000,
     [ValidateSet('soup', 'structured', 'mixed')]
     [string]$Mode = 'mixed',
+    [string]$Replay = '',
     [switch]$Minimize,
     [switch]$KeepTemp
 )
@@ -651,6 +656,69 @@ function Minimize-CrashSource {
         }
     }
     return $current
+}
+
+# ---- replay mode ----
+#
+# Runs every saved *.sabre input in a directory through the same
+# Invoke-SeedOnce/Get-Class classification as a fuzz run, prints one line per
+# file (class and exit code, plus the output for crash-class outcomes) and a
+# summary. It never saves or deletes inputs. Exit 1 if any input is still
+# crash-class (crash or timeout), 0 otherwise.
+
+if ($Replay -ne '') {
+    if (-not (Test-Path -LiteralPath $Replay -PathType Container)) {
+        Write-Host "FAIL  replay directory not found: $Replay"
+        exit 2
+    }
+    $replayDir = (Resolve-Path -LiteralPath $Replay).Path
+    $replayFiles = @(Get-ChildItem -LiteralPath $replayDir -File -Filter '*.sabre' | Sort-Object Name)
+    $counts = @{ accepted = 0; rejected = 0; runtime = 0; crash = 0; timeout = 0 }
+    $failing = New-Object System.Collections.Generic.List[object]
+
+    Write-Host ("fuzz stage0 replay: dir={0} files={1} timeout_ms={2}" -f $replayDir, $replayFiles.Count, $TimeoutMs)
+    try {
+        foreach ($file in $replayFiles) {
+            $source = [System.IO.File]::ReadAllText($file.FullName)
+            $result = Invoke-SeedOnce -Source $source -Timeout $TimeoutMs
+            $class = Get-Class $result
+            $counts[$class]++
+            $exitText = Get-ExitText $result
+            Write-Host ("{0,-9} {1}  {2}" -f $class, $file.Name, $exitText)
+            if (Test-IsCrashClass $class) {
+                $failing.Add([pscustomobject]@{ Name = $file.Name; Class = $class; Exit = $exitText })
+                if ($null -eq $result.Output -or $result.Output -eq '') {
+                    Write-Host "          output: (none)"
+                } else {
+                    foreach ($line in ($result.Output -split "`r?`n")) {
+                        if ($line -ne '') { Write-Host ("          | {0}" -f $line) }
+                    }
+                }
+            }
+        }
+    }
+    finally {
+        if (-not $KeepTemp) {
+            try { Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+        }
+    }
+
+    Write-Host ""
+    Write-Host ("files:      {0}" -f $replayFiles.Count)
+    Write-Host ("accepted:   {0}" -f $counts['accepted'])
+    Write-Host ("rejected:   {0}" -f $counts['rejected'])
+    Write-Host ("runtime:    {0}" -f $counts['runtime'])
+    Write-Host ("timeout:    {0}" -f $counts['timeout'])
+    Write-Host ("crashes:    {0}" -f $counts['crash'])
+
+    if ($failing.Count -gt 0) {
+        Write-Host "still failing:"
+        foreach ($f in $failing) {
+            Write-Host ("  {0} class={1} exit={2}" -f $f.Name, $f.Class, $f.Exit)
+        }
+        exit 1
+    }
+    exit 0
 }
 
 $counts = @{ accepted = 0; rejected = 0; runtime = 0; crash = 0; timeout = 0 }
