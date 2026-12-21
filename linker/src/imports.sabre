@@ -23,5 +23,39 @@ expose routine hint_name_size(name_len: I64) -> I64 {
 }
 expose routine hint_name_align() -> I64 { give 2; }
 
-// Ordinal imports set the high bit of the thunk.
-expose routine ordinal_flag_high() -> I64 { give 2147483648; } // 0x80000000
+// Hint/name entries are word aligned, so the next entry starts at the first
+// even offset after this one.
+expose routine next_hint_name(entry: I64, name_len: I64) -> I64 {
+    change next: I64 = entry + hint_name_size(name_len);
+    give (next + hint_name_align() - 1) / hint_name_align() * hint_name_align();
+}
+
+// The import directory is the descriptors plus a terminating all-zero
+// descriptor, so data directory [1] size is (count + 1) * 20.
+expose routine import_directory_size(descriptor_count: I64) -> I64 {
+    give (descriptor_count + 1) * descriptor_size();
+}
+
+// An ILT or IAT is one pointer per import plus a null terminator.
+expose routine thunk_array_size(import_count: I64) -> I64 {
+    give (import_count + 1) * thunk_size();
+}
+
+// Byte offset of `field` (one of the *_offset values) in descriptor `index`.
+expose routine descriptor_field(index: I64, field: I64) -> I64 {
+    give index * descriptor_size() + field;
+}
+
+// Byte offset of thunk `index` in an ILT or IAT that starts at `base`.
+expose routine thunk_offset(base: I64, index: I64) -> I64 {
+    give base + index * thunk_size();
+}
+
+// IMAGE_ORDINAL_FLAG64: bit 63 marks an ordinal import in a PE32+ thunk.
+// A literal above I64::MAX is a stage0 parse error, so it is the minimum I64.
+expose routine ordinal_flag() -> I64 {
+    give 0 - 9223372036854775807 - 1;
+}
+expose routine is_ordinal(thunk: I64) -> I64 {
+    give (thunk & ordinal_flag()) != 0;
+}

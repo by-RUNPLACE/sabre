@@ -1,0 +1,100 @@
+// Self-check for imports.sabre. Exit code = failed check count.
+// stage0 has no module linking, so the routines under test are mirrored here
+// with the same formulas; imports.sabre is the source of truth.
+// The emit.sabre image imports three KERNEL32 functions: its import
+// directory is 40 bytes (0x28) and its IAT is 32 bytes (0x20).
+
+unit sabre.linker.imports_check;
+
+expose routine descriptor_size() -> I64 { give 20; }
+expose routine oft_offset() -> I64 { give 0; }
+expose routine timestamp_offset() -> I64 { give 4; }
+expose routine forwarder_offset() -> I64 { give 8; }
+expose routine name_offset() -> I64 { give 12; }
+expose routine ft_offset() -> I64 { give 16; }
+expose routine thunk_size() -> I64 { give 8; }
+expose routine hint_size() -> I64 { give 2; }
+expose routine hint_name_size(name_len: I64) -> I64 { give name_len + 3; }
+expose routine hint_name_align() -> I64 { give 2; }
+
+expose routine next_hint_name(entry: I64, name_len: I64) -> I64 {
+    change next: I64 = entry + hint_name_size(name_len);
+    give (next + hint_name_align() - 1) / hint_name_align() * hint_name_align();
+}
+
+expose routine import_directory_size(descriptor_count: I64) -> I64 {
+    give (descriptor_count + 1) * descriptor_size();
+}
+
+expose routine thunk_array_size(import_count: I64) -> I64 {
+    give (import_count + 1) * thunk_size();
+}
+
+expose routine descriptor_field(index: I64, field: I64) -> I64 {
+    give index * descriptor_size() + field;
+}
+
+expose routine thunk_offset(base: I64, index: I64) -> I64 {
+    give base + index * thunk_size();
+}
+
+expose routine ordinal_flag() -> I64 {
+    give 0 - 9223372036854775807 - 1;
+}
+
+expose routine is_ordinal(thunk: I64) -> I64 {
+    give (thunk & ordinal_flag()) != 0;
+}
+
+routine check(actual: I64, expected: I64) -> I64 {
+    give actual != expected;
+}
+
+unit main() -> I32 {
+    change failures: I64 = 0;
+
+    // Descriptor field offsets: 5 fields of 4 bytes in 20.
+    failures = failures + check(descriptor_size(), 20);
+    failures = failures + check(oft_offset(), 0);
+    failures = failures + check(timestamp_offset(), 4);
+    failures = failures + check(forwarder_offset(), 8);
+    failures = failures + check(name_offset(), 12);
+    failures = failures + check(ft_offset(), 16);
+
+    // Thunk and hint/name entry sizes.
+    failures = failures + check(thunk_size(), 8);
+    failures = failures + check(hint_size(), 2);
+    failures = failures + check(hint_name_align(), 2);
+    failures = failures + check(hint_name_size(0), 3);
+    failures = failures + check(hint_name_size(5), 8);
+
+    // Hint/name entries are word aligned.
+    failures = failures + check(next_hint_name(100, 5), 108);
+    failures = failures + check(next_hint_name(100, 0), 104);
+    failures = failures + check(next_hint_name(101, 1), 106);
+    failures = failures + check(next_hint_name(200, 7), 210);
+
+    // Directory and thunk array sizes for the three-import emit image.
+    failures = failures + check(import_directory_size(1), 40);
+    failures = failures + check(import_directory_size(0), 20);
+    failures = failures + check(import_directory_size(3), 80);
+    failures = failures + check(thunk_array_size(3), 32);
+    failures = failures + check(thunk_array_size(0), 8);
+
+    // Field and thunk addressing.
+    failures = failures + check(descriptor_field(0, 12), 12);
+    failures = failures + check(descriptor_field(1, 12), 32);
+    failures = failures + check(descriptor_field(2, 16), 56);
+    failures = failures + check(thunk_offset(2048, 0), 2048);
+    failures = failures + check(thunk_offset(2048, 3), 2072);
+
+    // IMAGE_ORDINAL_FLAG64 is bit 63, not the PE32 bit 31 flag.
+    failures = failures + check(ordinal_flag(), 0 - 9223372036854775807 - 1);
+    failures = failures + check(is_ordinal(ordinal_flag()), 1);
+    failures = failures + check(is_ordinal(ordinal_flag() | 7), 1);
+    failures = failures + check(is_ordinal(0), 0);
+    failures = failures + check(is_ordinal(5), 0);
+    failures = failures + check(is_ordinal(2147483648), 0);
+
+    give failures;
+}

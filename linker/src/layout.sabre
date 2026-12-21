@@ -1,7 +1,19 @@
 // SABRE linker layout arithmetic (self-hosted component).
 // Kept in its own unit because the stage0 source buffer is 4 KB per file.
+// PE32+ header geometry, alignment and half-open range predicates used by
+// the image layout code.
 
 unit sabre.linker.layout;
+
+// Header geometry, in bytes.
+expose routine section_alignment() -> I64 { give 4096; }
+expose routine file_alignment() -> I64 { give 512; }
+expose routine header_fixed_size() -> I64 {
+    // DOS header 64 + PE signature 4 + COFF header 20 + PE32+ optional
+    // header 240.
+    give 328;
+}
+expose routine section_header_size() -> I64 { give 40; }
 
 expose routine align_up(value: I64, align: I64) -> I64 {
     // Align is a power of two; round up to the next multiple.
@@ -19,6 +31,31 @@ expose routine is_aligned(value: I64, align: I64) -> I64 {
     }
 }
 
+expose routine padding(value: I64, align: I64) -> I64 {
+    // Bytes to add to reach the next aligned value; 0 when already aligned.
+    give align_up(value, align) - value;
+}
+
+expose routine size_of_headers(section_count: I64) -> I64 {
+    // SizeOfHeaders = align_up(fixed headers + count * 40, FileAlignment).
+    // Two sections: 408 -> 512.
+    give align_up(header_fixed_size() + section_count * section_header_size(), file_alignment());
+}
+
 expose routine rva_to_offset(rva: I64, section_rva: I64, section_raw: I64) -> I64 {
     give rva - section_rva + section_raw;
+}
+
+expose routine offset_to_rva(offset: I64, section_raw: I64, section_rva: I64) -> I64 {
+    give offset - section_raw + section_rva;
+}
+
+expose routine contains_rva(rva: I64, start: I64, size: I64) -> I64 {
+    // 1 when rva lies in the half-open range [start, start + size), else 0.
+    give rva >= start && rva < start + size;
+}
+
+expose routine ranges_overlap(a_start: I64, a_size: I64, b_start: I64, b_size: I64) -> I64 {
+    // 1 when the two half-open byte ranges intersect, else 0.
+    give a_start < b_start + b_size && b_start < a_start + a_size;
 }

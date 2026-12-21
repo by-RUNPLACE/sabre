@@ -1,0 +1,75 @@
+// Self-check for the layout rules in layout.sabre. Exit code = failed check count.
+// stage0 has no module linking, so the routines under test are mirrored here
+// with the same formulas; layout.sabre is the source of truth.
+// Reference two-section image:
+//   SizeOfHeaders 512, .text RVA 4096 raw 512 size 4660,
+//   .idata RVA 12288 raw 4608 size 9029.
+
+unit sabre.linker.layout_rules_check;
+
+expose routine align_up(value: I64, align: I64) -> I64 {
+    give (value + align - 1) / align * align;
+}
+
+expose routine padding(value: I64, align: I64) -> I64 {
+    give align_up(value, align) - value;
+}
+
+expose routine size_of_headers(section_count: I64) -> I64 {
+    give align_up(328 + section_count * 40, 512);
+}
+
+expose routine offset_to_rva(offset: I64, section_raw: I64, section_rva: I64) -> I64 {
+    give offset - section_raw + section_rva;
+}
+
+expose routine contains_rva(rva: I64, start: I64, size: I64) -> I64 {
+    give rva >= start && rva < start + size;
+}
+
+expose routine ranges_overlap(a_start: I64, a_size: I64, b_start: I64, b_size: I64) -> I64 {
+    give a_start < b_start + b_size && b_start < a_start + a_size;
+}
+
+routine check(actual: I64, expected: I64) -> I64 {
+    give actual != expected;
+}
+
+unit main() -> I32 {
+    change failures: I64 = 0;
+
+    // Alignment and padding.
+    failures = failures + check(align_up(0, 512), 0);
+    failures = failures + check(align_up(1, 512), 512);
+    failures = failures + check(align_up(512, 512), 512);
+    failures = failures + check(align_up(513, 512), 1024);
+    failures = failures + check(padding(0, 512), 0);
+    failures = failures + check(padding(1, 512), 511);
+    failures = failures + check(padding(512, 512), 0);
+    failures = failures + check(padding(513, 512), 511);
+    failures = failures + check(padding(408, 4096), 3688);
+
+    // SizeOfHeaders: 328 fixed bytes plus 40 per section, file aligned.
+    failures = failures + check(size_of_headers(0), 512);
+    failures = failures + check(size_of_headers(2), 512);
+    failures = failures + check(size_of_headers(5), 1024);
+
+    // File offset <-> RVA within a section.
+    failures = failures + check(offset_to_rva(512, 512, 4096), 4096);
+    failures = failures + check(offset_to_rva(4608, 512, 4096), 8192);
+
+    // Half-open RVA range [4096, 8756).
+    failures = failures + check(contains_rva(4096, 4096, 4660), 1);
+    failures = failures + check(contains_rva(8755, 4096, 4660), 1);
+    failures = failures + check(contains_rva(8756, 4096, 4660), 0);
+    failures = failures + check(contains_rva(4095, 4096, 4660), 0);
+
+    // Range intersection.
+    failures = failures + check(ranges_overlap(0, 10, 5, 10), 1);
+    failures = failures + check(ranges_overlap(0, 5, 0, 5), 1);
+    failures = failures + check(ranges_overlap(0, 10, 10, 10), 0);
+    failures = failures + check(ranges_overlap(0, 10, 20, 5), 0);
+    failures = failures + check(ranges_overlap(20, 5, 0, 10), 0);
+
+    give failures;
+}

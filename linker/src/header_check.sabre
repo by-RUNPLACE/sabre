@@ -1,9 +1,15 @@
 // Self-check for image_header.sabre. Exit code = failed check count.
-// stage0 has no module linking, so the routines under test are mirrored
-// here with the same formulas; image_header.sabre is the source of truth.
-// Two-section header words, six per entry:
-//   entry 0: 0, 4660, 4096, 4096, 512, 1610612768
-//   entry 1: 0, 9029, 12288, 2048, 4608, 1073741888
+// stage0 has no module linking, so the routines under test are mirrored here
+// with the same formulas; image_header.sabre is the source of truth.
+
+routine header_stride() -> I64 { give 6; }
+routine header_name_index() -> I64 { give 0; }
+routine header_virtual_size_index() -> I64 { give 1; }
+routine header_virtual_address_index() -> I64 { give 2; }
+routine header_raw_size_index() -> I64 { give 3; }
+routine header_raw_pointer_index() -> I64 { give 4; }
+routine header_characteristics_index() -> I64 { give 5; }
+routine header_words(section_count: I64) -> I64 { give section_count * 6; }
 
 expose routine build_header_identity(out, count: I64, virtual_sizes, virtual_addresses) -> I64 {
     change header = out;
@@ -68,6 +74,28 @@ unit main() -> I32 {
     failures = failures + check(header[9], 2048);
     failures = failures + check(header[10], 4608);
     failures = failures + check(header[11], 1073741888);
+
+    // Field index accessors and the words per header.
+    failures = failures + check(header_stride(), 6);
+    failures = failures + check(header_name_index(), 0);
+    failures = failures + check(header_virtual_size_index(), 1);
+    failures = failures + check(header_virtual_address_index(), 2);
+    failures = failures + check(header_raw_size_index(), 3);
+    failures = failures + check(header_raw_pointer_index(), 4);
+    failures = failures + check(header_characteristics_index(), 5);
+    failures = failures + check(header_words(2), 12);
+    failures = failures + check(header_words(3), 18);
+
+    // FileAlignment rounding: 0 and 512 stay, 1 rounds up to 512.
+    change edge_sizes = [0, 1];
+    change edge_ptrs = [512, 512];
+    change edge = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    build_header_raw(edge, count, edge_sizes, edge_ptrs);
+    failures = failures + check(edge[3], 0);
+    failures = failures + check(edge[9], 512);
+    // Only raw size and raw pointer are written; other fields stay 0.
+    failures = failures + check(edge[1], 0);
+    failures = failures + check(edge[5], 0);
 
     give failures;
 }
