@@ -1,0 +1,95 @@
+// SABRE ELF64 x86-64 layout constants (self-hosted linker component).
+// Source: ELF64 specification, x86-64 psABI, abi.md "Linux ELF64".
+// elf_check.sabre mirrors these values; stage0 has no module linking.
+// Layout only, no bytes emitted; comment values are hexadecimal.
+
+unit sabre.linker.elf;
+
+// e_ident: 16 bytes; magic 0x7F 'E' 'L' 'F' (0x464C457F LE), class 2
+// (ELF64), data 1 (LSB), version 1, OS/ABI 0 (System V).
+expose routine ident_size() -> I64 { give 16; }
+expose routine elf_magic() -> I64 { give 1179403647; } // 0x464C457F
+expose routine elf_class64() -> I64 { give 2; }
+expose routine elf_data_lsb() -> I64 { give 1; }
+expose routine elf_version() -> I64 { give 1; }
+
+expose routine ident_word() -> I64 {
+    give elf_magic() + elf_class64() * 4294967296 + elf_data_lsb() * 1099511627776 + elf_version() * 281474976710656;
+}
+
+// ELF header field byte offsets, indexed: TYPE MACHINE VERSION ENTRY PHOFF
+// SHOFF FLAGS EHSIZE PHENTSIZE PHNUM SHENTSIZE SHNUM SHSTRNDX.
+expose routine ehdr_size() -> I64 { give 64; }
+expose routine ehdr_field(field: I64) -> I64 {
+    change values = [16, 18, 20, 24, 32, 40, 48, 52, 54, 56, 58, 60, 62];
+    give values[field];
+}
+expose routine et_exec() -> I64 { give 2; }
+expose routine ev_current() -> I64 { give 1; }
+expose routine em_x86_64() -> I64 { give 62; }
+
+// Program header: 56 bytes. Types indexed: NULL LOAD DYNAMIC INTERP NOTE
+// PHDR TLS GNU_EH_FRAME GNU_STACK GNU_RELRO.
+expose routine phdr_size() -> I64 { give 56; }
+expose routine pt_type(kind: I64) -> I64 {
+    change values = [0, 1, 2, 3, 4, 6, 7, 1685382480, 1685382481, 1685382482];
+    give values[kind];
+}
+
+// Section header: 64 bytes. Types indexed: NULL PROGBITS SYMTAB STRTAB RELA
+// NOBITS INIT_ARRAY FINI_ARRAY DYNSTR DYNSYM.
+expose routine shdr_size() -> I64 { give 64; }
+expose routine sht_type(kind: I64) -> I64 {
+    change values = [0, 1, 2, 3, 4, 8, 14, 15, 5, 11];
+    give values[kind];
+}
+
+// Symbol table entry: 24 bytes.
+expose routine sym_size() -> I64 { give 24; }
+
+// RELA entry: 24 bytes: OFFSET INFO ADDEND; r_info = symbol << 32 | type.
+expose routine rela_size() -> I64 { give 24; }
+
+// R_X86_64 types indexed: NONE 64 PC32 PLT32 GLOB_DAT JUMP_SLOT RELATIVE
+// GOTPCREL 32 32S PC64 GOTPCRELX REX_GOTPCRELX.
+expose routine r_x86_64(kind: I64) -> I64 {
+    change values = [0, 1, 2, 4, 6, 7, 8, 9, 10, 11, 24, 41, 42];
+    give values[kind];
+}
+// Object relocation kind -> R_X86_64 id, the ELF mirror of codegen.md 9.7:
+// 0 absolute 64, 1 PC-relative data, 2 PC-relative call, 3 absolute 32,
+// 4 signed absolute 32, 5 GOT PC-relative, 6 base relative (ET_DYN).
+expose routine relocation_id(kind: I64) -> I64 {
+    change ids = [1, 2, 4, 10, 11, 9, 8];
+    give ids[kind];
+}
+
+// Alignment helpers; align is a power of two.
+expose routine align_up(value: I64, align: I64) -> I64 { give (value + align - 1) / align * align; }
+expose routine align_down(value: I64, align: I64) -> I64 { give value / align * align; }
+expose routine padding(value: I64, align: I64) -> I64 { give align_up(value, align) - value; }
+expose routine is_aligned(value: I64, align: I64) -> I64 { give value % align == 0; }
+
+// ELF header builder: 64 bytes as eight 8-byte words. [0] ident 0..7,
+// [1] ident 8..15, [2] type/machine/version, [3] entry, [4] phoff, [5] shoff,
+// [6] flags/ehsize/phentsize, [7] phnum/shentsize/shnum/shstrndx.
+expose routine build_ehdr_ident(out) -> I64 {
+    change words = out;
+    words[0] = ident_word();
+    words[1] = 0;
+    give words;
+}
+expose routine build_ehdr_core(out, entry: I64, phoff: I64, shoff: I64) -> I64 {
+    change words = out;
+    words[2] = et_exec() + em_x86_64() * 65536 + ev_current() * 4294967296;
+    words[3] = entry;
+    words[4] = phoff;
+    words[5] = shoff;
+    give words;
+}
+expose routine build_ehdr_tail(out, phnum: I64, shnum: I64, shstrndx: I64) -> I64 {
+    change words = out;
+    words[6] = ehdr_size() * 4294967296 + phdr_size() * 281474976710656;
+    words[7] = phnum + shdr_size() * 65536 + shnum * 4294967296 + shstrndx * 281474976710656;
+    give words;
+}

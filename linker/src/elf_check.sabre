@@ -1,0 +1,92 @@
+// Self-check for elf.sabre. Exit code = failed check count.
+// stage0 has no module linking; the routines under test are mirrored here
+// with the same formulas. elf.sabre is the source of truth.
+
+unit sabre.linker.elf_check;
+
+routine layout_size(kind: I64) -> I64 {
+    change values = [16, 64, 56, 64, 24, 24]; // ident ehdr phdr shdr sym rela
+    give values[kind];
+}
+routine ident_word() -> I64 {
+    give 1179403647 + 2 * 4294967296 + 1 * 1099511627776 + 1 * 281474976710656;
+}
+routine ehdr_field(field: I64) -> I64 {
+    change values = [16, 18, 20, 24, 32, 40, 48, 52, 54, 56, 58, 60, 62];
+    give values[field];
+}
+routine pt_type(kind: I64) -> I64 {
+    change values = [0, 1, 2, 3, 4, 6, 7, 1685382480, 1685382481, 1685382482];
+    give values[kind];
+}
+routine sht_type(kind: I64) -> I64 {
+    change values = [0, 1, 2, 3, 4, 8, 14, 15, 5, 11];
+    give values[kind];
+}
+routine r_x86_64(kind: I64) -> I64 {
+    change values = [0, 1, 2, 4, 6, 7, 8, 9, 10, 11, 24, 41, 42];
+    give values[kind];
+}
+routine relocation_id(kind: I64) -> I64 {
+    change ids = [1, 2, 4, 10, 11, 9, 8];
+    give ids[kind];
+}
+routine align_up(value: I64, align: I64) -> I64 { give (value + align - 1) / align * align; }
+routine padding(value: I64, align: I64) -> I64 { give align_up(value, align) - value; }
+routine is_aligned(value: I64, align: I64) -> I64 { give value % align == 0; }
+
+routine build_ehdr_ident(out) -> I64 {
+    change words = out;
+    words[0] = ident_word();
+    words[1] = 0;
+    give words;
+}
+routine build_ehdr_core(out, entry: I64, phoff: I64, shoff: I64) -> I64 {
+    change words = out;
+    words[2] = 2 + 62 * 65536 + 1 * 4294967296;
+    words[3] = entry;
+    words[4] = phoff;
+    words[5] = shoff;
+    give words;
+}
+routine build_ehdr_tail(out, phnum: I64, shnum: I64, shstrndx: I64) -> I64 {
+    change words = out;
+    words[6] = 64 * 4294967296 + 56 * 281474976710656;
+    words[7] = phnum + 64 * 65536 + shnum * 4294967296 + shstrndx * 281474976710656;
+    give words;
+}
+
+routine check(actual: I64, expected: I64) -> I64 { give actual != expected; }
+
+unit main() -> I32 {
+    change failures: I64 = 0;
+    change i: I64 = 0;
+
+    failures = failures + check(ident_word(), 282584257676671);
+    failures = failures + check(layout_size(0), 16) + check(layout_size(1), 64) + check(layout_size(2), 56) + check(layout_size(3), 64) + check(layout_size(4), 24) + check(layout_size(5), 24);
+
+    change offsets = [16, 18, 20, 24, 32, 40, 48, 52, 54, 56, 58, 60, 62];
+    repeat i < 13 {
+        failures = failures + check(ehdr_field(i), offsets[i]);
+        i = i + 1;
+    }
+
+    failures = failures + check(pt_type(1), 1) + check(pt_type(2), 2) + check(pt_type(3), 3) + check(pt_type(7), 1685382480);
+    failures = failures + check(sht_type(1), 1) + check(sht_type(2), 2) + check(sht_type(3), 3) + check(sht_type(4), 4) + check(sht_type(5), 8);
+    failures = failures + check(r_x86_64(1), 1) + check(r_x86_64(2), 2) + check(r_x86_64(3), 4) + check(r_x86_64(6), 8) + check(r_x86_64(8), 10) + check(r_x86_64(9), 11) + check(r_x86_64(12), 42);
+
+    failures = failures + check(relocation_id(0), r_x86_64(1)) + check(relocation_id(5), r_x86_64(7)) + check(relocation_id(6), r_x86_64(6));
+
+    failures = failures + check(align_up(0, 16), 0) + check(align_up(1, 16), 16) + check(align_up(17, 16), 32);
+    failures = failures + check(padding(1, 16), 15) + check(is_aligned(32, 16), 1) + check(is_aligned(33, 16), 0);
+
+    change words = [0, 0, 0, 0, 0, 0, 0, 0];
+    build_ehdr_ident(words);
+    build_ehdr_core(words, 4194304, 64, 576);
+    build_ehdr_tail(words, 3, 6, 7);
+    failures = failures + check(words[0], 282584257676671) + check(words[1], 0) + check(words[2], 4299030530);
+    failures = failures + check(words[3], 4194304) + check(words[4], 64) + check(words[5], 576);
+    failures = failures + check(words[6], 15762873573703680) + check(words[7], 1970350610972675);
+
+    give failures;
+}

@@ -1,0 +1,39 @@
+// linux-x64 target facts in the stage0 SABRE subset.
+// target.md is normative; this file is the bootstrap-readable mirror.
+// Integer facts are zero-parameter routines; main gives 0 when the mirror is self-consistent.
+
+routine targetName() -> Text { give "linux-x64"; }
+routine targetTriple() -> Text { give "x86_64-linux"; }
+routine objectFormat() -> Text { give "ELF64"; }
+routine imageFormat() -> Text { give "ELF64 executable"; }
+routine dataLayout() -> Text { give "e-p64:64-i8:8-i16:16-i32:32-i64:64-i128:128-f16:16-f32:32-f64:64-a16-s16"; }
+routine entrySymbol() -> Text { give "__sabre_start"; }
+
+routine pointerWidth() -> U64 { give 64; }
+routine pointerAlignment() -> U64 { give 8; }
+routine littleEndian() -> U64 { give 1; }
+routine charSize() -> U64 { give 4; }
+routine textSize() -> U64 { give 16; }
+
+routine pageSize() -> U64 { give 4096; }
+routine imageBase() -> U64 { give 4194304; }
+routine stackAlignment() -> U64 { give 16; }
+routine redZoneSize() -> U64 { give 128; }
+routine integerArgumentRegisters() -> U64 { give 6; }
+routine floatArgumentRegisters() -> U64 { give 8; }
+routine aggregateRegisterLimit() -> U64 { give 16; }
+
+routine elfMachine() -> U64 { give 62; }
+routine elfHeaderSize() -> U64 { give 64; }
+routine programHeaderSize() -> U64 { give 56; }
+routine sectionHeaderSize() -> U64 { give 64; }
+routine symbolEntrySize() -> U64 { give 24; }
+routine relaEntrySize() -> U64 { give 24; }
+routine relocationAbsolute64() -> U64 { give 1; }
+routine relocationPc32() -> U64 { give 2; }
+routine relocationPlt32() -> U64 { give 4; }
+routine relocationRelative() -> U64 { give 8; }
+
+unit main() -> I32 {
+    give pointerWidth() - 64 + littleEndian() - 1 + pageSize() - 4096 + imageBase() / 4096 - 1024 + stackAlignment() - 16 + redZoneSize() - 128 + integerArgumentRegisters() - 6 + elfMachine() - 62 + elfHeaderSize() - 64 + programHeaderSize() - 56 + sectionHeaderSize() - 64 + symbolEntrySize() - 24 + relaEntrySize() - 24;
+}
