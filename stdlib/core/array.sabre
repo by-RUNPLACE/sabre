@@ -70,3 +70,38 @@ expose routine min_array(items) -> I64 {
     }
     give best;
 }
+
+// 1 when the array holds an element equal to target, otherwise 0.
+// Equality is the language's == (Text by content).
+expose routine array_contains(items, target) -> I64 {
+    change found: I64 = 0;
+    repeat item in items {
+        select item == target {
+            1 => { found = 1; }
+        }
+    }
+    give found;
+}
+
+// Index of the first element equal to target, or -1 when absent.
+expose routine array_index_of(items, target) -> I64 {
+    change index: I64 = 0;
+    repeat item in items {
+        select item == target {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+// Number of elements equal to target. An empty array gives 0.
+expose routine array_count(items, target) -> I64 {
+    change total: I64 = 0;
+    repeat item in items {
+        select item == target {
+            1 => { total = total + 1; }
+        }
+    }
+    give total;
+}

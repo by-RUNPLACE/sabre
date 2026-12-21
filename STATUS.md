@@ -7,7 +7,7 @@ TESTED, STABLE. Nothing here is STABLE.
 
 SABRE has a working machine-code bootstrap seed and a draft language
 specification. There is no SABRE compiler, runtime or toolchain yet; the
-standard library is eleven core modules with 54 unit-test programs run by the
+standard library is eleven core modules with 57 unit-test programs run by the
 stage0 seed, but no module build path. Prototype x86-64 encoder units are
 parse-checked by the seed; the PE emitter `linker/src/emit.sabre` runs on the
 seed and writes a 1536-byte Windows x64 console executable. No self-hosting
@@ -27,7 +27,7 @@ claim.
 | Object writer / linker | IN DEVELOPMENT | `linker/src/emit.sabre` emits a 1536-byte Windows x64 console PE32+ executable from SABRE: `.text` and `.idata` sections, KERNEL32 `GetStdHandle`/`WriteFile`/`ExitProcess` imports, writes `SABRE OK` + LF and exits 42, computed PE checksum, one `RUNTIME_FUNCTION` + `UNWIND_INFO`, one DIR64 base relocation with `DYNAMIC_BASE` and `NX_COMPAT`; verified byte-identical against an inspected reference, run under ASLR at a randomized base and covered by `tests/linker/run_emit_test.ps1` (36 checks); `layout`, `imports`, `image`, `image_header`, `pe`, `header_check`, `layout_check` are parse-checked units only; no object writer or general linking yet | `linker/README.md`, `tests/linker/` |
 | Assembler (x86-64 encoders) | IN DEVELOPMENT | SABRE source units `assembler/src`: `modrm` (REX/ModRM/SIB helpers), `encoder` (register move/ALU, immediate, jumps, call/ret, push/pop), `memory` and `memory_alu` (mov/lea/ALU/push/pop with memory operands including RIP-relative, SIB for RSP/R12, RBP/R13 disp0, disp8/disp32 selection); 37 hand-computed probe cases passed on the stage0 seed; no assembler driver, labels, relocations or SSE yet | `assembler/src/` |
 | Runtime | NOT STARTED | designed | `runtime/README.md` |
-| Standard library | IN DEVELOPMENT | 11 core modules in `stdlib/core`: `prelude`, `array`, `math`, `sort`, `bits`, `integer`, `stack`, `queue`, `set`, `map`, `heap`; all 54 exposed routines have unit-test programs (54/54 passing on the stage0 seed, each embedding the routine verbatim); `stack`/`queue`/`set`/`map`/`heap` operate on caller-owned state arrays with fixed capacity and documented guards (ring queue, sorted set with shifting, insertion-order key/value map, binary min-heap with sift up/down); no compiler or runtime can build modules yet; domain layout planned in `standard/README.md` | `stdlib/core/`, `tests/unit/`, `standard/README.md` |
+| Standard library | IN DEVELOPMENT | 11 core modules in `stdlib/core`: `prelude`, `array`, `math`, `sort`, `bits`, `integer`, `stack`, `queue`, `set`, `map`, `heap`; all 57 exposed routines have unit-test programs (57/57 passing on the stage0 seed, each embedding the routine verbatim); `stack`/`queue`/`set`/`map`/`heap` operate on caller-owned state arrays with fixed capacity and documented guards (ring queue, sorted set with shifting, insertion-order key/value map, binary min-heap with sift up/down); no compiler or runtime can build modules yet; domain layout planned in `standard/README.md` | `stdlib/core/`, `tests/unit/`, `standard/README.md` |
 | Package manager / build system | NOT STARTED | interfaces specified | `specification/tooling.md` |
 | CLI (`sabre`, `sabrec`) | NOT STARTED | interfaces specified | `specification/tooling.md` |
 | Formatter / test runner / docs | NOT STARTED | interfaces specified | `specification/tooling.md` |
@@ -52,7 +52,7 @@ claim.
 | H ownership and memory safety | NOT STARTED | use-after-move and double-free tests are rejected; safe programs accepted |
 | I generics, contracts, meta | NOT STARTED | generic instantiations and contract dispatch tests pass |
 | J concurrency | NOT STARTED | parallel programs produce deterministic results under synchronization |
-| K standard library | IN DEVELOPMENT | 11 core modules; 54/54 exposed routines have stage0-run unit tests; no compiler build |
+| K standard library | IN DEVELOPMENT | 11 core modules; 57/57 exposed routines have stage0-run unit tests; no compiler build |
 | L package manager | NOT STARTED | create, resolve, lock, build and test a two-package workspace offline |
 | M AI tooling | NOT STARTED | LSP and context file consumed by an automated client |
 | N application ecosystem | NOT STARTED | at least one real application per documented domain |

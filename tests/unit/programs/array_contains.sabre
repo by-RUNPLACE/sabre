@@ -1,0 +1,53 @@
+// Unit test: core.array array_contains.
+// Routine copied verbatim from stdlib/core/array.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares an actual call result with the documented expectation.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine array_contains(items, target) -> I64 {
+    change found: I64 = 0;
+    repeat item in items {
+        select item == target {
+            1 => { found = 1; }
+        }
+    }
+    give found;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    actual = array_contains([1, 2, 3], 2);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = array_contains([1, 2, 3], 9);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    actual = array_contains([5], 5);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = array_contains([], 1);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Negative elements compare by value.
+    actual = array_contains([0 - 1, 0 - 2], 0 - 2);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Text elements compare by content.
+    actual = array_contains(["a", "bc"], "bc");
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    actual = array_contains(["a", "bc"], "b");
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

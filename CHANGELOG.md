@@ -7,6 +7,10 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stdlib `core.array`: `array_contains`, `array_index_of` and `array_count`
+  (equality uses `==`, so Text compares by content), each with a verbatim
+  unit-test program; unit suite 57/57 on the stage0 seed.
+
 - stage0 chained field assignment: `a.b.c = v` stores through nested records.
   `record_store_chain_ext` (0x88D0) validates each intermediate record and
   stores the last field; a scan dispatch (0x89A0) tells a field-chain
