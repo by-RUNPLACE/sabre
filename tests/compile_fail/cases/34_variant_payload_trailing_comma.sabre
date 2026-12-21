@@ -1,0 +1,6 @@
+// A payload field list in a variant declaration has no trailing comma.
+variant V {
+    A(x: I32,)
+}
+
+unit main() { }

@@ -25,7 +25,7 @@ Then run the suite from the repository root:
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/compile_fail/run_compile_fail_tests.ps1
 ```
 
-Last recorded result (2026-12-21): **30 passed, 0 failed, 30 cases run**,
+Last recorded result (2026-12-21): **37 passed, 0 failed, 37 cases run**,
 exit 0.
 
 ## Layout
@@ -119,6 +119,13 @@ or the case instead.
 | `28_payload_duplicate_field` | the named payload field `first` is covered twice |
 | `29_payload_unknown_field` | the named payload field `bogus` does not exist |
 | `30_bare_payload_case` | a payload case is constructed as `Pair.Two` without its field list |
+| `31_unknown_record_type` | a record literal names the undeclared type `Missing` |
+| `32_duplicate_record_field` | a record literal gives field `x` twice |
+| `33_variant_empty_case_list` | a variant declaration lists no cases |
+| `34_variant_payload_trailing_comma` | a payload field list ends with a trailing comma |
+| `35_unknown_module_segment` | `a.b.C` names no declared module or type |
+| `36_defer_without_block` | `defer` is not followed by a block |
+| `37_number_above_i64_max` | `9223372036854775808` is above I64::MAX |
 
 ## Not covered
 

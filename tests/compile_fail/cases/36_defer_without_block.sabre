@@ -1,0 +1,4 @@
+// defer requires a block.
+unit main() {
+    defer;
+}

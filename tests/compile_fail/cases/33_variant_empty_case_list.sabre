@@ -1,0 +1,4 @@
+// A variant declaration must list at least one case.
+variant V { }
+
+unit main() { }

@@ -1065,7 +1065,7 @@ Fact, exactly:
 | `tests/spec` | `run_spec_tests.ps1` | 129 manifest cases | 129 passed, 0 failed, 129 run (README, 2026-12-21) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
 | `tests/e2e` | `run_e2e_tests.ps1` | 18 programs | 18 passed, 0 failed, 0 known failures (README, 2026-12-21) | `EXIT` + exact `OUT`; `KNOWN-FAIL` |
 | `tests/unit` | `run_unit_tests.ps1` | 84 programs | 84 passed, 0 failed (README, 2026-12-20) | exit 0 means every check passed |
-| `tests/compile_fail` | `run_compile_fail_tests.ps1` | 30 cases | 30 passed, 0 failed (README, 2026-12-21) | non-zero exit + byte-exact expected output |
+| `tests/compile_fail` | `run_compile_fail_tests.ps1` | 37 cases | 37 passed, 0 failed (README, 2026-12-21) | non-zero exit + byte-exact expected output |
 | `tests/linker` | `run_emit_test.ps1` | 36 checks | 36 passed, 0 failed | emitted PE bytes, headers and run output |
 | `tests/parse` | `run_parse_tests.ps1` | 34 units | 34 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
 

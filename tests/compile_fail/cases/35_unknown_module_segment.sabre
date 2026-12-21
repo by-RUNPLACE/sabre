@@ -1,0 +1,5 @@
+// A dotted path must resolve: a.b.C has no declared module or type segment.
+unit main() -> I32 {
+    value v = a.b.C;
+    give 0;
+}

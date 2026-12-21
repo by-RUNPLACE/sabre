@@ -1,0 +1,4 @@
+// A decimal literal above I64::MAX is rejected, not wrapped.
+unit main() -> I32 {
+    give 9223372036854775808;
+}
