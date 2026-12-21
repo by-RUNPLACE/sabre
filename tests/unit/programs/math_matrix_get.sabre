@@ -1,0 +1,64 @@
+// Unit test: math.matrix matrix_get.
+// Routine copied verbatim from stdlib/math/matrix.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine matrix_get(m, n, row, col) -> I64 {
+    change work: I64 = m;
+    change order: I64 = n;
+    change r: I64 = row;
+    change c: I64 = col;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    select r < 0 {
+        1 => { give 0; }
+    }
+    select c < 0 {
+        1 => { give 0; }
+    }
+    select r >= order {
+        1 => { give 0; }
+    }
+    select c >= order {
+        1 => { give 0; }
+    }
+    change at: I64 = r * order + c;
+    select at >= len(work) {
+        1 => { give 0; }
+    }
+    give work[at];
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change m: I64 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+    // Row-major access on a 3 x 3.
+    actual = matrix_get(m, 3, 0, 0); failures = failures + (actual != 1);
+    actual = matrix_get(m, 3, 0, 2); failures = failures + (actual != 3);
+    actual = matrix_get(m, 3, 1, 0); failures = failures + (actual != 4);
+    actual = matrix_get(m, 3, 1, 2); failures = failures + (actual != 6);
+    actual = matrix_get(m, 3, 2, 0); failures = failures + (actual != 7);
+    actual = matrix_get(m, 3, 2, 2); failures = failures + (actual != 9);
+
+    // Another order reads the same flat storage with another stride.
+    actual = matrix_get(m, 2, 1, 1); failures = failures + (actual != 4);
+
+    // Out-of-range coordinates and orders give 0.
+    actual = matrix_get(m, 3, 3, 0); failures = failures + (actual != 0);
+    actual = matrix_get(m, 3, 0, 3); failures = failures + (actual != 0);
+    actual = matrix_get(m, 3, 0 - 1, 0); failures = failures + (actual != 0);
+    actual = matrix_get(m, 3, 0, 0 - 1); failures = failures + (actual != 0);
+    actual = matrix_get(m, 0, 0, 0); failures = failures + (actual != 0);
+    actual = matrix_get(m, 0 - 2, 0, 0); failures = failures + (actual != 0);
+
+    // An array shorter than order * order misses a missing offset.
+    change short: I64 = [7, 8];
+    actual = matrix_get(short, 3, 2, 2); failures = failures + (actual != 0);
+    actual = matrix_get(short, 2, 0, 1); failures = failures + (actual != 8);
+
+    give failures;
+}

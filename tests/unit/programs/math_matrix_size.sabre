@@ -1,0 +1,33 @@
+// Unit test: math.matrix matrix_size.
+// Routine copied verbatim from stdlib/math/matrix.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine matrix_size(n) -> I64 {
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    give order * order;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // 0 x 0 and negative orders hold no elements.
+    actual = matrix_size(0); expected = 0; failures = failures + (actual != expected);
+    actual = matrix_size(0 - 3); expected = 0; failures = failures + (actual != expected);
+
+    // Small squares.
+    actual = matrix_size(1); expected = 1; failures = failures + (actual != expected);
+    actual = matrix_size(2); expected = 4; failures = failures + (actual != expected);
+    actual = matrix_size(3); expected = 9; failures = failures + (actual != expected);
+
+    // A larger order still multiplies exactly.
+    actual = matrix_size(1000); expected = 1000000; failures = failures + (actual != expected);
+
+    give failures;
+}

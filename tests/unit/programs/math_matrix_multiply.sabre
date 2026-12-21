@@ -1,0 +1,82 @@
+// Unit test: math.matrix_ops matrix_multiply.
+// Routine copied verbatim from stdlib/math/matrix_ops.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine matrix_multiply(left, right, out, n) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    change result: I64 = out;
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    change size: I64 = order * order;
+    select size > len(a) {
+        1 => { give 0; }
+    }
+    select size > len(b) {
+        1 => { give 0; }
+    }
+    select size > len(result) {
+        1 => { give 0; }
+    }
+    change row: I64 = 0;
+    repeat row < order {
+        change col: I64 = 0;
+        repeat col < order {
+            change total: I64 = 0;
+            change step: I64 = 0;
+            repeat step < order {
+                total = total + a[row * order + step] * b[step * order + col];
+                step = step + 1;
+            }
+            result[row * order + col] = total;
+            col = col + 1;
+        }
+        row = row + 1;
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change status: I64 = 0;
+    change a: I64 = [1, 2, 3, 4];
+    change b: I64 = [5, 6, 7, 8];
+    change out: I64 = [0, 0, 0, 0];
+
+    // [1 2; 3 4] * [5 6; 7 8] = [19 22; 43 50].
+    status = matrix_multiply(a, b, out, 2);
+    failures = failures + (status != 1);
+    failures = failures + (out[0] != 19) + (out[1] != 22);
+    failures = failures + (out[2] != 43) + (out[3] != 50);
+
+    // Multiplying by the identity keeps a 3 x 3 matrix.
+    change id: I64 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    change m: I64 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    change p: I64 = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    status = matrix_multiply(id, m, p, 3);
+    failures = failures + (status != 1);
+    failures = failures + (p[0] != 1) + (p[1] != 2) + (p[2] != 3);
+    failures = failures + (p[3] != 4) + (p[4] != 5) + (p[5] != 6);
+    failures = failures + (p[6] != 7) + (p[7] != 8) + (p[8] != 9);
+
+    // m * m is the known 3 x 3 product below.
+    status = matrix_multiply(m, m, p, 3);
+    failures = failures + (status != 1);
+    failures = failures + (p[0] != 30) + (p[1] != 36) + (p[2] != 42);
+    failures = failures + (p[3] != 66) + (p[4] != 81) + (p[5] != 96);
+    failures = failures + (p[6] != 102) + (p[7] != 126) + (p[8] != 150);
+
+    // Rejected orders and short arrays leave out unchanged.
+    status = matrix_multiply(a, b, out, 0); failures = failures + (status != 0) + (out[0] != 19);
+    status = matrix_multiply(a, b, out, 3); failures = failures + (status != 0) + (out[0] != 19);
+    change tiny: I64 = [1];
+    status = matrix_multiply(a, tiny, out, 2); failures = failures + (status != 0);
+    status = matrix_multiply(tiny, b, out, 2); failures = failures + (status != 0);
+    status = matrix_multiply(a, b, tiny, 2); failures = failures + (status != 0) + (tiny[0] != 1);
+
+    give failures;
+}

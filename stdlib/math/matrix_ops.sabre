@@ -1,0 +1,133 @@
+// SABRE math square-matrix routines over flat arrays: bulk operations.
+// Continues matrix.sabre: a matrix is a flat array of order * order elements in
+// row-major order, element (row, col) at row * order + col. An array value is
+// a pointer to its elements and len(array) is the element count; routines that
+// store change the caller's array.
+// Stage0 subset: self-contained, no routine calls inside repeat bodies, at
+// most 4 parameters per routine. Every routine validates order and capacity
+// before indexing: a bad argument gives status 0, not a run-time trap.
+// Arithmetic is signed 64-bit, so order * order must fit in I64.
+
+unit math.matrix_ops;
+
+// Fills an order x order matrix with the identity. Gives 1 when filled, 0 when
+// order <= 0 or the array is shorter than order * order.
+expose routine matrix_identity(m, n) -> I64 {
+    change work: I64 = m;
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    change size: I64 = order * order;
+    select size > len(work) {
+        1 => { give 0; }
+    }
+    change row: I64 = 0;
+    repeat row < order {
+        change col: I64 = 0;
+        repeat col < order {
+            change cell: I64 = 0;
+            select row == col {
+                1 => { cell = 1; }
+            }
+            work[row * order + col] = cell;
+            col = col + 1;
+        }
+        row = row + 1;
+    }
+    give 1;
+}
+
+// Transposes an order x order matrix in place. Gives 1 when transposed, 0 when
+// order <= 0 or the array is shorter than order * order.
+expose routine matrix_transpose(m, n) -> I64 {
+    change work: I64 = m;
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    change size: I64 = order * order;
+    select size > len(work) {
+        1 => { give 0; }
+    }
+    change row: I64 = 0;
+    repeat row < order {
+        change col: I64 = row + 1;
+        repeat col < order {
+            change temp: I64 = work[row * order + col];
+            work[row * order + col] = work[col * order + row];
+            work[col * order + row] = temp;
+            col = col + 1;
+        }
+        row = row + 1;
+    }
+    give 1;
+}
+
+// out = left + right element-wise for order x order matrices. out must not be
+// left or right. Gives 1 when stored, 0 when order <= 0 or any array is
+// shorter than order * order.
+expose routine matrix_add(left, right, out, n) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    change result: I64 = out;
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    change size: I64 = order * order;
+    select size > len(a) {
+        1 => { give 0; }
+    }
+    select size > len(b) {
+        1 => { give 0; }
+    }
+    select size > len(result) {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < size {
+        result[index] = a[index] + b[index];
+        index = index + 1;
+    }
+    give 1;
+}
+
+// out = left * right for order x order matrices. out must not be left or
+// right. Gives 1 when stored, 0 when order <= 0 or any array is shorter than
+// order * order. Products and sums are unchecked 64-bit arithmetic.
+expose routine matrix_multiply(left, right, out, n) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    change result: I64 = out;
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    change size: I64 = order * order;
+    select size > len(a) {
+        1 => { give 0; }
+    }
+    select size > len(b) {
+        1 => { give 0; }
+    }
+    select size > len(result) {
+        1 => { give 0; }
+    }
+    change row: I64 = 0;
+    repeat row < order {
+        change col: I64 = 0;
+        repeat col < order {
+            change total: I64 = 0;
+            change step: I64 = 0;
+            repeat step < order {
+                total = total + a[row * order + step] * b[step * order + col];
+                step = step + 1;
+            }
+            result[row * order + col] = total;
+            col = col + 1;
+        }
+        row = row + 1;
+    }
+    give 1;
+}

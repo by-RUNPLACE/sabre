@@ -1,0 +1,64 @@
+// Unit test: math.matrix_ops matrix_add.
+// Routine copied verbatim from stdlib/math/matrix_ops.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine matrix_add(left, right, out, n) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    change result: I64 = out;
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    change size: I64 = order * order;
+    select size > len(a) {
+        1 => { give 0; }
+    }
+    select size > len(b) {
+        1 => { give 0; }
+    }
+    select size > len(result) {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < size {
+        result[index] = a[index] + b[index];
+        index = index + 1;
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change status: I64 = 0;
+    change a: I64 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    change b: I64 = [9, 8, 7, 6, 5, 4, 3, 2, 1];
+    change out: I64 = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    // 3 x 3 element-wise sum.
+    status = matrix_add(a, b, out, 3);
+    failures = failures + (status != 1);
+    failures = failures + (out[0] != 10) + (out[1] != 10) + (out[2] != 10);
+    failures = failures + (out[3] != 10) + (out[4] != 10) + (out[5] != 10);
+    failures = failures + (out[6] != 10) + (out[7] != 10) + (out[8] != 10);
+
+    // Negatives cancel; only the first order * order elements change.
+    change x: I64 = [0 - 1, 2, 3, 0 - 4];
+    change y: I64 = [1, 0 - 2, 0 - 3, 4];
+    change z: I64 = [7, 7, 7, 7, 7];
+    status = matrix_add(x, y, z, 2);
+    failures = failures + (status != 1);
+    failures = failures + (z[0] != 0) + (z[1] != 0) + (z[2] != 0) + (z[3] != 0) + (z[4] != 7);
+
+    // Rejected: empty order and any array shorter than order * order.
+    status = matrix_add(a, b, out, 0); failures = failures + (status != 0) + (out[0] != 10);
+    status = matrix_add(a, b, out, 4); failures = failures + (status != 0) + (out[0] != 10);
+    change tiny: I64 = [1, 2];
+    status = matrix_add(a, tiny, out, 3); failures = failures + (status != 0);
+    status = matrix_add(tiny, b, out, 3); failures = failures + (status != 0);
+    status = matrix_add(a, b, tiny, 3); failures = failures + (status != 0) + (tiny[0] != 1);
+
+    give failures;
+}

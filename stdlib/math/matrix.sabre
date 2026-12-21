@@ -1,0 +1,99 @@
+// SABRE math square-matrix routines over flat arrays: element access.
+// A matrix is a flat array of order * order elements in row-major order:
+// element (row, col) is at row * order + col. An array value is a pointer to
+// its elements and len(array) is the element count; routines that store
+// change the caller's array.
+// Stage0 subset: self-contained (no module imports), no routine calls inside
+// repeat bodies, at most 4 parameters per routine. matrix_set therefore takes
+// the flat offset at = row * order + col instead of separate row and col.
+// Every routine validates order, offset and capacity before indexing: a bad
+// argument gives a sentinel or status 0, not a run-time trap. Arithmetic is
+// signed 64-bit machine arithmetic, so order * order must fit in I64.
+// Bulk operations are in matrix_ops.sabre.
+
+unit math.matrix;
+
+// Element count of an order x order matrix. order <= 0 gives 0.
+expose routine matrix_size(n) -> I64 {
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    give order * order;
+}
+
+// Element (row, col) of an order x order matrix, row-major.
+// Gives 0 when order <= 0, row or col is outside 0..order-1, or the offset is
+// outside the array. A stored 0 is not distinguishable from a miss.
+expose routine matrix_get(m, n, row, col) -> I64 {
+    change work: I64 = m;
+    change order: I64 = n;
+    change r: I64 = row;
+    change c: I64 = col;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    select r < 0 {
+        1 => { give 0; }
+    }
+    select c < 0 {
+        1 => { give 0; }
+    }
+    select r >= order {
+        1 => { give 0; }
+    }
+    select c >= order {
+        1 => { give 0; }
+    }
+    change at: I64 = r * order + c;
+    select at >= len(work) {
+        1 => { give 0; }
+    }
+    give work[at];
+}
+
+// Stores value at offset at = row * order + col of an order x order matrix.
+// Gives 1 when stored, 0 when order <= 0, at is outside 0..order*order-1 or at
+// is outside the array.
+expose routine matrix_set(m, n, at, value) -> I64 {
+    change work: I64 = m;
+    change order: I64 = n;
+    change offset: I64 = at;
+    change item: I64 = value;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    select offset < 0 {
+        1 => { give 0; }
+    }
+    change size: I64 = order * order;
+    select offset >= size {
+        1 => { give 0; }
+    }
+    select offset >= len(work) {
+        1 => { give 0; }
+    }
+    work[offset] = item;
+    give 1;
+}
+
+// Sum of the main diagonal. Gives 0 when order <= 0 or the array is shorter
+// than order * order.
+expose routine matrix_trace(m, n) -> I64 {
+    change work: I64 = m;
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    change size: I64 = order * order;
+    select size > len(work) {
+        1 => { give 0; }
+    }
+    change total: I64 = 0;
+    change index: I64 = 0;
+    repeat index < order {
+        total = total + work[index * order + index];
+        index = index + 1;
+    }
+    give total;
+}

@@ -1,0 +1,50 @@
+// Unit test: math.matrix matrix_trace.
+// Routine copied verbatim from stdlib/math/matrix.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine matrix_trace(m, n) -> I64 {
+    change work: I64 = m;
+    change order: I64 = n;
+    select order <= 0 {
+        1 => { give 0; }
+    }
+    change size: I64 = order * order;
+    select size > len(work) {
+        1 => { give 0; }
+    }
+    change total: I64 = 0;
+    change index: I64 = 0;
+    repeat index < order {
+        total = total + work[index * order + index];
+        index = index + 1;
+    }
+    give total;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change m: I64 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+    // Diagonal sums for several orders over the same storage.
+    actual = matrix_trace(m, 3); failures = failures + (actual != 15);
+    actual = matrix_trace(m, 2); failures = failures + (actual != 5);
+    actual = matrix_trace(m, 1); failures = failures + (actual != 1);
+
+    // Negative and zero diagonal entries.
+    change z: I64 = [0 - 1, 2, 3, 4, 0, 6, 7, 8, 0 - 9];
+    actual = matrix_trace(z, 3); failures = failures + (actual != (0 - 10));
+
+    // Empty, negative order and a too-short array give 0.
+    actual = matrix_trace(m, 0); failures = failures + (actual != 0);
+    actual = matrix_trace(m, 0 - 2); failures = failures + (actual != 0);
+    change short: I64 = [5, 6, 7, 8];
+    actual = matrix_trace(short, 3); failures = failures + (actual != 0);
+
+    // An array longer than order * order uses only the first block.
+    actual = matrix_trace(short, 2); failures = failures + (actual != 13);
+
+    give failures;
+}
