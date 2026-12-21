@@ -11,6 +11,7 @@ Every test executes a real artifact and asserts real behavior.
 | `compile_fail/` | programs that must be rejected with the exact diagnostic |
 | `fuzz/` | random-input harness for the stage0 parser/interpreter with crash saving and minimization |
 | `linker/` | PE emitter regression: runs `linker/src/emit.sabre` on the seed, checks output size, SHA-256, PE fields, checksum, unwind and relocation bytes, then runs the emitted exe (stdout `SABRE OK\n`, exit 42) |
+| `parse/` | parse-check: every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/` and `targets/` must be accepted by the seed (exit 0) |
 
 All suites run against the generated seed at `bootstrap/stage0/seed.exe`.
 Generate it once with:
@@ -29,6 +30,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/unit/run_unit_tests.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/compile_fail/run_compile_fail_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Seed 1 -Iterations 100
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_emit_test.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_parse_tests.ps1
 ```
 
 The stage0 harness copies `seed.exe`, replaces the built-in source string, runs

@@ -7,6 +7,11 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- tests/parse: a new suite that runs every `.sabre` unit under `assembler/`,
+  `linker/`, `compiler/`, `stdlib/`, `selfhost/` and `targets/` through the seed
+  and requires exit 0 (26 units). It locks in that the toolchain source stays
+  parseable by the only implementation.
+
 - assembler probes as permanent unit tests: three programs embed the
   `assembler/src/modrm.sabre` helpers verbatim
   (`modrm`/`rex`/`sib`, memory ModRM/displacement, little-endian byte

@@ -35,7 +35,8 @@ Every area entry: scope, status, evidence (commit / test result).
 
 - seed: exit 46; 45568 bytes (image 0xC000).
 - tests: stage0 397, spec 116, e2e 12, unit 62, compile-fail 24 = 611 cases,
-  linker 36 checks, all passing; fuzz 440 inputs (quoted argv[1]), 0 crashes.
+  linker 36 checks and 26 parse-checked units, all passing; fuzz 440 inputs
+  (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
@@ -43,6 +44,8 @@ Every area entry: scope, status, evidence (commit / test result).
   follow it.
 
 ## Done
+
+- tests/parse: every `.sabre` unit under assembler, linker, compiler, stdlib, selfhost and targets is parse-checked by the seed (26 units, 0 failed).
 
 - assembler probes are permanent unit tests: `modrm`/`rex`/`sib`, memory ModRM/displacement and little-endian byte extraction, generated verbatim from `assembler/src/modrm.sabre` with hand-computed expectations; unit suite 62/62.
 
