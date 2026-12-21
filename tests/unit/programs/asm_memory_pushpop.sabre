@@ -1,0 +1,106 @@
+// Unit test: assembler memory-operand encoders.
+// Routines copied verbatim from assembler/src/memory.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected bytes are hand-computed from the x86-64 encoding rules.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine regLow(reg: I64) -> I64 { give reg % 8; }
+expose routine regHigh(reg: I64) -> I64 { give reg / 8; }
+
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+expose routine regHigh(reg: I64) -> I64 { give reg / 8; }
+
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+expose routine fitsI8(n: I64) -> I64 { give (n + 128 >= 0) * (n < 128); }
+
+expose routine memMod(disp: I64, baseLow: I64) -> I64 {
+    value zero = (disp == 0) * (baseLow != 5);
+    give (1 - zero) * (2 - fitsI8(disp));
+}
+expose routine memMod(disp: I64, baseLow: I64) -> I64 {
+    value zero = (disp == 0) * (baseLow != 5);
+    give (1 - zero) * (2 - fitsI8(disp));
+}
+expose routine lowByte(n: I64) -> I64 {
+    value r = n - (n / 256) * 256;
+    select r < 0 {
+        1 => { give r + 256; }
+        _ => { give r; }
+    }
+    give r;
+}
+expose routine highByte(n: I64) -> I64 { give (n - lowByte(n)) / 256; }
+
+expose routine byteAt(n: I64, index: I64) -> I64 {
+    select index {
+        0 => { give lowByte(n); }
+        _ => { give byteAt(highByte(n), index - 1); }
+    }
+}
+expose routine byteAt(n: I64, index: I64) -> I64 {
+    select index {
+        0 => { give lowByte(n); }
+        _ => { give byteAt(highByte(n), index - 1); }
+    }
+}
+expose routine encMem(opcode: I64, regField: I64, base: I64, disp: I64) -> I64 {
+    value low = regLow(base);
+    value rexByte = rex(1, regHigh(regField), 0, regHigh(base));
+    value mod = memMod(disp, low);
+    value mrm = mod * 64 + regLow(regField) * 8 + low;
+    value sibByte = 32 + low;
+    select low == 4 {
+        1 => {
+            select mod {
+                0 => { give [rexByte, opcode, mrm, sibByte]; }
+                1 => { give [rexByte, opcode, mrm, sibByte, lowByte(disp)]; }
+                _ => { give [rexByte, opcode, mrm, sibByte, byteAt(disp, 0), byteAt(disp, 1), byteAt(disp, 2), byteAt(disp, 3)]; }
+            }
+        }
+        _ => {
+            select mod {
+                0 => { give [rexByte, opcode, mrm]; }
+                1 => { give [rexByte, opcode, mrm, lowByte(disp)]; }
+                _ => { give [rexByte, opcode, mrm, byteAt(disp, 0), byteAt(disp, 1), byteAt(disp, 2), byteAt(disp, 3)]; }
+            }
+        }
+    }
+}
+expose routine encodeLea(reg: I64, base: I64, disp: I64) -> I64 {
+    give encMem(141, reg, base, disp);
+}
+expose routine encodePushMem(base: I64, disp: I64) -> I64 {
+    give encMem(255, 6, base, disp);
+}
+expose routine encodePopMem(base: I64, disp: I64) -> I64 {
+    give encMem(143, 0, base, disp);
+}
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change a: I64 = 0;
+
+    // lea rbx,[rax+16] = 48 8D 58 10.
+    a = encodeLea(3, 0, 16);
+    failures = failures + (a[0] != 72) + (a[1] != 141) + (a[2] != 88) + (a[3] != 16);
+    // push [rsp] = 48 FF 34 24.
+    a = encodePushMem(4, 0);
+    failures = failures + (a[0] != 72) + (a[1] != 255) + (a[2] != 52) + (a[3] != 36);
+    // push [rbp+8] = 48 FF 75 08.
+    a = encodePushMem(5, 8);
+    failures = failures + (a[0] != 72) + (a[1] != 255) + (a[2] != 117) + (a[3] != 8);
+    // pop [rax] = 48 8F 00.
+    a = encodePopMem(0, 0);
+    failures = failures + (a[0] != 72) + (a[1] != 143) + (a[2] != 0);
+    // pop [r12] = 49 8F 04 24 (REX.B for r12).
+    a = encodePopMem(12, 0);
+    failures = failures + (a[0] != 73) + (a[1] != 143) + (a[2] != 4) + (a[3] != 36);
+
+    give failures;
+}

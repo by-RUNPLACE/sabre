@@ -12,12 +12,12 @@ Changelog; versions follow semantic versioning.
   and requires exit 0 (26 units). It locks in that the toolchain source stays
   parseable by the only implementation.
 
-- assembler probes as permanent unit tests: four programs embed the
+- assembler probes as permanent unit tests: eight programs embed the
   `assembler/src/modrm.sabre` and `assembler/src/encoder_extra.sabre` helpers
   verbatim
   (`modrm`/`rex`/`sib`, memory ModRM/displacement, little-endian byte
   extraction, shifts, inc/dec, neg/not, setcc) with hand-computed
-  expectations; unit suite 63/63.
+  expectations; unit suite 67/67.
 - assembler `encoder_extra` unit: shift by 1/CL/imm8, inc/dec, neg/not, setcc
   encoders in their own file, because `encoder.sabre` is close to the seed's
   4096-byte source buffer.

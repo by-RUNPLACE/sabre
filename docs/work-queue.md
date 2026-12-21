@@ -34,7 +34,7 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 397, spec 116, e2e 12, unit 63, compile-fail 24 = 612 cases,
+- tests: stage0 397, spec 116, e2e 12, unit 67, compile-fail 24 = 616 cases,
   linker 36 checks and 27 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
@@ -47,7 +47,7 @@ Every area entry: scope, status, evidence (commit / test result).
 
 - tests/parse: every `.sabre` unit under assembler, linker, compiler, stdlib, selfhost and targets is parse-checked by the seed (26 units, 0 failed).
 
-- assembler probes are permanent unit tests: `modrm`/`rex`/`sib`, memory ModRM/displacement, little-endian byte extraction and shift/inc/dec/neg/not/setcc encoders (`encoder_extra`), generated verbatim from the assembler source with hand-computed expectations; unit suite 63/63.
+- assembler probes are permanent unit tests: `modrm`/`rex`/`sib`, memory ModRM/displacement, little-endian byte extraction and shift/inc/dec/neg/not/setcc encoders (`encoder_extra`), RIP-relative and base+disp memory encoders, generated verbatim from the assembler source with hand-computed expectations; unit suite 67/67.
 
 - stage0 select array patterns: array literal patterns match by length and element-wise (`values_equal_ext` 0x8A70). stage0 397/397, spec 116/116.
 
