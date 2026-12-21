@@ -3071,30 +3071,12 @@ E9 67 FD FF FF                                   ; 0x7DBA jmp error_write (0x7B2
 ; 0x7DD5..0x7DE0 spare (11)
 zeros 11
 
-; ---- parse_number2 @0x7DE0: decimal literal with an I64::MAX range check ----
+; ---- parse_number2 @0x7DE0: trampoline to parse_number_ext (0xF280) ----
 ; The old parse_number (0x14B4) accumulates without a limit and wraps past
-; I64::MAX. This version keeps the same contract (rax = value, rbx advances)
-; and jumps to error_thunk on the first digit that would pass I64::MAX.
-55                                               ; 0x7DE0 push rbp
-48 89 E5                                         ; 0x7DE1 mov rbp,rsp
-E8 C4 94 FF FF                                   ; 0x7DE4 call skip_ws (0x12AD)
-31 C0                                            ; 0x7DE9 xor eax,eax
-; digit loop @0x7DEB
-0F B6 0B                                         ; 0x7DEB movzx ecx,byte [rbx]
-83 E9 30                                         ; 0x7DEE sub ecx,'0'
-83 F9 09                                         ; 0x7DF1 cmp ecx,9
-0F 87 1B 00 00 00                                ; 0x7DF4 ja done (0x7E15)
-48 6B C0 0A                                      ; 0x7DFA imul rax,rax,10
-0F 80 13 00 00 00                                ; 0x7DFE jo overflow (0x7E17)
-48 01 C8                                         ; 0x7E04 add rax,rcx
-0F 80 0A 00 00 00                                ; 0x7E07 jo overflow (0x7E17)
-48 FF C3                                         ; 0x7E0D inc rbx
-E9 D6 FF FF FF                                   ; 0x7E10 jmp digit loop (0x7DEB)
-; done @0x7E15
-C9                                               ; 0x7E15 leave
-C3                                               ; 0x7E16 ret
-; overflow @0x7E17: the literal does not fit in 64 bits
-E9 D5 A1 FF FF                                   ; 0x7E17 jmp error_thunk (0x1FF1)
+; I64::MAX. parse_number_ext keeps the same contract (rax = value, rbx
+; advances) and jumps to error_thunk on a literal that would pass I64::MAX.
+E9 9B 74 00 00                                   ; 0x7DE0 jmp parse_number_ext (0xF280)
+90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; 0x7DE5 nop x55 (retired parse_number2 body)
 
 ; ---- unwind_to_block @0x7E1C: rbp is any frame inside the block; leave it ----
 ; Walks the rbp chain to the parse_statement frame (return address 0x10A3),
@@ -6076,5 +6058,78 @@ zeros 32
 zeros 32
 ; 0xF270 module_header_path (16: pointer, length)
 zeros 16
-; 0xF280..0x10000 spare (3456)
-zeros 3456
+; ---- parse_number_ext @0xF280: integer literal reader ----
+; Decimal, 0x hexadecimal, 0b binary and 0o octal digits with `_` separators
+; (specification/lexical.md, Integer). A separator must sit between two digits
+; of the base: it cannot start or end the literal and two in a row are rejected.
+; The same I64::MAX range check as the decimal form applies to every base; the
+; specification gives hex no unsigned-bit-pattern exemption and stage0 has no
+; type context to fit a literal to.
+; r8d = base, r9d = digit count, r10d = last character was a separator.
+55                                               ; 0xF280 push rbp
+48 89 E5                                         ; 0xF281 mov rbp,rsp
+E8 24 20 FF FF                                   ; 0xF284 call skip_ws (0x12AD)
+31 C0                                            ; 0xF289 xor eax,eax
+45 31 C9                                         ; 0xF28B xor r9d,r9d (digit count)
+45 31 D2                                         ; 0xF28E xor r10d,r10d (separator flag)
+0F B6 0B                                         ; 0xF291 movzx ecx,byte [rbx]
+80 F9 30                                         ; 0xF294 cmp cl,'0'
+75 13                                            ; 0xF297 jne decimal (0xF2AC)
+0F B6 53 01                                      ; 0xF299 movzx edx,byte [rbx+1]
+80 FA 78                                         ; 0xF29D cmp dl,'x'
+74 12                                            ; 0xF2A0 je hex (0xF2B4)
+80 FA 62                                         ; 0xF2A2 cmp dl,'b'
+74 19                                            ; 0xF2A5 je bin (0xF2C0)
+80 FA 6F                                         ; 0xF2A7 cmp dl,'o'
+74 20                                            ; 0xF2AA je oct (0xF2CC)
+41 B8 0A 00 00 00                                 ; 0xF2AC decimal: mov r8d,10
+EB 22                                            ; 0xF2B2 jmp loop (0xF2D6)
+48 83 C3 02                                      ; 0xF2B4 hex: add rbx,2
+41 B8 10 00 00 00                                 ; 0xF2B8 mov r8d,16
+EB 16                                            ; 0xF2BE jmp loop (0xF2D6)
+48 83 C3 02                                      ; 0xF2C0 bin: add rbx,2
+41 B8 02 00 00 00                                 ; 0xF2C4 mov r8d,2
+EB 0A                                            ; 0xF2CA jmp loop (0xF2D6)
+48 83 C3 02                                      ; 0xF2CC oct: add rbx,2
+41 B8 08 00 00 00                                 ; 0xF2D0 mov r8d,8
+0F B6 0B                                         ; 0xF2D6 loop: movzx ecx,byte [rbx]
+80 F9 5F                                         ; 0xF2D9 cmp cl,'_'
+74 3D                                            ; 0xF2DC je separator (0xF31B)
+89 CA                                            ; 0xF2DE mov edx,ecx
+83 EA 30                                         ; 0xF2E0 sub edx,'0'
+83 FA 09                                         ; 0xF2E3 cmp edx,9
+76 10                                            ; 0xF2E6 jbe have_digit (0xF2F8)
+89 CA                                            ; 0xF2E8 mov edx,ecx
+83 CA 20                                         ; 0xF2EA or edx,0x20
+83 EA 61                                         ; 0xF2ED sub edx,'a'
+83 FA 05                                         ; 0xF2F0 cmp edx,5
+77 38                                            ; 0xF2F3 ja not_digit (0xF32D)
+83 C2 0A                                         ; 0xF2F5 add edx,10
+44 39 C2                                         ; 0xF2F8 have_digit: cmp edx,r8d
+73 30                                            ; 0xF2FB jae not_digit (0xF32D)
+49 0F AF C0                                      ; 0xF2FD imul rax,r8
+0F 80 37 00 00 00                                 ; 0xF301 jo overflow (0xF33E)
+48 01 D0                                         ; 0xF307 add rax,rdx
+0F 80 2E 00 00 00                                 ; 0xF30A jo overflow (0xF33E)
+48 FF C3                                         ; 0xF310 inc rbx
+41 FF C1                                         ; 0xF313 inc r9d
+45 31 D2                                         ; 0xF316 xor r10d,r10d
+EB BB                                            ; 0xF319 jmp loop (0xF2D6)
+45 85 C9                                         ; 0xF31B separator: test r9d,r9d
+74 1E                                            ; 0xF31E jz error (0xF33E)
+45 85 D2                                         ; 0xF320 test r10d,r10d
+75 19                                            ; 0xF323 jnz error (0xF33E)
+41 FF C2                                         ; 0xF325 inc r10d
+48 FF C3                                         ; 0xF328 inc rbx
+EB A9                                            ; 0xF32B jmp loop (0xF2D6)
+45 85 D2                                         ; 0xF32D not_digit: test r10d,r10d
+75 0C                                            ; 0xF330 jnz error (0xF33E)
+45 85 D2                                         ; 0xF332 done: test r10d,r10d
+75 07                                            ; 0xF335 jnz error (0xF33E)
+45 85 C9                                         ; 0xF337 test r9d,r9d
+74 02                                            ; 0xF33A jz error (0xF33E)
+C9                                               ; 0xF33C leave
+C3                                               ; 0xF33D ret
+E9 AE 2C FF FF                                   ; 0xF33E error: jmp error_thunk (0x1FF1)
+; 0xF343..0x10000 spare (3261)
+zeros 3261

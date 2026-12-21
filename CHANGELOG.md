@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- stage0 integer literals: hexadecimal `0x`, binary `0b` and octal `0o` prefixes and `_` digit separators (only between digits, I64::MAX range check in every base), parsed by `parse_number_ext` at 0xF280; 19 stage0 cases (657/657).
 - stage0 module support: use aliases (16 imports), single-file lias.routine(args) resolution, and recorded expose/private visibility with a self-module exception; tables at 0xEC00, code 0xAB66..0xAEB7. 39 stage0 cases (638/638).
 - stage0 binding table 32 -> 128 entries (names at 0x2114, lengths/values/mutability relocated to 0xE000/0xE400/0xE800), image 0x10000, seed 61952 bytes (0xF200); 24 displacements recomputed and the cap test re-encoded with imm32 (0x80 sign-extends). The spec and compile-fail fixtures moved to the 129th binding. 599/599 stage0.
 - stage0 capacity: array heap 4096 -> 8192 bytes (image 0xE000) and Text descriptor table 32 -> 56 entries; heap cursor and loop flag moved to 0xBD00/0xBD08, 25 displacements recomputed; seed 53760 bytes (0xD200). Descriptor release at block end was rejected as unsound (Text values escape their block). 597/597 stage0.

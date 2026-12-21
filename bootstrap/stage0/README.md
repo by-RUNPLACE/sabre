@@ -264,7 +264,7 @@ rejected. A 129th simultaneous binding is a parse error (`add_var_checked`
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 638 passed, 0 failed. The harness patches a copy of
+Last recorded result: 657 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
