@@ -34,7 +34,7 @@ Every area entry: scope, status, evidence (commit / test result).
 ## Snapshot (2026-12-20, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 425, spec 129, e2e 12, unit 75, compile-fail 24 = 665 cases,
+- tests: stage0 465, spec 129, e2e 12, unit 75, compile-fail 24 = 705 cases,
   linker 36 checks and 34 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
@@ -44,6 +44,8 @@ Every area entry: scope, status, evidence (commit / test result).
   follow it.
 
 ## Done
+
+- stage0 variant payload fields: declarations, positional/named construction and payload patterns with literal/binding/`_` subpatterns, arm-scoped field bindings; 40 stage0 cases, stage0 465/465.
 
 - compiler AST and HIR lowering units in compiler/src (ast.sabre, hir.sabre), parse-checked with probes.
 

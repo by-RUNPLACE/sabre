@@ -48,6 +48,8 @@ $heap512 = (('1, ' * 511) + '1')
 $heap511 = (('1, ' * 510) + '1')
 $fiveRecords = 'record A { } record B { } record C { } record D { } record E { } unit main() -> I32 { give 1; }'
 $seventeenFields = 'record R { a: I32; b: I32; c: I32; d: I32; e: I32; f: I32; g: I32; h: I32; i: I32; j: I32; k: I32; l: I32; m: I32; n: I32; o: I32; p: I32; q: I32; } unit main() -> I32 { give 1; }'
+# 33 payload fields overflow the 32-entry variant field table.
+$variant33Fields = 'variant V { A(' + (($(0..32) | ForEach-Object { "f${_}: I32" }) -join ', ') + ') } unit main() { }'
 # true and false are bindings too, so 30 values fill the 32-entry table and the 31st is rejected.
 $thirtyTwoBindings = 'unit main() -> I32 { ' + (($(0..29) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
 $thirtyThreeBindings = 'unit main() -> I32 { ' + (($(0..30) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
@@ -538,7 +540,50 @@ $cases = @(
     @{ name = 'reject empty variant declaration'; source = 'variant V { } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject variant missing comma'; source = 'variant V { A B } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject fifth variant'; source = 'variant A { X } variant B { X } variant C { X } variant D { X } variant E { X } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'reject seventeenth case'; source = 'variant V { a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q } unit main() { }'; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'reject seventeenth case'; source = 'variant V { a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
+    # Variant payload fields: declarations store per-case field names, the type
+    # is skipped; construction fills fields positionally or by name in any
+    # order; a payload pattern binds fields as arm-scoped immutable bindings.
+    @{ name = 'variant payload declaration runs'; source = 'variant V { A(x: I32) } unit main() -> I32 { give 5; }'; exit = 5 },
+    @{ name = 'variant payload construct and bind'; source = 'variant State { Idle, Busy(count: I32) } unit main() -> I32 { value s = State.Busy(3); select s { State.Idle => { give 0; } State.Busy(count) => { give count; } } }'; exit = 3 },
+    @{ name = 'variant payload named fields any order'; source = 'variant P { Pair(x: I32, y: I32) } unit main() -> I32 { value p = P.Pair(y: 4, x: 3); give p[2] * 10 + p[3]; }'; exit = 34 },
+    @{ name = 'variant payload mixed positional and named'; source = 'variant V { A(x: I32, y: I32, z: I32) } unit main() -> I32 { value v = V.A(1, z: 3, y: 2); give v[2] * 100 + v[3] * 10 + v[4]; }'; exit = 123 },
+    @{ name = 'variant payload layout length'; source = 'variant V { A(x: I32, y: I32) } unit main() -> I32 { value v = V.A(7, 8); give len(v); }'; exit = 4 },
+    @{ name = 'variant payload tag case layout'; source = 'variant V { U, A(x: I32) } unit main() -> I32 { value v = V.A(9); give v[0] == 536870912 && v[1] == 1 && v[2] == 9; }'; exit = 1 },
+    @{ name = 'variant payload index after len'; source = 'variant V { A(x: I32) } unit main() -> I32 { value v = V.A(9); give v[2] + len(v); }'; exit = 12 },
+    @{ name = 'variant payload pattern ignores payload'; source = 'variant V { A(x: I32) } unit main() -> I32 { select V.A(5) { V.A => { give 9; } } give 0; }'; exit = 9 },
+    @{ name = 'variant payload pattern empty parens ignores payload'; source = 'variant V { A(x: I32) } unit main() -> I32 { select V.A(5) { V.A() => { give 9; } } give 0; }'; exit = 9 },
+    @{ name = 'variant payload named literal pattern'; source = 'variant V { A(x: I32) } unit main() -> I32 { select V.A(1) { V.A(x: 2) => { give 1; } V.A(x: 1) => { give 2; } } give 0; }'; exit = 2 },
+    @{ name = 'variant payload named wildcard pattern'; source = 'variant V { A(x: I32) } unit main() -> I32 { select V.A(1) { V.A(x: _) => { give 1; } } give 0; }'; exit = 1 },
+    @{ name = 'variant payload named binding pattern'; source = 'variant V { A(x: I32, y: I32) } unit main() -> I32 { value v = V.A(7, 8); select v { V.A(y: 8, x: n) => { give n; } } }'; exit = 7 },
+    @{ name = 'variant payload Text field'; source = 'variant V { T(t: Text) } unit main() -> I32 { select V.T("abc") { V.T(t: "abc") => { give 8; } _ => { give 0; } } }'; exit = 8 },
+    @{ name = 'variant payload binding shadows and restores'; source = 'variant V { A(x: I32) } unit main() -> I32 { value x = 9; select V.A(5) { V.A(x) => { console.write(x); } } give x; }'; exit = 9; output = '5' },
+    @{ name = 'variant payload binding restored after stop'; source = 'variant V { A(x: I32) } unit main() -> I32 { value x = 9; repeat 1 > 0 { select V.A(5) { V.A(x) => { stop; } } } give x; }'; exit = 9 },
+    @{ name = 'variant payload binding does not leak'; source = 'variant V { A(x: I32) } unit main() -> I32 { select V.A(5) { V.A(x) => { } } give x; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'variant payload binding is immutable'; source = 'variant V { A(x: I32) } unit main() -> I32 { select V.A(5) { V.A(x) => { x = 2; } } give 0; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'variant payload binding visible to defer'; source = 'variant V { A(x: I32) } unit main() -> I32 { select V.A(5) { V.A(x) => { defer { console.write(x); } } } give 0; }'; exit = 0; output = '5' },
+    @{ name = 'variant payload in array'; source = 'variant V { A(n: I32) } unit main() -> I32 { value a = [V.A(1), V.A(2)]; select a[1] { V.A(n) => { give n; } } }'; exit = 2 },
+    @{ name = 'variant payload field type skipped'; source = 'variant V { A(f: [I32; 2], g: routine(I32) -> I32, m: Map<K, V>) } unit main() -> I32 { value v = V.A(1, 2, 3); give v[2] + v[3] + v[4]; }'; exit = 6 },
+    @{ name = 'variant payload trailing comma after case'; source = 'variant V { A(x: I32), } unit main() -> I32 { select V.A(3) { V.A(x) => { give x; } } }'; exit = 3 },
+    @{ name = 'variant unit case with empty parens'; source = 'variant V { A } unit main() -> I32 { value a = V.A(); select a { V.A() => { give 6; } } give 0; }'; exit = 6 },
+    @{ name = 'variant payload nested construction'; source = 'variant A { X(p: I32, q: I32) } variant B { Y(n: I32) } unit main() -> I32 { value v = A.X(B.Y(1), 2); give v[2][2] + v[3]; }'; exit = 3 },
+    @{ name = 'variant payload case index local to type'; source = 'variant A { X(n: I32) } variant B { Y(n: I32) } unit main() -> I32 { value a = A.X(1); value b = B.Y(2); select b { A.X(n) => { give 9; } B.Y(n) => { give n; } } }'; exit = 2 },
+    @{ name = 'variant payload arm continues after match'; source = 'variant V { A(x: I32) } unit main() -> I32 { change r = 0; select V.A(5) { V.A(x) => { r = x; } V.A(y) => { r = 99; } } give r; }'; exit = 5 },
+    @{ name = 'variant payload in routine'; source = 'variant V { A(x: I32) } routine f() -> I32 { select V.A(6) { V.A(x) => { give x; } } give 0; } unit main() -> I32 { give f(); }'; exit = 6 },
+    @{ name = 'variant payload skip unwinds'; source = 'variant V { A(x: I32) } unit main() -> I32 { change i = 0; change t = 0; repeat i < 2 { i = i + 1; select V.A(i) { V.A(x) => { skip; } } t = t + 100; } give t; }'; exit = 0 },
+    @{ name = 'variant payload heap limit'; source = "variant V { A(x: I32, y: I32) } unit main() -> I32 { value a = [$heap511]; value v = V.A(1, 2); give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'reject variant payload duplicate field'; source = 'variant V { A(x: I32, y: I32) } unit main() { value v = V.A(x: 1, x: 2); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload missing field'; source = 'variant V { A(x: I32, y: I32) } unit main() { value v = V.A(x: 1); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload unknown field'; source = 'variant V { A(x: I32) } unit main() { value v = V.A(z: 1); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload construction without fields'; source = 'variant V { A(x: I32) } unit main() { value v = V.A; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload pattern missing field'; source = 'variant V { A(x: I32, y: I32) } unit main() { select V.A(1, 2) { V.A(x) => { } } }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload pattern duplicate field'; source = 'variant V { A(x: I32, y: I32) } unit main() { select V.A(1, 2) { V.A(x: _, x: _) => { } } }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload pattern unknown field'; source = 'variant V { A(x: I32) } unit main() { select V.A(1) { V.A(z: _) => { } } }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload too many positional'; source = 'variant V { A(x: I32) } unit main() { value v = V.A(1, 2); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload pattern trailing comma'; source = 'variant V { A(x: I32) } unit main() { select V.A(1) { V.A(x: _,) => { } } }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload positional underscore'; source = 'variant V { A(x: I32) } unit main() { select V.A(1) { V.A(_) => { } } }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload field trailing comma'; source = 'variant V { A(x: I32,) } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject variant payload field overflow'; source = $variant33Fields; exit = 1; output = 'SABRE: parse error' }
 )
 
 $tmp = Join-Path $PSScriptRoot 'stage0-test.exe'

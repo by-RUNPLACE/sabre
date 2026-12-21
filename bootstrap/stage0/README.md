@@ -155,12 +155,17 @@ Expressions:
   type checking.
 - `variant Name { Case1, Case2 }` declarations before the unit (after an
   optional `expose`/`private`): up to 4 variant types and 16 cases total, a
-  trailing comma allowed. `Name.Case` constructs a value: a tagged heap array
-  `[tag][case index]` with tag `0x20000000 + type index` and a case index local
-  to its type, so it supports `len` (2), indexing and array pattern equality.
-  `select` matches it with the path pattern `Name.Case => { ... }`; a bare
-  `Name` stays a binding. Payload fields `Case(field: Type)` are not supported
-  yet (a parse error).
+  trailing comma allowed. A case may carry payload fields `Case(field: Type)`
+  (types skipped, up to 32 fields in total). `Name.Case` constructs a value:
+  a tagged heap array `[tag][case index]` with tag `0x20000000 + type index`
+  and a case index local to its type, so it supports `len`, indexing and array
+  pattern equality; `Name.Case(...)` takes positional, named or mixed field
+  arguments in any order, each field exactly once. `select` matches it with the
+  path pattern `Name.Case => { ... }`; a bare `Name` stays a binding. Payload
+  patterns `Name.Case(field)` bind a field and `Name.Case(field: pattern)`
+  match a literal, binding or `_`; bound fields are arm-scoped immutable
+  bindings. Nested variant or record patterns inside a payload field are not
+  supported yet.
 - identifiers
 - `( ... )` grouping and `()` unit (stage0 represents unit as 0)
 - `+ - * / %` with standard precedence and left associativity
@@ -249,7 +254,7 @@ rejected. A 33rd simultaneous binding is a parse error (`add_var_checked`
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 425 passed, 0 failed. The harness patches a copy of
+Last recorded result: 465 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -303,6 +308,12 @@ case indexes local to a type, a miss falling through or to a wildcard, values in
 arrays, an arm that continues after a match, nested selects, the `[tag][case]`
 layout (`v[0] == 0x20000000`, `len` 2), `Name` alone still a binding,
 `variant` still usable as a binding name, and rejected unknown cases/types;
+the payload cases cover declarations with several field types, positional,
+named and mixed construction, every coverage error (missing, duplicate,
+unknown field), a bare payload case in a pattern ignoring the payload,
+positional bindings, named literal and binding subpatterns, `_` in named form,
+a literal mismatch falling through, arm-scoped field bindings (including nested
+blocks and `defer`), and the 32-field cap;
 the routine cases cover an unclosed body at EOF. The bounds cases assert the
 stable diagnostic and exit 3 for index equal to the length, a negative index,
 a huge index, an empty array, a nested read, a plain element store, a negative
@@ -401,7 +412,7 @@ addresses are the ones the generated code actually references:
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
 | 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
-| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, `parse_select3` at 0x8730..0x88CB, `record_store_chain_ext` at 0x88D0..0x8994, chain dispatch at 0x89A0..0x89CB, `block_init_ext` at 0x8A00..0x8A28, `block_exit_ext` at 0x8A30..0x8A48, `add_var_checked` at 0x8A50..0x8A67, `values_equal_ext` at 0x8A70..0x8AF3, variant tables at 0x8B00..0x8C90, variant code at 0x8D00..0x90C0, spare after |
+| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, `parse_select3` at 0x8730..0x88CB, `record_store_chain_ext` at 0x88D0..0x8994, chain dispatch at 0x89A0..0x89CB, `block_init_ext` at 0x8A00..0x8A28, `block_exit_ext` at 0x8A30..0x8A48, `add_var_checked` at 0x8A50..0x8A67, `values_equal_ext` at 0x8A70..0x8AF3, variant tables at 0x8B00..0x8C90, variant code at 0x8D00..0x90C0, variant payload tables at 0x90C0..0x97C8, payload code at 0x9800..0x9ED0, spare after |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -576,6 +587,15 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x9046 | `variant_match_ext` | arm test: compares the scrutinee tag and case |
 | 0x90AC | data | `"variant"` keyword bytes |
 | 0x90B4 | data | record-literal stack trampoline |
+| 0x90C0 | variant payload tables | 16 case field starts, 16 case field counts, field total, 32 field name pointers/lengths, 32 pattern entries (0x93C8..0x97C8) |
+| 0x9800 | `parse_case_fields_ext` | payload field list in a variant declaration |
+| 0x98C5 | `skip_variant_type` | skip a field type with balanced `()[]<>` |
+| 0x9917 | `variant_field_find` | field name lookup within a case |
+| 0x9999 | `parse_pattern_fields_ext` | payload fields in a pattern |
+| 0x9B3D | `parse_subpattern` | literal, binding or `_` subpattern |
+| 0x9C18 | `variant_construct_fields_ext` | `Name.Case(args)` heap construction |
+| 0x9DB8 | `variant_payload_match_ext` | payload field matching and binding |
+| 0x9EA7 | `arm_end_ext` | restore the arm's bindings after its block |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

@@ -3742,8 +3742,8 @@ E8 E2 01 00 00                                   ; 0x8869 call add_var_checked (
 B1 7B                                           ; 0x888C mov cl,'{'
 E8 04 8A FF FF                                  ; 0x888E call expect_char (0x1297)
 E8 F4 87 FF FF                                  ; 0x8893 call parse_block (0x108C)
-48 83 7D E0 02                                  ; 0x8898 cmp qword [rbp-32],2
-0F 85 B7 FE FF FF                               ; 0x889D jne arm_loop (0x875A)
+E9 0A 16 00 00                                   ; 0x8898 jmp arm_end_ext (0x9EA7)
+90 90 90 90 90 90                                ; 0x889D dead
 48 8B 4D D0                                     ; 0x88A3 mov rcx,[rbp-48]
 48 89 0D 5E 98 FF FF                            ; 0x88A7 mov [rip-0x67A2],rcx (var_count 0x210C)
 E9 A7 FE FF FF                                  ; 0x88AE jmp arm_loop (0x875A)
@@ -3984,7 +3984,7 @@ E8 76 84 FF FF           ; 0x8D7F call read_word (0x11FA)
 48 89 14 CF              ; 0x8DA7 mov [rdi+rcx*8],rdx
 48 FF C1                 ; 0x8DAB inc rcx
 48 89 0D D3 FD FF FF     ; 0x8DAE mov [rip-0x22D],rcx (case_total 0x8B88)
-E8 F3 84 FF FF           ; 0x8DB5 call skip_ws (0x12AD)
+E8 46 0A 00 00                                   ; 0x8DB5 call parse_case_fields_ext (0x9800)
 80 3B 2C                 ; 0x8DBA cmp byte [rbx],','
 75 0F                    ; 0x8DBD jne 0x8DCE (after comma)
 48 FF C3                 ; 0x8DBF inc rbx
@@ -4125,8 +4125,8 @@ E8 95 82 FF FF           ; 0x8F60 call read_word (0x11FA)
 E8 FA FE FF FF           ; 0x8F69 call case_find (0x8E68)
 83 F8 FF                 ; 0x8F6E cmp eax,-1
 0F 84 4C 00 00 00        ; 0x8F71 je 0x8FC3 (error)
-48 89 45 F0              ; 0x8F77 mov [rbp-16],rax (case index)
-48 8B 3D 7E 99 FF FF     ; 0x8F7B mov rdi,[rip-0x6682] (heap_ptr 0x2900)
+E9 9C 0C 00 00                                   ; 0x8F77 jmp variant_construct_fields_ext (0x9C18)
+90 90 90 90 90 90                                ; 0x8F7C dead (old allocation tail)
 48 8D 47 18              ; 0x8F82 lea rax,[rdi+24] (length + tag + case)
 48 BA 00 60 00 40 01 00 00 00  ; 0x8F86 mov rdx,0x140006000 (heap end)
 48 39 D0                 ; 0x8F90 cmp rax,rdx
@@ -4170,8 +4170,8 @@ E8 EF 81 FF FF           ; 0x9006 call read_word (0x11FA)
 E8 54 FE FF FF           ; 0x900F call case_find (0x8E68)
 83 F8 FF                 ; 0x9014 cmp eax,-1
 74 28                    ; 0x9017 je 0x9041 (path error)
-48 89 45 C0              ; 0x9019 mov [rbp-64],rax (case index)
-48 C7 45 E0 03 00 00 00  ; 0x901D mov qword [rbp-32],3 (path pattern)
+E9 7B 09 00 00                                   ; 0x9019 jmp parse_pattern_fields_ext (0x9999)
+90 90 90 90 90 90 90                             ; 0x901E dead
 48 83 C4 08              ; 0x9025 add rsp,8
 59                       ; 0x9029 pop rcx (discard return address)
 E9 DB F7 FF FF           ; 0x902A jmp 0x880A (arrow)
@@ -4205,7 +4205,7 @@ E9 F1 F7 FF FF           ; 0x904D jmp 0x8843 (match: wildcard or binding)
 48 8B 50 08              ; 0x9094 mov rdx,[rax+8] (case index)
 48 3B 55 C0              ; 0x9098 cmp rdx,[rbp-64]
 0F 85 05 00 00 00        ; 0x909C jne 0x90A7 (skip)
-E9 9C F7 FF FF           ; 0x90A2 jmp 0x8843 (match)
+E9 11 0D 00 00                                   ; 0x90A2 jmp variant_payload_match_ext (0x9DB8)
 ; skip @0x90A7
 E9 07 F8 FF FF           ; 0x90A7 jmp 0x88B3 (skip arm)
 ; ---- kw_variant @0x90AC ----
@@ -4214,5 +4214,475 @@ zeros 1
 ; ---- record trampoline @0x90B4: restore record_literal_ext's stack offset ----
 48 83 EC 08              ; 0x90B4 sub rsp,8
 E9 96 F3 FF FF           ; 0x90B8 jmp record_literal_ext (0x8453)
-; 0x90BD..0xBFFF spare
-zeros 12099
+; 0x90BD..0x90BF pad
+zeros 3
+; ---- payload field tables at 0x90C0 (extended space) ----
+; 0x90C0 case_field_starts[16] (8 each): first global field of a case
+zeros 128
+; 0x9140 case_field_counts[16] (8 each)
+zeros 128
+; 0x91C0 variant_field_total (max 32)
+zeros 8
+; 0x91C8 variant_field_names[32] (8 each)
+zeros 256
+; 0x92C8 variant_field_name_lens[32] (8 each)
+zeros 256
+; 0x93C8 pattern entries[32] x (field, kind, value/name, name length)
+zeros 1024
+; 0x97C8..0x97FF spare
+zeros 56
+
+; =====================================================================
+; Payload fields: declaration metadata, construction and patterns.
+; Tables at 0x90C0; code at 0x9800. Entry points:
+;   parse_case_fields_ext         0x9800
+;   parse_pattern_fields_ext      0x9999
+;   variant_construct_fields_ext  0x9C18
+;   variant_payload_match_ext     0x9DB8
+;   arm_end_ext                   0x9EA7
+; =====================================================================
+
+48 83 EC 08                                      ; 0x9800 sub    rsp,0x8
+48 FF C9                                         ; 0x9804 dec    rcx
+48 89 4D E8                                      ; 0x9807 mov    QWORD PTR [rbp-0x18],rcx
+48 8B 05 AE F9 FF FF                             ; 0x980B mov    rax,QWORD PTR [rip+0xfffffffffffff9ae]        # 0x91c0
+48 8D 3D A7 F8 FF FF                             ; 0x9812 lea    rdi,[rip+0xfffffffffffff8a7]        # 0x90c0
+48 89 04 CF                                      ; 0x9819 mov    QWORD PTR [rdi+rcx*8],rax
+48 C7 45 E0 00 00 00 00                          ; 0x981D mov    QWORD PTR [rbp-0x20],0x0
+E8 83 7A FF FF                                   ; 0x9825 call   0x12ad
+80 3B 28                                         ; 0x982A cmp    BYTE PTR [rbx],0x28
+0F 85 83 00 00 00                                ; 0x982D jne    0x98b6
+48 FF C3                                         ; 0x9833 inc    rbx
+E8 72 7A FF FF                                   ; 0x9836 call   0x12ad
+80 3B 29                                         ; 0x983B cmp    BYTE PTR [rbx],0x29
+74 60                                            ; 0x983E je     0x98a0
+E8 B5 79 FF FF                                   ; 0x9840 call   0x11fa
+48 8B 0D 74 F9 FF FF                             ; 0x9845 mov    rcx,QWORD PTR [rip+0xfffffffffffff974]        # 0x91c0
+48 83 F9 20                                      ; 0x984C cmp    rcx,0x20
+73 6E                                            ; 0x9850 jae    0x98c0
+48 8D 3D 6F F9 FF FF                             ; 0x9852 lea    rdi,[rip+0xfffffffffffff96f]        # 0x91c8
+48 89 04 CF                                      ; 0x9859 mov    QWORD PTR [rdi+rcx*8],rax
+48 8D 3D 64 FA FF FF                             ; 0x985D lea    rdi,[rip+0xfffffffffffffa64]        # 0x92c8
+48 89 14 CF                                      ; 0x9864 mov    QWORD PTR [rdi+rcx*8],rdx
+48 FF C1                                         ; 0x9868 inc    rcx
+48 89 0D 4E F9 FF FF                             ; 0x986B mov    QWORD PTR [rip+0xfffffffffffff94e],rcx        # 0x91c0
+48 FF 45 E0                                      ; 0x9872 inc    QWORD PTR [rbp-0x20]
+B1 3A                                            ; 0x9876 mov    cl,0x3a
+E8 1A 7A FF FF                                   ; 0x9878 call   0x1297
+E8 43 00 00 00                                   ; 0x987D call   0x98c5
+E8 26 7A FF FF                                   ; 0x9882 call   0x12ad
+80 3B 2C                                         ; 0x9887 cmp    BYTE PTR [rbx],0x2c
+75 0F                                            ; 0x988A jne    0x989b
+48 FF C3                                         ; 0x988C inc    rbx
+E8 19 7A FF FF                                   ; 0x988F call   0x12ad
+80 3B 29                                         ; 0x9894 cmp    BYTE PTR [rbx],0x29
+74 27                                            ; 0x9897 je     0x98c0
+EB A5                                            ; 0x9899 jmp    0x9840
+80 3B 29                                         ; 0x989B cmp    BYTE PTR [rbx],0x29
+75 20                                            ; 0x989E jne    0x98c0
+48 FF C3                                         ; 0x98A0 inc    rbx
+48 8B 4D E8                                      ; 0x98A3 mov    rcx,QWORD PTR [rbp-0x18]
+48 8B 45 E0                                      ; 0x98A7 mov    rax,QWORD PTR [rbp-0x20]
+48 8D 3D 8E F8 FF FF                             ; 0x98AB lea    rdi,[rip+0xfffffffffffff88e]        # 0x9140
+48 89 04 CF                                      ; 0x98B2 mov    QWORD PTR [rdi+rcx*8],rax
+E8 F2 79 FF FF                                   ; 0x98B6 call   0x12ad
+48 83 C4 08                                      ; 0x98BB add    rsp,0x8
+C3                                               ; 0x98BF ret
+E9 2C 87 FF FF                                   ; 0x98C0 jmp    0x1ff1
+31 C9                                            ; 0x98C5 xor    ecx,ecx
+45 31 C0                                         ; 0x98C7 xor    r8d,r8d
+0F B6 03                                         ; 0x98CA movzx  eax,BYTE PTR [rbx]
+84 C0                                            ; 0x98CD test   al,al
+74 45                                            ; 0x98CF je     0x9916
+3C 28                                            ; 0x98D1 cmp    al,0x28
+74 1D                                            ; 0x98D3 je     0x98f2
+3C 5B                                            ; 0x98D5 cmp    al,0x5b
+74 19                                            ; 0x98D7 je     0x98f2
+3C 3C                                            ; 0x98D9 cmp    al,0x3c
+74 19                                            ; 0x98DB je     0x98f6
+3C 29                                            ; 0x98DD cmp    al,0x29
+74 24                                            ; 0x98DF je     0x9905
+3C 5D                                            ; 0x98E1 cmp    al,0x5d
+74 20                                            ; 0x98E3 je     0x9905
+3C 3E                                            ; 0x98E5 cmp    al,0x3e
+74 12                                            ; 0x98E7 je     0x98fb
+3C 2C                                            ; 0x98E9 cmp    al,0x2c
+74 20                                            ; 0x98EB je     0x990d
+48 FF C3                                         ; 0x98ED inc    rbx
+EB D8                                            ; 0x98F0 jmp    0x98ca
+FF C1                                            ; 0x98F2 inc    ecx
+EB F7                                            ; 0x98F4 jmp    0x98ed
+41 FF C0                                         ; 0x98F6 inc    r8d
+EB F2                                            ; 0x98F9 jmp    0x98ed
+45 85 C0                                         ; 0x98FB test   r8d,r8d
+74 ED                                            ; 0x98FE je     0x98ed
+41 FF C8                                         ; 0x9900 dec    r8d
+EB E8                                            ; 0x9903 jmp    0x98ed
+85 C9                                            ; 0x9905 test   ecx,ecx
+74 0D                                            ; 0x9907 je     0x9916
+FF C9                                            ; 0x9909 dec    ecx
+EB E0                                            ; 0x990B jmp    0x98ed
+85 C9                                            ; 0x990D test   ecx,ecx
+75 DC                                            ; 0x990F jne    0x98ed
+45 85 C0                                         ; 0x9911 test   r8d,r8d
+75 D7                                            ; 0x9914 jne    0x98ed
+C3                                               ; 0x9916 ret
+55                                               ; 0x9917 push   rbp
+48 89 E5                                         ; 0x9918 mov    rbp,rsp
+48 83 EC 30                                      ; 0x991B sub    rsp,0x30
+48 89 45 F8                                      ; 0x991F mov    QWORD PTR [rbp-0x8],rax
+48 89 55 F0                                      ; 0x9923 mov    QWORD PTR [rbp-0x10],rdx
+48 8D 3D 92 F7 FF FF                             ; 0x9927 lea    rdi,[rip+0xfffffffffffff792]        # 0x90c0
+48 8B 04 CF                                      ; 0x992E mov    rax,QWORD PTR [rdi+rcx*8]
+48 89 45 E8                                      ; 0x9932 mov    QWORD PTR [rbp-0x18],rax
+48 8D 3D 03 F8 FF FF                             ; 0x9936 lea    rdi,[rip+0xfffffffffffff803]        # 0x9140
+48 8B 04 CF                                      ; 0x993D mov    rax,QWORD PTR [rdi+rcx*8]
+48 03 45 E8                                      ; 0x9941 add    rax,QWORD PTR [rbp-0x18]
+48 89 45 E0                                      ; 0x9945 mov    QWORD PTR [rbp-0x20],rax
+48 8B 45 E8                                      ; 0x9949 mov    rax,QWORD PTR [rbp-0x18]
+48 89 45 D8                                      ; 0x994D mov    QWORD PTR [rbp-0x28],rax
+48 8B 45 D8                                      ; 0x9951 mov    rax,QWORD PTR [rbp-0x28]
+48 3B 45 E0                                      ; 0x9955 cmp    rax,QWORD PTR [rbp-0x20]
+73 37                                            ; 0x9959 jae    0x9992
+48 8D 3D 66 F9 FF FF                             ; 0x995B lea    rdi,[rip+0xfffffffffffff966]        # 0x92c8
+48 8B 0C C7                                      ; 0x9962 mov    rcx,QWORD PTR [rdi+rax*8]
+48 8D 3D 5B F8 FF FF                             ; 0x9966 lea    rdi,[rip+0xfffffffffffff85b]        # 0x91c8
+48 8B 34 C7                                      ; 0x996D mov    rsi,QWORD PTR [rdi+rax*8]
+48 8B 45 F8                                      ; 0x9971 mov    rax,QWORD PTR [rbp-0x8]
+48 8B 55 F0                                      ; 0x9975 mov    rdx,QWORD PTR [rbp-0x10]
+E8 E0 78 FF FF                                   ; 0x9979 call   0x125e
+85 C0                                            ; 0x997E test   eax,eax
+75 06                                            ; 0x9980 jne    0x9988
+48 FF 45 D8                                      ; 0x9982 inc    QWORD PTR [rbp-0x28]
+EB C9                                            ; 0x9986 jmp    0x9951
+48 8B 45 D8                                      ; 0x9988 mov    rax,QWORD PTR [rbp-0x28]
+48 2B 45 E8                                      ; 0x998C sub    rax,QWORD PTR [rbp-0x18]
+C9                                               ; 0x9990 leave
+C3                                               ; 0x9991 ret
+B8 FF FF FF FF                                   ; 0x9992 mov    eax,0xffffffff
+C9                                               ; 0x9997 leave
+C3                                               ; 0x9998 ret
+48 89 45 C0                                      ; 0x9999 mov    QWORD PTR [rbp-0x40],rax
+48 8B 4D C8                                      ; 0x999D mov    rcx,QWORD PTR [rbp-0x38]
+48 8D 3D A0 F1 FF FF                             ; 0x99A1 lea    rdi,[rip+0xfffffffffffff1a0]        # 0x8b48
+48 8B 14 CF                                      ; 0x99A8 mov    rdx,QWORD PTR [rdi+rcx*8]
+48 01 D0                                         ; 0x99AC add    rax,rdx
+48 89 45 B0                                      ; 0x99AF mov    QWORD PTR [rbp-0x50],rax
+48 C7 45 B8 00 00 00 00                          ; 0x99B3 mov    QWORD PTR [rbp-0x48],0x0
+48 8D 3D 7E F7 FF FF                             ; 0x99BB lea    rdi,[rip+0xfffffffffffff77e]        # 0x9140
+48 8B 04 C7                                      ; 0x99C2 mov    rax,QWORD PTR [rdi+rax*8]
+48 89 45 A8                                      ; 0x99C6 mov    QWORD PTR [rbp-0x58],rax
+48 C7 45 A0 00 00 00 00                          ; 0x99CA mov    QWORD PTR [rbp-0x60],0x0
+48 C7 45 98 00 00 00 00                          ; 0x99D2 mov    QWORD PTR [rbp-0x68],0x0
+E8 CE 78 FF FF                                   ; 0x99DA call   0x12ad
+80 3B 28                                         ; 0x99DF cmp    BYTE PTR [rbx],0x28
+0F 85 43 01 00 00                                ; 0x99E2 jne    0x9b2b
+48 FF C3                                         ; 0x99E8 inc    rbx
+E8 BD 78 FF FF                                   ; 0x99EB call   0x12ad
+80 3B 29                                         ; 0x99F0 cmp    BYTE PTR [rbx],0x29
+0F 84 2F 01 00 00                                ; 0x99F3 je     0x9b28
+E8 FC 77 FF FF                                   ; 0x99F9 call   0x11fa
+48 89 45 F0                                      ; 0x99FE mov    QWORD PTR [rbp-0x10],rax
+48 89 55 D8                                      ; 0x9A02 mov    QWORD PTR [rbp-0x28],rdx
+E8 A2 78 FF FF                                   ; 0x9A06 call   0x12ad
+80 3B 3A                                         ; 0x9A0B cmp    BYTE PTR [rbx],0x3a
+75 2D                                            ; 0x9A0E jne    0x9a3d
+48 8B 45 F0                                      ; 0x9A10 mov    rax,QWORD PTR [rbp-0x10]
+48 8B 55 D8                                      ; 0x9A14 mov    rdx,QWORD PTR [rbp-0x28]
+48 8B 4D B0                                      ; 0x9A18 mov    rcx,QWORD PTR [rbp-0x50]
+E8 F6 FE FF FF                                   ; 0x9A1C call   0x9917
+83 F8 FF                                         ; 0x9A21 cmp    eax,0xffffffff
+0F 84 0E 01 00 00                                ; 0x9A24 je     0x9b38
+48 89 45 90                                      ; 0x9A2A mov    QWORD PTR [rbp-0x70],rax
+48 FF C3                                         ; 0x9A2E inc    rbx
+E8 77 78 FF FF                                   ; 0x9A31 call   0x12ad
+E8 02 01 00 00                                   ; 0x9A36 call   0x9b3d
+EB 6C                                            ; 0x9A3B jmp    0x9aa9
+48 8B 45 F0                                      ; 0x9A3D mov    rax,QWORD PTR [rbp-0x10]
+48 8B 55 D8                                      ; 0x9A41 mov    rdx,QWORD PTR [rbp-0x28]
+48 83 FA 01                                      ; 0x9A45 cmp    rdx,0x1
+75 09                                            ; 0x9A49 jne    0x9a54
+80 38 5F                                         ; 0x9A4B cmp    BYTE PTR [rax],0x5f
+0F 84 E4 00 00 00                                ; 0x9A4E je     0x9b38
+48 8D 35 19 99 FF FF                             ; 0x9A54 lea    rsi,[rip+0xffffffffffff9919]        # 0x3374
+B9 04 00 00 00                                   ; 0x9A5B mov    ecx,0x4
+E8 F9 77 FF FF                                   ; 0x9A60 call   0x125e
+85 C0                                            ; 0x9A65 test   eax,eax
+0F 85 CB 00 00 00                                ; 0x9A67 jne    0x9b38
+48 8B 45 F0                                      ; 0x9A6D mov    rax,QWORD PTR [rbp-0x10]
+48 8B 55 D8                                      ; 0x9A71 mov    rdx,QWORD PTR [rbp-0x28]
+48 8D 35 FC 98 FF FF                             ; 0x9A75 lea    rsi,[rip+0xffffffffffff98fc]        # 0x3378
+B9 05 00 00 00                                   ; 0x9A7C mov    ecx,0x5
+E8 D8 77 FF FF                                   ; 0x9A81 call   0x125e
+85 C0                                            ; 0x9A86 test   eax,eax
+0F 85 AA 00 00 00                                ; 0x9A88 jne    0x9b38
+48 8B 45 98                                      ; 0x9A8E mov    rax,QWORD PTR [rbp-0x68]
+48 3B 45 A8                                      ; 0x9A92 cmp    rax,QWORD PTR [rbp-0x58]
+0F 83 9C 00 00 00                                ; 0x9A96 jae    0x9b38
+48 FF 45 98                                      ; 0x9A9C inc    QWORD PTR [rbp-0x68]
+48 89 45 90                                      ; 0x9AA0 mov    QWORD PTR [rbp-0x70],rax
+B8 01 00 00 00                                   ; 0x9AA4 mov    eax,0x1
+48 8B 4D B8                                      ; 0x9AA9 mov    rcx,QWORD PTR [rbp-0x48]
+48 8D 3D 14 F9 FF FF                             ; 0x9AAD lea    rdi,[rip+0xfffffffffffff914]        # 0x93c8
+48 89 CE                                         ; 0x9AB4 mov    rsi,rcx
+48 C1 E6 05                                      ; 0x9AB7 shl    rsi,0x5
+48 01 F7                                         ; 0x9ABB add    rdi,rsi
+48 8B 55 90                                      ; 0x9ABE mov    rdx,QWORD PTR [rbp-0x70]
+48 89 17                                         ; 0x9AC2 mov    QWORD PTR [rdi],rdx
+48 89 47 08                                      ; 0x9AC5 mov    QWORD PTR [rdi+0x8],rax
+48 8B 55 F0                                      ; 0x9AC9 mov    rdx,QWORD PTR [rbp-0x10]
+48 89 57 10                                      ; 0x9ACD mov    QWORD PTR [rdi+0x10],rdx
+48 8B 55 D8                                      ; 0x9AD1 mov    rdx,QWORD PTR [rbp-0x28]
+48 89 57 18                                      ; 0x9AD5 mov    QWORD PTR [rdi+0x18],rdx
+48 FF C1                                         ; 0x9AD9 inc    rcx
+48 89 4D B8                                      ; 0x9ADC mov    QWORD PTR [rbp-0x48],rcx
+48 8B 4D 90                                      ; 0x9AE0 mov    rcx,QWORD PTR [rbp-0x70]
+48 0F AB 4D A0                                   ; 0x9AE4 bts    QWORD PTR [rbp-0x60],rcx
+72 4D                                            ; 0x9AE9 jb     0x9b38
+E8 BD 77 FF FF                                   ; 0x9AEB call   0x12ad
+80 3B 2C                                         ; 0x9AF0 cmp    BYTE PTR [rbx],0x2c
+75 12                                            ; 0x9AF3 jne    0x9b07
+48 FF C3                                         ; 0x9AF5 inc    rbx
+E8 B0 77 FF FF                                   ; 0x9AF8 call   0x12ad
+80 3B 29                                         ; 0x9AFD cmp    BYTE PTR [rbx],0x29
+74 36                                            ; 0x9B00 je     0x9b38
+E9 F2 FE FF FF                                   ; 0x9B02 jmp    0x99f9
+80 3B 29                                         ; 0x9B07 cmp    BYTE PTR [rbx],0x29
+75 2C                                            ; 0x9B0A jne    0x9b38
+48 FF C3                                         ; 0x9B0C inc    rbx
+48 C7 C0 01 00 00 00                             ; 0x9B0F mov    rax,0x1
+48 8B 4D A8                                      ; 0x9B16 mov    rcx,QWORD PTR [rbp-0x58]
+48 D3 E0                                         ; 0x9B1A shl    rax,cl
+48 FF C8                                         ; 0x9B1D dec    rax
+48 39 45 A0                                      ; 0x9B20 cmp    QWORD PTR [rbp-0x60],rax
+75 12                                            ; 0x9B24 jne    0x9b38
+EB 03                                            ; 0x9B26 jmp    0x9b2b
+48 FF C3                                         ; 0x9B28 inc    rbx
+48 C7 45 E0 03 00 00 00                          ; 0x9B2B mov    QWORD PTR [rbp-0x20],0x3
+E9 ED F4 FF FF                                   ; 0x9B33 jmp    0x9025
+E9 B4 84 FF FF                                   ; 0x9B38 jmp    0x1ff1
+48 83 EC 08                                      ; 0x9B3D sub    rsp,0x8
+E8 67 77 FF FF                                   ; 0x9B41 call   0x12ad
+0F B6 03                                         ; 0x9B46 movzx  eax,BYTE PTR [rbx]
+3C 5F                                            ; 0x9B49 cmp    al,0x5f
+74 17                                            ; 0x9B4B je     0x9b64
+89 C1                                            ; 0x9B4D mov    ecx,eax
+83 C9 20                                         ; 0x9B4F or     ecx,0x20
+80 F9 61                                         ; 0x9B52 cmp    cl,0x61
+0F 82 A5 00 00 00                                ; 0x9B55 jb     0x9c00
+80 F9 7A                                         ; 0x9B5B cmp    cl,0x7a
+0F 87 9C 00 00 00                                ; 0x9B5E ja     0x9c00
+E8 91 76 FF FF                                   ; 0x9B64 call   0x11fa
+48 83 FA 01                                      ; 0x9B69 cmp    rdx,0x1
+75 1F                                            ; 0x9B6D jne    0x9b8e
+80 38 5F                                         ; 0x9B6F cmp    BYTE PTR [rax],0x5f
+75 1A                                            ; 0x9B72 jne    0x9b8e
+48 C7 45 F0 00 00 00 00                          ; 0x9B74 mov    QWORD PTR [rbp-0x10],0x0
+48 C7 45 D8 00 00 00 00                          ; 0x9B7C mov    QWORD PTR [rbp-0x28],0x0
+B8 02 00 00 00                                   ; 0x9B84 mov    eax,0x2
+48 83 C4 08                                      ; 0x9B89 add    rsp,0x8
+C3                                               ; 0x9B8D ret
+48 89 45 F0                                      ; 0x9B8E mov    QWORD PTR [rbp-0x10],rax
+48 89 55 D8                                      ; 0x9B92 mov    QWORD PTR [rbp-0x28],rdx
+48 8D 35 D7 97 FF FF                             ; 0x9B96 lea    rsi,[rip+0xffffffffffff97d7]        # 0x3374
+B9 04 00 00 00                                   ; 0x9B9D mov    ecx,0x4
+E8 B7 76 FF FF                                   ; 0x9BA2 call   0x125e
+85 C0                                            ; 0x9BA7 test   eax,eax
+75 27                                            ; 0x9BA9 jne    0x9bd2
+48 8B 45 F0                                      ; 0x9BAB mov    rax,QWORD PTR [rbp-0x10]
+48 8B 55 D8                                      ; 0x9BAF mov    rdx,QWORD PTR [rbp-0x28]
+48 8D 35 BE 97 FF FF                             ; 0x9BB3 lea    rsi,[rip+0xffffffffffff97be]        # 0x3378
+B9 05 00 00 00                                   ; 0x9BBA mov    ecx,0x5
+E8 9A 76 FF FF                                   ; 0x9BBF call   0x125e
+85 C0                                            ; 0x9BC4 test   eax,eax
+75 21                                            ; 0x9BC6 jne    0x9be9
+B8 01 00 00 00                                   ; 0x9BC8 mov    eax,0x1
+48 83 C4 08                                      ; 0x9BCD add    rsp,0x8
+C3                                               ; 0x9BD1 ret
+48 C7 45 F0 01 00 00 00                          ; 0x9BD2 mov    QWORD PTR [rbp-0x10],0x1
+48 C7 45 D8 00 00 00 00                          ; 0x9BDA mov    QWORD PTR [rbp-0x28],0x0
+31 C0                                            ; 0x9BE2 xor    eax,eax
+48 83 C4 08                                      ; 0x9BE4 add    rsp,0x8
+C3                                               ; 0x9BE8 ret
+48 C7 45 F0 00 00 00 00                          ; 0x9BE9 mov    QWORD PTR [rbp-0x10],0x0
+48 C7 45 D8 00 00 00 00                          ; 0x9BF1 mov    QWORD PTR [rbp-0x28],0x0
+31 C0                                            ; 0x9BF9 xor    eax,eax
+48 83 C4 08                                      ; 0x9BFB add    rsp,0x8
+C3                                               ; 0x9BFF ret
+E8 FB 90 FF FF                                   ; 0x9C00 call   0x2d00
+48 89 45 F0                                      ; 0x9C05 mov    QWORD PTR [rbp-0x10],rax
+48 C7 45 D8 00 00 00 00                          ; 0x9C09 mov    QWORD PTR [rbp-0x28],0x0
+31 C0                                            ; 0x9C11 xor    eax,eax
+48 83 C4 08                                      ; 0x9C13 add    rsp,0x8
+C3                                               ; 0x9C17 ret
+48 83 EC 30                                      ; 0x9C18 sub    rsp,0x30
+48 89 45 F0                                      ; 0x9C1C mov    QWORD PTR [rbp-0x10],rax
+48 8B 4D F8                                      ; 0x9C20 mov    rcx,QWORD PTR [rbp-0x8]
+48 8D 3D 1D EF FF FF                             ; 0x9C24 lea    rdi,[rip+0xffffffffffffef1d]        # 0x8b48
+48 8B 14 CF                                      ; 0x9C2B mov    rdx,QWORD PTR [rdi+rcx*8]
+48 01 D0                                         ; 0x9C2F add    rax,rdx
+48 89 04 24                                      ; 0x9C32 mov    QWORD PTR [rsp],rax
+48 8D 3D 03 F5 FF FF                             ; 0x9C36 lea    rdi,[rip+0xfffffffffffff503]        # 0x9140
+48 8B 04 C7                                      ; 0x9C3D mov    rax,QWORD PTR [rdi+rax*8]
+48 89 44 24 08                                   ; 0x9C41 mov    QWORD PTR [rsp+0x8],rax
+48 8D 48 02                                      ; 0x9C46 lea    rcx,[rax+0x2]
+48 8B 3D AF 8C FF FF                             ; 0x9C4A mov    rdi,QWORD PTR [rip+0xffffffffffff8caf]        # 0x2900
+48 8D 41 01                                      ; 0x9C51 lea    rax,[rcx+0x1]
+48 C1 E0 03                                      ; 0x9C55 shl    rax,0x3
+48 01 F8                                         ; 0x9C59 add    rax,rdi
+48 BA 00 60 00 40 01 00 00 00                    ; 0x9C5C movabs rdx,0x140006000
+48 39 D0                                         ; 0x9C66 cmp    rax,rdx
+0F 87 44 01 00 00                                ; 0x9C69 ja     0x9db3
+48 89 0F                                         ; 0x9C6F mov    QWORD PTR [rdi],rcx
+48 8D 51 01                                      ; 0x9C72 lea    rdx,[rcx+0x1]
+48 C1 E2 03                                      ; 0x9C76 shl    rdx,0x3
+48 01 15 7F 8C FF FF                             ; 0x9C7A add    QWORD PTR [rip+0xffffffffffff8c7f],rdx        # 0x2900
+48 8D 47 08                                      ; 0x9C81 lea    rax,[rdi+0x8]
+48 89 44 24 10                                   ; 0x9C85 mov    QWORD PTR [rsp+0x10],rax
+48 8B 55 F8                                      ; 0x9C8A mov    rdx,QWORD PTR [rbp-0x8]
+81 CA 00 00 00 20                                ; 0x9C8E or     edx,0x20000000
+48 89 10                                         ; 0x9C94 mov    QWORD PTR [rax],rdx
+48 8B 55 F0                                      ; 0x9C97 mov    rdx,QWORD PTR [rbp-0x10]
+48 89 50 08                                      ; 0x9C9B mov    QWORD PTR [rax+0x8],rdx
+48 C7 44 24 18 00 00 00 00                       ; 0x9C9F mov    QWORD PTR [rsp+0x18],0x0
+48 C7 44 24 20 00 00 00 00                       ; 0x9CA8 mov    QWORD PTR [rsp+0x20],0x0
+E8 F7 75 FF FF                                   ; 0x9CB1 call   0x12ad
+80 3B 28                                         ; 0x9CB6 cmp    BYTE PTR [rbx],0x28
+0F 85 E0 00 00 00                                ; 0x9CB9 jne    0x9d9f
+48 FF C3                                         ; 0x9CBF inc    rbx
+E8 E6 75 FF FF                                   ; 0x9CC2 call   0x12ad
+80 3B 29                                         ; 0x9CC7 cmp    BYTE PTR [rbx],0x29
+0F 84 AC 00 00 00                                ; 0x9CCA je     0x9d7c
+E8 D8 75 FF FF                                   ; 0x9CD0 call   0x12ad
+0F B6 03                                         ; 0x9CD5 movzx  eax,BYTE PTR [rbx]
+3C 5F                                            ; 0x9CD8 cmp    al,0x5f
+74 4B                                            ; 0x9CDA je     0x9d27
+89 C1                                            ; 0x9CDC mov    ecx,eax
+83 C9 20                                         ; 0x9CDE or     ecx,0x20
+80 F9 61                                         ; 0x9CE1 cmp    cl,0x61
+72 41                                            ; 0x9CE4 jb     0x9d27
+80 F9 7A                                         ; 0x9CE6 cmp    cl,0x7a
+77 3C                                            ; 0x9CE9 ja     0x9d27
+48 89 5C 24 28                                   ; 0x9CEB mov    QWORD PTR [rsp+0x28],rbx
+E8 05 75 FF FF                                   ; 0x9CF0 call   0x11fa
+49 89 C2                                         ; 0x9CF5 mov    r10,rax
+49 89 D3                                         ; 0x9CF8 mov    r11,rdx
+E8 AD 75 FF FF                                   ; 0x9CFB call   0x12ad
+80 3B 3A                                         ; 0x9D00 cmp    BYTE PTR [rbx],0x3a
+75 1D                                            ; 0x9D03 jne    0x9d22
+48 FF C3                                         ; 0x9D05 inc    rbx
+4C 89 D0                                         ; 0x9D08 mov    rax,r10
+4C 89 DA                                         ; 0x9D0B mov    rdx,r11
+48 8B 0C 24                                      ; 0x9D0E mov    rcx,QWORD PTR [rsp]
+E8 00 FC FF FF                                   ; 0x9D12 call   0x9917
+83 F8 FF                                         ; 0x9D17 cmp    eax,0xffffffff
+0F 84 8E 00 00 00                                ; 0x9D1A je     0x9dae
+EB 16                                            ; 0x9D20 jmp    0x9d38
+48 8B 5C 24 28                                   ; 0x9D22 mov    rbx,QWORD PTR [rsp+0x28]
+48 8B 44 24 20                                   ; 0x9D27 mov    rax,QWORD PTR [rsp+0x20]
+48 3B 44 24 08                                   ; 0x9D2C cmp    rax,QWORD PTR [rsp+0x8]
+73 7B                                            ; 0x9D31 jae    0x9dae
+48 FF 44 24 20                                   ; 0x9D33 inc    QWORD PTR [rsp+0x20]
+48 89 C1                                         ; 0x9D38 mov    rcx,rax
+48 0F AB 4C 24 18                                ; 0x9D3B bts    QWORD PTR [rsp+0x18],rcx
+72 6B                                            ; 0x9D41 jb     0x9dae
+48 89 44 24 30                                   ; 0x9D43 mov    QWORD PTR [rsp+0x30],rax
+E8 97 D8 FF FF                                   ; 0x9D48 call   0x75e4
+48 8B 4C 24 30                                   ; 0x9D4D mov    rcx,QWORD PTR [rsp+0x30]
+48 8B 7C 24 10                                   ; 0x9D52 mov    rdi,QWORD PTR [rsp+0x10]
+48 89 44 CF 10                                   ; 0x9D57 mov    QWORD PTR [rdi+rcx*8+0x10],rax
+E8 4C 75 FF FF                                   ; 0x9D5C call   0x12ad
+80 3B 2C                                         ; 0x9D61 cmp    BYTE PTR [rbx],0x2c
+75 11                                            ; 0x9D64 jne    0x9d77
+48 FF C3                                         ; 0x9D66 inc    rbx
+E8 3F 75 FF FF                                   ; 0x9D69 call   0x12ad
+80 3B 29                                         ; 0x9D6E cmp    BYTE PTR [rbx],0x29
+0F 85 59 FF FF FF                                ; 0x9D71 jne    0x9cd0
+80 3B 29                                         ; 0x9D77 cmp    BYTE PTR [rbx],0x29
+75 32                                            ; 0x9D7A jne    0x9dae
+48 FF C3                                         ; 0x9D7C inc    rbx
+48 C7 C0 01 00 00 00                             ; 0x9D7F mov    rax,0x1
+48 8B 4C 24 08                                   ; 0x9D86 mov    rcx,QWORD PTR [rsp+0x8]
+48 D3 E0                                         ; 0x9D8B shl    rax,cl
+48 FF C8                                         ; 0x9D8E dec    rax
+48 39 44 24 18                                   ; 0x9D91 cmp    QWORD PTR [rsp+0x18],rax
+75 16                                            ; 0x9D96 jne    0x9dae
+48 8B 44 24 10                                   ; 0x9D98 mov    rax,QWORD PTR [rsp+0x10]
+C9                                               ; 0x9D9D leave
+C3                                               ; 0x9D9E ret
+48 83 7C 24 08 00                                ; 0x9D9F cmp    QWORD PTR [rsp+0x8],0x0
+75 07                                            ; 0x9DA5 jne    0x9dae
+48 8B 44 24 10                                   ; 0x9DA7 mov    rax,QWORD PTR [rsp+0x10]
+C9                                               ; 0x9DAC leave
+C3                                               ; 0x9DAD ret
+E9 3E 82 FF FF                                   ; 0x9DAE jmp    0x1ff1
+E9 EF DF FF FF                                   ; 0x9DB3 jmp    0x7da7
+48 8B 4D B8                                      ; 0x9DB8 mov    rcx,QWORD PTR [rbp-0x48]
+48 85 C9                                         ; 0x9DBC test   rcx,rcx
+0F 84 DD 00 00 00                                ; 0x9DBF je     0x9ea2
+48 8B 45 F8                                      ; 0x9DC5 mov    rax,QWORD PTR [rbp-0x8]
+48 8B 55 A8                                      ; 0x9DC9 mov    rdx,QWORD PTR [rbp-0x58]
+48 83 C2 02                                      ; 0x9DCD add    rdx,0x2
+48 39 50 F8                                      ; 0x9DD1 cmp    QWORD PTR [rax-0x8],rdx
+0F 85 D8 EA FF FF                                ; 0x9DD5 jne    0x88b3
+48 C7 45 98 00 00 00 00                          ; 0x9DDB mov    QWORD PTR [rbp-0x68],0x0
+48 8B 45 98                                      ; 0x9DE3 mov    rax,QWORD PTR [rbp-0x68]
+48 3B 45 B8                                      ; 0x9DE7 cmp    rax,QWORD PTR [rbp-0x48]
+73 38                                            ; 0x9DEB jae    0x9e25
+48 C1 E0 05                                      ; 0x9DED shl    rax,0x5
+48 8D 3D D0 F5 FF FF                             ; 0x9DF1 lea    rdi,[rip+0xfffffffffffff5d0]        # 0x93c8
+48 01 C7                                         ; 0x9DF8 add    rdi,rax
+48 83 7F 08 00                                   ; 0x9DFB cmp    QWORD PTR [rdi+0x8],0x0
+75 1D                                            ; 0x9E00 jne    0x9e1f
+48 8B 17                                         ; 0x9E02 mov    rdx,QWORD PTR [rdi]
+48 8B 45 F8                                      ; 0x9E05 mov    rax,QWORD PTR [rbp-0x8]
+48 8B 44 D0 10                                   ; 0x9E09 mov    rax,QWORD PTR [rax+rdx*8+0x10]
+48 8B 4F 10                                      ; 0x9E0E mov    rcx,QWORD PTR [rdi+0x10]
+E8 59 EC FF FF                                   ; 0x9E12 call   0x8a70
+85 C0                                            ; 0x9E17 test   eax,eax
+0F 84 94 EA FF FF                                ; 0x9E19 je     0x88b3
+48 FF 45 98                                      ; 0x9E1F inc    QWORD PTR [rbp-0x68]
+EB BE                                            ; 0x9E23 jmp    0x9de3
+48 8B 05 E0 82 FF FF                             ; 0x9E25 mov    rax,QWORD PTR [rip+0xffffffffffff82e0]        # 0x210c
+48 89 45 D0                                      ; 0x9E2C mov    QWORD PTR [rbp-0x30],rax
+48 C7 45 98 00 00 00 00                          ; 0x9E30 mov    QWORD PTR [rbp-0x68],0x0
+48 8B 45 98                                      ; 0x9E38 mov    rax,QWORD PTR [rbp-0x68]
+48 3B 45 B8                                      ; 0x9E3C cmp    rax,QWORD PTR [rbp-0x48]
+73 60                                            ; 0x9E40 jae    0x9ea2
+48 C1 E0 05                                      ; 0x9E42 shl    rax,0x5
+48 8D 3D 7B F5 FF FF                             ; 0x9E46 lea    rdi,[rip+0xfffffffffffff57b]        # 0x93c8
+48 01 C7                                         ; 0x9E4D add    rdi,rax
+48 83 7F 08 01                                   ; 0x9E50 cmp    QWORD PTR [rdi+0x8],0x1
+75 45                                            ; 0x9E55 jne    0x9e9c
+48 8B 47 10                                      ; 0x9E57 mov    rax,QWORD PTR [rdi+0x10]
+48 8B 57 18                                      ; 0x9E5B mov    rdx,QWORD PTR [rdi+0x18]
+E8 EC EB FF FF                                   ; 0x9E5F call   0x8a50
+48 8B 4D 98                                      ; 0x9E64 mov    rcx,QWORD PTR [rbp-0x68]
+48 C1 E1 05                                      ; 0x9E68 shl    rcx,0x5
+48 8D 3D 55 F5 FF FF                             ; 0x9E6C lea    rdi,[rip+0xfffffffffffff555]        # 0x93c8
+48 01 CF                                         ; 0x9E73 add    rdi,rcx
+48 8B 17                                         ; 0x9E76 mov    rdx,QWORD PTR [rdi]
+48 8B 4D F8                                      ; 0x9E79 mov    rcx,QWORD PTR [rbp-0x8]
+48 8B 54 D1 10                                   ; 0x9E7D mov    rdx,QWORD PTR [rcx+rdx*8+0x10]
+48 8D 3D 8B 84 FF FF                             ; 0x9E82 lea    rdi,[rip+0xffffffffffff848b]        # 0x2314
+48 89 14 C7                                      ; 0x9E89 mov    QWORD PTR [rdi+rax*8],rdx
+48 8D 3D 80 85 FF FF                             ; 0x9E8D lea    rdi,[rip+0xffffffffffff8580]        # 0x2414
+48 C7 04 C7 00 00 00 00                          ; 0x9E94 mov    QWORD PTR [rdi+rax*8],0x0
+48 FF 45 98                                      ; 0x9E9C inc    QWORD PTR [rbp-0x68]
+EB 96                                            ; 0x9EA0 jmp    0x9e38
+E9 9C E9 FF FF                                   ; 0x9EA2 jmp    0x8843
+48 83 7D E0 02                                   ; 0x9EA7 cmp    QWORD PTR [rbp-0x20],0x2
+74 0E                                            ; 0x9EAC je     0x9ebc
+48 83 7D E0 03                                   ; 0x9EAE cmp    QWORD PTR [rbp-0x20],0x3
+75 12                                            ; 0x9EB3 jne    0x9ec7
+48 83 7D B8 00                                   ; 0x9EB5 cmp    QWORD PTR [rbp-0x48],0x0
+74 0B                                            ; 0x9EBA je     0x9ec7
+48 8B 4D D0                                      ; 0x9EBC mov    rcx,QWORD PTR [rbp-0x30]
+48 89 0D 45 82 FF FF                             ; 0x9EC0 mov    QWORD PTR [rip+0xffffffffffff8245],rcx        # 0x210c
+E9 8E E8 FF FF                                   ; 0x9EC7 jmp    0x875a
+90                                               ; 0x9ECC nop
+90                                               ; 0x9ECD nop
+90                                               ; 0x9ECE nop
+90                                               ; 0x9ECF nop
+; 0x9ED0..0xBFFF spare
+zeros 8496

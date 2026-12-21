@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- stage0 variant payload fields: `Case(field: Type)` declarations (32 fields), `Name.Case(...)` construction with positional/named/mixed arguments, and payload patterns `Name.Case(field)` / `Name.Case(field: pattern)` with literal, binding or `_` subpatterns; bound fields are arm-scoped immutable bindings. Code 0x9800..0x9ED0, tables 0x90C0..0x97C8. 40 stage0 cases (465/465).
 - compiler AST and HIR lowering units: `ast.sabre` node kinds/constructors/classification and `hir.sabre` AST-to-HIR mapping with recursive lowering (parse suite 34/34).
 - tests/spec: 13 conformance cases for variant path patterns, array literal patterns, binding shadowing/release and chained field assignment (129/129).
 - stdlib: `parity` and `rotate_left` (bits), `digit_count` and `digit_sum` (integer), `midpoint` and `div_floor` (math), each with a verbatim unit test; unit suite 75/75.

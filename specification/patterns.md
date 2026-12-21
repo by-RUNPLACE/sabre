@@ -750,11 +750,14 @@ and its catalog before use. Stage0 does not emit identifiers: it prints
 Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
 
 - `select expression { pattern => { ... } }` with `_`, integer, Text, Char,
-  `true`/`false` and array literal patterns, identifier binding patterns and
-  `Name.Case` variant path patterns;
+  `true`/`false` and array literal patterns, identifier binding patterns,
+  `Name.Case` variant path patterns and payload patterns
+  `Name.Case(field)` / `Name.Case(field: pattern)` with literal, binding or
+  `_` subpatterns;
   the first matching arm runs. Array patterns match by length and
   element-wise. A binding is irrefutable, immutable, shadows enclosing
-  names and is visible only inside its arm block.
+  names and is visible only inside its arm block; a payload field binding is
+  arm-scoped the same way.
 - No exhaustiveness check and no arm reachability check.
 - A select that matches nothing falls through to the code after it. This
   contradicts the specification, which requires exhaustiveness, but only
@@ -763,8 +766,8 @@ Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
   least one arm.
 - No type checking: `select true { 1 => { } }` matches, because `true` is the
   integer 1 at runtime.
-- No payload binding, no payload patterns, no guards, no
-  rest, or, range or record patterns.
+- No nested variant or record patterns inside a payload field, no duplicate
+  binding rejection, no guards, no rest, or, range or record patterns.
 - Evidence: `tests/spec/cases/13_select_integer_arm.sabre` through
   `17_select_nested.sabre`, `109_text_pattern.sabre`, `110_char_pattern.sabre`,
   `111_select_binding.sabre`, `112_select_binding_scope.sabre`,
@@ -773,10 +776,10 @@ Implemented today (stage0, `bootstrap/stage0/README.md`, `STATUS.md`):
 Specified in 0.1 but not implemented:
 
 - Every pattern form in the 0.1 grammar beyond `_`, integer/Text/Char/
-  `true`/`false`/array literals, identifier bindings and unit-case variant
-  paths:
+  `true`/`false`/array literals, identifier bindings, unit-case variant
+  paths and payload patterns with literal/binding/`_` subpatterns:
   float and bytes literals;
-  positional and named payload patterns.
+  nested variant or record patterns inside payload fields.
 - Payload field coverage rules.
 - Typing of patterns against the scrutinee type.
 - Binding modes and the ownership rules of select.
