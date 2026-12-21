@@ -3438,7 +3438,7 @@ B9 06 00 00 00                                   ; 0x83FA mov ecx,6
 E8 5A 8E FF FF                                   ; 0x83FF call 0x125E
 85 C0                                            ; 0x8404 test eax,eax
 0F 85 05 00 00 00                                ; 0x8406 jne tde_record
-E9 EF 08 00 00                                   ; 0x840C jmp variant_or_private_ext (0x8D00)
+E9 DF 1A 00 00                                   ; 0x840C jmp decl_dispatch_ext (0x9EF0)
 E8 EB FE FF FF                                   ; 0x8411 call parse_record_decl
 E9 E9 94 FF FF                                   ; 0x8416 jmp 0x1904
 49 89 C5                                         ; 0x841B mov r13,rax
@@ -3531,7 +3531,7 @@ E9 8B 9A FF FF                                   ; 0x8561 jmp 0x1FF1
 41 55                                            ; 0x856E push r13
 41 56                                            ; 0x8570 push r14
 E8 36 8D FF FF                                   ; 0x8572 call 0x12AD
-E8 7E 8C FF FF                                   ; 0x8577 call 0x11FA
+E8 E2 22 00 00                                   ; 0x8577 call method_or_field (0xA85E)
 49 89 C3                                         ; 0x857C mov r11,rax
 49 89 D5                                         ; 0x857F mov r13,rdx
 48 8B 45 F8                                      ; 0x8582 mov rax,[rbp-8]
@@ -4688,5 +4688,764 @@ E9 8E E8 FF FF                                   ; 0x9EC7 jmp    0x875a
 90                                               ; 0x9ECD nop
 90                                               ; 0x9ECE nop
 90                                               ; 0x9ECF nop
-; 0x9ED0..0xBFFF spare
-zeros 8496
+; 0x9ED0..0xBFFF: contract/extend/method support (stage 3)
+; ---- contract/extend keyword bytes @0x9ED0 ----
+63 6F 6E 74 72 61 63 74 ; 0x9ED0 "contract"
+65 78 74 65 6E 64 ; 0x9ED8 "extend"
+63 6F 6E 66 6F 72 6D 73 ; 0x9EDE "conforms"
+61 6C 69 61 73 ; 0x9EE6 "alias"
+73 65 6C 66 ; 0x9EEB "self"
+zeros 1 ; 0x9EEF pad to code
+4C 89 E8 ; 0x9EF0 dd: mov rax,r13
+4C 89 F2 ; 0x9EF3 mov rdx,r14
+48 8D 35 D3 FF FF FF ; 0x9EF6 lea rsi,[rip+kw_contract]
+B9 08 00 00 00 ; 0x9EFD mov ecx,8
+E8 57 73 FF FF ; 0x9F02 call word_eq
+85 C0 ; 0x9F07 test eax,eax
+0F 85 43 00 00 00 ; 0x9F09 jnz dd_contract
+4C 89 E8 ; 0x9F0F mov rax,r13
+4C 89 F2 ; 0x9F12 mov rdx,r14
+48 8D 35 BC FF FF FF ; 0x9F15 lea rsi,[rip+kw_extend]
+B9 06 00 00 00 ; 0x9F1C mov ecx,6
+E8 38 73 FF FF ; 0x9F21 call word_eq
+85 C0 ; 0x9F26 test eax,eax
+0F 85 2E 00 00 00 ; 0x9F28 jnz dd_extend
+4C 89 E8 ; 0x9F2E mov rax,r13
+4C 89 F2 ; 0x9F31 mov rdx,r14
+48 8D 35 AB FF FF FF ; 0x9F34 lea rsi,[rip+kw_alias]
+B9 05 00 00 00 ; 0x9F3B mov ecx,5
+E8 19 73 FF FF ; 0x9F40 call word_eq
+85 C0 ; 0x9F45 test eax,eax
+0F 85 19 00 00 00 ; 0x9F47 jnz dd_alias
+E9 AE ED FF FF ; 0x9F4D jmp variant_or_private_ext
+E8 4D 02 00 00 ; 0x9F52 dd_contract: call parse_contract_decl
+E9 A8 79 FF FF ; 0x9F57 jmp parse_top loop
+E8 F8 04 00 00 ; 0x9F5C dd_extend: call parse_extend_decl
+E9 9E 79 FF FF ; 0x9F61 jmp parse_top loop
+E8 BA 04 00 00 ; 0x9F66 dd_alias: call parse_alias_decl
+E9 94 79 FF FF ; 0x9F6B jmp parse_top loop
+31 C9 ; 0x9F70 sgp: xor ecx,ecx
+0F B6 03 ; 0x9F72 sgp_loop: movzx eax,byte [rbx]
+84 C0 ; 0x9F75 test al,al
+0F 84 30 00 00 00 ; 0x9F77 jz sgp_err
+3C 3C ; 0x9F7D cmp al,'<'
+0F 84 10 00 00 00 ; 0x9F7F je sgp_open
+3C 3E ; 0x9F85 cmp al,'>'
+0F 84 12 00 00 00 ; 0x9F87 je sgp_close
+48 FF C3 ; 0x9F8D inc rbx
+E9 DD FF FF FF ; 0x9F90 jmp sgp_loop
+FF C1 ; 0x9F95 sgp_open: inc ecx
+48 FF C3 ; 0x9F97 inc rbx
+E9 D3 FF FF FF ; 0x9F9A jmp sgp_loop
+FF C9 ; 0x9F9F sgp_close: dec ecx
+48 FF C3 ; 0x9FA1 inc rbx
+85 C9 ; 0x9FA4 test ecx,ecx
+0F 85 C6 FF FF FF ; 0x9FA6 jnz sgp_loop
+C3 ; 0x9FAC ret
+E9 3F 80 FF FF ; 0x9FAD sgp_err: jmp error_thunk
+B9 01 00 00 00 ; 0x9FB2 stcp: mov ecx,1 (depth)
+45 31 C0 ; 0x9FB7 xor r8d,r8d (parameter count)
+0F B6 03 ; 0x9FBA stcp_lead: movzx eax,byte [rbx]
+3C 20 ; 0x9FBD cmp al,' '
+74 04 ; 0x9FBF je stcp_lead_next
+3C 09 ; 0x9FC1 cmp al,9
+75 08 ; 0x9FC3 jne stcp_first
+48 FF C3 ; 0x9FC5 stcp_lead_next: inc rbx
+E9 ED FF FF FF ; 0x9FC8 jmp stcp_lead
+3C 29 ; 0x9FCD stcp_first: cmp al,')'
+75 04 ; 0x9FCF jne stcp_nonempty
+48 FF C3 ; 0x9FD1 inc rbx
+C3 ; 0x9FD4 ret (0 parameters)
+41 B8 01 00 00 00 ; 0x9FD5 stcp_nonempty: mov r8d,1
+0F B6 03 ; 0x9FDB stcp_loop: movzx eax,byte [rbx]
+84 C0 ; 0x9FDE test al,al
+0F 84 48 00 00 00 ; 0x9FE0 jz stcp_err
+3C 28 ; 0x9FE6 cmp al,'('
+0F 84 18 00 00 00 ; 0x9FE8 je stcp_open
+3C 29 ; 0x9FEE cmp al,')'
+0F 84 2A 00 00 00 ; 0x9FF0 je stcp_close
+3C 2C ; 0x9FF6 cmp al,','
+0F 84 12 00 00 00 ; 0x9FF8 je stcp_comma
+48 FF C3 ; 0x9FFE inc rbx
+E9 D5 FF FF FF ; 0xA001 jmp stcp_loop
+FF C1 ; 0xA006 stcp_open: inc ecx
+48 FF C3 ; 0xA008 inc rbx
+E9 CB FF FF FF ; 0xA00B jmp stcp_loop
+83 F9 01 ; 0xA010 stcp_comma: cmp ecx,1
+75 03 ; 0xA013 jne stcp_comma_next
+41 FF C0 ; 0xA015 inc r8d
+48 FF C3 ; 0xA018 stcp_comma_next: inc rbx
+E9 BB FF FF FF ; 0xA01B jmp stcp_loop
+FF C9 ; 0xA020 stcp_close: dec ecx
+48 FF C3 ; 0xA022 inc rbx
+85 C9 ; 0xA025 test ecx,ecx
+0F 85 AE FF FF FF ; 0xA027 jnz stcp_loop
+C3 ; 0xA02D ret
+E9 BE 7F FF FF ; 0xA02E stcp_err: jmp error_thunk
+31 C9 ; 0xA033 stbs: xor ecx,ecx
+0F B6 03 ; 0xA035 stbs_loop: movzx eax,byte [rbx]
+84 C0 ; 0xA038 test al,al
+0F 84 65 00 00 00 ; 0xA03A jz stbs_err
+3C 28 ; 0xA040 cmp al,'('
+0F 84 30 00 00 00 ; 0xA042 je stbs_open
+3C 5B ; 0xA048 cmp al,'['
+0F 84 28 00 00 00 ; 0xA04A je stbs_open
+3C 29 ; 0xA050 cmp al,')'
+0F 84 2A 00 00 00 ; 0xA052 je stbs_close
+3C 5D ; 0xA058 cmp al,']'
+0F 84 22 00 00 00 ; 0xA05A je stbs_close
+3C 3B ; 0xA060 cmp al,';'
+0F 84 2C 00 00 00 ; 0xA062 je stbs_maybe
+3C 7B ; 0xA068 cmp al,'{'
+0F 84 24 00 00 00 ; 0xA06A je stbs_maybe
+48 FF C3 ; 0xA070 inc rbx
+E9 BD FF FF FF ; 0xA073 jmp stbs_loop
+FF C1 ; 0xA078 stbs_open: inc ecx
+48 FF C3 ; 0xA07A inc rbx
+E9 B3 FF FF FF ; 0xA07D jmp stbs_loop
+85 C9 ; 0xA082 stbs_close: test ecx,ecx
+0F 84 1B 00 00 00 ; 0xA084 jz stbs_err
+FF C9 ; 0xA08A dec ecx
+48 FF C3 ; 0xA08C inc rbx
+E9 A1 FF FF FF ; 0xA08F jmp stbs_loop
+85 C9 ; 0xA094 stbs_maybe: test ecx,ecx
+0F 85 01 00 00 00 ; 0xA096 jnz stbs_next
+C3 ; 0xA09C ret
+48 FF C3 ; 0xA09D stbs_next: inc rbx
+E9 90 FF FF FF ; 0xA0A0 jmp stbs_loop
+E9 47 7F FF FF ; 0xA0A5 stbs_err: jmp error_thunk
+49 89 C5 ; 0xA0AA cms: mov r13,rax (name survives word_eq)
+49 89 D6 ; 0xA0AD mov r14,rdx
+4D 89 D9 ; 0xA0B0 mov r9,r11 (current contract member start)
+48 8B 0D CE 0F 00 00 ; 0xA0B3 mov rcx,[rip+contract_member_total]
+48 83 F9 10 ; 0xA0BA cmp rcx,16
+0F 83 7B 00 00 00 ; 0xA0BE jae cms_err
+48 83 EC 08 ; 0xA0C4 sub rsp,8 (align for word_eq)
+49 39 C9 ; 0xA0C8 cms_dup_loop: cmp r9,rcx
+0F 83 38 00 00 00 ; 0xA0CB jae cms_dup_done
+48 8D 3D 38 10 00 00 ; 0xA0D1 lea rdi,[rip+member_name_lens]
+4A 8B 0C CF ; 0xA0D8 mov rcx,[rdi+r9*8]
+48 8D 3D AD 0F 00 00 ; 0xA0DC lea rdi,[rip+member_names]
+4A 8B 34 CF ; 0xA0E3 mov rsi,[rdi+r9*8]
+4C 89 E8 ; 0xA0E7 mov rax,r13
+4C 89 F2 ; 0xA0EA mov rdx,r14
+E8 6C 71 FF FF ; 0xA0ED call word_eq
+85 C0 ; 0xA0F2 test eax,eax
+0F 85 45 00 00 00 ; 0xA0F4 jnz cms_err (duplicate member)
+49 FF C1 ; 0xA0FA inc r9
+48 8B 0D 84 0F 00 00 ; 0xA0FD mov rcx,[rip+contract_member_total]
+E9 BF FF FF FF ; 0xA104 jmp cms_dup_loop
+48 83 C4 08 ; 0xA109 cms_dup_done: add rsp,8
+4C 89 E8 ; 0xA10D mov rax,r13
+4C 89 F2 ; 0xA110 mov rdx,r14
+48 8D 3D 76 0F 00 00 ; 0xA113 lea rdi,[rip+member_names]
+48 89 04 CF ; 0xA11A mov [rdi+rcx*8],rax
+48 8D 3D EB 0F 00 00 ; 0xA11E lea rdi,[rip+member_name_lens]
+48 89 14 CF ; 0xA125 mov [rdi+rcx*8],rdx
+48 8D 3D 60 10 00 00 ; 0xA129 lea rdi,[rip+member_kinds]
+4C 89 14 CF ; 0xA130 mov [rdi+rcx*8],r10
+48 FF C1 ; 0xA134 inc rcx
+48 89 0D 4A 0F 00 00 ; 0xA137 mov [rip+contract_member_total],rcx
+C3 ; 0xA13E ret
+E9 AD 7E FF FF ; 0xA13F cms_err: jmp error_thunk
+48 83 EC 08 ; 0xA144 cf: sub rsp,8
+49 89 C2 ; 0xA148 mov r10,rax
+49 89 D3 ; 0xA14B mov r11,rdx
+45 31 C9 ; 0xA14E xor r9d,r9d
+48 8B 05 A8 0E 00 00 ; 0xA151 cf_loop: mov rax,[rip+contract_count]
+49 39 C1 ; 0xA158 cmp r9,rax
+0F 83 39 00 00 00 ; 0xA15B jae cf_notfound
+48 8D 3D C0 0E 00 00 ; 0xA161 lea rdi,[rip+contract_name_lens]
+4A 8B 0C CF ; 0xA168 mov rcx,[rdi+r9*8]
+48 8D 3D 95 0E 00 00 ; 0xA16C lea rdi,[rip+contract_names]
+4A 8B 34 CF ; 0xA173 mov rsi,[rdi+r9*8]
+4C 89 D0 ; 0xA177 mov rax,r10
+4C 89 DA ; 0xA17A mov rdx,r11
+E8 DC 70 FF FF ; 0xA17D call word_eq
+85 C0 ; 0xA182 test eax,eax
+0F 85 08 00 00 00 ; 0xA184 jnz cf_found
+49 FF C1 ; 0xA18A inc r9
+E9 BF FF FF FF ; 0xA18D jmp cf_loop
+44 89 C8 ; 0xA192 cf_found: mov eax,r9d
+48 83 C4 08 ; 0xA195 add rsp,8
+C3 ; 0xA199 ret
+B8 FF FF FF FF ; 0xA19A cf_notfound: mov eax,-1
+48 83 C4 08 ; 0xA19F add rsp,8
+C3 ; 0xA1A3 ret
+55 ; 0xA1A4 pcd: push rbp
+48 89 E5 ; 0xA1A5 mov rbp,rsp
+48 83 EC 30 ; 0xA1A8 sub rsp,0x30
+E8 49 70 FF FF ; 0xA1AC call read_word
+48 89 45 F8 ; 0xA1B1 mov [rbp-8],rax
+48 89 55 F0 ; 0xA1B5 mov [rbp-16],rdx
+48 8B 0D 40 0E 00 00 ; 0xA1B9 mov rcx,[rip+contract_count]
+48 83 F9 04 ; 0xA1C0 cmp rcx,4 (capacity)
+0F 83 56 02 00 00 ; 0xA1C4 jae pcd_err
+48 89 4D E8 ; 0xA1CA mov [rbp-24],rcx
+48 C7 45 D8 00 00 00 00 ; 0xA1CE mov qword [rbp-40],0
+4C 8B 45 D8 ; 0xA1D6 pcd_dup: mov r8,[rbp-40]
+48 8B 0D 1F 0E 00 00 ; 0xA1DA mov rcx,[rip+contract_count]
+49 39 C8 ; 0xA1E1 cmp r8,rcx
+0F 83 34 00 00 00 ; 0xA1E4 jae pcd_dup_done
+48 8D 3D 37 0E 00 00 ; 0xA1EA lea rdi,[rip+contract_name_lens]
+4A 8B 0C C7 ; 0xA1F1 mov rcx,[rdi+r8*8]
+48 8D 3D 0C 0E 00 00 ; 0xA1F5 lea rdi,[rip+contract_names]
+4A 8B 34 C7 ; 0xA1FC mov rsi,[rdi+r8*8]
+48 8B 45 F8 ; 0xA200 mov rax,[rbp-8]
+48 8B 55 F0 ; 0xA204 mov rdx,[rbp-16]
+E8 51 70 FF FF ; 0xA208 call word_eq
+85 C0 ; 0xA20D test eax,eax
+0F 85 0B 02 00 00 ; 0xA20F jnz pcd_err (duplicate)
+48 FF 45 D8 ; 0xA215 inc qword [rbp-40]
+E9 B8 FF FF FF ; 0xA219 jmp pcd_dup
+48 8B 4D E8 ; 0xA21E pcd_dup_done: mov rcx,[rbp-24]
+48 8D 3D DF 0D 00 00 ; 0xA222 lea rdi,[rip+contract_names]
+48 8B 45 F8 ; 0xA229 mov rax,[rbp-8]
+48 89 04 CF ; 0xA22D mov [rdi+rcx*8],rax
+48 8D 3D F0 0D 00 00 ; 0xA231 lea rdi,[rip+contract_name_lens]
+48 8B 45 F0 ; 0xA238 mov rax,[rbp-16]
+48 89 04 CF ; 0xA23C mov [rdi+rcx*8],rax
+48 8B 05 41 0E 00 00 ; 0xA240 mov rax,[rip+contract_member_total]
+48 89 45 E0 ; 0xA247 mov [rbp-32],rax
+48 8D 3D F6 0D 00 00 ; 0xA24B lea rdi,[rip+contract_member_starts]
+48 89 04 CF ; 0xA252 mov [rdi+rcx*8],rax
+E8 52 70 FF FF ; 0xA256 call skip_ws
+80 3B 3C ; 0xA25B cmp byte [rbx],'<'
+0F 85 05 00 00 00 ; 0xA25E jne pcd_open
+E8 07 FD FF FF ; 0xA264 call skip_generic_params
+B1 7B ; 0xA269 pcd_open: mov cl,'{'
+E8 27 70 FF FF ; 0xA26B call expect_char
+E8 38 70 FF FF ; 0xA270 pcd_item: call skip_ws
+80 3B 7D ; 0xA275 cmp byte [rbx],'}'
+0F 84 72 01 00 00 ; 0xA278 je pcd_done
+E8 77 6F FF FF ; 0xA27E call read_word
+49 89 C5 ; 0xA283 mov r13,rax
+49 89 D6 ; 0xA286 mov r14,rdx
+48 8D 35 0B 73 FF FF ; 0xA289 lea rsi,[rip+kw_routine]
+B9 07 00 00 00 ; 0xA290 mov ecx,7
+E8 C4 6F FF FF ; 0xA295 call word_eq
+85 C0 ; 0xA29A test eax,eax
+0F 85 24 00 00 00 ; 0xA29C jnz pcd_routine
+4C 89 E8 ; 0xA2A2 mov rax,r13
+4C 89 F2 ; 0xA2A5 mov rdx,r14
+48 8D 35 37 FC FF FF ; 0xA2A8 lea rsi,[rip+kw_alias]
+B9 05 00 00 00 ; 0xA2AF mov ecx,5
+E8 A5 6F FF FF ; 0xA2B4 call word_eq
+85 C0 ; 0xA2B9 test eax,eax
+0F 85 DA 00 00 00 ; 0xA2BB jnz pcd_alias
+E9 5A 01 00 00 ; 0xA2C1 jmp pcd_err
+E8 2F 6F FF FF ; 0xA2C6 pcd_routine: call read_word
+49 89 C5 ; 0xA2CB mov r13,rax (member name)
+49 89 D6 ; 0xA2CE mov r14,rdx
+49 C7 C2 01 00 00 00 ; 0xA2D1 mov r10,1 (required)
+4C 8B 5D E0 ; 0xA2D8 mov r11,[rbp-32] (member start)
+E8 C9 FD FF FF ; 0xA2DC call contract_member_store
+E8 C7 6F FF FF ; 0xA2E1 call skip_ws
+80 3B 3C ; 0xA2E6 cmp byte [rbx],'<'
+0F 85 05 00 00 00 ; 0xA2E9 jne pcd_r_paren
+E8 7C FC FF FF ; 0xA2EF call skip_generic_params
+B1 28 ; 0xA2F4 pcd_r_paren: mov cl,'('
+E8 9C 6F FF FF ; 0xA2F6 call expect_char
+48 89 5D D8 ; 0xA2FB mov [rbp-40],rbx (parameter text)
+E8 AE FC FF FF ; 0xA2FF call skip_to_close_paren
+4C 89 45 D0 ; 0xA304 mov [rbp-48],r8 (parameter count)
+E8 A0 6F FF FF ; 0xA308 call skip_ws
+80 3B 2D ; 0xA30D cmp byte [rbx],'-'
+0F 85 0F 00 00 00 ; 0xA310 jne pcd_r_after_type
+48 FF C3 ; 0xA316 inc rbx
+B1 3E ; 0xA319 mov cl,'>'
+E8 77 6F FF FF ; 0xA31B call expect_char
+E8 0E FD FF FF ; 0xA320 call skip_type_brace_semicolon
+80 3B 3B ; 0xA325 pcd_r_after_type: cmp byte [rbx],';'
+0F 85 08 00 00 00 ; 0xA328 jne pcd_r_default
+48 FF C3 ; 0xA32E inc rbx
+E9 3A FF FF FF ; 0xA331 jmp pcd_item
+48 8B 0D 4B 0D 00 00 ; 0xA336 pcd_r_default: mov rcx,[rip+contract_member_total]
+48 FF C9 ; 0xA33D dec rcx
+48 8D 3D 49 0E 00 00 ; 0xA340 lea rdi,[rip+member_kinds]
+48 C7 04 CF 02 00 00 00 ; 0xA347 mov qword [rdi+rcx*8],2 (default)
+4C 89 E8 ; 0xA34F mov rax,r13
+4C 89 F2 ; 0xA352 mov rdx,r14
+48 8D 73 01 ; 0xA355 lea rsi,[rbx+1] (default body)
+E8 92 76 FF FF ; 0xA359 call add_routine
+48 8D 3D A3 C8 FF FF ; 0xA35E lea rdi,[rip+param_ptrs]
+48 8B 55 D8 ; 0xA365 mov rdx,[rbp-40]
+48 89 14 C7 ; 0xA369 mov [rdi+rax*8],rdx
+48 8D 3D 94 CC FF FF ; 0xA36D lea rdi,[rip+param_counts]
+48 8B 55 D0 ; 0xA374 mov rdx,[rbp-48]
+48 89 14 C7 ; 0xA378 mov [rdi+rax*8],rdx
+48 8B 0D 05 0D 00 00 ; 0xA37C mov rcx,[rip+contract_member_total]
+48 FF C9 ; 0xA383 dec rcx
+48 8D 3D D3 11 00 00 ; 0xA386 lea rdi,[rip+member_routine_idx]
+48 89 04 CF ; 0xA38D mov [rdi+rcx*8],rax
+E8 9A 74 FF FF ; 0xA391 call skip_block
+E9 D5 FE FF FF ; 0xA396 jmp pcd_item
+E8 5A 6E FF FF ; 0xA39B pcd_alias: call read_word
+49 C7 C2 03 00 00 00 ; 0xA3A0 mov r10,3 (associated type)
+4C 8B 5D E0 ; 0xA3A7 mov r11,[rbp-32] (member start)
+E8 FA FC FF FF ; 0xA3AB call contract_member_store
+E8 F8 6E FF FF ; 0xA3B0 call skip_ws
+80 3B 3D ; 0xA3B5 cmp byte [rbx],'='
+0F 85 26 00 00 00 ; 0xA3B8 jne pcd_a_semi
+48 8B 0D C3 0C 00 00 ; 0xA3BE mov rcx,[rip+contract_member_total]
+48 FF C9 ; 0xA3C5 dec rcx
+48 8D 3D C1 0D 00 00 ; 0xA3C8 lea rdi,[rip+member_kinds]
+48 C7 04 CF 04 00 00 00 ; 0xA3CF mov qword [rdi+rcx*8],4 (default associated type)
+48 FF C3 ; 0xA3D7 inc rbx
+E8 E3 DE FF FF ; 0xA3DA call skip_type_to_semicolon
+E9 8C FE FF FF ; 0xA3DF jmp pcd_item
+B1 3B ; 0xA3E4 pcd_a_semi: mov cl,';'
+E8 AC 6E FF FF ; 0xA3E6 call expect_char
+E9 80 FE FF FF ; 0xA3EB jmp pcd_item
+48 FF C3 ; 0xA3F0 pcd_done: inc rbx
+48 8B 05 8E 0C 00 00 ; 0xA3F3 mov rax,[rip+contract_member_total]
+48 2B 45 E0 ; 0xA3FA sub rax,[rbp-32]
+48 8B 4D E8 ; 0xA3FE mov rcx,[rbp-24]
+48 8D 3D 5F 0C 00 00 ; 0xA402 lea rdi,[rip+contract_member_counts]
+48 89 04 CF ; 0xA409 mov [rdi+rcx*8],rax
+48 8B 05 EC 0B 00 00 ; 0xA40D mov rax,[rip+contract_count]
+48 FF C0 ; 0xA414 inc rax
+48 89 05 E2 0B 00 00 ; 0xA417 mov [rip+contract_count],rax
+C9 ; 0xA41E leave
+C3 ; 0xA41F ret
+E9 CC 7B FF FF ; 0xA420 pcd_err: jmp error_thunk
+55 ; 0xA425 pad: push rbp
+48 89 E5 ; 0xA426 mov rbp,rsp
+48 83 EC 10 ; 0xA429 sub rsp,0x10
+E8 C8 6D FF FF ; 0xA42D call read_word
+49 89 C5 ; 0xA432 mov r13,rax
+49 89 D6 ; 0xA435 mov r14,rdx
+E8 70 6E FF FF ; 0xA438 call skip_ws
+80 3B 3C ; 0xA43D cmp byte [rbx],'<'
+0F 85 05 00 00 00 ; 0xA440 jne pad_eq
+E8 25 FB FF FF ; 0xA446 call skip_generic_params
+B1 3D ; 0xA44B pad_eq: mov cl,'='
+E8 45 6E FF FF ; 0xA44D call expect_char
+E8 6B DE FF FF ; 0xA452 call skip_type_to_semicolon
+C9 ; 0xA457 leave
+C3 ; 0xA458 ret
+55 ; 0xA459 ped: push rbp
+48 89 E5 ; 0xA45A mov rbp,rsp
+48 83 EC 40 ; 0xA45D sub rsp,0x40
+E8 94 6D FF FF ; 0xA461 call read_word
+49 89 C5 ; 0xA466 ped_path: mov r13,rax (path segment)
+49 89 D6 ; 0xA469 mov r14,rdx
+E8 3C 6E FF FF ; 0xA46C call skip_ws
+80 3B 2E ; 0xA471 cmp byte [rbx],'.'
+0F 85 0D 00 00 00 ; 0xA474 jne ped_path_done
+48 FF C3 ; 0xA47A inc rbx
+E8 78 6D FF FF ; 0xA47D call read_word
+E9 DF FF FF FF ; 0xA482 jmp ped_path
+4C 89 E8 ; 0xA487 ped_path_done: mov rax,r13
+4C 89 F2 ; 0xA48A mov rdx,r14
+E8 6E DD FF FF ; 0xA48D call record_find
+83 F8 FF ; 0xA492 cmp eax,-1
+0F 85 25 00 00 00 ; 0xA495 jne ped_record
+4C 89 E8 ; 0xA49B mov rax,r13
+4C 89 F2 ; 0xA49E mov rdx,r14
+E8 69 E9 FF FF ; 0xA4A1 call variant_find
+83 F8 FF ; 0xA4A6 cmp eax,-1
+0F 84 89 02 00 00 ; 0xA4A9 je ped_err (unknown type)
+48 C7 45 F8 02 00 00 00 ; 0xA4AF mov qword [rbp-8],2 (variant)
+48 89 45 F0 ; 0xA4B7 mov [rbp-16],rax
+E9 0C 00 00 00 ; 0xA4BB jmp ped_type_done
+48 C7 45 F8 01 00 00 00 ; 0xA4C0 ped_record: mov qword [rbp-8],1 (record)
+48 89 45 F0 ; 0xA4C8 mov [rbp-16],rax
+48 8B 05 3D 0D 00 00 ; 0xA4CC ped_type_done: mov rax,[rip+conformance_count]
+48 89 45 E8 ; 0xA4D3 mov [rbp-24],rax (conformance start)
+E8 D1 6D FF FF ; 0xA4D7 call skip_ws
+80 3B 7B ; 0xA4DC cmp byte [rbx],'{'
+0F 84 B7 00 00 00 ; 0xA4DF je ped_open
+E8 10 6D FF FF ; 0xA4E5 call read_word
+48 8D 35 ED F9 FF FF ; 0xA4EA lea rsi,[rip+kw_conforms]
+B9 08 00 00 00 ; 0xA4F1 mov ecx,8
+E8 63 6D FF FF ; 0xA4F6 call word_eq
+85 C0 ; 0xA4FB test eax,eax
+0F 84 35 02 00 00 ; 0xA4FD jz ped_err
+E8 F2 6C FF FF ; 0xA503 ped_contract: call read_word (contract path)
+49 89 C5 ; 0xA508 ped_cpath: mov r13,rax
+49 89 D6 ; 0xA50B mov r14,rdx
+E8 9A 6D FF FF ; 0xA50E call skip_ws
+80 3B 2E ; 0xA513 cmp byte [rbx],'.'
+0F 85 0D 00 00 00 ; 0xA516 jne ped_cpath_done
+48 FF C3 ; 0xA51C inc rbx
+E8 D6 6C FF FF ; 0xA51F call read_word
+E9 DF FF FF FF ; 0xA524 jmp ped_cpath
+4C 89 E8 ; 0xA529 ped_cpath_done: mov rax,r13
+4C 89 F2 ; 0xA52C mov rdx,r14
+E8 10 FC FF FF ; 0xA52F call contract_find
+83 F8 FF ; 0xA534 cmp eax,-1
+0F 84 FB 01 00 00 ; 0xA537 je ped_err (unknown contract)
+48 8B 0D CC 0C 00 00 ; 0xA53D mov rcx,[rip+conformance_count]
+48 83 F9 08 ; 0xA544 cmp rcx,8 (capacity)
+0F 83 EA 01 00 00 ; 0xA548 jae ped_err
+4C 8D 05 C3 0C 00 00 ; 0xA54E lea r8,[rip+conf_type_kinds]
+48 8B 55 F8 ; 0xA555 mov rdx,[rbp-8]
+49 89 14 C8 ; 0xA559 mov [r8+rcx*8],rdx
+4C 8D 05 F4 0C 00 00 ; 0xA55D lea r8,[rip+conf_type_indexes]
+48 8B 55 F0 ; 0xA564 mov rdx,[rbp-16]
+49 89 14 C8 ; 0xA568 mov [r8+rcx*8],rdx
+4C 8D 05 25 0D 00 00 ; 0xA56C lea r8,[rip+conf_contracts]
+49 89 04 C8 ; 0xA573 mov [r8+rcx*8],rax
+48 FF C1 ; 0xA577 inc rcx
+48 89 0D 8F 0C 00 00 ; 0xA57A mov [rip+conformance_count],rcx
+E8 27 6D FF FF ; 0xA581 call skip_ws
+80 3B 2B ; 0xA586 cmp byte [rbx],'+'
+0F 84 05 00 00 00 ; 0xA589 je ped_plus
+E9 08 00 00 00 ; 0xA58F jmp ped_open
+48 FF C3 ; 0xA594 ped_plus: inc rbx
+E9 67 FF FF FF ; 0xA597 jmp ped_contract
+B1 7B ; 0xA59C ped_open: mov cl,'{'
+E8 F4 6C FF FF ; 0xA59E call expect_char
+48 8B 05 2E 0D 00 00 ; 0xA5A3 mov rax,[rip+ext_method_count]
+48 89 45 E0 ; 0xA5AA mov [rbp-32],rax (method start)
+E8 FA 6C FF FF ; 0xA5AE ped_item: call skip_ws
+80 3B 7D ; 0xA5B3 cmp byte [rbx],'}'
+0F 84 6A 01 00 00 ; 0xA5B6 je ped_close
+E8 39 6C FF FF ; 0xA5BC call read_word
+49 89 C5 ; 0xA5C1 mov r13,rax
+49 89 D6 ; 0xA5C4 mov r14,rdx
+48 8D 35 CD 6F FF FF ; 0xA5C7 lea rsi,[rip+kw_routine]
+B9 07 00 00 00 ; 0xA5CE mov ecx,7
+E8 86 6C FF FF ; 0xA5D3 call word_eq
+85 C0 ; 0xA5D8 test eax,eax
+0F 85 62 00 00 00 ; 0xA5DA jnz ped_routine
+4C 89 E8 ; 0xA5E0 mov rax,r13
+4C 89 F2 ; 0xA5E3 mov rdx,r14
+48 8D 35 F9 F8 FF FF ; 0xA5E6 lea rsi,[rip+kw_alias]
+B9 05 00 00 00 ; 0xA5ED mov ecx,5
+E8 67 6C FF FF ; 0xA5F2 call word_eq
+85 C0 ; 0xA5F7 test eax,eax
+0F 85 C0 00 00 00 ; 0xA5F9 jnz ped_alias
+4C 89 E8 ; 0xA5FF mov rax,r13
+4C 89 F2 ; 0xA602 mov rdx,r14
+48 8D 35 61 6F FF FF ; 0xA605 lea rsi,[rip+kw_value]
+B9 05 00 00 00 ; 0xA60C mov ecx,5
+E8 48 6C FF FF ; 0xA611 call word_eq
+85 C0 ; 0xA616 test eax,eax
+0F 85 EB 00 00 00 ; 0xA618 jnz ped_value
+4C 89 E8 ; 0xA61E mov rax,r13
+4C 89 F2 ; 0xA621 mov rdx,r14
+48 8D 35 47 6F FF FF ; 0xA624 lea rsi,[rip+kw_change]
+B9 06 00 00 00 ; 0xA62B mov ecx,6
+E8 29 6C FF FF ; 0xA630 call word_eq
+85 C0 ; 0xA635 test eax,eax
+0F 85 D9 00 00 00 ; 0xA637 jnz ped_change
+E9 F6 00 00 00 ; 0xA63D jmp ped_err
+E8 F9 83 FF FF ; 0xA642 ped_routine: call parse_routine_decl
+48 8B 0D 8A 0C 00 00 ; 0xA647 mov rcx,[rip+ext_method_count]
+48 83 F9 10 ; 0xA64E cmp rcx,16
+0F 83 E0 00 00 00 ; 0xA652 jae ped_err
+48 8D 3D 81 0F 00 00 ; 0xA658 lea rdi,[rip+ext_item_kinds]
+48 C7 04 CF 01 00 00 00 ; 0xA65F mov qword [rdi+rcx*8],1 (routine)
+48 8D 3D 72 0C 00 00 ; 0xA667 lea rdi,[rip+ext_method_names]
+4C 89 2C CF ; 0xA66E mov [rdi+rcx*8],r13
+48 8D 3D E7 0C 00 00 ; 0xA672 lea rdi,[rip+ext_method_lens]
+4C 89 34 CF ; 0xA679 mov [rdi+rcx*8],r14
+48 8D 3D 5C 0D 00 00 ; 0xA67D lea rdi,[rip+ext_method_types]
+48 8B 55 F8 ; 0xA684 mov rdx,[rbp-8] (type kind)
+48 89 14 CF ; 0xA688 mov [rdi+rcx*8],rdx
+48 8D 3D CD 0D 00 00 ; 0xA68C lea rdi,[rip+ext_method_typeidx]
+48 8B 55 F0 ; 0xA693 mov rdx,[rbp-16] (type index)
+48 89 14 CF ; 0xA697 mov [rdi+rcx*8],rdx
+48 8D 3D 3E 0E 00 00 ; 0xA69B lea rdi,[rip+ext_method_routines]
+48 8B 15 57 B9 FF FF ; 0xA6A2 mov rdx,[rip+routine_count]
+48 FF CA ; 0xA6A9 dec rdx
+48 89 14 CF ; 0xA6AC mov [rdi+rcx*8],rdx
+48 FF C1 ; 0xA6B0 inc rcx
+48 89 0D 1E 0C 00 00 ; 0xA6B3 mov [rip+ext_method_count],rcx
+E9 EF FE FF FF ; 0xA6BA jmp ped_item
+E8 61 FD FF FF ; 0xA6BF ped_alias: call parse_alias_decl
+48 8B 0D 0D 0C 00 00 ; 0xA6C4 mov rcx,[rip+ext_method_count]
+48 83 F9 10 ; 0xA6CB cmp rcx,16
+0F 83 63 00 00 00 ; 0xA6CF jae ped_err
+48 8D 3D 04 0F 00 00 ; 0xA6D5 lea rdi,[rip+ext_item_kinds]
+48 C7 04 CF 03 00 00 00 ; 0xA6DC mov qword [rdi+rcx*8],3 (alias)
+48 8D 3D F5 0B 00 00 ; 0xA6E4 lea rdi,[rip+ext_method_names]
+4C 89 2C CF ; 0xA6EB mov [rdi+rcx*8],r13
+48 8D 3D 6A 0C 00 00 ; 0xA6EF lea rdi,[rip+ext_method_lens]
+4C 89 34 CF ; 0xA6F6 mov [rdi+rcx*8],r14
+48 FF C1 ; 0xA6FA inc rcx
+48 89 0D D4 0B 00 00 ; 0xA6FD mov [rip+ext_method_count],rcx
+E9 A5 FE FF FF ; 0xA704 jmp ped_item
+45 31 DB ; 0xA709 ped_value: xor r11d,r11d
+E8 3C 6A FF FF ; 0xA70C call parse_binding
+E9 98 FE FF FF ; 0xA711 jmp ped_item
+41 BB 01 00 00 00 ; 0xA716 ped_change: mov r11d,1
+E8 2C 6A FF FF ; 0xA71C call parse_binding
+E9 88 FE FF FF ; 0xA721 jmp ped_item
+48 FF C3 ; 0xA726 ped_close: inc rbx
+48 8B 7D E8 ; 0xA729 mov rdi,[rbp-24] (conformance start)
+48 8B 75 E0 ; 0xA72D mov rsi,[rbp-32] (method start)
+E8 07 00 00 00 ; 0xA731 call check_conformance
+C9 ; 0xA736 leave
+C3 ; 0xA737 ret
+E9 B4 78 FF FF ; 0xA738 ped_err: jmp error_thunk
+55 ; 0xA73D cc: push rbp (rdi = conformance start, rsi = method start)
+48 89 E5 ; 0xA73E mov rbp,rsp
+48 83 EC 40 ; 0xA741 sub rsp,0x40
+48 89 7D F8 ; 0xA745 mov [rbp-8],rdi
+48 89 75 D0 ; 0xA749 mov [rbp-48],rsi
+48 8B 45 F8 ; 0xA74D cc_conf_loop: mov rax,[rbp-8]
+48 8B 0D B8 0A 00 00 ; 0xA751 mov rcx,[rip+conformance_count]
+48 39 C8 ; 0xA758 cmp rax,rcx
+0F 83 FB 00 00 00 ; 0xA75B jae cc_done
+48 8D 3D 30 0B 00 00 ; 0xA761 lea rdi,[rip+conf_contracts]
+48 8B 04 C7 ; 0xA768 mov rax,[rdi+rax*8]
+48 89 45 F0 ; 0xA76C mov [rbp-16],rax (contract)
+48 8B 4D F0 ; 0xA770 mov rcx,[rbp-16]
+48 8D 3D CD 08 00 00 ; 0xA774 lea rdi,[rip+contract_member_starts]
+48 8B 04 CF ; 0xA77B mov rax,[rdi+rcx*8]
+48 89 45 E8 ; 0xA77F mov [rbp-24],rax (member cursor)
+48 8D 3D DE 08 00 00 ; 0xA783 lea rdi,[rip+contract_member_counts]
+48 8B 04 CF ; 0xA78A mov rax,[rdi+rcx*8]
+48 03 45 E8 ; 0xA78E add rax,[rbp-24]
+48 89 45 E0 ; 0xA792 mov [rbp-32],rax (member end)
+48 8B 45 E8 ; 0xA796 cc_member_loop: mov rax,[rbp-24]
+48 3B 45 E0 ; 0xA79A cmp rax,[rbp-32]
+0F 83 AA 00 00 00 ; 0xA79E jae cc_next_conf
+48 8D 3D E5 09 00 00 ; 0xA7A4 lea rdi,[rip+member_kinds]
+48 8B 0C C7 ; 0xA7AB mov rcx,[rdi+rax*8]
+48 83 F9 02 ; 0xA7AF cmp rcx,2
+0F 84 8C 00 00 00 ; 0xA7B3 je cc_next_member (default routine)
+48 83 F9 04 ; 0xA7B9 cmp rcx,4
+0F 84 82 00 00 00 ; 0xA7BD je cc_next_member (default associated type)
+48 89 4D C8 ; 0xA7C3 mov [rbp-56],rcx (expected item kind)
+48 8B 4D D0 ; 0xA7C7 mov rcx,[rbp-48] (method start)
+48 89 4D D8 ; 0xA7CB mov [rbp-40],rcx (method index)
+4C 8B 45 D8 ; 0xA7CF cc_method_loop: mov r8,[rbp-40]
+48 8B 05 FE 0A 00 00 ; 0xA7D3 mov rax,[rip+ext_method_count]
+49 39 C0 ; 0xA7DA cmp r8,rax
+0F 83 74 00 00 00 ; 0xA7DD jae cc_missing
+48 8D 3D F6 0D 00 00 ; 0xA7E3 lea rdi,[rip+ext_item_kinds]
+48 8B 45 C8 ; 0xA7EA mov rax,[rbp-56]
+4A 39 04 C7 ; 0xA7EE cmp [rdi+r8*8],rax
+0F 85 43 00 00 00 ; 0xA7F2 jne cc_next_method
+48 8B 45 E8 ; 0xA7F8 mov rax,[rbp-24] (member)
+48 8D 3D 0D 09 00 00 ; 0xA7FC lea rdi,[rip+member_name_lens]
+4C 8B 1C C7 ; 0xA803 mov r11,[rdi+rax*8]
+48 8D 3D 82 08 00 00 ; 0xA807 lea rdi,[rip+member_names]
+4C 8B 14 C7 ; 0xA80E mov r10,[rdi+rax*8]
+48 8D 3D 47 0B 00 00 ; 0xA812 lea rdi,[rip+ext_method_lens]
+4A 8B 0C C7 ; 0xA819 mov rcx,[rdi+r8*8]
+48 8D 3D BC 0A 00 00 ; 0xA81D lea rdi,[rip+ext_method_names]
+4A 8B 34 C7 ; 0xA824 mov rsi,[rdi+r8*8]
+4C 89 D0 ; 0xA828 mov rax,r10
+4C 89 DA ; 0xA82B mov rdx,r11
+E8 2B 6A FF FF ; 0xA82E call word_eq
+85 C0 ; 0xA833 test eax,eax
+0F 85 09 00 00 00 ; 0xA835 jnz cc_member_ok
+48 FF 45 D8 ; 0xA83B cc_next_method: inc qword [rbp-40]
+E9 8B FF FF FF ; 0xA83F jmp cc_method_loop
+90 ; 0xA844 cc_member_ok: nop (member implemented)
+48 FF 45 E8 ; 0xA845 cc_next_member: inc qword [rbp-24]
+E9 48 FF FF FF ; 0xA849 jmp cc_member_loop
+48 FF 45 F8 ; 0xA84E cc_next_conf: inc qword [rbp-8]
+E9 F6 FE FF FF ; 0xA852 jmp cc_conf_loop
+E9 95 77 FF FF ; 0xA857 cc_missing: jmp error_thunk (missing member)
+C9 ; 0xA85C cc_done: leave
+C3 ; 0xA85D ret
+55 ; 0xA85E mof: push rbp
+48 89 E5 ; 0xA85F mov rbp,rsp
+48 83 EC 50 ; 0xA862 sub rsp,0x50
+E8 8F 69 FF FF ; 0xA866 call read_word
+48 89 45 F8 ; 0xA86B mov [rbp-8],rax (name)
+48 89 55 F0 ; 0xA86F mov [rbp-16],rdx (length)
+E8 35 6A FF FF ; 0xA873 call skip_ws
+80 3B 28 ; 0xA878 cmp byte [rbx],'('
+0F 84 0A 00 00 00 ; 0xA87B je mof_method
+48 8B 45 F8 ; 0xA881 mov rax,[rbp-8]
+48 8B 55 F0 ; 0xA885 mov rdx,[rbp-16]
+C9 ; 0xA889 leave
+C3 ; 0xA88A ret (resume 0x857C)
+48 FF C3 ; 0xA88B mof_method: inc rbx (past open paren)
+48 8B 45 00 ; 0xA88E mov rax,[rbp] (index_apply rbp)
+48 8B 40 F8 ; 0xA892 mov rax,[rax-8] (receiver)
+48 89 C1 ; 0xA896 mov rcx,rax
+48 C1 E9 0C ; 0xA899 shr rcx,12
+81 F9 05 00 14 00 ; 0xA89D cmp ecx,0x140005
+0F 82 B3 02 00 00 ; 0xA8A3 jb mof_err
+81 F9 06 00 14 00 ; 0xA8A9 cmp ecx,0x140006
+0F 83 A7 02 00 00 ; 0xA8AF jae mof_err
+31 C9 ; 0xA8B5 xor ecx,ecx
+E8 24 D3 FF FF ; 0xA8B7 call bounds_check
+44 8B 10 ; 0xA8BC mov r10d,[rax] (tag)
+45 89 D3 ; 0xA8BF mov r11d,r10d
+41 81 EB 00 00 00 10 ; 0xA8C2 sub r11d,0x10000000
+41 83 FB 04 ; 0xA8C9 cmp r11d,4
+0F 82 1F 00 00 00 ; 0xA8CD jb mof_record
+45 89 D3 ; 0xA8D3 mov r11d,r10d
+41 81 EB 00 00 00 20 ; 0xA8D6 sub r11d,0x20000000
+41 83 FB 04 ; 0xA8DD cmp r11d,4
+0F 83 75 02 00 00 ; 0xA8E1 jae mof_err
+41 B9 02 00 00 00 ; 0xA8E7 mov r9d,2 (variant)
+E9 06 00 00 00 ; 0xA8ED jmp mof_search
+41 B9 01 00 00 00 ; 0xA8F2 mof_record: mov r9d,1 (record)
+48 C7 45 E8 00 00 00 00 ; 0xA8F8 mof_search: mov qword [rbp-24],0 (ci)
+48 C7 45 C0 FF FF FF FF ; 0xA900 mov qword [rbp-64],-1 (member)
+48 8B 4D E8 ; 0xA908 mof_conf_loop: mov rcx,[rbp-24]
+48 8B 05 FD 08 00 00 ; 0xA90C mov rax,[rip+conformance_count]
+48 39 C1 ; 0xA913 cmp rcx,rax
+0F 83 B4 00 00 00 ; 0xA916 jae mof_ext_start
+48 8D 3D F5 08 00 00 ; 0xA91C lea rdi,[rip+conf_type_kinds]
+4C 39 0C CF ; 0xA923 cmp [rdi+rcx*8],r9
+0F 85 9A 00 00 00 ; 0xA927 jne mof_next_conf
+48 8D 3D 24 09 00 00 ; 0xA92D lea rdi,[rip+conf_type_indexes]
+4C 39 1C CF ; 0xA934 cmp [rdi+rcx*8],r11
+0F 85 89 00 00 00 ; 0xA938 jne mof_next_conf
+48 8D 3D 53 09 00 00 ; 0xA93E lea rdi,[rip+conf_contracts]
+4C 8B 14 CF ; 0xA945 mov r10,[rdi+rcx*8] (contract)
+4C 89 55 D0 ; 0xA949 mov [rbp-48],r10
+48 8D 3D F4 06 00 00 ; 0xA94D lea rdi,[rip+contract_member_starts]
+4A 8B 04 D7 ; 0xA954 mov rax,[rdi+r10*8]
+48 89 45 E0 ; 0xA958 mov [rbp-32],rax (member cursor)
+48 8D 3D 05 07 00 00 ; 0xA95C lea rdi,[rip+contract_member_counts]
+4A 8B 04 D7 ; 0xA963 mov rax,[rdi+r10*8]
+48 03 45 E0 ; 0xA967 add rax,[rbp-32]
+48 89 45 D8 ; 0xA96B mov [rbp-40],rax (member end)
+48 8B 45 E0 ; 0xA96F mof_member_loop: mov rax,[rbp-32]
+48 3B 45 D8 ; 0xA973 cmp rax,[rbp-40]
+0F 83 4A 00 00 00 ; 0xA977 jae mof_next_conf
+48 8D 3D 0C 08 00 00 ; 0xA97D lea rdi,[rip+member_kinds]
+48 83 3C C7 03 ; 0xA984 cmp qword [rdi+rax*8],3
+0F 83 2F 00 00 00 ; 0xA989 jae mof_next_member (alias kinds)
+48 89 45 C0 ; 0xA98F mov [rbp-64],rax (candidate)
+48 8D 3D 76 07 00 00 ; 0xA993 lea rdi,[rip+member_name_lens]
+48 8B 0C C7 ; 0xA99A mov rcx,[rdi+rax*8]
+48 8D 3D EB 06 00 00 ; 0xA99E lea rdi,[rip+member_names]
+48 8B 34 C7 ; 0xA9A5 mov rsi,[rdi+rax*8]
+48 8B 45 F8 ; 0xA9A9 mov rax,[rbp-8]
+48 8B 55 F0 ; 0xA9AD mov rdx,[rbp-16]
+E8 A8 68 FF FF ; 0xA9B1 call word_eq
+85 C0 ; 0xA9B6 test eax,eax
+0F 85 12 00 00 00 ; 0xA9B8 jnz mof_ext_start
+48 FF 45 E0 ; 0xA9BE mof_next_member: inc qword [rbp-32]
+E9 A8 FF FF FF ; 0xA9C2 jmp mof_member_loop
+48 FF 45 E8 ; 0xA9C7 mof_next_conf: inc qword [rbp-24]
+E9 38 FF FF FF ; 0xA9CB jmp mof_conf_loop
+48 C7 45 E8 00 00 00 00 ; 0xA9D0 mof_ext_start: mov qword [rbp-24],0
+4C 8B 45 E8 ; 0xA9D8 mof_ext_loop: mov r8,[rbp-24]
+48 8B 05 F5 08 00 00 ; 0xA9DC mov rax,[rip+ext_method_count]
+49 39 C0 ; 0xA9E3 cmp r8,rax
+0F 83 80 00 00 00 ; 0xA9E6 jae mof_default
+48 8D 3D ED 0B 00 00 ; 0xA9EC lea rdi,[rip+ext_item_kinds]
+4A 83 3C C7 01 ; 0xA9F3 cmp qword [rdi+r8*8],1
+0F 85 4D 00 00 00 ; 0xA9F8 jne mof_ext_next
+48 8D 3D DB 09 00 00 ; 0xA9FE lea rdi,[rip+ext_method_types]
+4E 39 0C C7 ; 0xAA05 cmp [rdi+r8*8],r9
+0F 85 3C 00 00 00 ; 0xAA09 jne mof_ext_next
+48 8D 3D 4A 0A 00 00 ; 0xAA0F lea rdi,[rip+ext_method_typeidx]
+4E 39 1C C7 ; 0xAA16 cmp [rdi+r8*8],r11
+0F 85 2B 00 00 00 ; 0xAA1A jne mof_ext_next
+48 8D 3D 39 09 00 00 ; 0xAA20 lea rdi,[rip+ext_method_lens]
+4A 8B 0C C7 ; 0xAA27 mov rcx,[rdi+r8*8]
+48 8D 3D AE 08 00 00 ; 0xAA2B lea rdi,[rip+ext_method_names]
+4A 8B 34 C7 ; 0xAA32 mov rsi,[rdi+r8*8]
+48 8B 45 F8 ; 0xAA36 mov rax,[rbp-8]
+48 8B 55 F0 ; 0xAA3A mov rdx,[rbp-16]
+E8 1B 68 FF FF ; 0xAA3E call word_eq
+85 C0 ; 0xAA43 test eax,eax
+0F 85 09 00 00 00 ; 0xAA45 jnz mof_ext_found
+48 FF 45 E8 ; 0xAA4B mof_ext_next: inc qword [rbp-24]
+E9 84 FF FF FF ; 0xAA4F jmp mof_ext_loop
+48 8B 4D E8 ; 0xAA54 mof_ext_found: mov rcx,[rbp-24]
+48 8D 3D 81 0A 00 00 ; 0xAA58 lea rdi,[rip+ext_method_routines]
+48 8B 04 CF ; 0xAA5F mov rax,[rdi+rcx*8]
+48 89 45 C8 ; 0xAA63 mov [rbp-56],rax (routine index)
+E9 2F 00 00 00 ; 0xAA67 jmp mof_call
+48 8B 45 C0 ; 0xAA6C mof_default: mov rax,[rbp-64]
+48 83 F8 FF ; 0xAA70 cmp rax,-1
+0F 84 E2 00 00 00 ; 0xAA74 je mof_err
+48 8D 3D 0F 07 00 00 ; 0xAA7A lea rdi,[rip+member_kinds]
+48 83 3C C7 02 ; 0xAA81 cmp qword [rdi+rax*8],2
+0F 85 D0 00 00 00 ; 0xAA86 jne mof_err
+48 8D 3D CD 0A 00 00 ; 0xAA8C lea rdi,[rip+member_routine_idx]
+48 8B 04 C7 ; 0xAA93 mov rax,[rdi+rax*8]
+48 89 45 C8 ; 0xAA97 mov [rbp-56],rax
+48 8D 05 49 F4 FF FF ; 0xAA9B mof_call: lea rax,[rip+kw_self]
+BA 04 00 00 00 ; 0xAAA2 mov edx,4
+E8 A4 DF FF FF ; 0xAAA7 call add_var_checked
+48 8D 3D 61 78 FF FF ; 0xAAAC lea rdi,[rip+var_values]
+48 8B 4D 00 ; 0xAAB3 mov rcx,[rbp]
+48 8B 49 F8 ; 0xAAB7 mov rcx,[rcx-8] (receiver)
+48 89 0C C7 ; 0xAABB mov [rdi+rax*8],rcx
+48 83 EC 60 ; 0xAABF sub rsp,0x60 (call window)
+48 C7 44 24 40 00 00 00 00 ; 0xAAC3 mov qword [rsp+0x40],0 (arg count)
+E8 DC 67 FF FF ; 0xAACC mof_arg_loop: call skip_ws
+80 3B 29 ; 0xAAD1 cmp byte [rbx],')'
+0F 84 3F 00 00 00 ; 0xAAD4 je mof_args_done
+E8 05 CB FF FF ; 0xAADA call parse_logic
+48 8B 4C 24 40 ; 0xAADF mov rcx,[rsp+0x40]
+48 83 F9 08 ; 0xAAE4 cmp rcx,8
+0F 83 73 00 00 00 ; 0xAAE8 jae mof_err2
+48 89 04 CC ; 0xAAEE mov [rsp+rcx*8],rax
+48 FF C1 ; 0xAAF2 inc rcx
+48 89 4C 24 40 ; 0xAAF5 mov [rsp+0x40],rcx
+E8 AE 67 FF FF ; 0xAAFA call skip_ws
+80 3B 2C ; 0xAAFF cmp byte [rbx],','
+0F 85 08 00 00 00 ; 0xAB02 jne mof_arg_check
+48 FF C3 ; 0xAB08 inc rbx
+E9 BC FF FF FF ; 0xAB0B jmp mof_arg_loop
+80 3B 29 ; 0xAB10 mof_arg_check: cmp byte [rbx],')'
+0F 85 48 00 00 00 ; 0xAB13 jne mof_err2
+B1 29 ; 0xAB19 mof_args_done: mov cl,')'
+E8 77 67 FF FF ; 0xAB1B call expect_char
+48 89 5C 24 58 ; 0xAB20 mov [rsp+0x58],rbx (cursor)
+48 8B 45 C8 ; 0xAB25 mov rax,[rbp-56]
+48 8B 4C 24 40 ; 0xAB29 mov rcx,[rsp+0x40]
+48 8D 3D D3 C4 FF FF ; 0xAB2E lea rdi,[rip+param_counts]
+48 3B 0C C7 ; 0xAB35 cmp rcx,[rdi+rax*8]
+0F 85 22 00 00 00 ; 0xAB39 jne mof_err2
+48 8B 15 C6 75 FF FF ; 0xAB3F mov rdx,[rip+var_count]
+48 FF CA ; 0xAB46 dec rdx (drop self)
+48 89 54 24 50 ; 0xAB49 mov [rsp+0x50],rdx (pre-call count)
+48 89 44 24 48 ; 0xAB4E mov [rsp+0x48],rax (routine index)
+48 8B 6D 00 ; 0xAB53 mov rbp,[rbp] (index_apply rbp)
+E9 8A 80 FF FF ; 0xAB57 jmp 0x2BE6 (bind params, call body)
+E9 90 74 FF FF ; 0xAB5C mof_err: jmp error_thunk
+E9 8B 74 FF FF ; 0xAB61 mof_err2: jmp error_thunk
+zeros 1178 ; 0xAB66 filler to tables
+; ---- contract/extend tables @0xB000 ----
+; 0xB000 contract_count
+zeros 8
+; 0xB008 contract_names
+zeros 32
+; 0xB028 contract_name_lens
+zeros 32
+; 0xB048 contract_member_starts
+zeros 32
+; 0xB068 contract_member_counts
+zeros 32
+; 0xB088 contract_member_total
+zeros 8
+; 0xB090 member_names
+zeros 128
+; 0xB110 member_name_lens
+zeros 128
+; 0xB190 member_kinds
+zeros 128
+; 0xB210 conformance_count
+zeros 8
+; 0xB218 conf_type_kinds
+zeros 64
+; 0xB258 conf_type_indexes
+zeros 64
+; 0xB298 conf_contracts
+zeros 64
+; 0xB2D8 ext_method_count
+zeros 8
+; 0xB2E0 ext_method_names
+zeros 128
+; 0xB360 ext_method_lens
+zeros 128
+; 0xB3E0 ext_method_types
+zeros 128
+; 0xB460 ext_method_typeidx
+zeros 128
+; 0xB4E0 ext_method_routines
+zeros 128
+; 0xB560 member_routine_idx
+zeros 128
+; 0xB5E0 ext_item_kinds
+zeros 128
+zeros 2464 ; 0xB660 spare to image end

@@ -53,6 +53,15 @@ $fiveRecords = 'record A { } record B { } record C { } record D { } record E { }
 $seventeenFields = 'record R { a: I32; b: I32; c: I32; d: I32; e: I32; f: I32; g: I32; h: I32; i: I32; j: I32; k: I32; l: I32; m: I32; n: I32; o: I32; p: I32; q: I32; } unit main() -> I32 { give 1; }'
 # 33 payload fields overflow the 32-entry variant field table.
 $variant33Fields = 'variant V { A(' + (($(0..32) | ForEach-Object { "f${_}: I32" }) -join ', ') + ') } unit main() { }'
+# Contract member table holds 16 entries; the 17th must be diagnosed.
+$contract17Members = 'contract C { ' + (($(0..16) | ForEach-Object { "routine r$_();" }) -join ' ') + ' } unit main() -> I32 { give 7; }'
+# Extend cases: a contract with one required routine.
+$extendFull = 'record R { x: I32; } contract C { routine f() -> I32; } extend R conforms C { routine f() -> I32 { give 5; } } unit main() -> I32 { give 7; }'
+$extendCall = 'record R { x: I32; } contract C { routine f() -> I32; } extend R conforms C { routine f() -> I32 { give 5; } } unit main() -> I32 { give f(); }'
+$extendParams = 'record R { } contract C { routine f(a: I32, b: I32) -> I32; } extend R conforms C { routine f(a: I32, b: I32) -> I32 { give a + b; } } unit main() -> I32 { give f(4, 5); }'
+$extendMissing = 'record R { x: I32; } contract C { routine f() -> I32; } extend R conforms C { } unit main() -> I32 { give 7; }'
+$extendDefault = 'record R { } contract C { routine f() -> I32; routine g() -> I32 { give 1; } } extend R conforms C { routine f() -> I32 { give 2; } } unit main() -> I32 { give 7; }'
+$extendTwo = 'record R { } contract A { routine f(); } contract B { routine g(); } extend R conforms A + B { routine f() { } routine g() { } } unit main() -> I32 { give 7; }'
 # true and false are bindings too, so 30 values fill the 32-entry table and the 31st is rejected.
 $thirtyTwoBindings = 'unit main() -> I32 { ' + (($(0..29) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
 $thirtyThreeBindings = 'unit main() -> I32 { ' + (($(0..30) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
@@ -612,10 +621,92 @@ $cases = @(
     @{ name = '32 escaped Text literals fit'; source = "unit main() { value a = [$escaped32]; console.write(a[31]); }"; exit = 0; output = 'A' },
     @{ name = '33rd escaped Text literal is a parse error'; source = "unit main() { value a = [$escaped33]; }"; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'Text descriptor overflow in a loop is a parse error'; source = 'unit main() { change j = 0; repeat j < 38 { j = j + 1; console.write("\u{41}"); } }'; exit = 1; output = ('A' * 32) + 'SABRE: parse error' },
-    @{ name = 'file.read Text descriptor overflow is a parse error'; source = "unit main() { value p = `"$ioDescT`"; " + ('file.read(p); ' * 32) + '}'; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'file.read Text descriptor overflow is a parse error'; source = "unit main() { value p = `"$ioDescT`"; " + ('file.read(p); ' * 32) + '}'; exit = 1; output = 'SABRE: parse error' },
+
+    # Contract declarations (stage 1): members are routine signatures, default
+    # bodies and associated types; types are skipped like record field types.
+    @{ name = 'contract declaration runs'; source = 'contract C { } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'contract with routine signature and default'; source = 'contract C { routine f() -> I32; routine g() -> I32 { give 1; } } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'contract with associated types'; source = 'contract C { alias Item; alias Pair = [I32; 2]; } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'contract generic params are skipped'; source = 'contract C<T> { routine f(x: T) -> T; } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'contract member types are skipped'; source = 'contract C { routine f(a: [I32; 2], b: Map<Text, I32>) -> [U8]; } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'private contract runs'; source = 'private contract C { } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'contract is still a binding name'; source = 'unit main() -> I32 { value contract = 9; give contract; }'; exit = 9 },
+    @{ name = 'reject duplicate contract'; source = 'contract C { } contract C { } unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject fifth contract'; source = 'contract A { } contract B { } contract C { } contract D { } contract E { } unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject seventeenth contract member'; source = $contract17Members; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown contract member'; source = 'contract C { frobnicate f(); } unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unclosed contract'; source = 'contract C { routine f(); unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+
+    # Alias declarations.
+    @{ name = 'alias declaration runs'; source = 'alias Number = I32; unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'alias generic params are skipped'; source = 'alias Pair<T> = [T; 2]; unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'reject alias without type'; source = 'alias Number; unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+
+    # Extend declarations (stage 2): conformance is recorded and required
+    # contract routines must be declared in the extend block.
+    @{ name = 'extend conformance runs'; source = $extendFull; exit = 7 },
+    @{ name = 'extend routine is callable'; source = $extendCall; exit = 5 },
+    @{ name = 'extend routine with parameters'; source = $extendParams; exit = 9 },
+    @{ name = 'extend default member needs no implementation'; source = $extendDefault; exit = 7 },
+    @{ name = 'extend two contracts'; source = $extendTwo; exit = 7 },
+    @{ name = 'extend alias member'; source = 'record R { } contract C { alias Item; } extend R conforms C { alias Item = I32; } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'reject missing associated type member'; source = 'record R { } contract C { alias Item; } extend R conforms C { } unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'associated type default needs no implementation'; source = 'record R { } contract C { alias Item = I32; } extend R conforms C { } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'reject duplicate routine member'; source = 'contract C { routine f(); routine f(); } unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject duplicate alias member'; source = 'contract C { alias Item; alias Item = I32; } unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'same member name in two contracts is allowed'; source = 'contract A { routine f(); } contract B { routine f(); } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'extend value binding'; source = 'record R { } extend R { value k = 9; } unit main() -> I32 { give k; }'; exit = 9 },
+    @{ name = 'extend variant conforms'; source = 'variant V { A } contract C { routine f(); } extend V conforms C { routine f() { } } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'extend path keeps the last segment'; source = 'record R { } contract C { } extend mod.R conforms C { } unit main() -> I32 { give 7; }'; exit = 7 },
+    @{ name = 'extend without conforms runs'; source = 'record R { x: I32; } extend R { routine g() -> I32 { give 3; } } unit main() -> I32 { give g(); }'; exit = 3 },
+    @{ name = 'reject extend missing contract member'; source = $extendMissing; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject extend unknown contract'; source = 'record R { } extend R conforms Nope { } unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject extend unknown type'; source = 'contract C { } extend Nope conforms C { } unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject ninth conformance'; source = ('record R { } contract C { } ' + ('extend R conforms C { } ' * 9) + 'unit main() -> I32 { give 7; }'); exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unknown extend item'; source = 'record R { } extend R { frobnicate; } unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject unclosed extend'; source = 'record R { } extend R { unit main() -> I32 { give 7; }'; exit = 1; output = 'SABRE: parse error' },
+
+    # Method dispatch (stage 3): value.method(args) resolves through the
+    # conformance table to the extend routine; the receiver is bound as self.
+    @{ name = 'method dispatch runs'; source = 'record R { x: I32; } contract C { routine f() -> I32; } extend R conforms C { routine f() -> I32 { give 5; } } unit main() -> I32 { value r = R { x: 1 }; give r.f(); }'; exit = 5 },
+    @{ name = 'method dispatch with arguments'; source = 'record R { x: I32; } contract C { routine add(a: I32, b: I32) -> I32; } extend R conforms C { routine add(a: I32, b: I32) -> I32 { give a + b; } } unit main() -> I32 { value r = R { x: 1 }; give r.add(4, 5); }'; exit = 9 },
+    @{ name = 'method result in expression'; source = 'record R { x: I32; } contract C { routine f() -> I32; } extend R conforms C { routine f() -> I32 { give 5; } } unit main() -> I32 { value r = R { x: 1 }; give r.f() + 10; }'; exit = 15 },
+    @{ name = 'method sees self'; source = 'record R { w: I32; h: I32; } contract C { routine area() -> I32; } extend R conforms C { routine area() -> I32 { give self.w * self.h; } } unit main() -> I32 { value r = R { w: 6, h: 7 }; give r.area(); }'; exit = 42 },
+    @{ name = 'method dispatch is per type'; source = 'record A { } record B { } contract C { routine f() -> I32; } extend A conforms C { routine f() -> I32 { give 11; } } extend B conforms C { routine f() -> I32 { give 22; } } unit main() -> I32 { value a = A { }; value b = B { }; give a.f() + b.f(); }'; exit = 33 },
+    @{ name = 'variant method dispatch'; source = 'variant V { A } contract C { routine f() -> I32; } extend V conforms C { routine f() -> I32 { give 33; } } unit main() -> I32 { value v = V.A; give v.f(); }'; exit = 33 },
+    @{ name = 'contract default method dispatches'; source = 'record R { } contract C { routine f() -> I32 { give 9; } } extend R conforms C { } unit main() -> I32 { value r = R { }; give r.f(); }'; exit = 9 },
+    @{ name = 'inherent extend method dispatches'; source = 'record R { } extend R { routine h() -> I32 { give 8; } } unit main() -> I32 { value r = R { }; give r.h(); }'; exit = 8 },
+    @{ name = 'method in loop restores self'; source = 'record R { } contract C { routine f() -> I32; } extend R conforms C { routine f() -> I32 { give 1; } } unit main() -> I32 { value r = R { }; change i = 0; change t = 0; repeat i < 40 { t = t + r.f(); i = i + 1; } give t; }'; exit = 40 },
+    @{ name = 'method nested as an argument'; source = 'record R { x: I32; } contract C { routine f() -> I32; routine k(a: I32) -> I32; } extend R conforms C { routine f() -> I32 { give 5; } routine k(a: I32) -> I32 { give a * 2; } } routine add(a: I32, b: I32) -> I32 { give a + b; } unit main() -> I32 { value r = R { x: 1 }; give add(r.f(), r.k(3)); }'; exit = 11 },
+    @{ name = 'method in select expression'; source = 'record R { x: I32; } contract C { routine k(a: I32) -> I32; } extend R conforms C { routine k(a: I32) -> I32 { give a * 2; } } unit main() -> I32 { value r = R { x: 1 }; select r.k(2) { 4 => { give 44; } _ => { give 0; } } }'; exit = 44 },
+    @{ name = 'reject unknown method'; source = 'record R { } contract C { routine g(); } extend R conforms C { routine g() { } } unit main() -> I32 { value r = R { }; give r.f(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject method not in contract'; source = 'record R { } contract C { routine f(); } extend R conforms C { routine f() { } } unit main() -> I32 { value r = R { }; give r.g(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject method argument count'; source = 'record R { } contract C { routine f() -> I32; } extend R conforms C { routine f() -> I32 { give 5; } } unit main() -> I32 { value r = R { }; give r.f(1); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject method on a non-record value'; source = 'unit main() -> I32 { value x = 5; give x.f(); }'; exit = 1; output = 'SABRE: parse error' },
+
+    # Contract method dispatch (stage 3): value.method(args) resolves through the
+    # extend method table for the receiver's declared type; a record field of the
+    # same name still wins, and an unknown method or receiver type is rejected.
+    @{ name = 'method dispatch on a record'; source = 'record R { x: I32; } extend R { routine get() -> I32 { give 5; } } unit main() -> I32 { value r = R { x: 1 }; give r.get(); }'; exit = 5 },
+    @{ name = 'method dispatch with an argument'; source = 'record R { x: I32; } extend R { routine add(a: I32) -> I32 { give a + 1; } } unit main() -> I32 { value r = R { x: 1 }; give r.add(41); }'; exit = 42 },
+    @{ name = 'method reads self field'; source = 'record R { x: I32; } extend R { routine get() -> I32 { give self.x; } } unit main() -> I32 { value r = R { x: 9 }; give r.get(); }'; exit = 9 },
+    @{ name = 'method dispatch through a contract'; source = 'contract C { routine get() -> I32; } record R { x: I32; } extend R conforms C { routine get() -> I32 { give 7; } } unit main() -> I32 { value r = R { x: 1 }; give r.get(); }'; exit = 7 },
+    @{ name = 'method dispatch picks the receiver type'; source = 'record A { } record B { } extend A { routine id() -> I32 { give 1; } } extend B { routine id() -> I32 { give 2; } } unit main() -> I32 { value b = B { }; give b.id(); }'; exit = 2 },
+    @{ name = 'record field wins over a method'; source = 'record R { get: I32; } extend R { routine get() -> I32 { give 5; } } unit main() -> I32 { value r = R { get: 3 }; give r.get; }'; exit = 3 },
+    @{ name = 'method dispatch on a variant'; source = 'variant V { A } extend V { routine tag() -> I32 { give 6; } } unit main() -> I32 { value v = V.A; give v.tag(); }'; exit = 6 },
+    @{ name = 'method call inside an expression'; source = 'record R { } extend R { routine two() -> I32 { give 2; } } unit main() -> I32 { value r = R { }; give r.two() * 3 + 1; }'; exit = 7 },
+    @{ name = 'method argument expression'; source = 'record R { } extend R { routine add(a: I32) -> I32 { give a + 2; } } unit main() -> I32 { value r = R { }; give r.add(5 * 8); }'; exit = 42 },
+    @{ name = 'reject unknown method'; source = 'record R { } extend R { routine get() -> I32 { give 5; } } unit main() -> I32 { value r = R { }; give r.nope(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject method on an undeclared type'; source = 'record R { } extend R { routine get() -> I32 { give 5; } } unit main() -> I32 { value q = 3; give q.get(); }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject method without parens'; source = 'record R { } extend R { routine get() -> I32 { give 5; } } unit main() -> I32 { value r = R { }; give r.get; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'reject method missing argument'; source = 'record R { } extend R { routine add(a: I32) -> I32 { give a; } } unit main() -> I32 { value r = R { }; give r.add(); }'; exit = 1; output = 'SABRE: parse error' }
 )
 
-$tmp = Join-Path $PSScriptRoot 'stage0-test.exe'
+# The patched copy lives outside the repository: a file that has just been
+# executed can stay locked for a while (indexer or scanner), which made the
+# next run fail to overwrite it.
+$tmp = Join-Path $env:TEMP ("sabre-stage0-test-" + $PID + ".exe")
 $passed = 0
 $failed = 0
 foreach ($case in $cases) {

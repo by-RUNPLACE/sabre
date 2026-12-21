@@ -1061,20 +1061,20 @@ Fact, exactly:
 
 | Suite | Runner | Cases | Last recorded result | Expectations |
 | --- | --- | --- | --- | --- |
-| `tests/stage0` | `run_tests.ps1` | 475 inline cases | 475 passed, 0 failed (run, 2026-12-21) | exit code, optional exact stdout |
+| `tests/stage0` | `run_tests.ps1` | 539 inline cases | 539 passed, 0 failed (run, 2026-12-21) | exit code, optional exact stdout |
 | `tests/spec` | `run_spec_tests.ps1` | 156 manifest cases | 156 passed, 0 failed, 156 run (README, 2026-12-21) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
 | `tests/e2e` | `run_e2e_tests.ps1` | 24 programs | 24 passed, 0 failed, 0 known failures (README, 2026-12-21) | `EXIT` + exact `OUT`; `KNOWN-FAIL` |
 | `tests/unit` | `run_unit_tests.ps1` | 102 programs | 102 passed, 0 failed (README, 2026-12-20) | exit 0 means every check passed |
 | `tests/compile_fail` | `run_compile_fail_tests.ps1` | 37 cases | 37 passed, 0 failed (README, 2026-12-21) | non-zero exit + byte-exact expected output |
 | `tests/linker` | `run_emit_test.ps1` | 36 checks | 36 passed, 0 failed | emitted PE bytes, headers and run output |
-| `tests/parse` | `run_parse_tests.ps1` | 34 units | 34 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
+| `tests/parse` | `run_parse_tests.ps1` | 99 units | 99 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
 | `tests/tools` | `run_tools_tests.ps1` | 26 probes | 26 passed, 0 failed | exit 0 = every check passed (`tools/src`) |
 | `tests/packages` | `run_packages_tests.ps1` | 30 probes | 30 passed, 0 failed | exit 0 = every check passed (`packages/src`) |
 | `tests/runtime` | `run_runtime_tests.ps1` | 18 probes | 18 passed, 0 failed | exit 0 = every check passed (`runtime/src`) |
 
-  Total: 727 recorded cases (475 + 129 + 18 + 75 + 30), plus 36 linker checks
-  and 34 parse-checked units, 26 tools probes and 30 package probes.
-- `tests/stage0` has no README. Its 475 cases are an inline `@{ name; source;
+  Total: 858 recorded cases (539 + 156 + 24 + 102 + 37), plus 36 linker checks
+  and 99 parse-checked units, 26 tools probes and 30 package probes.
+- `tests/stage0` has no README. Its 539 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's
   embedded source and runs it.
 - `tests/README.md` describes every suite, including `unit/`, `e2e/`,

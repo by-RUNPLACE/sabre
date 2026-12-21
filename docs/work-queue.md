@@ -41,8 +41,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 ## Snapshot (2026-12-21, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 475, spec 156, e2e 18, unit 75, compile-fail 30 = 727 cases,
-  linker 36 checks and 34 parse-checked units, all passing; fuzz 440 inputs
+- tests: stage0 539, spec 156, e2e 24, unit 102, compile-fail 37 = 858 cases,
+  linker 36 checks and 99 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
@@ -51,6 +51,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
   follow it.
 
 ## Done
+
+- stage0 contracts, extend/conforms and method dispatch (tables 0xB000, code to 0xAB66); stage0 539/539 and every suite green.
 
 - compiler SIR lowering and structured diagnostics units in compiler/src, parse-checked with probes.
 

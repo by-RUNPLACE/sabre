@@ -166,6 +166,14 @@ Expressions:
   match a literal, binding or `_`; bound fields are arm-scoped immutable
   bindings. Nested variant or record patterns inside a payload field are not
   supported yet.
+- `contract Name { ... }` declarations before the unit with required routine
+  signatures, default routine bodies and associated types (`alias Item;` /
+  `alias Item = T;`), up to 4 contracts and 16 members. `extend Type
+  [conforms A + B] { ... }` requires the type (record or variant) and every
+  contract to be declared and checks that every required member is provided.
+  Methods dispatch as `value.method(args)` per receiver type, including
+  contract defaults; `self` is bound to the receiver in the method body.
+  Top-level `alias Name = Type;` parses. Member types are skipped, not checked.
 - identifiers
 - `( ... )` grouping and `()` unit (stage0 represents unit as 0)
 - `+ - * / %` with standard precedence and left associativity
@@ -229,7 +237,7 @@ Expressions:
 
 Not supported yet: nested routine declarations, record patterns,
 `within`, `parallel`, the `Bool` type,
-contracts, generics, pointers, module resolution (`use` and `expose`/`private`
+generics, pointers, module resolution (`use` and `expose`/`private`
 are parsed and ignored), meta, text concatenation/slicing/mutation, file
 append/delete and directory operations, and 128-bit integers (a stage0 value
 is 64 bits; `as I128`/`as U128` are parse errors).
@@ -254,7 +262,7 @@ rejected. A 33rd simultaneous binding is a parse error (`add_var_checked`
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 475 passed, 0 failed. The harness patches a copy of
+Last recorded result: 539 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -314,7 +322,7 @@ unknown field), a bare payload case in a pattern ignoring the payload,
 positional bindings, named literal and binding subpatterns, `_` in named form,
 a literal mismatch falling through, arm-scoped field bindings (including nested
 blocks and `defer`), and the 32-field cap;
-the routine cases cover an unclosed body at EOF. The bounds cases assert the
+the contract cases cover declarations (required signatures, defaults, associated types, duplicates, capacity), `extend` with and without `conforms`, missing required members, top-level `alias`, and method dispatch per receiver type including defaults, `self` fields, variants and expression positions; the routine cases cover an unclosed body at EOF. The bounds cases assert the
 stable diagnostic and exit 3 for index equal to the length, a negative index,
 a huge index, an empty array, a nested read, a plain element store, a negative
 store index and a chained store descent, and exit 30 for the valid last
@@ -412,7 +420,7 @@ addresses are the ones the generated code actually references:
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
 | 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
-| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, `parse_select3` at 0x8730..0x88CB, `record_store_chain_ext` at 0x88D0..0x8994, chain dispatch at 0x89A0..0x89CB, `block_init_ext` at 0x8A00..0x8A28, `block_exit_ext` at 0x8A30..0x8A48, `add_var_checked` at 0x8A50..0x8A67, `values_equal_ext` at 0x8A70..0x8AF3, variant tables at 0x8B00..0x8C90, variant code at 0x8D00..0x90C0, variant payload tables at 0x90C0..0x97C8, payload code at 0x9800..0x9ED0, spare after |
+| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, `parse_select3` at 0x8730..0x88CB, `record_store_chain_ext` at 0x88D0..0x8994, chain dispatch at 0x89A0..0x89CB, `block_init_ext` at 0x8A00..0x8A28, `block_exit_ext` at 0x8A30..0x8A48, `add_var_checked` at 0x8A50..0x8A67, `values_equal_ext` at 0x8A70..0x8AF3, variant tables at 0x8B00..0x8C90, variant code at 0x8D00..0x90C0, variant payload tables at 0x90C0..0x97C8, payload code at 0x9800..0x9ED0, contract code at 0x9EF0..0xAB66, contract tables at 0xB000..0xB660, spare after |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -599,6 +607,19 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x9C18 | `variant_construct_fields_ext` | `Name.Case(args)` heap construction |
 | 0x9DB8 | `variant_payload_match_ext` | payload field matching and binding |
 | 0x9EA7 | `arm_end_ext` | restore the arm's bindings after its block |
+| 0x9ED0 | data | keyword bytes for `contract`, `extend`, `conforms`, `alias`, `self` |
+| 0x9EF0 | `decl_dispatch_ext` | top-level declaration dispatch: contract, extend, alias, else visibility/unit |
+| 0x9F70 | `skip_generic_params` | skip `<...>` generic parameters |
+| 0x9FB2 | `skip_to_close_paren` | skip a parameter list with balanced brackets |
+| 0xA033 | `skip_type_brace_semicolon` | skip a member type up to `;` or a block |
+| 0xA0AA | `contract_member_store` | record one contract member |
+| 0xA144 | `contract_find` | contract name lookup |
+| 0xA1A4 | `parse_contract_decl` | `contract Name { ... }` |
+| 0xA425 | `parse_alias_decl` | `alias Name = Type;` |
+| 0xA459 | `parse_extend_decl` | `extend Type [conforms ...] { ... }` |
+| 0xA73D | `check_conformance` | every required contract member is provided |
+| 0xA85E | `method_or_field` | `.name` postfix: method dispatch or field read |
+| 0xB000 | contract tables | contract names, member lists, conformance pairs, extend methods (to 0xB660) |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.
