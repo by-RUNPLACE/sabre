@@ -1,0 +1,27 @@
+// e2e 24: CRC-8 (polynomial 0x07) over byte arrays, checked against the
+// standard check value of "123456789".
+// Covers: record with an array field, routine with a record parameter,
+// repeat item in array, bitwise ^ << >> & and masking, console.write.
+record Bytes { data: [I32]; }
+
+routine crc8(bytes: Bytes) -> I32 {
+    change crc = 0;
+    repeat b in bytes.data {
+        crc = crc ^ b;
+        change bit = 0;
+        repeat bit < 8 {
+            crc = ((crc << 1) ^ ((crc >> 7) * 7)) & 255;
+            bit = bit + 1;
+        }
+    }
+    give crc;
+}
+
+unit main() -> I32 {
+    value check = crc8(Bytes { data: [49, 50, 51, 52, 53, 54, 55, 56, 57] });
+    value tag = crc8(Bytes { data: [83, 65, 66, 82, 69] });
+    console.write(check);
+    console.write(" ");
+    console.write(tag);
+    give check;
+}

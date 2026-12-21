@@ -1,0 +1,35 @@
+// e2e 20: a postfix stack calculator over a token array.
+// Covers: arrays, array element assignment, select with negative integer
+// arms, arithmetic on stack entries, console.write of integers.
+unit main() -> I32 {
+    value code = [6, 7, -3, 2, -1, 5, -2];
+    change stack = [0, 0, 0, 0, 0, 0, 0, 0];
+    change top = 0;
+    repeat op in code {
+        select op {
+            -1 => {
+                top = top - 1;
+                stack[top - 1] = stack[top - 1] + stack[top];
+                console.write(stack[top - 1]);
+                console.write(" ");
+            }
+            -2 => {
+                top = top - 1;
+                stack[top - 1] = stack[top - 1] - stack[top];
+                console.write(stack[top - 1]);
+                console.write(" ");
+            }
+            -3 => {
+                top = top - 1;
+                stack[top - 1] = stack[top - 1] * stack[top];
+                console.write(stack[top - 1]);
+                console.write(" ");
+            }
+            _ => {
+                stack[top] = op;
+                top = top + 1;
+            }
+        }
+    }
+    give stack[0];
+}

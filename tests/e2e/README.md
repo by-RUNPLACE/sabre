@@ -28,8 +28,8 @@ Every program runs with the scratch directory as its working directory, so
 `file.save`/`file.read` never touch the repository. File outputs are removed
 between programs unless `-KeepScratch` is set.
 
-Last recorded result (2026-12-21): **18 passed, 0 failed, 0 known failures,
-18 programs run**, exit 0.
+Last recorded result (2026-12-21): **24 passed, 0 failed, 0 known failures,
+24 programs run**, exit 0.
 
 ## Layout
 
@@ -83,8 +83,14 @@ stdout below are the observed values in `manifest.txt`.
 | `16_record_chain_update.sabre` | chained record field assignment through three nested records, Text field, chain read feeding a chain store | 14 | `3 11 moved` |
 | `17_loop_block_scoping.sabre` | loop body scoping, shadowed outer bindings restored per iteration, a binding declared on 40 iterations | 45 | `6 15 24 99 40` |
 | `18_variant_op_log.sabre` | variant payloads in an array, payload bindings driving record field stores, a unit case | 5 | `grace 175` |
+| `19_run_length_encode.sabre` | run-length encoding an array, nested `repeat` with `&&`, element assignment, decode and element-wise verification | 10 | `1x2 2x1 3x3 1x4 1` |
+| `20_stack_calculator.sabre` | postfix stack machine, `select` with negative integer arms, stack element updates | 39 | `42 44 39 ` |
+| `21_matrix_transpose.sabre` | 3x2 to 2x3 transpose with chained index assignment, `len` of rows, row sums | 21 | `1 3 5 \| 2 4 6 \| ` |
+| `22_linked_list_records.sabre` | linked list as records in an array, `next` traversal, whole-record element assignment, in-place reversal | 108 | `4 8 15 16 23 42 \| 42 23 16 15 8 4 ` |
+| `23_text_tokenizer.sabre` | Char array tokenizer, `' '`/`'\n'` comparisons, nested `select`, word lengths | 6 | `2 2 2 3 2 2 6` |
+| `24_crc8_checksum.sabre` | CRC-8 (poly 0x07) in a routine taking a record with an array field, bitwise `^ << >> &`, standard check value 244 for `123456789` | 244 | `244 123` |
 
-Stdout for `01`, `04` and `08` ends with a space. `02` prints
+Stdout for `01`, `04`, `08`, `20`, `21` and `22` ends with a space. `02` prints
 `title: stage0 report`, `status: ok`, the two body lines read back from the
 file, and `report complete`, separated by LF and with no trailing newline.
 

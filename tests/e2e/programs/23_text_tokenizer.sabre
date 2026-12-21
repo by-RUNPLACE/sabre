@@ -1,0 +1,36 @@
+// e2e 23: tokenize a Char array into words and report each word's length.
+// Covers: Char literals and escapes, Char comparisons, || over comparisons,
+// nested select, len of an array, console.write of integers.
+unit main() -> I32 {
+    value text = ['t', 'o', ' ', 'b', 'e', '\n', ' ', 'o', 'r', ' ', 'n', 'o', 't', ' ', ' ', 't', 'o', ' ', 'b', 'e'];
+    change words = 0;
+    change length = 0;
+    change i = 0;
+    repeat i < len(text) {
+        select (text[i] == ' ' || text[i] == '\n') {
+            1 => {
+                select length {
+                    0 => { }
+                    _ => {
+                        console.write(length);
+                        console.write(" ");
+                        words = words + 1;
+                        length = 0;
+                    }
+                }
+            }
+            _ => { length = length + 1; }
+        }
+        i = i + 1;
+    }
+    select length {
+        0 => { }
+        _ => {
+            console.write(length);
+            console.write(" ");
+            words = words + 1;
+        }
+    }
+    console.write(words);
+    give words;
+}

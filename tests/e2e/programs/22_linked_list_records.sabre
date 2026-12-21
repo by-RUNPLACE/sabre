@@ -1,0 +1,42 @@
+// e2e 22: a linked list held in an array of records, traversed and reversed.
+// Covers: record declarations, records in arrays, record element assignment,
+// field reads chaining into index expressions, repeat until a sentinel,
+// console.write of integers and Text.
+record Node { value: I32; next: I32; }
+
+unit main() -> I32 {
+    change nodes = [
+        Node { value: 4, next: 1 },
+        Node { value: 8, next: 2 },
+        Node { value: 15, next: 3 },
+        Node { value: 16, next: 4 },
+        Node { value: 23, next: 5 },
+        Node { value: 42, next: 0 - 1 }
+    ];
+    change head = 0;
+    change sum = 0;
+    change cur = head;
+    repeat cur != 0 - 1 {
+        console.write(nodes[cur].value);
+        console.write(" ");
+        sum = sum + nodes[cur].value;
+        cur = nodes[cur].next;
+    }
+    change prev = 0 - 1;
+    cur = head;
+    repeat cur != 0 - 1 {
+        change next = nodes[cur].next;
+        nodes[cur] = Node { value: nodes[cur].value, next: prev };
+        prev = cur;
+        cur = next;
+    }
+    head = prev;
+    console.write("| ");
+    cur = head;
+    repeat cur != 0 - 1 {
+        console.write(nodes[cur].value);
+        console.write(" ");
+        cur = nodes[cur].next;
+    }
+    give sum;
+}
