@@ -36,7 +36,7 @@ echo $LASTEXITCODE
 `bootstrap/stage0/seed.exe`:
 
 ```
-57 passed, 0 failed, 57 programs run
+59 passed, 0 failed, 59 programs run
 ```
 
 Exit code 0. The 14 `set_*`, `map_*` and `heap_*` programs were run
@@ -87,6 +87,8 @@ corrected against the documented ring layout and both programs now exit 0.
 | `array_contains` | `stdlib/core/array.sabre` | `programs/array_contains.sabre` |
 | `array_index_of` | `stdlib/core/array.sabre` | `programs/array_index_of.sabre` |
 | `array_count` | `stdlib/core/array.sabre` | `programs/array_count.sabre` |
+| `array_reverse` | `stdlib/core/array.sabre` | `programs/array_reverse.sabre` |
+| `array_fill` | `stdlib/core/array.sabre` | `programs/array_fill.sabre` |
 | `bubble_sort` | `stdlib/core/sort.sabre` | `programs/sort_bubble_sort.sabre` |
 | `insertion_sort` | `stdlib/core/sort.sabre` | `programs/sort_insertion_sort.sabre` |
 | `sort_array` | `stdlib/core/sort.sabre` | `programs/sort_sort_array.sabre` |
@@ -125,7 +127,7 @@ corrected against the documented ring layout and both programs now exit 0.
 | `heap_push` | `stdlib/core/heap.sabre` | `programs/heap_heap_push.sabre` |
 | `heap_pop` | `stdlib/core/heap.sabre` | `programs/heap_heap_pop.sabre` |
 
-All 57 exposed routines are covered. `prelude_clamp.sabre` also embeds `min`
+All 59 exposed routines are covered. `prelude_clamp.sabre` also embeds `min`
 and `max` because `clamp` calls them; `math_lcm.sabre` also embeds `gcd`
 because `lcm` calls it; `sort_sort_array.sabre` also embeds `insertion_sort`
 because `sort_array` calls it; `queue_queue_clear.sabre` also embeds

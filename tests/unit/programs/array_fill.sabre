@@ -1,0 +1,41 @@
+// Unit test: core.array array_fill.
+// Routine copied verbatim from stdlib/core/array.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Each check compares actual elements after the call with the documented
+// expectation. Exit code is the number of failed checks, so 0 means all
+// checks passed.
+
+expose routine array_fill(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = len(work);
+    change index: I64 = 0;
+    repeat index < count {
+        work[index] = value;
+        index = index + 1;
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+
+    change a: I64 = [1, 2, 3];
+    array_fill(a, 7);
+    failures = failures + (a[0] != 7) + (a[1] != 7) + (a[2] != 7);
+
+    // Single element.
+    change b: I64 = [0];
+    array_fill(b, 9);
+    failures = failures + (b[0] != 9);
+
+    // Empty array is unchanged.
+    change c: I64 = [];
+    failures = failures + array_fill(c, 1);
+
+    // Overwrites with a negative value.
+    change d: I64 = [1, 2];
+    array_fill(d, 0 - 5);
+    failures = failures + (d[0] != 0 - 5) + (d[1] != 0 - 5);
+
+    give failures;
+}

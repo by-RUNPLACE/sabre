@@ -105,3 +105,33 @@ expose routine array_count(items, target) -> I64 {
     }
     give total;
 }
+
+// Reverses the elements in place. Gives 0.
+// An array value is a pointer, so the caller sees the reversal.
+expose routine array_reverse(items) -> I64 {
+    change work: I64 = items;
+    change count: I64 = len(work);
+    change left: I64 = 0;
+    change right: I64 = count - 1;
+    change temp: I64 = 0;
+    repeat left < right {
+        temp = work[left];
+        work[left] = work[right];
+        work[right] = temp;
+        left = left + 1;
+        right = right - 1;
+    }
+    give 0;
+}
+
+// Stores value in every element in place. Gives 0.
+expose routine array_fill(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = len(work);
+    change index: I64 = 0;
+    repeat index < count {
+        work[index] = value;
+        index = index + 1;
+    }
+    give 0;
+}
