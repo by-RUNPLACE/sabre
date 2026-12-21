@@ -1060,15 +1060,15 @@ Fact, exactly:
 
 | Suite | Runner | Cases | Last recorded result | Expectations |
 | --- | --- | --- | --- | --- |
-| `tests/stage0` | `run_tests.ps1` | 389 inline cases | 389 passed, 0 failed (`STATUS.md`) | exit code, optional exact stdout |
+| `tests/stage0` | `run_tests.ps1` | 391 inline cases | 391 passed, 0 failed (`STATUS.md`) | exit code, optional exact stdout |
 | `tests/spec` | `run_spec_tests.ps1` | 115 manifest cases | 115 passed, 0 failed, 115 run (README, 2026-12-21) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
 | `tests/e2e` | `run_e2e_tests.ps1` | 12 programs | 12 passed, 0 failed, 0 known failures (README, 2026-12-20) | `EXIT` + exact `OUT`; `KNOWN-FAIL` |
 | `tests/unit` | `run_unit_tests.ps1` | 59 programs | 59 passed, 0 failed (README, 2026-12-21) | exit 0 means every check passed |
 | `tests/compile_fail` | `run_compile_fail_tests.ps1` | 24 cases | 24 passed, 0 failed (README, 2026-12-20) | non-zero exit + byte-exact expected output |
 | `tests/linker` | `run_emit_test.ps1` | 36 checks | 36 passed, 0 failed | emitted PE bytes, headers and run output |
 
-  Total: 599 recorded cases (389 + 115 + 12 + 59 + 24), plus 36 linker checks.
-- `tests/stage0` has no README. Its 389 cases are an inline `@{ name; source;
+  Total: 601 recorded cases (391 + 115 + 12 + 59 + 24), plus 36 linker checks.
+- `tests/stage0` has no README. Its 391 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's
   embedded source and runs it.
 - `tests/README.md` describes every suite, including `unit/`, `e2e/`,

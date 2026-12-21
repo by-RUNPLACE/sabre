@@ -7,6 +7,11 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 binding table capacity: every `add_var` call now goes through
+  `add_var_checked` (0x8A50), which reports a parse error for a 33rd
+  simultaneous binding instead of writing past the 32-entry table. 2 stage0
+  cases (391/391).
+
 - stage0 block scoping: `parse_block` now enters `block_init_ext` (0x8A00)
   and leaves through `block_exit_ext` (0x8A30), which save and restore the
   binding count per block. Bindings declared in a block, including a loop

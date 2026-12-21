@@ -230,7 +230,8 @@ table; lookup scans newest first, so parameters and later bindings shadow
 earlier ones. Every block saves the binding count on entry and restores it on
 exit (`block_init_ext`/`block_exit_ext`), so block bindings are lexically
 scoped; a select arm binding is restored the same way. Duplicate names are not
-rejected.
+rejected. A 33rd simultaneous binding is a parse error (`add_var_checked`
+0x8A50), not silent table corruption.
 
 ## Tests
 
@@ -238,7 +239,7 @@ rejected.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 389 passed, 0 failed. The harness patches a copy of
+Last recorded result: 391 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -381,7 +382,7 @@ addresses are the ones the generated code actually references:
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
 | 0x7B26 | 0x257 | stage0 code spill 3, executable: `error_write`, `bounds_error`, `div_zero_error`, `overflow_error`, diagnostic text, `bounds_check`, `index_apply`, `bounds_descend`, `bounds_store`, `add_store`, `sub_store`, `mul_store`, `div_store`, `mod_store`, `neg_check`, `unwind_check` (used to 0x7D7D) |
 | 0x7D7D | 0x283 | stage0 code spill 4, executable: `heap_prepare`, `heap_error`, `SABRE: heap exhausted`, `parse_number2`, `unwind_to_block`, `give_return`, `falloff_epilogue`, `routine_body_entry`, `block_init`, `block_loop`, `block_exit`, `run_defers`, `defer_statement`, `statement_dispatch`, `give_statement2`, keyword bytes at 0x7FEC (`defer`) and 0x7FF1 (`unsafe`) (used to 0x7FF7) |
-| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, `parse_select3` at 0x8730..0x88CB, `record_store_chain_ext` at 0x88D0..0x8994, chain dispatch at 0x89A0..0x89CB, `block_init_ext` at 0x8A00..0x8A28, `block_exit_ext` at 0x8A30..0x8A48, spare after |
+| 0x8000 | 0x4000 | extended stage0 code space, executable and writable: record tables at 0x8000..0x8190 (`record_count`, 4 name pointers/lengths, 4 field starts/counts, `field_total`, 16 field name pointers/lengths), `record` keyword at 0x8190, `private` keyword at 0x8196, record/visibility/unit support code at 0x8200..0x8706, `parse_select3` at 0x8730..0x88CB, `record_store_chain_ext` at 0x88D0..0x8994, chain dispatch at 0x89A0..0x89CB, `block_init_ext` at 0x8A00..0x8A28, `block_exit_ext` at 0x8A30..0x8A48, `add_var_checked` at 0x8A50..0x8A67, spare after |
 
 The binding tables start at 0x210C rather than 0x2100 because of a 12-byte
 displacement introduced when the parser grew. The table is internally
@@ -543,6 +544,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x89A0 | chain dispatch | after `name.field`, scans to `=`, `;`, `{`, `}`, `(` or NUL to pick assignment or expression |
 | 0x8A00 | `block_init_ext` | save the scope's defer base and binding count, enter the statement loop |
 | 0x8A30 | `block_exit_ext` | run the scope's deferred blocks, restore its binding count, consume `}`, return |
+| 0x8A50 | `add_var_checked` | parse error when the 32-entry binding table is full, else `add_var` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

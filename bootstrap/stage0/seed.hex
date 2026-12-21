@@ -161,7 +161,7 @@ E8 05 22 00 00                                   ; 0x1176 call parse_compare_sav
 49 89 C7                                         ; 0x117B mov r15,rax
 4C 89 E8                                         ; 0x117E mov rax,r13
 4C 89 F2                                         ; 0x1181 mov rdx,r14
-E8 AE 01 00 00                                   ; 0x1184 call add_var (0x1184)
+E8 C7 78 00 00                                   ; 0x1184 call add_var_checked (extended 0x8A50)
 48 8D 3D 84 11 00 00                             ; 0x1189 lea rdi,[rip+0x1189] (var_values 0x1189)
 4C 89 3C C7                                      ; 0x1190 mov [rdi+rax*8],r15
 48 8D 3D 79 12 00 00                             ; 0x1194 lea rdi,[rip+0x1194] (var_mut 0x1194)
@@ -1346,7 +1346,7 @@ E8 E6 E5 FF FF                                   ; 0x2C0F call read_word (0x11FA
 80 3B 2C                                         ; 0x2C16 cmp byte [rbx],','
 0F 85 03 00 00 00                                ; 0x2C19 jne 0x2C22
 48 FF C3                                         ; 0x2C1F inc rbx
-E8 10 E7 FF FF                                   ; 0x2C22 call add_var (0x1337)
+E8 29 5E 00 00                                   ; 0x2C22 call add_var_checked (extended 0x8A50)
 4A 8B 14 FC                                      ; 0x2C27 mov rdx,[rsp+r15*8]
 48 8D 3D E2 F6 FF FF                             ; 0x2C2B lea rdi,[rip-0x91E] (var_values 0x2314)
 48 89 14 C7                                      ; 0x2C32 mov [rdi+rax*8],rdx
@@ -1815,7 +1815,7 @@ E8 9C 43 00 00                                   ; 0x3243 call parse_logic (0x75
 48 89 45 C0                                      ; 0x327C mov [rbp-64],rax
 48 8B 45 E8                                      ; 0x3280 mov rax,[rbp-24]
 48 8B 55 E0                                      ; 0x3284 mov rdx,[rbp-32]
-E8 AA E0 FF FF                                   ; 0x3288 call add_var (0x1337)
+E8 C3 57 00 00                                   ; 0x3288 call add_var_checked (extended 0x8A50)
 48 8D 3D 80 F0 FF FF                             ; 0x328D lea rdi,[rip-0xF80] (var_values 0x2314)
 48 8B 55 C8                                      ; 0x3294 mov rdx,[rbp-56]
 48 89 14 C7                                      ; 0x3298 mov [rdi+rax*8],rdx
@@ -1865,12 +1865,12 @@ E8 FF 02 00 00                                   ; 0x331C call load_source_file 
 48 89 05 D1 F5 FF FF                             ; 0x3328 mov [rip-0xA2F],rax (heap_ptr 0x2900)
 48 8D 05 3E 00 00 00                             ; 0x332F lea rax,[rip+0x3E] (true 0x3374)
 BA 04 00 00 00                                   ; 0x3336 mov edx,4
-E8 F7 DF FF FF                                   ; 0x333B call add_var (0x1337)
+E8 10 57 00 00                                   ; 0x333B call add_var_checked (extended 0x8A50)
 48 8D 3D CD EF FF FF                             ; 0x3340 lea rdi,[rip-0x1033] (var_values 0x2314)
 48 C7 04 C7 01 00 00 00                          ; 0x3347 mov qword [rdi+rax*8],1
 48 8D 05 22 00 00 00                             ; 0x334F lea rax,[rip+0x22] (false 0x3378)
 BA 05 00 00 00                                   ; 0x3356 mov edx,5
-E8 D7 DF FF FF                                   ; 0x335B call add_var (0x1337)
+E8 F0 56 00 00                                   ; 0x335B call add_var_checked (extended 0x8A50)
 48 8D 3D AD EF FF FF                             ; 0x3360 lea rdi,[rip-0x1053] (var_values 0x2314)
 48 C7 04 C7 00 00 00 00                          ; 0x3367 mov qword [rdi+rax*8],0
 E9 8C E5 FF FF                                   ; 0x336F jmp parse_top (0x1900)
@@ -3732,7 +3732,7 @@ E8 D1 EC FF FF                                  ; 0x8836 call values_equal (0x75
 48 89 4D D0                                     ; 0x885D mov [rbp-48],rcx (binding base)
 48 8B 45 F0                                     ; 0x8861 mov rax,[rbp-16]
 48 8B 55 D8                                     ; 0x8865 mov rdx,[rbp-40]
-E8 C9 8A FF FF                                  ; 0x8869 call add_var (0x1337)
+E8 E2 01 00 00                                   ; 0x8869 call add_var_checked (extended 0x8A50)
 48 8D 3D 9F 9A FF FF                            ; 0x886E lea rdi,[rip-0x6561] (var_values 0x2314)
 48 8B 4D F8                                     ; 0x8875 mov rcx,[rbp-8]
 48 89 0C C7                                     ; 0x8879 mov [rdi+rax*8],rcx
@@ -3858,4 +3858,13 @@ E8 82 F4 FF FF                                  ; 0x8A34 call run_defers (0x7EBB
 48 FF C3                                        ; 0x8A44 inc rbx (past '}')
 C9                                              ; 0x8A47 leave
 C3                                              ; 0x8A48 ret
-zeros 13751
+zeros 7
+; ---- add_var_checked @0x8A50: parse error when the 32-entry table is full ----
+; Every add_var call site targets this wrapper. Registers are untouched except
+; by the jump, so the caller's rax (name) and rdx (length) reach add_var.
+48 83 3D B4 96 FF FF 20                         ; 0x8A50 cmp qword [rip-0x694C],0x20 (var_count 0x210C)
+73 05                                           ; 0x8A58 jae full (0x8A5F)
+E9 D8 88 FF FF                                  ; 0x8A5A jmp add_var (0x1337)
+48 83 EC 08                                     ; 0x8A5F sub rsp,8 (align before error_thunk)
+E9 89 95 FF FF                                  ; 0x8A63 jmp error_thunk (0x1FF1)
+zeros 13720

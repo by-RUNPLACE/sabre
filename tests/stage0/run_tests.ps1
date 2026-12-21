@@ -48,6 +48,9 @@ $heap512 = (('1, ' * 511) + '1')
 $heap511 = (('1, ' * 510) + '1')
 $fiveRecords = 'record A { } record B { } record C { } record D { } record E { } unit main() -> I32 { give 1; }'
 $seventeenFields = 'record R { a: I32; b: I32; c: I32; d: I32; e: I32; f: I32; g: I32; h: I32; i: I32; j: I32; k: I32; l: I32; m: I32; n: I32; o: I32; p: I32; q: I32; } unit main() -> I32 { give 1; }'
+# true and false are bindings too, so 30 values fill the 32-entry table and the 31st is rejected.
+$thirtyTwoBindings = 'unit main() -> I32 { ' + (($(0..29) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
+$thirtyThreeBindings = 'unit main() -> I32 { ' + (($(0..30) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
 
 # More routines than the old 16-entry table held. Each routine takes a parameter,
 # so this also exercises the parameter tables at high indices.
@@ -475,6 +478,8 @@ $cases = @(
     @{ name = 'reject field assignment to immutable binding'; source = 'record Point { x: I32; } unit main() -> I32 { value p = Point { x: 1 }; p.x = 9; give p.x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject fifth record'; source = $fiveRecords; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject seventeenth record field'; source = $seventeenFields; exit = 1; output = 'SABRE: parse error' },
+    @{ name = '32 bindings fit'; source = $thirtyTwoBindings; exit = 3 },
+    @{ name = 'reject 33rd binding'; source = $thirtyThreeBindings; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unknown record literal'; source = 'unit main() -> I32 { value p = Missing { x: 1 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject duplicate record field'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value p = Point { x: 1, x: 2 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing record field'; source = 'record Point { x: I32; y: I32; } unit main() -> I32 { value p = Point { x: 1 }; give 0; }'; exit = 1; output = 'SABRE: parse error' },
