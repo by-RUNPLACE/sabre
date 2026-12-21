@@ -28,7 +28,9 @@ $ioNestA = Join-Path $ioDir 'nest-a.txt'
 $ioNestB = Join-Path $ioDir 'nest-b.txt'
 $ioZero = Join-Path $ioDir 'zero.txt'
 $ioBig = Join-Path $ioDir 'big.txt'
+$ioDesc = Join-Path $ioDir 'desc.txt'
 [IO.File]::WriteAllText($ioBig, ('x' * 5000))
+[IO.File]::WriteAllText($ioDesc, 'D')
 # SABRE Text literals use backslash escapes, so Windows paths embedded in
 # source programs must double every separator.
 $ioRoundT = $ioRound.Replace('\', '\\')
@@ -41,6 +43,7 @@ $ioNestAT = $ioNestA.Replace('\', '\\')
 $ioNestBT = $ioNestB.Replace('\', '\\')
 $ioZeroT = $ioZero.Replace('\', '\\')
 $ioBigT = $ioBig.Replace('\', '\\')
+$ioDescT = $ioDesc.Replace('\', '\\')
 
 # Heap literals: 512 elements need 513 words (length + elements) = 4104 bytes,
 # more than the 4096-byte heap; 511 elements need exactly 4096.
@@ -53,6 +56,10 @@ $variant33Fields = 'variant V { A(' + (($(0..32) | ForEach-Object { "f${_}: I32"
 # true and false are bindings too, so 30 values fill the 32-entry table and the 31st is rejected.
 $thirtyTwoBindings = 'unit main() -> I32 { ' + (($(0..29) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
 $thirtyThreeBindings = 'unit main() -> I32 { ' + (($(0..30) | ForEach-Object { "value a$_ = $_;" }) -join ' ') + ' give 3; }'
+# Text descriptor table: 32 entries fit, a 33rd must be diagnosed instead of
+# overwriting the loop flag at 0x2908.
+$escaped32 = ('"\u{41}", ' * 31) + '"\u{41}"'
+$escaped33 = ('"\u{41}", ' * 32) + '"\u{41}"'
 
 # More routines than the old 16-entry table held. Each routine takes a parameter,
 # so this also exercises the parameter tables at high indices.
@@ -583,7 +590,29 @@ $cases = @(
     @{ name = 'reject variant payload pattern trailing comma'; source = 'variant V { A(x: I32) } unit main() { select V.A(1) { V.A(x: _,) => { } } }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject variant payload positional underscore'; source = 'variant V { A(x: I32) } unit main() { select V.A(1) { V.A(_) => { } } }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject variant payload field trailing comma'; source = 'variant V { A(x: I32,) } unit main() { }'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'reject variant payload field overflow'; source = $variant33Fields; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'reject variant payload field overflow'; source = $variant33Fields; exit = 1; output = 'SABRE: parse error' },
+
+    # Regression, binding initializer parse error: the array element loop calls
+    # back into the parser with pushed elements on the stack, so the error path
+    # arrives misaligned. parse_error realigns its own stack and must exit 1
+    # promptly (it used to crash in ExitProcess with 0xC0000409).
+    @{ name = 'parse error in array binding initializer exits 1'; source = 'unit main() { change v = [1, x]; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'parse error in nested array binding initializer exits 1'; source = 'unit main() { change v = [[1], [2, y]]; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'parse error after several array elements exits 1'; source = 'unit main() { value v = [1, 2, 3, 4, z]; }'; exit = 1; output = 'SABRE: parse error' },
+
+    # Regression, skip in a repeat ... until body: skip must start the next
+    # iteration by re-evaluating until. The select caps the loop at 10 so a
+    # regression fails with 10 instead of hanging.
+    @{ name = 'skip in repeat until re-evaluates until'; source = 'unit main() -> I32 { change j = 0; repeat { j = j + 1; select j >= 10 { 1 => { stop; } } skip; } until j >= 3; give j; }'; exit = 3 },
+    @{ name = 'skip in repeat condition loop re-evaluates condition'; source = 'unit main() -> I32 { change i = 0; repeat i < 5 { i = i + 1; skip; } give i; }'; exit = 5 },
+    @{ name = 'skip in repeat until still runs defers'; source = 'unit main() -> I32 { change j = 0; change t = 0; repeat { j = j + 1; defer { t = t + 10; } skip; } until j >= 2; give t; }'; exit = 20 },
+
+    # Regression, Text descriptor table: the 33rd descriptor is a parse error
+    # (check_text_capacity 0x3B6E), not an overwrite of heap_ptr/loop flag.
+    @{ name = '32 escaped Text literals fit'; source = "unit main() { value a = [$escaped32]; console.write(a[31]); }"; exit = 0; output = 'A' },
+    @{ name = '33rd escaped Text literal is a parse error'; source = "unit main() { value a = [$escaped33]; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'Text descriptor overflow in a loop is a parse error'; source = 'unit main() { change j = 0; repeat j < 38 { j = j + 1; console.write("\u{41}"); } }'; exit = 1; output = ('A' * 32) + 'SABRE: parse error' },
+    @{ name = 'file.read Text descriptor overflow is a parse error'; source = "unit main() { value p = `"$ioDescT`"; " + ('file.read(p); ' * 32) + '}'; exit = 1; output = 'SABRE: parse error' }
 )
 
 $tmp = Join-Path $PSScriptRoot 'stage0-test.exe'

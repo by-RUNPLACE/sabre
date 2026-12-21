@@ -416,9 +416,11 @@ C9                                               ; 0x14DD leave
 C3                                               ; 0x14DE ret
 
 ; ---- parse_error @0x14D3 ----
-55                                               ; 0x14DF push rbp
-48 89 E5                                         ; 0x14E0 mov rbp,rsp
-48 83 EC 30                                      ; 0x14E3 sub rsp,0x14E3
+; The stack is realigned here: parse error paths are reached by jump or call
+; from routines with different frame alignment (e.g. a pushed array element),
+; and ExitProcess crashes during shutdown when called misaligned.
+48 83 E4 F0                                      ; 0x14DF and rsp,-16 (realign)
+48 83 EC 30                                      ; 0x14E3 sub rsp,0x30
 4C 89 E1                                         ; 0x14E7 mov rcx,r12
 48 8D 15 8B 00 00 00                             ; 0x14EA lea rdx,[rip+0x14EA] (errmsg 0x14EA)
 41 B8 13 00 00 00                                ; 0x14F1 mov r8d,19
@@ -1683,7 +1685,7 @@ E8 C9 E1 FF FF                                   ; 0x30C9 call expect_char (0x12
 E9 68 FF FF FF                                   ; 0x30DB jmp loop (0x3048)
 ; skip @0x30E0
 48 C7 05 1D F8 FF FF 00 00 00 00                 ; 0x30E0 mov qword [rip-0x7E3],0 (loop flag)
-E9 58 FF FF FF                                   ; 0x30EB jmp loop (0x3048)
+E9 B7 FF FF FF                                   ; 0x30EB jmp until check (0x30A7)
 ; stop @0x30F0
 48 C7 05 0D F8 FF FF 00 00 00 00                 ; 0x30F0 mov qword [rip-0x7F3],0 (loop flag)
 ; exit @0x30FB
@@ -2184,7 +2186,7 @@ FF 15 B3 01 00 00                                ; 0x3AB7 call [rip+0x1B3] (Clos
 83 7C 24 50 00                                   ; 0x3ABD cmp dword [rsp+0x50],0
 0F 84 B8 00 00 00                                ; 0x3AC2 je io_error (0x3B80)
 8B 44 24 58                                      ; 0x3AC8 mov eax,[rsp+0x58] (zero-extends)
-48 8B 0D DD EB FF FF                             ; 0x3ACC mov rcx,[rip-0x1423] (text_count 0x26B0)
+E8 9D 00 00 00 90 90                             ; 0x3ACC call check_text_capacity (0x3B6E); nop
 48 89 CA                                         ; 0x3AD3 mov rdx,rcx
 48 C1 E2 04                                      ; 0x3AD6 shl rdx,4
 48 8D 3D D7 EB FF FF                             ; 0x3ADA lea rdi,[rip-0x1429] (text_descs 0x26B8)
@@ -2192,8 +2194,7 @@ FF 15 B3 01 00 00                                ; 0x3AB7 call [rip+0x1B3] (Clos
 48 8B 54 24 48                                   ; 0x3AE4 mov rdx,[rsp+0x48]
 48 89 17                                         ; 0x3AE9 mov [rdi],rdx (data)
 48 89 47 08                                      ; 0x3AEC mov [rdi+8],rax (length)
-48 FF C1                                         ; 0x3AF0 inc rcx
-48 89 0D B6 EB FF FF                             ; 0x3AF3 mov [rip-0x144A],rcx (text_count 0x26B0)
+48 FF 05 B9 EB FF FF 90 90 90                     ; 0x3AF0 inc qword [rip+text_count]; nop x3
 48 01 05 FF ED FF FF                             ; 0x3AFA add [rip-0x1201],rax (heap_ptr 0x2900)
 48 89 F8                                         ; 0x3B01 mov rax,rdi (descriptor)
 48 83 C4 60                                      ; 0x3B04 add rsp,0x60
@@ -2217,21 +2218,24 @@ E8 52 D5 FF FF                                   ; 0x3B35 call 0x108C
 C9                                               ; 0x3B3A leave
 C3                                               ; 0x3B3B ret
 ; ---- text_create_desc @0x3B3C: register Text descriptor from r10/rax; rbx = r9+1 ----
-48 8B 0D 6D EB FF FF                             ; 0x3B3C mov rcx,[rip+text_count]
+E8 2D 00 00 00 90 90                             ; 0x3B3C call check_text_capacity (0x3B6E); nop
 48 8D 3D 6E EB FF FF                             ; 0x3B43 lea rdi,[rip+text_descs]
 48 89 CA                                         ; 0x3B4A mov rdx,rcx
 48 C1 E2 04                                      ; 0x3B4D shl rdx,4
 48 01 D7                                         ; 0x3B51 add rdi,rdx
 4C 89 17                                         ; 0x3B54 mov [rdi],r10
 48 89 47 08                                      ; 0x3B57 mov [rdi+8],rax
-48 FF C1                                         ; 0x3B5B inc rcx
-48 89 0D 4B EB FF FF                             ; 0x3B5E mov [rip+text_count],rcx
+48 FF 05 4E EB FF FF 90 90 90                     ; 0x3B5B inc qword [rip+text_count]; nop x3
 48 89 F8                                         ; 0x3B65 mov rax,rdi
 49 8D 59 01                                      ; 0x3B68 lea rbx,[r9+1]
 C9                                               ; 0x3B6C leave
 C3                                               ; 0x3B6D ret
-; 0x3B6E..0x3B7F spare
-zeros 18
+; ---- check_text_capacity @0x3B6E: rcx = text_count, parse error at the 33rd ----
+48 8B 0D 3B EB FF FF                             ; 0x3B6E mov rcx,[rip+text_count]
+83 F9 20                                         ; 0x3B75 cmp ecx,32
+0F 83 73 E4 FF FF                                ; 0x3B78 jae error_thunk (0x1FF1)
+C3                                               ; 0x3B7E ret
+90                                               ; 0x3B7F nop (layout)
 
 ; ---- io_error @0x3B80: report a Win32 I/O failure and exit 2 ----
 48 83 EC 40                                      ; 0x3B80 sub rsp,0x40
