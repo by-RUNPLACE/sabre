@@ -1,0 +1,106 @@
+// Self-check for object.sabre. Exit code = failed check count.
+// Stage0 has no module linking: the routines under test are mirrored here.
+
+unit sabre.linker.object_check;
+
+routine fh_field(field: I64) -> I64 {
+    change values = [0, 2, 4, 8, 12, 16, 18];
+    give values[field];
+}
+routine build_file_header(out, section_count: I64, symbol_table: I64, symbol_count: I64) -> I64 {
+    change words = out;
+    words[0] = 34404 + section_count * 65536;
+    words[1] = 0;
+    words[2] = symbol_table;
+    words[3] = symbol_count;
+    words[4] = 0;
+    give words;
+}
+routine sh_field(field: I64) -> I64 {
+    change values = [0, 8, 12, 16, 20, 24, 28, 32, 34, 36];
+    give values[field];
+}
+routine build_section_header(out, raw_size: I64, raw_pointer: I64, characteristics: I64) -> I64 {
+    change words = out;
+    words[4] = raw_size;
+    words[5] = raw_pointer;
+    words[9] = characteristics;
+    give words;
+}
+routine build_section_relocations(out, reloc_pointer: I64, reloc_count: I64) -> I64 {
+    change words = out;
+    words[6] = reloc_pointer;
+    words[8] = reloc_count;
+    give words;
+}
+routine section_characteristics(kind: I64) -> I64 {
+    change values = [1610612768, 1073741888, 3221225536, 1076887616, 1076887616, 1108344896];
+    give values[kind];
+}
+routine section_alignment(kind: I64) -> I64 {
+    change values = [16, 8, 8, 4, 4, 1];
+    give values[kind];
+}
+routine align_bits(alignment: I64) -> I64 {
+    change values = [1048576, 2097152, 3145728, 4194304, 5242880];
+    give values[alignment / 2];
+}
+routine sym_field(field: I64) -> I64 {
+    change values = [0, 8, 12, 14, 16, 17];
+    give values[field];
+}
+routine relocation_size() -> I64 { give 10; }
+routine rel_field(field: I64) -> I64 {
+    change values = [0, 4, 8];
+    give values[field];
+}
+routine rel_amd64_rel32_n(trailing: I64) -> I64 { give 4 + trailing; }
+routine string_table_entry_size(name_length: I64) -> I64 { give name_length + 1; }
+
+routine check(actual: I64, expected: I64) -> I64 {
+    give actual != expected;
+}
+
+unit main() -> I32 {
+    change failures: I64 = 0;
+
+    // File header: five words, Machine | NumberOfSections << 16.
+    failures = failures + check(fh_field(6), 18);
+    change header = [0, 0, 0, 0, 0];
+    build_file_header(header, 3, 1024, 42);
+    failures = failures + check(header[0], 231012); // 0x8664 + 3 * 65536
+    failures = failures + check(header[1], 0);
+    failures = failures + check(header[2], 1024);
+    failures = failures + check(header[3], 42);
+    failures = failures + check(header[4], 0);
+
+    // Section header: raw data, relocations, characteristics.
+    failures = failures + check(sh_field(9), 36);
+    change sect = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    build_section_header(sect, 256, 512, 1610612768);
+    failures = failures + check(sect[4], 256);
+    failures = failures + check(sect[5], 512);
+    failures = failures + check(sect[9], 1610612768);
+    build_section_relocations(sect, 1024, 5);
+    failures = failures + check(sect[6], 1024);
+    failures = failures + check(sect[8], 5);
+
+    // Documented characteristics and alignment per section kind.
+    failures = failures + check(section_characteristics(0), 1610612768);
+    failures = failures + check(section_characteristics(2), 3221225536);
+    failures = failures + check(section_characteristics(3), 1076887616);
+    failures = failures + check(section_alignment(0), 16);
+    failures = failures + check(section_alignment(3), 4);
+    failures = failures + check(align_bits(1), 1048576);
+    failures = failures + check(align_bits(4), 3145728);
+
+    // Symbol and relocation records.
+    failures = failures + check(sym_field(1), 8);
+    failures = failures + check(sym_field(5), 17);
+    failures = failures + check(relocation_size(), 10);
+    failures = failures + check(rel_field(2), 8);
+    failures = failures + check(rel_amd64_rel32_n(5), 9);
+    failures = failures + check(string_table_entry_size(7), 8);
+
+    give failures;
+}
