@@ -1,0 +1,113 @@
+unit sabre.assembler.sse_memory;
+
+// SSE2 scalar-double memory forms: prefix 0F opcode ModRM SIB? disp? over
+// [base+disp] with memory.sabre's displacement rules (RSP/R12 add a SIB,
+// RBP/R13 disp 0 use disp8 0, -128..127 disp8, else disp32). Byte arrays,
+// lowest address first; helpers repeated (no module linking). sseMem takes
+// code = prefix * 256 + opcode: movsd load 242*256+16, store +17, addsd +88,
+// mulsd +89, subsd +92, divsd +94, ucomisd 102*256+46. No indexed or
+// RIP-relative addressing, no 32-bit operand size.
+
+// Register low bits.
+expose routine regLow(reg: I64) -> I64 { give reg % 8; }
+
+// Register high bit (REX.R/REX.B).
+expose routine regHigh(reg: I64) -> I64 { give reg / 8; }
+
+// ModRM mod field for [base + disp]: 0 = none, 1 = disp8, 2 = disp32.
+expose routine memMod(disp: I64, baseLow: I64) -> I64 {
+    value zero = (disp == 0) * (baseLow != 5);
+    give (1 - zero) * (2 - (disp + 128 >= 0) * (disp < 128));
+}
+
+// Low byte of n as an unsigned byte; -1 gives 255.
+expose routine lowByte(n: I64) -> I64 {
+    value r = n - (n / 256) * 256;
+    select r < 0 {
+        1 => { give r + 256; }
+        _ => { give r; }
+    }
+    give r;
+}
+
+// n / 256, floor.
+expose routine highByte(n: I64) -> I64 { give (n - lowByte(n)) / 256; }
+
+// Byte index of the 64-bit value n; index 0 is least significant.
+expose routine byteAt(n: I64, index: I64) -> I64 {
+    select index {
+        0 => { give lowByte(n); }
+        _ => { give byteAt(highByte(n), index - 1); }
+    }
+}
+
+// REX prefix for an SSE form: 0x40 plus R (ModRM.reg) and B (r/m base).
+// SSE never uses REX.W, so an empty array means no REX byte.
+expose routine rexSse(r: I64, b: I64) -> I64 {
+    select r + b {
+        0 => { give []; }
+        _ => { give [64 + r * 4 + b]; }
+    }
+}
+
+// ModRM + SIB? + disp? for [base + disp]; reg is the ModRM reg field.
+expose routine sseMemTail(reg: I64, base: I64, disp: I64) -> I64 {
+    value low = regLow(base);
+    value mod = memMod(disp, low);
+    value mrm = mod * 64 + regLow(reg) * 8 + low;
+    value s = 32 + low;
+    select low == 4 {
+        1 => {
+            select mod {
+                0 => { give [mrm, s]; }
+                1 => { give [mrm, s, lowByte(disp)]; }
+                _ => { give [mrm, s, byteAt(disp, 0), byteAt(disp, 1), byteAt(disp, 2), byteAt(disp, 3)]; }
+            }
+        }
+        _ => {
+            select mod {
+                0 => { give [mrm]; }
+                1 => { give [mrm, lowByte(disp)]; }
+                _ => { give [mrm, byteAt(disp, 0), byteAt(disp, 1), byteAt(disp, 2), byteAt(disp, 3)]; }
+            }
+        }
+    }
+}
+
+// Memory r/m form: prefix 0F opcode ModRM SIB? disp?, REX only when needed.
+expose routine sseMem(code: I64, reg: I64, base: I64, disp: I64) -> I64 {
+    value t = sseMemTail(reg, base, disp);
+    value rx = rexSse(regHigh(reg), regHigh(base));
+    value p = code / 256;
+    value o = code % 256;
+    select len(rx) {
+        0 => {
+            select len(t) {
+                1 => { give [p, 15, o, t[0]]; }
+                2 => { give [p, 15, o, t[0], t[1]]; }
+                3 => { give [p, 15, o, t[0], t[1], t[2]]; }
+                5 => { give [p, 15, o, t[0], t[1], t[2], t[3], t[4]]; }
+                _ => { give [p, 15, o, t[0], t[1], t[2], t[3], t[4], t[5]]; }
+            }
+        }
+        _ => {
+            select len(t) {
+                1 => { give [p, rx[0], 15, o, t[0]]; }
+                2 => { give [p, rx[0], 15, o, t[0], t[1]]; }
+                3 => { give [p, rx[0], 15, o, t[0], t[1], t[2]]; }
+                5 => { give [p, rx[0], 15, o, t[0], t[1], t[2], t[3], t[4]]; }
+                _ => { give [p, rx[0], 15, o, t[0], t[1], t[2], t[3], t[4], t[5]]; }
+            }
+        }
+    }
+}
+
+// movsd xmm, [base+disp]: F2 0F 10 /r.
+expose routine encodeMovsdLoadMem(reg: I64, base: I64, disp: I64) -> I64 {
+    give sseMem(242 * 256 + 16, reg, base, disp);
+}
+
+// movsd [base+disp], xmm: F2 0F 11 /r.
+expose routine encodeMovsdStoreMem(base: I64, disp: I64, reg: I64) -> I64 {
+    give sseMem(242 * 256 + 17, reg, base, disp);
+}

@@ -1,0 +1,83 @@
+unit sabre.assembler.sse;
+
+// x86-64 SSE2 scalar-double encoders and XMM register numbers.
+// Values are I64; multi-byte encoders return an array of bytes (lowest
+// address first), like encoder.sabre. Helpers are repeated because stage0
+// has no module linking. XMM0..XMM15 use the same 0..15 numbering as the
+// GPRs, so XMM8..XMM15 need REX.R or REX.B.
+//
+// Forms: movsd xmm,xmm/m64 F2 0F 10 /r; movsd xmm/m64,xmm F2 0F 11 /r;
+// addsd F2 0F 58 /r; mulsd F2 0F 59 /r; subsd F2 0F 5C /r; divsd F2 0F 5E /r;
+// ucomisd xmm,xmm/m64 66 0F 2E /r. Memory forms: sse_memory.sabre.
+
+// Low three bits of a register number.
+expose routine regLow(reg: I64) -> I64 { give reg % 8; }
+
+// High bit of a register number: the REX.R or REX.B extension.
+expose routine regHigh(reg: I64) -> I64 { give reg / 8; }
+
+// ModRM byte from raw fields: mod * 64 + reg * 8 + rm.
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + regLow(reg) * 8 + regLow(rm);
+}
+
+// ModRM with mod = 3: both operands are registers.
+expose routine modrmReg(reg: I64, rm: I64) -> I64 { give modrm(3, reg, rm); }
+
+// XMM register numbers, 0..15.
+expose routine xmm0() -> I64 { give 0; }
+expose routine xmm1() -> I64 { give 1; }
+expose routine xmm2() -> I64 { give 2; }
+expose routine xmm3() -> I64 { give 3; }
+expose routine xmm4() -> I64 { give 4; }
+expose routine xmm5() -> I64 { give 5; }
+expose routine xmm6() -> I64 { give 6; }
+expose routine xmm7() -> I64 { give 7; }
+expose routine xmm8() -> I64 { give 8; }
+expose routine xmm9() -> I64 { give 9; }
+expose routine xmm10() -> I64 { give 10; }
+expose routine xmm11() -> I64 { give 11; }
+expose routine xmm12() -> I64 { give 12; }
+expose routine xmm13() -> I64 { give 13; }
+expose routine xmm14() -> I64 { give 14; }
+expose routine xmm15() -> I64 { give 15; }
+
+// REX prefix for an SSE form: 0x40 plus R (ModRM.reg) and B (r/m register).
+// SSE never uses REX.W, so an empty array means no REX byte.
+expose routine rexSse(r: I64, b: I64) -> I64 {
+    select r + b {
+        0 => { give []; }
+        _ => { give [64 + r * 4 + b]; }
+    }
+}
+
+// Register r/m form: prefix 0F opcode /r, with REX only when needed.
+expose routine sseOp(prefix: I64, opcode: I64, reg: I64, rm: I64) -> I64 {
+    value rx = rexSse(regHigh(reg), regHigh(rm));
+    value mrm = modrmReg(reg, rm);
+    select len(rx) {
+        0 => { give [prefix, 15, opcode, mrm]; }
+        _ => { give [prefix, rx[0], 15, opcode, mrm]; }
+    }
+}
+
+// movsd xmm, xmm/m64 (load): F2 0F 10 /r.
+expose routine encodeMovsdLoad(reg: I64, rm: I64) -> I64 { give sseOp(242, 16, reg, rm); }
+
+// movsd xmm/m64, xmm (store): F2 0F 11 /r.
+expose routine encodeMovsdStore(rm: I64, reg: I64) -> I64 { give sseOp(242, 17, reg, rm); }
+
+// addsd xmm, xmm/m64: F2 0F 58 /r.
+expose routine encodeAddsd(reg: I64, rm: I64) -> I64 { give sseOp(242, 88, reg, rm); }
+
+// mulsd xmm, xmm/m64: F2 0F 59 /r.
+expose routine encodeMulsd(reg: I64, rm: I64) -> I64 { give sseOp(242, 89, reg, rm); }
+
+// subsd xmm, xmm/m64: F2 0F 5C /r.
+expose routine encodeSubsd(reg: I64, rm: I64) -> I64 { give sseOp(242, 92, reg, rm); }
+
+// divsd xmm, xmm/m64: F2 0F 5E /r.
+expose routine encodeDivsd(reg: I64, rm: I64) -> I64 { give sseOp(242, 94, reg, rm); }
+
+// ucomisd xmm, xmm/m64: 66 0F 2E /r (sets ZF, PF, CF).
+expose routine encodeUcomisd(reg: I64, rm: I64) -> I64 { give sseOp(102, 46, reg, rm); }
