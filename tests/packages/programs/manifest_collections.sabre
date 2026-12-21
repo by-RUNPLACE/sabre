@@ -1,0 +1,105 @@
+// Packages unit test: packages/src/manifest.sabre dependency and workspace
+// collections.
+// The Manifest record, manifestDependencyCount, manifestDevDependencyCount,
+// manifestDependencyTotal, manifestDependencyContains,
+// manifestWorkspaceCount, manifestWorkspaceContains and
+// manifestIsWorkspaceRoot are copied verbatim from packages/src/manifest.sabre
+// (module header omitted: stage0 has no module linking and the first unit is
+// the entry). Dependencies are flat [name, requirement, ...].
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record Manifest {
+    schema: I64;
+    name: Text;
+    version: Text;
+    entry: Text;
+    sourceDir: Text;
+    testsDir: Text;
+    docsDir: Text;
+    dependencies: I64;
+    devDependencies: I64;
+    workspace: I64;
+}
+
+expose routine manifestDependencyCount(m: Manifest) -> I64 {
+    give len(m.dependencies) / 2;
+}
+
+expose routine manifestDevDependencyCount(m: Manifest) -> I64 {
+    give len(m.devDependencies) / 2;
+}
+
+expose routine manifestDependencyTotal(m: Manifest) -> I64 {
+    give len(m.dependencies) / 2 + len(m.devDependencies) / 2;
+}
+
+expose routine manifestDependencyContains(m: Manifest, name: Text) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(m.dependencies) / 2 {
+        select m.dependencies[i * 2] == name {
+            1 => { give 1; }
+        }
+        i = i + 1;
+    }
+    give 0;
+}
+
+expose routine manifestWorkspaceCount(m: Manifest) -> I64 {
+    give len(m.workspace);
+}
+
+expose routine manifestWorkspaceContains(m: Manifest, path: Text) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(m.workspace) {
+        select m.workspace[i] == path {
+            1 => { give 1; }
+        }
+        i = i + 1;
+    }
+    give 0;
+}
+
+expose routine manifestIsWorkspaceRoot(m: Manifest) -> I64 {
+    give len(m.workspace) > 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change m: Manifest = Manifest {
+        schema: 1, name: "demo", version: "1.0.0", entry: "src/main.sabre",
+        sourceDir: "src", testsDir: "tests", docsDir: "docs",
+        dependencies: ["alpha", "1.0.0", "beta", "2.0.0"],
+        devDependencies: ["gamma", "3.0.0"],
+        workspace: ["packages/a", "packages/b"]
+    };
+    change empty: Manifest = Manifest {
+        schema: 1, name: "demo", version: "1.0.0", entry: "src/main.sabre",
+        sourceDir: "src", testsDir: "tests", docsDir: "docs",
+        dependencies: [], devDependencies: [], workspace: []
+    };
+
+    // Counts: pairs, not words; dev dependencies count separately.
+    actual = manifestDependencyCount(m); failures = failures + (actual != 2);
+    actual = manifestDevDependencyCount(m); failures = failures + (actual != 1);
+    actual = manifestDependencyTotal(m); failures = failures + (actual != 3);
+    actual = manifestDependencyCount(empty); failures = failures + (actual != 0);
+    actual = manifestDevDependencyCount(empty); failures = failures + (actual != 0);
+    actual = manifestDependencyTotal(empty); failures = failures + (actual != 0);
+
+    // Only runtime dependencies are searched by name.
+    actual = manifestDependencyContains(m, "alpha"); failures = failures + (actual != 1);
+    actual = manifestDependencyContains(m, "beta"); failures = failures + (actual != 1);
+    actual = manifestDependencyContains(m, "gamma"); failures = failures + (actual != 0);
+    actual = manifestDependencyContains(m, "nope"); failures = failures + (actual != 0);
+
+    // Workspace membership.
+    actual = manifestWorkspaceCount(m); failures = failures + (actual != 2);
+    actual = manifestWorkspaceContains(m, "packages/a"); failures = failures + (actual != 1);
+    actual = manifestWorkspaceContains(m, "packages/c"); failures = failures + (actual != 0);
+    actual = manifestIsWorkspaceRoot(m); failures = failures + (actual != 1);
+    actual = manifestWorkspaceCount(empty); failures = failures + (actual != 0);
+    actual = manifestIsWorkspaceRoot(empty); failures = failures + (actual != 0);
+
+    give failures;
+}

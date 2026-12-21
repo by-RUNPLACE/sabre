@@ -1,0 +1,48 @@
+// Tools unit test: tools/src/sabre_cli.sabre command ids.
+// The cmd_* id routines are copied verbatim from tools/src/sabre_cli.sabre
+// (module header omitted: stage0 has no module linking and the first unit is
+// the entry). Ids follow specification/tooling.md; 0 means no command.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine cmd_none() -> I32 { give 0; }
+expose routine cmd_new() -> I32 { give 1; }
+expose routine cmd_build() -> I32 { give 2; }
+expose routine cmd_run() -> I32 { give 3; }
+expose routine cmd_test() -> I32 { give 4; }
+expose routine cmd_check() -> I32 { give 5; }
+expose routine cmd_clean() -> I32 { give 6; }
+expose routine cmd_add() -> I32 { give 7; }
+expose routine cmd_remove() -> I32 { give 8; }
+expose routine cmd_update() -> I32 { give 9; }
+expose routine cmd_install() -> I32 { give 10; }
+expose routine cmd_publish() -> I32 { give 11; }
+expose routine cmd_doc() -> I32 { give 12; }
+expose routine cmd_fmt() -> I32 { give 13; }
+expose routine cmd_audit() -> I32 { give 14; }
+expose routine cmd_tree() -> I32 { give 15; }
+expose routine cmd_context() -> I32 { give 16; }
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = cmd_none(); failures = failures + (actual != 0);
+    actual = cmd_new(); failures = failures + (actual != 1);
+    actual = cmd_build(); failures = failures + (actual != 2);
+    actual = cmd_run(); failures = failures + (actual != 3);
+    actual = cmd_test(); failures = failures + (actual != 4);
+    actual = cmd_check(); failures = failures + (actual != 5);
+    actual = cmd_clean(); failures = failures + (actual != 6);
+    actual = cmd_add(); failures = failures + (actual != 7);
+    actual = cmd_remove(); failures = failures + (actual != 8);
+    actual = cmd_update(); failures = failures + (actual != 9);
+    actual = cmd_install(); failures = failures + (actual != 10);
+    actual = cmd_publish(); failures = failures + (actual != 11);
+    actual = cmd_doc(); failures = failures + (actual != 12);
+    actual = cmd_fmt(); failures = failures + (actual != 13);
+    actual = cmd_audit(); failures = failures + (actual != 14);
+    actual = cmd_tree(); failures = failures + (actual != 15);
+    actual = cmd_context(); failures = failures + (actual != 16);
+
+    give failures;
+}

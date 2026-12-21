@@ -1,0 +1,102 @@
+// Tools unit test: tools/src/sabrec_cli_args.sabre inspect and run accessors.
+// inspect_topic, inspect_topic_id, program_argument_start, version_requested
+// and help_requested are copied verbatim from tools/src/sabrec_cli_args.sabre
+// together with the cli_args helpers they call (module header omitted: stage0
+// has no module linking and the first unit is the entry). Topic ids: 0 none or
+// unknown, 1 symbols, 2 types, 3 imports, 4 ownership, 5 references,
+// 6 signatures.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine argument_count(args) -> I64 {
+    give len(args);
+}
+
+expose routine argument_at(args, index: I64) -> Text {
+    give args[index];
+}
+
+expose routine argument_index(args, word: Text) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select arg == word {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+expose routine has_flag(args, flag: Text) -> Bool {
+    give argument_index(args, flag) >= 0;
+}
+
+expose routine separator_index(args) -> I64 {
+    give argument_index(args, "--");
+}
+
+expose routine inspect_topic(args) -> Text {
+    select argument_count(args) > 2 {
+        1 => { give argument_at(args, 2); }
+    }
+    give "";
+}
+
+expose routine inspect_topic_id(args) -> I32 {
+    select inspect_topic(args) {
+        "symbols" => { give 1; }
+        "types" => { give 2; }
+        "imports" => { give 3; }
+        "ownership" => { give 4; }
+        "references" => { give 5; }
+        "signatures" => { give 6; }
+    }
+    give 0;
+}
+
+expose routine program_argument_start(args) -> I64 {
+    value separator = separator_index(args);
+    select separator >= 0 {
+        1 => { give separator + 1; }
+    }
+    give 2;
+}
+
+expose routine version_requested(args) -> Bool {
+    give has_flag(args, "--version");
+}
+
+expose routine help_requested(args) -> Bool {
+    give has_flag(args, "--help");
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change text: Text = "";
+    change symbols: Text = "symbols";
+    change types: Text = "types";
+    change dash: Text = "--";
+    change version: Text = "--version";
+    change help: Text = "--help";
+    change file: Text = "file.sabre";
+    change inspectArgs: I64 = ["sabrec", "inspect", symbols, file];
+    change topicArgs: I64 = ["sabrec", "inspect", types];
+    change runArgs: I64 = ["sabrec", "run", file, dash, "a", "b"];
+    change plain: I64 = ["sabrec", "build"];
+
+    // inspect_topic is args[2], and only when it exists.
+    actual = inspect_topic_id(inspectArgs); failures = failures + (actual != 1);
+    actual = inspect_topic_id(topicArgs); failures = failures + (actual != 2);
+    text = inspect_topic(plain); failures = failures + (text != "");
+
+    // Program arguments start after "--", else after the source file.
+    actual = program_argument_start(runArgs); failures = failures + (actual != 4);
+    actual = program_argument_start(["sabrec", "run", file]); failures = failures + (actual != 2);
+
+    actual = version_requested([version]); failures = failures + (actual != 1);
+    actual = version_requested(plain); failures = failures + (actual != 0);
+    actual = help_requested([dash, help]); failures = failures + (actual != 1);
+    actual = help_requested(plain); failures = failures + (actual != 0);
+
+    give failures;
+}

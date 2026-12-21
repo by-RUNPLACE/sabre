@@ -1,0 +1,92 @@
+// Packages unit test: packages/src/manifest.sabre presence checks.
+// The Manifest record, manifestSchema, the three defaults,
+// manifestSchemaSupported, manifestNamePresent, manifestEntryPresent,
+// manifestPathsPresent and manifestIdentityMatches are copied verbatim from
+// packages/src/manifest.sabre (module header omitted: stage0 has no module
+// linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record Manifest {
+    schema: I64;
+    name: Text;
+    version: Text;
+    entry: Text;
+    sourceDir: Text;
+    testsDir: Text;
+    docsDir: Text;
+    dependencies: I64;
+    devDependencies: I64;
+    workspace: I64;
+}
+
+expose routine manifestSchema() -> I64 { give 1; }
+
+expose routine manifestDefaultSource() -> Text { give "src"; }
+expose routine manifestDefaultTests() -> Text { give "tests"; }
+expose routine manifestDefaultDocs() -> Text { give "docs"; }
+
+expose routine manifestSchemaSupported(m: Manifest) -> I64 {
+    give m.schema == manifestSchema();
+}
+
+expose routine manifestNamePresent(m: Manifest) -> I64 {
+    give len(m.name) > 0;
+}
+
+expose routine manifestEntryPresent(m: Manifest) -> I64 {
+    give len(m.entry) > 0;
+}
+
+expose routine manifestPathsPresent(m: Manifest) -> I64 {
+    give len(m.sourceDir) > 0 && len(m.testsDir) > 0 && len(m.docsDir) > 0;
+}
+
+expose routine manifestIdentityMatches(m: Manifest, name: Text, version: Text) -> I64 {
+    give m.name == name && m.version == version;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change text: Text = "";
+    change good: Manifest = Manifest {
+        schema: 1, name: "demo", version: "1.2.3", entry: "src/main.sabre",
+        sourceDir: "src", testsDir: "tests", docsDir: "docs",
+        dependencies: [], devDependencies: [], workspace: []
+    };
+    change badSchema: Manifest = Manifest {
+        schema: 2, name: "demo", version: "1.2.3", entry: "src/main.sabre",
+        sourceDir: "src", testsDir: "tests", docsDir: "docs",
+        dependencies: [], devDependencies: [], workspace: []
+    };
+    change empty: Manifest = Manifest {
+        schema: 1, name: "", version: "", entry: "",
+        sourceDir: "", testsDir: "", docsDir: "",
+        dependencies: [], devDependencies: [], workspace: []
+    };
+
+    // Constants and defaults.
+    actual = manifestSchema(); failures = failures + (actual != 1);
+    text = manifestDefaultSource(); failures = failures + (text != "src");
+    text = manifestDefaultTests(); failures = failures + (text != "tests");
+    text = manifestDefaultDocs(); failures = failures + (text != "docs");
+
+    // Schema 1 is the only supported identity.
+    actual = manifestSchemaSupported(good); failures = failures + (actual != 1);
+    actual = manifestSchemaSupported(badSchema); failures = failures + (actual != 0);
+
+    // Presence of the required strings.
+    actual = manifestNamePresent(good); failures = failures + (actual != 1);
+    actual = manifestNamePresent(empty); failures = failures + (actual != 0);
+    actual = manifestEntryPresent(good); failures = failures + (actual != 1);
+    actual = manifestEntryPresent(empty); failures = failures + (actual != 0);
+    actual = manifestPathsPresent(good); failures = failures + (actual != 1);
+    actual = manifestPathsPresent(empty); failures = failures + (actual != 0);
+
+    // Identity against the registry path or lockfile entry.
+    actual = manifestIdentityMatches(good, "demo", "1.2.3"); failures = failures + (actual != 1);
+    actual = manifestIdentityMatches(good, "other", "1.2.3"); failures = failures + (actual != 0);
+    actual = manifestIdentityMatches(good, "demo", "1.2.4"); failures = failures + (actual != 0);
+
+    give failures;
+}

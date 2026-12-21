@@ -1,0 +1,116 @@
+// Packages unit test: packages/src/graph.sabre topological order.
+// graphTopologicalOrder and graphOrderValid are copied verbatim from
+// packages/src/graph.sabre (module header omitted: stage0 has no module
+// linking and the first unit is the entry). The order lists dependencies
+// before dependents; a count below nodeCount means a cycle.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine graphTopologicalOrder(nodeCount: I64, edges, counts, order) -> I64 {
+    change degree = counts;
+    change result = order;
+    change i: I64 = 0;
+    repeat i < nodeCount {
+        degree[i] = 0;
+        i = i + 1;
+    }
+    change e: I64 = 0;
+    repeat e < len(edges) / 2 {
+        change from = edges[e * 2];
+        degree[from] = degree[from] + 1;
+        e = e + 1;
+    }
+    change head: I64 = 0;
+    change tail: I64 = 0;
+    i = 0;
+    repeat i < nodeCount {
+        select degree[i] == 0 {
+            1 => {
+                result[tail] = i;
+                tail = tail + 1;
+            }
+        }
+        i = i + 1;
+    }
+    repeat head < tail {
+        change node = result[head];
+        head = head + 1;
+        e = 0;
+        repeat e < len(edges) / 2 {
+            select edges[e * 2 + 1] == node {
+                1 => {
+                    change dependent = edges[e * 2];
+                    degree[dependent] = degree[dependent] - 1;
+                    select degree[dependent] == 0 {
+                        1 => {
+                            result[tail] = dependent;
+                            tail = tail + 1;
+                        }
+                    }
+                }
+            }
+            e = e + 1;
+        }
+    }
+    give tail;
+}
+
+expose routine graphOrderValid(order, count: I64, nodeCount: I64, seen) -> I64 {
+    select count != nodeCount { 1 => { give 0; } }
+    change marks = seen;
+    change i: I64 = 0;
+    repeat i < nodeCount {
+        marks[i] = 0;
+        i = i + 1;
+    }
+    i = 0;
+    repeat i < count {
+        change node = order[i];
+        select marks[node] {
+            1 => { give 0; }
+        }
+        marks[node] = 1;
+        i = i + 1;
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change counts: I64 = [0, 0];
+    change order: I64 = [0, 0];
+
+    // 0 depends on 1: the dependency is emitted first.
+    counts = [0, 0]; order = [0, 0];
+    actual = graphTopologicalOrder(2, [0, 1], counts, order);
+    failures = failures + (actual != 2) + (order[0] != 1) + (order[1] != 0);
+
+    // Chain 2 -> 1 -> 0.
+    counts = [0, 0, 0]; order = [0, 0, 0];
+    actual = graphTopologicalOrder(3, [2, 1, 1, 0], counts, order);
+    failures = failures + (actual != 3) + (order[0] != 0) + (order[1] != 1) + (order[2] != 2);
+
+    // Independent nodes keep their index order.
+    counts = [0, 0, 0]; order = [0, 0, 0];
+    actual = graphTopologicalOrder(3, [], counts, order);
+    failures = failures + (actual != 3) + (order[0] != 0) + (order[1] != 1) + (order[2] != 2);
+
+    // A cycle emits fewer nodes than the node count.
+    counts = [0, 0]; order = [0, 0];
+    actual = graphTopologicalOrder(2, [0, 1, 1, 0], counts, order);
+    failures = failures + (actual != 0);
+
+    // One node, no edges.
+    counts = [0]; order = [0];
+    actual = graphTopologicalOrder(1, [], counts, order);
+    failures = failures + (actual != 1) + (order[0] != 0);
+
+    // Order validation: permutation, duplicate, count mismatch.
+    actual = graphOrderValid([1, 0], 2, 2, [0, 0]); failures = failures + (actual != 1);
+    actual = graphOrderValid([0, 1], 2, 2, [0, 0]); failures = failures + (actual != 1);
+    actual = graphOrderValid([0, 0], 2, 2, [0, 0]); failures = failures + (actual != 0);
+    actual = graphOrderValid([0], 1, 2, [0, 0]); failures = failures + (actual != 0);
+    actual = graphOrderValid([], 0, 0, []); failures = failures + (actual != 1);
+
+    give failures;
+}

@@ -1,0 +1,46 @@
+// Tools unit test: tools/src/sabrec_cli_dispatch.sabre handler and error ids.
+// Every id routine is copied verbatim from tools/src/sabrec_cli_dispatch.sabre
+// (module header omitted: stage0 has no module linking and the first unit is
+// the entry). 0 means no handler or no error.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine handler_none() -> I32 { give 0; }
+expose routine handler_build() -> I32 { give 1; }
+expose routine handler_check() -> I32 { give 2; }
+expose routine handler_run() -> I32 { give 3; }
+expose routine handler_explain() -> I32 { give 4; }
+expose routine handler_inspect() -> I32 { give 5; }
+expose routine handler_symbols() -> I32 { give 6; }
+expose routine handler_ast() -> I32 { give 7; }
+expose routine handler_ir() -> I32 { give 8; }
+
+expose routine err_none() -> I32 { give 0; }
+expose routine err_unknown_command() -> I32 { give 1; }
+expose routine err_missing_argument() -> I32 { give 2; }
+expose routine err_unknown_option() -> I32 { give 3; }
+expose routine err_missing_option_value() -> I32 { give 4; }
+expose routine err_invalid_option_value() -> I32 { give 5; }
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = handler_none(); failures = failures + (actual != 0);
+    actual = handler_build(); failures = failures + (actual != 1);
+    actual = handler_check(); failures = failures + (actual != 2);
+    actual = handler_run(); failures = failures + (actual != 3);
+    actual = handler_explain(); failures = failures + (actual != 4);
+    actual = handler_inspect(); failures = failures + (actual != 5);
+    actual = handler_symbols(); failures = failures + (actual != 6);
+    actual = handler_ast(); failures = failures + (actual != 7);
+    actual = handler_ir(); failures = failures + (actual != 8);
+
+    actual = err_none(); failures = failures + (actual != 0);
+    actual = err_unknown_command(); failures = failures + (actual != 1);
+    actual = err_missing_argument(); failures = failures + (actual != 2);
+    actual = err_unknown_option(); failures = failures + (actual != 3);
+    actual = err_missing_option_value(); failures = failures + (actual != 4);
+    actual = err_invalid_option_value(); failures = failures + (actual != 5);
+
+    give failures;
+}

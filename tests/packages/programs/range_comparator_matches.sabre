@@ -1,0 +1,62 @@
+// Packages unit test: packages/src/range.sabre comparatorMatches.
+// The Version record, rangeCoreCompare and comparatorMatches are copied
+// verbatim from packages/src/range.sabre (module header omitted: stage0 has no
+// module linking and the first unit is the entry). op 0 = ==, 1 = <, 2 = <=,
+// 3 = >, 4 = >=; an unknown op never matches.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record Version {
+    major: I64;
+    minor: I64;
+    patch: I64;
+    pre: I64;
+}
+
+expose routine rangeCoreCompare(a: Version, b: Version) -> I64 {
+    select a.major < b.major { 1 => { give -1; } }
+    select a.major > b.major { 1 => { give 1; } }
+    select a.minor < b.minor { 1 => { give -1; } }
+    select a.minor > b.minor { 1 => { give 1; } }
+    select a.patch < b.patch { 1 => { give -1; } }
+    select a.patch > b.patch { 1 => { give 1; } }
+    give 0;
+}
+
+expose routine comparatorMatches(op: I64, order: I64) -> I64 {
+    select op {
+        0 => { give order == 0; }
+        1 => { give order < 0; }
+        2 => { give order <= 0; }
+        3 => { give order > 0; }
+        4 => { give order >= 0; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change a: Version = Version { major: 1, minor: 0, patch: 0, pre: [] };
+    change b: Version = Version { major: 2, minor: 0, patch: 0, pre: [] };
+
+    // rangeCoreCompare feeds the operator: equal, lower, higher.
+    actual = rangeCoreCompare(a, b); failures = failures + (actual != 0 - 1);
+    actual = rangeCoreCompare(b, a); failures = failures + (actual != 1);
+    actual = rangeCoreCompare(a, Version { major: 1, minor: 0, patch: 0, pre: [] }); failures = failures + (actual != 0);
+
+    // Each operator against an equal, lower and higher order.
+    actual = comparatorMatches(0, 0); failures = failures + (actual != 1);
+    actual = comparatorMatches(0, 0 - 1); failures = failures + (actual != 0);
+    actual = comparatorMatches(0, 1); failures = failures + (actual != 0);
+    actual = comparatorMatches(1, 0 - 1); failures = failures + (actual != 1);
+    actual = comparatorMatches(1, 0); failures = failures + (actual != 0);
+    actual = comparatorMatches(2, 0); failures = failures + (actual != 1);
+    actual = comparatorMatches(2, 1); failures = failures + (actual != 0);
+    actual = comparatorMatches(3, 0); failures = failures + (actual != 0);
+    actual = comparatorMatches(3, 1); failures = failures + (actual != 1);
+    actual = comparatorMatches(4, 0); failures = failures + (actual != 1);
+    actual = comparatorMatches(4, 0 - 1); failures = failures + (actual != 0);
+    actual = comparatorMatches(9, 0); failures = failures + (actual != 0);
+
+    give failures;
+}

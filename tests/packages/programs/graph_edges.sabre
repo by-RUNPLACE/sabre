@@ -1,0 +1,41 @@
+// Packages unit test: packages/src/graph.sabre edge access.
+// graphEdgeCount, graphEdgeFrom and graphEdgeTo are copied verbatim from
+// packages/src/graph.sabre (module header omitted: stage0 has no module
+// linking and the first unit is the entry). An edge list is flat
+// [dependent, dependency, ...].
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine graphEdgeCount(edges) -> I64 {
+    give len(edges) / 2;
+}
+
+expose routine graphEdgeFrom(edges, index: I64) -> I64 {
+    give edges[index * 2];
+}
+
+expose routine graphEdgeTo(edges, index: I64) -> I64 {
+    give edges[index * 2 + 1];
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change edges: I64 = [0, 1, 1, 2, 0, 2];
+    change one: I64 = [3, 4];
+
+    actual = graphEdgeCount(edges); failures = failures + (actual != 3);
+    actual = graphEdgeCount(one); failures = failures + (actual != 1);
+    actual = graphEdgeCount([]); failures = failures + (actual != 0);
+
+    actual = graphEdgeFrom(edges, 0); failures = failures + (actual != 0);
+    actual = graphEdgeTo(edges, 0); failures = failures + (actual != 1);
+    actual = graphEdgeFrom(edges, 1); failures = failures + (actual != 1);
+    actual = graphEdgeTo(edges, 1); failures = failures + (actual != 2);
+    actual = graphEdgeFrom(edges, 2); failures = failures + (actual != 0);
+    actual = graphEdgeTo(edges, 2); failures = failures + (actual != 2);
+
+    actual = graphEdgeFrom(one, 0); failures = failures + (actual != 3);
+    actual = graphEdgeTo(one, 0); failures = failures + (actual != 4);
+
+    give failures;
+}

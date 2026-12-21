@@ -1,0 +1,87 @@
+// Tools unit test: tools/src/cli_args.sabre word lookup.
+// argument_index, has_flag, flag_count, is_separator and separator_index are
+// copied verbatim from tools/src/cli_args.sabre (module header omitted: stage0
+// has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine argument_index(args, word: Text) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select arg == word {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+expose routine has_flag(args, flag: Text) -> Bool {
+    give argument_index(args, flag) >= 0;
+}
+
+expose routine flag_count(args, flag: Text) -> I64 {
+    change count = 0;
+    repeat arg in args {
+        count = count + (arg == flag);
+    }
+    give count;
+}
+
+expose routine is_separator(arg: Text) -> Bool {
+    give arg == "--";
+}
+
+expose routine separator_index(args) -> I64 {
+    give argument_index(args, "--");
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change verbose: Text = "--verbose";
+    change release: Text = "--release";
+    change json: Text = "--json";
+    change dash: Text = "--";
+    change args: I64 = ["sabre", "build", release, verbose, verbose, dash];
+    change plain: I64 = ["sabre", "build"];
+
+    // argument_index: first match, absent word, duplicates.
+    actual = argument_index(args, "build");
+    failures = failures + (actual != 1);
+    actual = argument_index(args, verbose);
+    failures = failures + (actual != 3);
+    actual = argument_index(args, json);
+    failures = failures + (actual != 0 - 1);
+    actual = argument_index(plain, release);
+    failures = failures + (actual != 0 - 1);
+    actual = argument_index([], "x");
+    failures = failures + (actual != 0 - 1);
+
+    // has_flag.
+    actual = has_flag(args, release);
+    failures = failures + (actual != 1);
+    actual = has_flag(args, json);
+    failures = failures + (actual != 0);
+    actual = has_flag([], json);
+    failures = failures + (actual != 0);
+
+    // flag_count counts repeats.
+    actual = flag_count(args, verbose);
+    failures = failures + (actual != 2);
+    actual = flag_count(args, release);
+    failures = failures + (actual != 1);
+    actual = flag_count(plain, verbose);
+    failures = failures + (actual != 0);
+
+    // is_separator and separator_index.
+    actual = is_separator(dash);
+    failures = failures + (actual != 1);
+    actual = is_separator(json);
+    failures = failures + (actual != 0);
+    actual = separator_index(args);
+    failures = failures + (actual != 5);
+    actual = separator_index(plain);
+    failures = failures + (actual != 0 - 1);
+
+    give failures;
+}

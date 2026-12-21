@@ -1,0 +1,43 @@
+// Packages unit test: packages/src/lockfile.sabre integrity strings.
+// lockIntegrityPrefixLength, lockIntegrityHexLength, lockIntegrityLength,
+// lockIntegrityLengthOk and lockIntegrityEqual are copied verbatim from
+// packages/src/lockfile.sabre (module header omitted: stage0 has no module
+// linking and the first unit is the entry). Integrity is "sha256-" plus 64
+// lowercase hex digits; stage0 cannot inspect the digits, only the length.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine lockIntegrityPrefixLength() -> I64 { give 7; }
+expose routine lockIntegrityHexLength() -> I64 { give 64; }
+expose routine lockIntegrityLength() -> I64 { give 71; }
+
+expose routine lockIntegrityLengthOk(integrity: Text) -> I64 {
+    give len(integrity) == lockIntegrityLength();
+}
+
+expose routine lockIntegrityEqual(a: Text, b: Text) -> I64 {
+    give a == b;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change good: Text = "sha256-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    change short: Text = "sha256-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde";
+    change other: Text = "sha256-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+
+    // 7 prefix bytes + 64 hex digits = 71.
+    actual = lockIntegrityPrefixLength(); failures = failures + (actual != 7);
+    actual = lockIntegrityHexLength(); failures = failures + (actual != 64);
+    actual = lockIntegrityLength(); failures = failures + (actual != 71);
+
+    // Only the documented length is checked.
+    actual = lockIntegrityLengthOk(good); failures = failures + (actual != 1);
+    actual = lockIntegrityLengthOk(short); failures = failures + (actual != 0);
+    actual = lockIntegrityLengthOk(""); failures = failures + (actual != 0);
+
+    // Equality is Text content equality.
+    actual = lockIntegrityEqual(good, good); failures = failures + (actual != 1);
+    actual = lockIntegrityEqual(good, other); failures = failures + (actual != 0);
+
+    give failures;
+}

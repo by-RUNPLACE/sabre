@@ -1,0 +1,64 @@
+// Tools unit test: tools/src/sabre_cli_args.sabre positional.
+// positional is copied verbatim from tools/src/sabre_cli_args.sabre, together
+// with command_index, global_flag, global_value_option and the cli_args
+// helpers it calls (module header omitted: stage0 has no module linking and
+// the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine argument_count(args) -> I64 {
+    give len(args);
+}
+
+expose routine argument_at(args, index: I64) -> Text {
+    give args[index];
+}
+
+expose routine global_flag(arg: Text) -> Bool {
+    give arg == "--offline" || arg == "--json" || arg == "--verbose"
+        || arg == "--help" || arg == "--version";
+}
+
+expose routine global_value_option(arg: Text) -> Bool {
+    give arg == "--manifest-path" || arg == "--color";
+}
+
+expose routine command_index(args) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select global_flag(arg) {
+            1 => { }
+            _ => {
+                select global_value_option(arg) {
+                    1 => { index = index + 1; }
+                    _ => { give index; }
+                }
+            }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+expose routine positional(args) -> Text {
+    value index = command_index(args) + 1;
+    select index < argument_count(args) {
+        1 => { give argument_at(args, index); }
+    }
+    give "";
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change text: Text = "";
+    change json: Text = "--json";
+    change build: Text = "build";
+    change file: Text = "src/main.sabre";
+
+    // The positional is the word after the command.
+    text = positional([json, build, file]);
+    failures = failures + (text != file);
+    text = positional([json]);
+    failures = failures + (text != "--json");
+
+    give failures;
+}

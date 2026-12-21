@@ -1,0 +1,59 @@
+// Tools unit test: tools/src/sabre_cli_dispatch.sabre handler_for.
+// handler_for is copied verbatim from tools/src/sabre_cli_dispatch.sabre,
+// together with every handler id routine it calls (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine handler_none() -> I32 { give 0; }
+expose routine handler_new() -> I32 { give 1; }
+expose routine handler_build() -> I32 { give 2; }
+expose routine handler_run() -> I32 { give 3; }
+expose routine handler_test() -> I32 { give 4; }
+expose routine handler_check() -> I32 { give 5; }
+expose routine handler_clean() -> I32 { give 6; }
+expose routine handler_add() -> I32 { give 7; }
+expose routine handler_remove() -> I32 { give 8; }
+expose routine handler_update() -> I32 { give 9; }
+expose routine handler_install() -> I32 { give 10; }
+expose routine handler_publish() -> I32 { give 11; }
+expose routine handler_doc() -> I32 { give 12; }
+expose routine handler_fmt() -> I32 { give 13; }
+expose routine handler_audit() -> I32 { give 14; }
+expose routine handler_tree() -> I32 { give 15; }
+expose routine handler_context() -> I32 { give 16; }
+
+expose routine handler_for(command: I32) -> I32 {
+    select command {
+        1 => { give handler_new(); }
+        2 => { give handler_build(); }
+        3 => { give handler_run(); }
+        4 => { give handler_test(); }
+        5 => { give handler_check(); }
+        6 => { give handler_clean(); }
+        7 => { give handler_add(); }
+        8 => { give handler_remove(); }
+        9 => { give handler_update(); }
+        10 => { give handler_install(); }
+        11 => { give handler_publish(); }
+        12 => { give handler_doc(); }
+        13 => { give handler_fmt(); }
+        14 => { give handler_audit(); }
+        15 => { give handler_tree(); }
+        16 => { give handler_context(); }
+        _ => { give handler_none(); }
+    }
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = handler_for(0); failures = failures + (actual != 0);
+    actual = handler_for(1); failures = failures + (actual != 1);
+    actual = handler_for(5); failures = failures + (actual != 5);
+    actual = handler_for(16); failures = failures + (actual != 16);
+    actual = handler_for(17); failures = failures + (actual != 0);
+    actual = handler_for(0 - 1); failures = failures + (actual != 0);
+
+    give failures;
+}

@@ -1068,9 +1068,11 @@ Fact, exactly:
 | `tests/compile_fail` | `run_compile_fail_tests.ps1` | 37 cases | 37 passed, 0 failed (README, 2026-12-21) | non-zero exit + byte-exact expected output |
 | `tests/linker` | `run_emit_test.ps1` | 36 checks | 36 passed, 0 failed | emitted PE bytes, headers and run output |
 | `tests/parse` | `run_parse_tests.ps1` | 34 units | 34 passed, 0 failed | exit 0 for every `.sabre` unit under `assembler/`, `linker/`, `compiler/`, `stdlib/`, `selfhost/`, `targets/` |
+| `tests/tools` | `run_tools_tests.ps1` | 26 probes | 26 passed, 0 failed | exit 0 = every check passed (`tools/src`) |
+| `tests/packages` | `run_packages_tests.ps1` | 30 probes | 30 passed, 0 failed | exit 0 = every check passed (`packages/src`) |
 
   Total: 727 recorded cases (475 + 129 + 18 + 75 + 30), plus 36 linker checks
-  and 34 parse-checked units.
+  and 34 parse-checked units, 26 tools probes and 30 package probes.
 - `tests/stage0` has no README. Its 475 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's
   embedded source and runs it.

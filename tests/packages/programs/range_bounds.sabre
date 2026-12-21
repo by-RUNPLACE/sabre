@@ -1,0 +1,69 @@
+// Packages unit test: packages/src/range.sabre core compare and bounds.
+// The Version record, rangeCoreCompare, caretUpper and tildeUpper are copied
+// verbatim from packages/src/range.sabre (module header omitted: stage0 has no
+// module linking and the first unit is the entry). ^ bumps the leftmost
+// non-zero component; ~ bumps the minor version.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record Version {
+    major: I64;
+    minor: I64;
+    patch: I64;
+    pre: I64;
+}
+
+expose routine rangeCoreCompare(a: Version, b: Version) -> I64 {
+    select a.major < b.major { 1 => { give -1; } }
+    select a.major > b.major { 1 => { give 1; } }
+    select a.minor < b.minor { 1 => { give -1; } }
+    select a.minor > b.minor { 1 => { give 1; } }
+    select a.patch < b.patch { 1 => { give -1; } }
+    select a.patch > b.patch { 1 => { give 1; } }
+    give 0;
+}
+
+expose routine caretUpper(lower: Version) -> Version {
+    select lower.major > 0 {
+        1 => { give Version { major: lower.major + 1, minor: 0, patch: 0, pre: [] }; }
+    }
+    select lower.minor > 0 {
+        1 => { give Version { major: 0, minor: lower.minor + 1, patch: 0, pre: [] }; }
+    }
+    give Version { major: 0, minor: 0, patch: lower.patch + 1, pre: [] };
+}
+
+expose routine tildeUpper(lower: Version) -> Version {
+    give Version { major: lower.major, minor: lower.minor + 1, patch: 0, pre: [] };
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change v: Version = Version { major: 1, minor: 2, patch: 3, pre: [] };
+    change u: Version = Version { major: 0, minor: 0, patch: 0, pre: [] };
+
+    // MAJOR.MINOR.PATCH ordering.
+    actual = rangeCoreCompare(v, Version { major: 1, minor: 2, patch: 3, pre: [] }); failures = failures + (actual != 0);
+    actual = rangeCoreCompare(v, Version { major: 2, minor: 0, patch: 0, pre: [] }); failures = failures + (actual != 0 - 1);
+    actual = rangeCoreCompare(v, Version { major: 0, minor: 9, patch: 9, pre: [] }); failures = failures + (actual != 1);
+    actual = rangeCoreCompare(v, Version { major: 1, minor: 3, patch: 0, pre: [] }); failures = failures + (actual != 0 - 1);
+    actual = rangeCoreCompare(v, Version { major: 1, minor: 2, patch: 4, pre: [] }); failures = failures + (actual != 0 - 1);
+
+    // ^1.2.3 < 2.0.0; ^0.2.3 < 0.3.0; ^0.0.3 < 0.0.4.
+    u = caretUpper(v);
+    failures = failures + (u.major != 2) + (u.minor != 0) + (u.patch != 0);
+    u = caretUpper(Version { major: 0, minor: 2, patch: 3, pre: [] });
+    failures = failures + (u.major != 0) + (u.minor != 3) + (u.patch != 0);
+    u = caretUpper(Version { major: 0, minor: 0, patch: 3, pre: [] });
+    failures = failures + (u.major != 0) + (u.minor != 0) + (u.patch != 4);
+    u = caretUpper(Version { major: 0, minor: 0, patch: 0, pre: [] });
+    failures = failures + (u.patch != 1);
+
+    // ~1.2.3 < 1.3.0; ~0.0.5 < 0.1.0.
+    u = tildeUpper(v);
+    failures = failures + (u.major != 1) + (u.minor != 3) + (u.patch != 0);
+    u = tildeUpper(Version { major: 0, minor: 0, patch: 5, pre: [] });
+    failures = failures + (u.major != 0) + (u.minor != 1) + (u.patch != 0);
+
+    give failures;
+}

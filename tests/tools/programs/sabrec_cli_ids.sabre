@@ -1,0 +1,32 @@
+// Tools unit test: tools/src/sabrec_cli.sabre command ids.
+// The cmd_* id routines are copied verbatim from tools/src/sabrec_cli.sabre
+// (module header omitted: stage0 has no module linking and the first unit is
+// the entry). Ids follow specification/tooling.md; 0 means no command.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine cmd_none() -> I32 { give 0; }
+expose routine cmd_build() -> I32 { give 1; }
+expose routine cmd_check() -> I32 { give 2; }
+expose routine cmd_run() -> I32 { give 3; }
+expose routine cmd_explain() -> I32 { give 4; }
+expose routine cmd_inspect() -> I32 { give 5; }
+expose routine cmd_symbols() -> I32 { give 6; }
+expose routine cmd_ast() -> I32 { give 7; }
+expose routine cmd_ir() -> I32 { give 8; }
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = cmd_none(); failures = failures + (actual != 0);
+    actual = cmd_build(); failures = failures + (actual != 1);
+    actual = cmd_check(); failures = failures + (actual != 2);
+    actual = cmd_run(); failures = failures + (actual != 3);
+    actual = cmd_explain(); failures = failures + (actual != 4);
+    actual = cmd_inspect(); failures = failures + (actual != 5);
+    actual = cmd_symbols(); failures = failures + (actual != 6);
+    actual = cmd_ast(); failures = failures + (actual != 7);
+    actual = cmd_ir(); failures = failures + (actual != 8);
+
+    give failures;
+}

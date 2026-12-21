@@ -1,0 +1,44 @@
+// Packages unit test: packages/src/diagnostic.sabre diagnostic ids.
+// Every diag id routine is copied verbatim from packages/src/diagnostic.sabre
+// (module header omitted: stage0 has no module linking and the first unit is
+// the entry). A code is a plain integer, for example 7012 for E7012.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine diagEntryModuleInvalid() -> I64 { give 7001; }
+expose routine diagManifestInvalid() -> I64 { give 7008; }
+expose routine diagManifestIdentityMismatch() -> I64 { give 7009; }
+expose routine diagDependencyNotFound() -> I64 { give 7010; }
+expose routine diagVersionConflict() -> I64 { give 7011; }
+expose routine diagDependencyCycle() -> I64 { give 7012; }
+expose routine diagLockfileStale() -> I64 { give 7013; }
+expose routine diagIntegrityMismatch() -> I64 { give 7014; }
+expose routine diagRegistryUnavailable() -> I64 { give 7015; }
+expose routine diagPackageYanked() -> I64 { give 7016; }
+expose routine diagWorkspaceInvalid() -> I64 { give 7017; }
+expose routine diagPublishRejected() -> I64 { give 7018; }
+expose routine diagPathDependencyInvalid() -> I64 { give 7019; }
+expose routine diagLockfileUnusedPackage() -> I64 { give 7020; }
+expose routine diagManifestFieldDeprecated() -> I64 { give 7021; }
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = diagEntryModuleInvalid(); failures = failures + (actual != 7001);
+    actual = diagManifestInvalid(); failures = failures + (actual != 7008);
+    actual = diagManifestIdentityMismatch(); failures = failures + (actual != 7009);
+    actual = diagDependencyNotFound(); failures = failures + (actual != 7010);
+    actual = diagVersionConflict(); failures = failures + (actual != 7011);
+    actual = diagDependencyCycle(); failures = failures + (actual != 7012);
+    actual = diagLockfileStale(); failures = failures + (actual != 7013);
+    actual = diagIntegrityMismatch(); failures = failures + (actual != 7014);
+    actual = diagRegistryUnavailable(); failures = failures + (actual != 7015);
+    actual = diagPackageYanked(); failures = failures + (actual != 7016);
+    actual = diagWorkspaceInvalid(); failures = failures + (actual != 7017);
+    actual = diagPublishRejected(); failures = failures + (actual != 7018);
+    actual = diagPathDependencyInvalid(); failures = failures + (actual != 7019);
+    actual = diagLockfileUnusedPackage(); failures = failures + (actual != 7020);
+    actual = diagManifestFieldDeprecated(); failures = failures + (actual != 7021);
+
+    give failures;
+}

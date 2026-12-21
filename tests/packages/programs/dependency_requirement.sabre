@@ -1,0 +1,82 @@
+// Packages unit test: packages/src/dependency.sabre requirements.
+// The Requirement record plus requirementRangeKind, requirementPathKind,
+// requirementRangeText, requirementPath, requirementIsRange,
+// requirementIsPath, requirementKindName and requirementEqual are copied
+// verbatim from packages/src/dependency.sabre (module header omitted: stage0
+// has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record Requirement {
+    kind: I64;
+    range: Text;
+    path: Text;
+}
+
+expose routine requirementRangeKind() -> I64 { give 0; }
+expose routine requirementPathKind() -> I64 { give 1; }
+
+expose routine requirementRangeText(text: Text) -> Requirement {
+    give Requirement { kind: 0, range: text, path: "" };
+}
+
+expose routine requirementPath(path: Text) -> Requirement {
+    give Requirement { kind: 1, range: "", path: path };
+}
+
+expose routine requirementIsRange(r: Requirement) -> I64 {
+    give r.kind == 0;
+}
+
+expose routine requirementIsPath(r: Requirement) -> I64 {
+    give r.kind == 1;
+}
+
+expose routine requirementKindName(kind: I64) -> Text {
+    select kind {
+        0 => { give "range"; }
+        1 => { give "path"; }
+        _ => { give "unknown"; }
+    }
+}
+
+expose routine requirementEqual(a: Requirement, b: Requirement) -> I64 {
+    select a.kind != b.kind { 1 => { give 0; } }
+    select a.kind == 0 { 1 => { give a.range == b.range; } }
+    give a.path == b.path;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change text: Text = "";
+    change rangeReq: Requirement = requirementRangeText("^1.2.0");
+    change pathReq: Requirement = requirementPath("../other");
+
+    // Kinds and names.
+    actual = requirementRangeKind(); failures = failures + (actual != 0);
+    actual = requirementPathKind(); failures = failures + (actual != 1);
+    text = requirementKindName(0); failures = failures + (text != "range");
+    text = requirementKindName(1); failures = failures + (text != "path");
+    text = requirementKindName(2); failures = failures + (text != "unknown");
+
+    // A range carries its text and an empty path.
+    actual = requirementIsRange(rangeReq); failures = failures + (actual != 1);
+    actual = requirementIsPath(rangeReq); failures = failures + (actual != 0);
+    actual = len(rangeReq.range); failures = failures + (actual != 6);
+    actual = len(rangeReq.path); failures = failures + (actual != 0);
+
+    // A path carries its path and an empty range.
+    actual = requirementIsRange(pathReq); failures = failures + (actual != 0);
+    actual = requirementIsPath(pathReq); failures = failures + (actual != 1);
+    actual = len(pathReq.range); failures = failures + (actual != 0);
+    actual = len(pathReq.path); failures = failures + (actual != 8);
+
+    // Equality: kind first, then the payload.
+    actual = requirementEqual(rangeReq, requirementRangeText("^1.2.0")); failures = failures + (actual != 1);
+    actual = requirementEqual(rangeReq, requirementRangeText("^2.0.0")); failures = failures + (actual != 0);
+    actual = requirementEqual(rangeReq, pathReq); failures = failures + (actual != 0);
+    actual = requirementEqual(pathReq, requirementPath("../other")); failures = failures + (actual != 1);
+    actual = requirementEqual(pathReq, requirementPath("../elsewhere")); failures = failures + (actual != 0);
+
+    give failures;
+}

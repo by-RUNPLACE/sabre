@@ -1,0 +1,57 @@
+// Tools unit test: tools/src/sabre_cli_args.sabre command_index.
+// command_index is copied verbatim from tools/src/sabre_cli_args.sabre,
+// together with global_flag, global_value_option and the cli_args helpers it
+// calls (module header omitted: stage0 has no module linking and the first
+// unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine argument_count(args) -> I64 {
+    give len(args);
+}
+
+expose routine argument_at(args, index: I64) -> Text {
+    give args[index];
+}
+
+expose routine global_flag(arg: Text) -> Bool {
+    give arg == "--offline" || arg == "--json" || arg == "--verbose"
+        || arg == "--help" || arg == "--version";
+}
+
+expose routine global_value_option(arg: Text) -> Bool {
+    give arg == "--manifest-path" || arg == "--color";
+}
+
+expose routine command_index(args) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select global_flag(arg) {
+            1 => { }
+            _ => {
+                select global_value_option(arg) {
+                    1 => { index = index + 1; }
+                    _ => { give index; }
+                }
+            }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change json: Text = "--json";
+    change build: Text = "build";
+
+    // The first non-option word is the command.
+    actual = command_index([json, build]);
+    failures = failures + (actual != 1);
+
+    // A line of only flags has no command.
+    actual = command_index([json]);
+    failures = failures + (actual != 0 - 1);
+
+    give failures;
+}

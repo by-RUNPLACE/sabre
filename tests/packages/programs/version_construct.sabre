@@ -1,0 +1,66 @@
+// Packages unit test: packages/src/version.sabre construction and shape.
+// The Version record and preKindNumeric, preKindText, versionRelease,
+// versionPrerelease, versionHasPrerelease, versionPrereleaseCount are copied
+// verbatim from packages/src/version.sabre (module header omitted: stage0 has
+// no module linking and the first unit is the entry). A prerelease list is
+// flat [kind, value, ...] pairs: kind 0 numeric, kind 1 alphanumeric Text.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record Version {
+    major: I64;
+    minor: I64;
+    patch: I64;
+    pre: I64;
+}
+
+expose routine preKindNumeric() -> I64 { give 0; }
+expose routine preKindText() -> I64 { give 1; }
+
+expose routine versionRelease(major: I64, minor: I64, patch: I64) -> Version {
+    give Version { major: major, minor: minor, patch: patch, pre: [] };
+}
+
+expose routine versionPrerelease(major: I64, minor: I64, patch: I64, pre: I64) -> Version {
+    give Version { major: major, minor: minor, patch: patch, pre: pre };
+}
+
+expose routine versionHasPrerelease(v: Version) -> I64 {
+    give len(v.pre) > 0;
+}
+
+expose routine versionPrereleaseCount(v: Version) -> I64 {
+    give len(v.pre) / 2;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change v: Version = versionRelease(1, 2, 3);
+    change alpha: Text = "alpha";
+
+    actual = preKindNumeric(); failures = failures + (actual != 0);
+    actual = preKindText(); failures = failures + (actual != 1);
+
+    // A release carries its three numbers and no prerelease.
+    actual = v.major; failures = failures + (actual != 1);
+    actual = v.minor; failures = failures + (actual != 2);
+    actual = v.patch; failures = failures + (actual != 3);
+    actual = versionHasPrerelease(v); failures = failures + (actual != 0);
+    actual = versionPrereleaseCount(v); failures = failures + (actual != 0);
+
+    // A prerelease keeps the pairs it was given.
+    v = versionPrerelease(4, 5, 6, [0, 7]);
+    actual = v.major; failures = failures + (actual != 4);
+    actual = versionHasPrerelease(v); failures = failures + (actual != 1);
+    actual = versionPrereleaseCount(v); failures = failures + (actual != 1);
+    actual = v.pre[0]; failures = failures + (actual != 0);
+    actual = v.pre[1]; failures = failures + (actual != 7);
+
+    // Two pairs, mixed numeric and text.
+    v = versionPrerelease(0, 0, 0, [1, alpha, 0, 2]);
+    actual = versionPrereleaseCount(v); failures = failures + (actual != 2);
+    actual = v.pre[0]; failures = failures + (actual != 1);
+    actual = v.pre[3]; failures = failures + (actual != 2);
+
+    give failures;
+}

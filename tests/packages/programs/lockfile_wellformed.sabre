@@ -1,0 +1,91 @@
+// Packages unit test: packages/src/lockfile.sabre well-formed entries.
+// The three records and lockEntryWellFormed and lockEntryDependenciesSorted
+// are copied verbatim from packages/src/lockfile.sabre together with
+// lockIntegrityLength, lockIntegrityLengthOk, lockDependencyCompare and
+// lockDependenciesSorted; module header omitted: stage0 has no module linking
+// and the first unit is the entry.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record LockSource {
+    kind: I64;
+    path: Text;
+}
+
+record LockDependency {
+    name: Text;
+    version: Text;
+}
+
+record LockEntry {
+    name: Text;
+    version: Text;
+    source: LockSource;
+    integrity: Text;
+    dependencies: I64;
+}
+
+expose routine lockIntegrityLength() -> I64 { give 71; }
+
+expose routine lockIntegrityLengthOk(integrity: Text) -> I64 {
+    give len(integrity) == lockIntegrityLength();
+}
+
+expose routine lockDependencyCompare(a: LockDependency, b: LockDependency) -> I64 {
+    select a.name < b.name { 1 => { give -1; } }
+    select a.name > b.name { 1 => { give 1; } }
+    select a.version < b.version { 1 => { give -1; } }
+    select a.version > b.version { 1 => { give 1; } }
+    give 0;
+}
+
+expose routine lockDependenciesSorted(dependencies) -> I64 {
+    change i: I64 = 0;
+    repeat i + 1 < len(dependencies) {
+        change order = lockDependencyCompare(dependencies[i], dependencies[i + 1]);
+        select order > 0 { 1 => { give 0; } }
+        i = i + 1;
+    }
+    give 1;
+}
+
+expose routine lockEntryDependenciesSorted(e: LockEntry) -> I64 {
+    change dependencies = e.dependencies;
+    give lockDependenciesSorted(dependencies);
+}
+
+expose routine lockEntryWellFormed(e: LockEntry) -> I64 {
+    change nameOk = len(e.name) > 0;
+    change versionOk = len(e.version) > 0;
+    change integrityOk = lockIntegrityLengthOk(e.integrity);
+    change sortedOk = lockEntryDependenciesSorted(e);
+    give nameOk && versionOk && integrityOk && sortedOk;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change good: Text = "sha256-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    change short: Text = "sha256-0123";
+    change d1: LockDependency = LockDependency { name: "alpha", version: "1.0.0" };
+    change d2: LockDependency = LockDependency { name: "beta", version: "1.0.0" };
+    change sorted: I64 = [d1, d2];
+    change unsorted: I64 = [d2, d1];
+    change e: LockEntry = LockEntry { name: "demo", version: "1.0.0", source: [], integrity: good, dependencies: sorted };
+    change eBadName: LockEntry = LockEntry { name: "", version: "1.0.0", source: [], integrity: good, dependencies: sorted };
+    change eBadVersion: LockEntry = LockEntry { name: "demo", version: "", source: [], integrity: good, dependencies: sorted };
+    change eBadIntegrity: LockEntry = LockEntry { name: "demo", version: "1.0.0", source: [], integrity: short, dependencies: sorted };
+    change eUnsorted: LockEntry = LockEntry { name: "demo", version: "1.0.0", source: [], integrity: good, dependencies: unsorted };
+
+    // Sorted dependencies: each adjacent pair is in canonical order.
+    actual = lockEntryDependenciesSorted(e); failures = failures + (actual != 1);
+    actual = lockEntryDependenciesSorted(eUnsorted); failures = failures + (actual != 0);
+
+    // Well formed: non-empty name and version, 71-byte integrity, sorted deps.
+    actual = lockEntryWellFormed(e); failures = failures + (actual != 1);
+    actual = lockEntryWellFormed(eBadName); failures = failures + (actual != 0);
+    actual = lockEntryWellFormed(eBadVersion); failures = failures + (actual != 0);
+    actual = lockEntryWellFormed(eBadIntegrity); failures = failures + (actual != 0);
+    actual = lockEntryWellFormed(eUnsorted); failures = failures + (actual != 0);
+
+    give failures;
+}

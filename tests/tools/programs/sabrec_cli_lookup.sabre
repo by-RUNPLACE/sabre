@@ -1,0 +1,80 @@
+// Tools unit test: tools/src/sabrec_cli.sabre command lookup.
+// command_id and command_of are copied verbatim from
+// tools/src/sabrec_cli.sabre together with first_word, argument_count and
+// argument_at (module header omitted: stage0 has no module linking and the
+// first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine argument_count(args) -> I64 {
+    give len(args);
+}
+
+expose routine argument_at(args, index: I64) -> Text {
+    give args[index];
+}
+
+expose routine first_word(args) -> Text {
+    select argument_count(args) > 0 {
+        1 => { give argument_at(args, 0); }
+    }
+    give "";
+}
+
+expose routine command_id(word: Text) -> I32 {
+    select len(word) {
+        2 => {
+            select word {
+                "ir" => { give 8; }
+                _ => { give 0; }
+            }
+        }
+        3 => {
+            select word {
+                "run" => { give 3; }
+                "ast" => { give 7; }
+                _ => { give 0; }
+            }
+        }
+        5 => {
+            select word {
+                "build" => { give 1; }
+                "check" => { give 2; }
+                _ => { give 0; }
+            }
+        }
+        7 => {
+            select word {
+                "explain" => { give 4; }
+                "inspect" => { give 5; }
+                "symbols" => { give 6; }
+                _ => { give 0; }
+            }
+        }
+        _ => { give 0; }
+    }
+}
+
+expose routine command_of(args) -> I32 {
+    give command_id(first_word(args));
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = command_id("ir"); failures = failures + (actual != 8);
+    actual = command_id("run"); failures = failures + (actual != 3);
+    actual = command_id("ast"); failures = failures + (actual != 7);
+    actual = command_id("build"); failures = failures + (actual != 1);
+    actual = command_id("check"); failures = failures + (actual != 2);
+    actual = command_id("explain"); failures = failures + (actual != 4);
+    actual = command_id("inspect"); failures = failures + (actual != 5);
+    actual = command_id("symbols"); failures = failures + (actual != 6);
+    actual = command_id("nope"); failures = failures + (actual != 0);
+    actual = command_id(""); failures = failures + (actual != 0);
+
+    actual = command_of(["ir"]); failures = failures + (actual != 8);
+    actual = command_of([]); failures = failures + (actual != 0);
+
+    give failures;
+}

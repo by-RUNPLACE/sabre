@@ -1,0 +1,76 @@
+// Packages unit test: packages/src/lockfile.sabre lock sources.
+// The LockSource record and lockSourceRegistryKind, lockSourcePathKind,
+// lockSourceRegistry, lockSourcePath, lockSourceIsRegistry, lockSourceIsPath,
+// lockSourceKindName and lockSourceEqual are copied verbatim from
+// packages/src/lockfile.sabre (module header omitted: stage0 has no module
+// linking and the first unit is the entry). Source is "registry" or
+// "path:<relative path>". Exit code is the number of failed checks.
+
+record LockSource {
+    kind: I64;
+    path: Text;
+}
+
+expose routine lockSourceRegistryKind() -> I64 { give 0; }
+expose routine lockSourcePathKind() -> I64 { give 1; }
+
+expose routine lockSourceRegistry() -> LockSource {
+    give LockSource { kind: 0, path: "" };
+}
+
+expose routine lockSourcePath(path: Text) -> LockSource {
+    give LockSource { kind: 1, path: path };
+}
+
+expose routine lockSourceIsRegistry(s: LockSource) -> I64 {
+    give s.kind == 0;
+}
+
+expose routine lockSourceIsPath(s: LockSource) -> I64 {
+    give s.kind == 1;
+}
+
+expose routine lockSourceKindName(kind: I64) -> Text {
+    select kind {
+        0 => { give "registry"; }
+        1 => { give "path"; }
+        _ => { give "unknown"; }
+    }
+}
+
+expose routine lockSourceEqual(a: LockSource, b: LockSource) -> I64 {
+    select a.kind != b.kind { 1 => { give 0; } }
+    select a.kind == 1 { 1 => { give a.path == b.path; } }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change text: Text = "";
+    change reg: LockSource = lockSourceRegistry();
+    change pa: LockSource = lockSourcePath("packages/a");
+    change pb: LockSource = lockSourcePath("packages/b");
+
+    // Kinds and kind names.
+    actual = lockSourceRegistryKind(); failures = failures + (actual != 0);
+    actual = lockSourcePathKind(); failures = failures + (actual != 1);
+    text = lockSourceKindName(0); failures = failures + (text != "registry");
+    text = lockSourceKindName(1); failures = failures + (text != "path");
+    text = lockSourceKindName(2); failures = failures + (text != "unknown");
+
+    // Registry and path sources.
+    actual = lockSourceIsRegistry(reg); failures = failures + (actual != 1);
+    actual = lockSourceIsPath(reg); failures = failures + (actual != 0);
+    actual = lockSourceIsRegistry(pa); failures = failures + (actual != 0);
+    actual = lockSourceIsPath(pa); failures = failures + (actual != 1);
+    actual = len(pa.path); failures = failures + (actual != 10);
+
+    // Source equality is part of an entry's identity.
+    actual = lockSourceEqual(reg, lockSourceRegistry()); failures = failures + (actual != 1);
+    actual = lockSourceEqual(reg, pa); failures = failures + (actual != 0);
+    actual = lockSourceEqual(pa, lockSourcePath("packages/a")); failures = failures + (actual != 1);
+    actual = lockSourceEqual(pa, pb); failures = failures + (actual != 0);
+
+    give failures;
+}

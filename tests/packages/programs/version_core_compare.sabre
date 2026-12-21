@@ -1,0 +1,45 @@
+// Packages unit test: packages/src/version.sabre versionCoreCompare.
+// versionCoreCompare and versionRelease are copied verbatim from
+// packages/src/version.sabre (module header omitted: stage0 has no module
+// linking and the first unit is the entry). It returns -1, 0 or 1 for
+// MAJOR.MINOR.PATCH only.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record Version {
+    major: I64;
+    minor: I64;
+    patch: I64;
+    pre: I64;
+}
+
+expose routine versionRelease(major: I64, minor: I64, patch: I64) -> Version {
+    give Version { major: major, minor: minor, patch: patch, pre: [] };
+}
+
+expose routine versionCoreCompare(a: Version, b: Version) -> I64 {
+    select a.major < b.major { 1 => { give -1; } }
+    select a.major > b.major { 1 => { give 1; } }
+    select a.minor < b.minor { 1 => { give -1; } }
+    select a.minor > b.minor { 1 => { give 1; } }
+    select a.patch < b.patch { 1 => { give -1; } }
+    select a.patch > b.patch { 1 => { give 1; } }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change base: Version = versionRelease(1, 2, 3);
+
+    actual = versionCoreCompare(base, versionRelease(1, 2, 3)); failures = failures + (actual != 0);
+    actual = versionCoreCompare(base, versionRelease(2, 2, 3)); failures = failures + (actual != 0 - 1);
+    actual = versionCoreCompare(base, versionRelease(0, 2, 3)); failures = failures + (actual != 1);
+    actual = versionCoreCompare(base, versionRelease(1, 3, 3)); failures = failures + (actual != 0 - 1);
+    actual = versionCoreCompare(base, versionRelease(1, 1, 3)); failures = failures + (actual != 1);
+    actual = versionCoreCompare(base, versionRelease(1, 2, 4)); failures = failures + (actual != 0 - 1);
+    actual = versionCoreCompare(base, versionRelease(1, 2, 2)); failures = failures + (actual != 1);
+    actual = versionCoreCompare(versionRelease(0, 0, 0), versionRelease(0, 0, 1)); failures = failures + (actual != 0 - 1);
+    actual = versionCoreCompare(versionRelease(9, 9, 9), versionRelease(9, 9, 9)); failures = failures + (actual != 0);
+
+    give failures;
+}

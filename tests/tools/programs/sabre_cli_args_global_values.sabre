@@ -1,0 +1,81 @@
+// Tools unit test: tools/src/sabre_cli_args.sabre value option accessors.
+// global_value_option, manifest_path and color are copied verbatim from
+// tools/src/sabre_cli_args.sabre together with the cli_args helpers they call
+// (module header omitted: stage0 has no module linking and the first unit is
+// the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine argument_count(args) -> I64 {
+    give len(args);
+}
+
+expose routine argument_at(args, index: I64) -> Text {
+    give args[index];
+}
+
+expose routine argument_index(args, word: Text) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select arg == word {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+expose routine option_value_index(args, option: Text) -> I64 {
+    value option_index = argument_index(args, option);
+    select option_index < 0 {
+        1 => { give 0 - 1; }
+    }
+    select option_index + 1 < argument_count(args) {
+        1 => { give option_index + 1; }
+    }
+    give 0 - 1;
+}
+
+expose routine value_of_option(args, option: Text) -> Text {
+    value index = option_value_index(args, option);
+    select index < 0 {
+        1 => { give ""; }
+    }
+    give args[index];
+}
+
+expose routine global_value_option(arg: Text) -> Bool {
+    give arg == "--manifest-path" || arg == "--color";
+}
+
+expose routine manifest_path(args) -> Text {
+    give value_of_option(args, "--manifest-path");
+}
+expose routine color(args) -> Text {
+    give value_of_option(args, "--color");
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change text: Text = "";
+    change mp: Text = "--manifest-path";
+    change col: Text = "--color";
+    change json: Text = "--json";
+    change args: I64 = ["sabre", "build", mp, "sabre.json", col, "never"];
+    change plain: I64 = ["sabre", "build"];
+
+    // global_value_option: only --manifest-path and --color take a value.
+    actual = global_value_option(mp); failures = failures + (actual != 1);
+    actual = global_value_option(col); failures = failures + (actual != 1);
+    actual = global_value_option(json); failures = failures + (actual != 0);
+
+    // Value options read the following word; absent options give "".
+    text = manifest_path(args);
+    failures = failures + (text != "sabre.json");
+    text = color(args);
+    failures = failures + (text != "never");
+    text = manifest_path(plain);
+    failures = failures + (text != "");
+
+    give failures;
+}

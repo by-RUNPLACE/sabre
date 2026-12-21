@@ -1,0 +1,80 @@
+// Tools unit test: tools/src/sabre_cli_args.sabre color_mode.
+// color_mode is copied verbatim from tools/src/sabre_cli_args.sabre together
+// with color, value_of_option, option_value_index, argument_index,
+// argument_count and argument_at (module header omitted: stage0 has no module
+// linking and the first unit is the entry). 0 auto, 1 always, 2 never.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine argument_count(args) -> I64 {
+    give len(args);
+}
+
+expose routine argument_at(args, index: I64) -> Text {
+    give args[index];
+}
+
+expose routine argument_index(args, word: Text) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select arg == word {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+expose routine option_value_index(args, option: Text) -> I64 {
+    value option_index = argument_index(args, option);
+    select option_index < 0 {
+        1 => { give 0 - 1; }
+    }
+    select option_index + 1 < argument_count(args) {
+        1 => { give option_index + 1; }
+    }
+    give 0 - 1;
+}
+
+expose routine value_of_option(args, option: Text) -> Text {
+    value index = option_value_index(args, option);
+    select index < 0 {
+        1 => { give ""; }
+    }
+    give args[index];
+}
+
+expose routine color(args) -> Text {
+    give value_of_option(args, "--color");
+}
+
+expose routine color_mode(args) -> I32 {
+    value mode = color(args);
+    select mode {
+        "always" => { give 1; }
+        "never" => { give 2; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change col: Text = "--color";
+    change alwaysArgs: I64 = ["sabre", col, "always"];
+
+    // Never wins over the auto default.
+    actual = color_mode(["sabre", "build", col, "never"]);
+    failures = failures + (actual != 2);
+
+    // Always.
+    actual = color_mode(alwaysArgs);
+    failures = failures + (actual != 1);
+
+    // Absent and unknown values fall back to auto.
+    actual = color_mode(["sabre", "build"]);
+    failures = failures + (actual != 0);
+    actual = color_mode(["sabre", col, "bogus"]);
+    failures = failures + (actual != 0);
+
+    give failures;
+}

@@ -1,0 +1,74 @@
+// Packages unit test: packages/src/range.sabre prerelease gate and matching.
+// The Version record, rangeCoreCompare, prereleaseGate and rangeMatches are
+// copied verbatim from packages/src/range.sabre (module header omitted: stage0
+// has no module linking and the first unit is the entry). A prerelease
+// candidate matches only a requirement that names a prerelease of the same
+// MAJOR.MINOR.PATCH.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record Version {
+    major: I64;
+    minor: I64;
+    patch: I64;
+    pre: I64;
+}
+
+expose routine rangeCoreCompare(a: Version, b: Version) -> I64 {
+    select a.major < b.major { 1 => { give -1; } }
+    select a.major > b.major { 1 => { give 1; } }
+    select a.minor < b.minor { 1 => { give -1; } }
+    select a.minor > b.minor { 1 => { give 1; } }
+    select a.patch < b.patch { 1 => { give -1; } }
+    select a.patch > b.patch { 1 => { give 1; } }
+    give 0;
+}
+
+expose routine prereleaseGate(v: Version, lower: Version) -> I64 {
+    select len(v.pre) > 0 {
+        0 => { give 1; }
+    }
+    select len(lower.pre) > 0 {
+        0 => { give 0; }
+    }
+    change same = rangeCoreCompare(v, lower);
+    give same == 0;
+}
+
+expose routine rangeMatches(v: Version, lower: Version, upper: Version) -> I64 {
+    change low = rangeCoreCompare(v, lower);
+    select low < 0 { 1 => { give 0; } }
+    change high = rangeCoreCompare(v, upper);
+    select high >= 0 { 1 => { give 0; } }
+    give prereleaseGate(v, lower);
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change alpha: Text = "alpha";
+    change beta: Text = "beta";
+    change one: Version = Version { major: 1, minor: 0, patch: 0, pre: [] };
+    change two: Version = Version { major: 2, minor: 0, patch: 0, pre: [] };
+
+    // A release candidate is never gated.
+    actual = prereleaseGate(Version { major: 1, minor: 5, patch: 0, pre: [] }, one); failures = failures + (actual != 1);
+
+    // A prerelease needs a prerelease lower bound on the same core.
+    actual = prereleaseGate(Version { major: 1, minor: 5, patch: 0, pre: [1, alpha] }, one); failures = failures + (actual != 0);
+    actual = prereleaseGate(Version { major: 1, minor: 5, patch: 0, pre: [1, alpha] }, Version { major: 1, minor: 5, patch: 0, pre: [1, beta] }); failures = failures + (actual != 1);
+    actual = prereleaseGate(Version { major: 1, minor: 5, patch: 0, pre: [1, alpha] }, Version { major: 1, minor: 4, patch: 0, pre: [1, beta] }); failures = failures + (actual != 0);
+
+    // Lower bound inclusive, upper bound exclusive.
+    actual = rangeMatches(Version { major: 1, minor: 2, patch: 3, pre: [] }, one, two); failures = failures + (actual != 1);
+    actual = rangeMatches(one, one, two); failures = failures + (actual != 1);
+    actual = rangeMatches(two, one, two); failures = failures + (actual != 0);
+    actual = rangeMatches(Version { major: 0, minor: 9, patch: 0, pre: [] }, one, two); failures = failures + (actual != 0);
+
+    // The gate applies after the core bounds.
+    actual = rangeMatches(Version { major: 1, minor: 5, patch: 0, pre: [1, alpha] }, one, two); failures = failures + (actual != 0);
+    actual = rangeMatches(Version { major: 1, minor: 5, patch: 0, pre: [1, alpha] }, Version { major: 1, minor: 5, patch: 0, pre: [1, beta] }, two); failures = failures + (actual != 1);
+    actual = rangeMatches(Version { major: 1, minor: 5, patch: 0, pre: [1, alpha] }, Version { major: 1, minor: 5, patch: 0, pre: [] }, two); failures = failures + (actual != 0);
+    actual = rangeMatches(Version { major: 1, minor: 5, patch: 0, pre: [] }, Version { major: 1, minor: 5, patch: 0, pre: [1, beta] }, two); failures = failures + (actual != 1);
+
+    give failures;
+}

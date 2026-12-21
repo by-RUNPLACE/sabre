@@ -1,0 +1,52 @@
+// Tools unit test: tools/src/cli_args.sabre argument access.
+// argument_count, argument_at and first_word are copied verbatim from
+// tools/src/cli_args.sabre (module header omitted: stage0 has no module
+// linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine argument_count(args) -> I64 {
+    give len(args);
+}
+
+expose routine argument_at(args, index: I64) -> Text {
+    give args[index];
+}
+
+expose routine first_word(args) -> Text {
+    select argument_count(args) > 0 {
+        1 => { give argument_at(args, 0); }
+    }
+    give "";
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change text: Text = "";
+    change empty: I64 = [];
+    change one: I64 = ["build"];
+    change many: I64 = ["sabre", "build", "--release"];
+
+    actual = argument_count(empty);
+    failures = failures + (actual != 0);
+    actual = argument_count(one);
+    failures = failures + (actual != 1);
+    actual = argument_count(many);
+    failures = failures + (actual != 3);
+
+    text = argument_at(many, 0);
+    failures = failures + (text != "sabre");
+    text = argument_at(many, 2);
+    failures = failures + (text != "--release");
+    text = argument_at(one, 0);
+    failures = failures + (text != "build");
+
+    text = first_word(empty);
+    failures = failures + (text != "");
+    text = first_word(one);
+    failures = failures + (text != "build");
+    text = first_word(many);
+    failures = failures + (text != "sabre");
+
+    give failures;
+}

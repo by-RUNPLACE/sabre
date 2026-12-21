@@ -1,0 +1,88 @@
+// Tools unit test: tools/src/sabrec_cli_dispatch.sabre dispatch mapping.
+// handler_for, usage_for, required_error_for and error_for are copied verbatim
+// from tools/src/sabrec_cli_dispatch.sabre together with every id routine they
+// call (module header omitted: stage0 has no module linking and the first unit
+// is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine handler_none() -> I32 { give 0; }
+expose routine handler_build() -> I32 { give 1; }
+expose routine handler_check() -> I32 { give 2; }
+expose routine handler_run() -> I32 { give 3; }
+expose routine handler_explain() -> I32 { give 4; }
+expose routine handler_inspect() -> I32 { give 5; }
+expose routine handler_symbols() -> I32 { give 6; }
+expose routine handler_ast() -> I32 { give 7; }
+expose routine handler_ir() -> I32 { give 8; }
+
+expose routine err_none() -> I32 { give 0; }
+expose routine err_unknown_command() -> I32 { give 1; }
+expose routine err_missing_argument() -> I32 { give 2; }
+
+expose routine handler_for(command: I32) -> I32 {
+    select command {
+        1 => { give handler_build(); }
+        2 => { give handler_check(); }
+        3 => { give handler_run(); }
+        4 => { give handler_explain(); }
+        5 => { give handler_inspect(); }
+        6 => { give handler_symbols(); }
+        7 => { give handler_ast(); }
+        8 => { give handler_ir(); }
+        _ => { give handler_none(); }
+    }
+}
+
+expose routine usage_for(command: I32) -> I32 {
+    value known = command >= 1 && command <= 8;
+    select known {
+        1 => { give command; }
+    }
+    give 0;
+}
+
+expose routine required_error_for(command: I32) -> I32 {
+    value known = command >= 1 && command <= 8;
+    select known {
+        1 => { give err_missing_argument(); }
+    }
+    give err_none();
+}
+
+expose routine error_for(command: I32) -> I32 {
+    select command == 0 {
+        1 => { give err_unknown_command(); }
+    }
+    give required_error_for(command);
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    // Handler ids are 1:1 with command ids; unknown ids have no handler.
+    actual = handler_for(0); failures = failures + (actual != 0);
+    actual = handler_for(1); failures = failures + (actual != 1);
+    actual = handler_for(8); failures = failures + (actual != 8);
+    actual = handler_for(9); failures = failures + (actual != 0);
+
+    // Usage id equals the command id for 1..8, else 0.
+    actual = usage_for(0); failures = failures + (actual != 0);
+    actual = usage_for(1); failures = failures + (actual != 1);
+    actual = usage_for(5); failures = failures + (actual != 5);
+    actual = usage_for(8); failures = failures + (actual != 8);
+    actual = usage_for(9); failures = failures + (actual != 0);
+
+    // Every sabrec command takes a required argument.
+    actual = required_error_for(0); failures = failures + (actual != 0);
+    actual = required_error_for(1); failures = failures + (actual != 2);
+    actual = required_error_for(8); failures = failures + (actual != 2);
+    actual = required_error_for(9); failures = failures + (actual != 0);
+
+    // error_for: unknown command first, then the required argument.
+    actual = error_for(0); failures = failures + (actual != 1);
+    actual = error_for(1); failures = failures + (actual != 2);
+    actual = error_for(9); failures = failures + (actual != 0);
+
+    give failures;
+}

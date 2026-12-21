@@ -1,0 +1,67 @@
+// Packages unit test: packages/src/diagnostic.sabre family, known range and
+// severity.
+// diagFamily, diagIsPackageFamily, diagKnown, diagIsWarning and diagSeverity
+// are copied verbatim from packages/src/diagnostic.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// W7020 and W7021 are warnings, the rest of the family is errors; severity is
+// 0 unknown, 1 error, 2 warning.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine diagFamily(code: I64) -> I64 {
+    give code / 1000;
+}
+
+expose routine diagIsPackageFamily(code: I64) -> I64 {
+    change family = diagFamily(code);
+    give family == 7;
+}
+
+expose routine diagKnown(code: I64) -> I64 {
+    select code == 7001 { 1 => { give 1; } }
+    give code >= 7008 && code <= 7021;
+}
+
+expose routine diagIsWarning(code: I64) -> I64 {
+    give code == 7020 || code == 7021;
+}
+
+expose routine diagSeverity(code: I64) -> I64 {
+    change warning = diagIsWarning(code);
+    select warning { 1 => { give 2; } }
+    change known = diagKnown(code);
+    select known { 0 => { give 0; } }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    // Family digit.
+    actual = diagFamily(7012); failures = failures + (actual != 7);
+    actual = diagFamily(7001); failures = failures + (actual != 7);
+    actual = diagFamily(1234); failures = failures + (actual != 1);
+    actual = diagIsPackageFamily(7012); failures = failures + (actual != 1);
+    actual = diagIsPackageFamily(1234); failures = failures + (actual != 0);
+    actual = diagIsPackageFamily(7999); failures = failures + (actual != 1);
+
+    // Known range: 7001 and 7008..7021.
+    actual = diagKnown(7001); failures = failures + (actual != 1);
+    actual = diagKnown(7008); failures = failures + (actual != 1);
+    actual = diagKnown(7021); failures = failures + (actual != 1);
+    actual = diagKnown(7007); failures = failures + (actual != 0);
+    actual = diagKnown(7022); failures = failures + (actual != 0);
+    actual = diagKnown(0); failures = failures + (actual != 0);
+
+    // Warning flags and severity.
+    actual = diagIsWarning(7020); failures = failures + (actual != 1);
+    actual = diagIsWarning(7021); failures = failures + (actual != 1);
+    actual = diagIsWarning(7012); failures = failures + (actual != 0);
+    actual = diagSeverity(7012); failures = failures + (actual != 1);
+    actual = diagSeverity(7020); failures = failures + (actual != 2);
+    actual = diagSeverity(7021); failures = failures + (actual != 2);
+    actual = diagSeverity(7007); failures = failures + (actual != 0);
+    actual = diagSeverity(0); failures = failures + (actual != 0);
+
+    give failures;
+}

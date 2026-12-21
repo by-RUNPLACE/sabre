@@ -1,0 +1,39 @@
+// Packages unit test: packages/src/diagnostic.sabre diagName, middle codes.
+// diagName is copied verbatim from packages/src/diagnostic.sabre (module
+// header omitted: stage0 has no module linking and the first unit is the
+// entry). One program covers a subset because every Text literal parsed counts
+// against stage0's 32-descriptor table.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine diagName(code: I64) -> Text {
+    select code {
+        7001 => { give "entry-module-invalid"; }
+        7008 => { give "manifest-invalid"; }
+        7009 => { give "manifest-identity-mismatch"; }
+        7010 => { give "dependency-not-found"; }
+        7011 => { give "version-conflict"; }
+        7012 => { give "dependency-cycle"; }
+        7013 => { give "lockfile-stale"; }
+        7014 => { give "integrity-mismatch"; }
+        7015 => { give "registry-unavailable"; }
+        7016 => { give "package-yanked"; }
+        7017 => { give "workspace-invalid"; }
+        7018 => { give "publish-rejected"; }
+        7019 => { give "path-dependency-invalid"; }
+        7020 => { give "lockfile-unused-package"; }
+        7021 => { give "manifest-field-deprecated"; }
+        _ => { give "unknown"; }
+    }
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change text: Text = "";
+
+    text = diagName(7008); failures = failures + (text != "manifest-invalid");
+    text = diagName(7010); failures = failures + (text != "dependency-not-found");
+    text = diagName(7015); failures = failures + (text != "registry-unavailable");
+    text = diagName(7017); failures = failures + (text != "workspace-invalid");
+
+    give failures;
+}

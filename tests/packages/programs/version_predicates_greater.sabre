@@ -1,0 +1,105 @@
+// Packages unit test: packages/src/version.sabre greater predicates.
+// versionGreater and versionGreaterEqual are copied verbatim from
+// packages/src/version.sabre together with versionCompare and its
+// dependencies; module header omitted: stage0 has no module linking and the
+// first unit is the entry. Exit code is the number of failed checks.
+
+record Version {
+    major: I64;
+    minor: I64;
+    patch: I64;
+    pre: I64;
+}
+
+expose routine versionRelease(major: I64, minor: I64, patch: I64) -> Version {
+    give Version { major: major, minor: minor, patch: patch, pre: [] };
+}
+
+expose routine versionCoreCompare(a: Version, b: Version) -> I64 {
+    select a.major < b.major { 1 => { give -1; } }
+    select a.major > b.major { 1 => { give 1; } }
+    select a.minor < b.minor { 1 => { give -1; } }
+    select a.minor > b.minor { 1 => { give 1; } }
+    select a.patch < b.patch { 1 => { give -1; } }
+    select a.patch > b.patch { 1 => { give 1; } }
+    give 0;
+}
+
+expose routine prereleaseIdentifierCompare(aKind: I64, aValue: I64, bKind: I64, bValue: I64) -> I64 {
+    select aKind == bKind {
+        1 => {
+            select aKind == 0 {
+                1 => {
+                    select aValue < bValue { 1 => { give -1; } }
+                    select aValue > bValue { 1 => { give 1; } }
+                    give 0;
+                }
+            }
+            select aValue < bValue { 1 => { give -1; } }
+            select aValue > bValue { 1 => { give 1; } }
+            give 0;
+        }
+    }
+    select aKind < bKind { 1 => { give -1; } }
+    give 1;
+}
+
+expose routine prereleaseCompare(aPre, bPre) -> I64 {
+    change aCount: I64 = len(aPre) / 2;
+    change bCount: I64 = len(bPre) / 2;
+    change count: I64 = aCount;
+    select bCount < count { 1 => { count = bCount; } }
+    change i: I64 = 0;
+    repeat i < count {
+        change result = prereleaseIdentifierCompare(aPre[i * 2], aPre[i * 2 + 1], bPre[i * 2], bPre[i * 2 + 1]);
+        select result != 0 { 1 => { give result; } }
+        i = i + 1;
+    }
+    select aCount < bCount { 1 => { give -1; } }
+    select aCount > bCount { 1 => { give 1; } }
+    give 0;
+}
+
+expose routine versionCompare(a: Version, b: Version) -> I64 {
+    change core = versionCoreCompare(a, b);
+    select core != 0 { 1 => { give core; } }
+    change aPre = a.pre;
+    change bPre = b.pre;
+    change aCount: I64 = len(aPre);
+    change bCount: I64 = len(bPre);
+    select aCount + bCount == 0 { 1 => { give 0; } }
+    select aCount == 0 { 1 => { give 1; } }
+    select bCount == 0 { 1 => { give -1; } }
+    give prereleaseCompare(aPre, bPre);
+}
+
+expose routine versionGreater(a: Version, b: Version) -> I64 {
+    change result = versionCompare(a, b);
+    give result > 0;
+}
+
+expose routine versionGreaterEqual(a: Version, b: Version) -> I64 {
+    change result = versionCompare(a, b);
+    give result >= 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change low: Version = versionRelease(1, 2, 3);
+    change high: Version = versionRelease(1, 2, 4);
+
+    // Equal versions.
+    actual = versionGreater(low, low); failures = failures + (actual != 0);
+    actual = versionGreaterEqual(low, low); failures = failures + (actual != 1);
+
+    // high > low.
+    actual = versionGreater(high, low); failures = failures + (actual != 1);
+    actual = versionGreaterEqual(high, low); failures = failures + (actual != 1);
+
+    // low is not greater than high.
+    actual = versionGreater(low, high); failures = failures + (actual != 0);
+    actual = versionGreaterEqual(low, high); failures = failures + (actual != 0);
+
+    give failures;
+}

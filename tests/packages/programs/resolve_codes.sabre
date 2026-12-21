@@ -1,0 +1,60 @@
+// Packages unit test: packages/src/resolve.sabre resolution codes.
+// resolveKeepLocked, resolveMissingCode, resolveConflictCode and
+// resolveOrderCode are copied verbatim from packages/src/resolve.sabre (module
+// header omitted: stage0 has no module linking and the first unit is the
+// entry). Diagnostic numbers mirror packages/src/diagnostic.sabre; 0 means no
+// error.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine resolveKeepLocked(lockedIndex: I64, lockedSatisfies: I64, highestIndex: I64) -> I64 {
+    select lockedSatisfies {
+        1 => { give lockedIndex; }
+    }
+    give highestIndex;
+}
+
+expose routine resolveMissingCode(candidateCount: I64, yankedCount: I64, satisfyingCount: I64) -> I64 {
+    select satisfyingCount > 0 { 1 => { give 0; } }
+    select candidateCount == 0 { 1 => { give 7010; } }
+    select yankedCount >= candidateCount { 1 => { give 7016; } }
+    give 7011;
+}
+
+expose routine resolveConflictCode(lowerRank: I64, upperRank: I64) -> I64 {
+    select lowerRank >= upperRank { 1 => { give 7011; } }
+    give 0;
+}
+
+expose routine resolveOrderCode(emitted: I64, nodeCount: I64) -> I64 {
+    select emitted < nodeCount { 1 => { give 7012; } }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    // A satisfying locked version is kept; otherwise the highest allowed wins.
+    actual = resolveKeepLocked(3, 1, 7); failures = failures + (actual != 3);
+    actual = resolveKeepLocked(3, 0, 7); failures = failures + (actual != 7);
+    actual = resolveKeepLocked(0 - 1, 0, 0); failures = failures + (actual != 0);
+
+    // Missing version codes: success, no candidate, yanked-only, conflict.
+    actual = resolveMissingCode(5, 0, 2); failures = failures + (actual != 0);
+    actual = resolveMissingCode(0, 0, 0); failures = failures + (actual != 7010);
+    actual = resolveMissingCode(3, 3, 0); failures = failures + (actual != 7016);
+    actual = resolveMissingCode(3, 4, 0); failures = failures + (actual != 7016);
+    actual = resolveMissingCode(3, 1, 0); failures = failures + (actual != 7011);
+
+    // A requirement's lower bound must stay below its upper bound.
+    actual = resolveConflictCode(1, 2); failures = failures + (actual != 0);
+    actual = resolveConflictCode(2, 2); failures = failures + (actual != 7011);
+    actual = resolveConflictCode(3, 2); failures = failures + (actual != 7011);
+
+    // A short topological order means a cycle.
+    actual = resolveOrderCode(3, 3); failures = failures + (actual != 0);
+    actual = resolveOrderCode(2, 3); failures = failures + (actual != 7012);
+    actual = resolveOrderCode(0, 0); failures = failures + (actual != 0);
+
+    give failures;
+}

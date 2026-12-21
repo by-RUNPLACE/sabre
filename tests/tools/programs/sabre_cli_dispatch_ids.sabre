@@ -1,0 +1,64 @@
+// Tools unit test: tools/src/sabre_cli_dispatch.sabre handler and error ids.
+// Every id routine is copied verbatim from tools/src/sabre_cli_dispatch.sabre
+// (module header omitted: stage0 has no module linking and the first unit is
+// the entry). 0 means no handler or no error.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine handler_none() -> I32 { give 0; }
+expose routine handler_new() -> I32 { give 1; }
+expose routine handler_build() -> I32 { give 2; }
+expose routine handler_run() -> I32 { give 3; }
+expose routine handler_test() -> I32 { give 4; }
+expose routine handler_check() -> I32 { give 5; }
+expose routine handler_clean() -> I32 { give 6; }
+expose routine handler_add() -> I32 { give 7; }
+expose routine handler_remove() -> I32 { give 8; }
+expose routine handler_update() -> I32 { give 9; }
+expose routine handler_install() -> I32 { give 10; }
+expose routine handler_publish() -> I32 { give 11; }
+expose routine handler_doc() -> I32 { give 12; }
+expose routine handler_fmt() -> I32 { give 13; }
+expose routine handler_audit() -> I32 { give 14; }
+expose routine handler_tree() -> I32 { give 15; }
+expose routine handler_context() -> I32 { give 16; }
+
+expose routine err_none() -> I32 { give 0; }
+expose routine err_unknown_command() -> I32 { give 1; }
+expose routine err_missing_argument() -> I32 { give 2; }
+expose routine err_unknown_option() -> I32 { give 3; }
+expose routine err_missing_option_value() -> I32 { give 4; }
+expose routine err_invalid_option_value() -> I32 { give 5; }
+expose routine err_offline_network() -> I32 { give 6; }
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = handler_none(); failures = failures + (actual != 0);
+    actual = handler_new(); failures = failures + (actual != 1);
+    actual = handler_build(); failures = failures + (actual != 2);
+    actual = handler_run(); failures = failures + (actual != 3);
+    actual = handler_test(); failures = failures + (actual != 4);
+    actual = handler_check(); failures = failures + (actual != 5);
+    actual = handler_clean(); failures = failures + (actual != 6);
+    actual = handler_add(); failures = failures + (actual != 7);
+    actual = handler_remove(); failures = failures + (actual != 8);
+    actual = handler_update(); failures = failures + (actual != 9);
+    actual = handler_install(); failures = failures + (actual != 10);
+    actual = handler_publish(); failures = failures + (actual != 11);
+    actual = handler_doc(); failures = failures + (actual != 12);
+    actual = handler_fmt(); failures = failures + (actual != 13);
+    actual = handler_audit(); failures = failures + (actual != 14);
+    actual = handler_tree(); failures = failures + (actual != 15);
+    actual = handler_context(); failures = failures + (actual != 16);
+
+    actual = err_none(); failures = failures + (actual != 0);
+    actual = err_unknown_command(); failures = failures + (actual != 1);
+    actual = err_missing_argument(); failures = failures + (actual != 2);
+    actual = err_unknown_option(); failures = failures + (actual != 3);
+    actual = err_missing_option_value(); failures = failures + (actual != 4);
+    actual = err_invalid_option_value(); failures = failures + (actual != 5);
+    actual = err_offline_network(); failures = failures + (actual != 6);
+
+    give failures;
+}

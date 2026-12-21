@@ -1,0 +1,97 @@
+// Packages unit test: packages/src/lockfile.sabre entry identity and source.
+// The three records and lockEntryDependencyCount, lockEntryIdentityMatches,
+// lockEntrySourceMatches and lockEntryIntegrityValid are copied verbatim from
+// packages/src/lockfile.sabre together with lockSourceRegistry,
+// lockSourcePath, lockSourceEqual, lockIntegrityLength and
+// lockIntegrityLengthOk; module header omitted: stage0 has no module linking
+// and the first unit is the entry.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+record LockSource {
+    kind: I64;
+    path: Text;
+}
+
+record LockDependency {
+    name: Text;
+    version: Text;
+}
+
+record LockEntry {
+    name: Text;
+    version: Text;
+    source: LockSource;
+    integrity: Text;
+    dependencies: I64;
+}
+
+expose routine lockSourceRegistry() -> LockSource {
+    give LockSource { kind: 0, path: "" };
+}
+
+expose routine lockSourcePath(path: Text) -> LockSource {
+    give LockSource { kind: 1, path: path };
+}
+
+expose routine lockSourceEqual(a: LockSource, b: LockSource) -> I64 {
+    select a.kind != b.kind { 1 => { give 0; } }
+    select a.kind == 1 { 1 => { give a.path == b.path; } }
+    give 1;
+}
+
+expose routine lockIntegrityLength() -> I64 { give 71; }
+
+expose routine lockIntegrityLengthOk(integrity: Text) -> I64 {
+    give len(integrity) == lockIntegrityLength();
+}
+
+expose routine lockEntryDependencyCount(e: LockEntry) -> I64 {
+    give len(e.dependencies);
+}
+
+expose routine lockEntryIdentityMatches(e: LockEntry, name: Text, version: Text) -> I64 {
+    give e.name == name && e.version == version;
+}
+
+expose routine lockEntrySourceMatches(e: LockEntry, source: LockSource) -> I64 {
+    give lockSourceEqual(e.source, source);
+}
+
+expose routine lockEntryIntegrityValid(e: LockEntry) -> I64 {
+    give lockIntegrityLengthOk(e.integrity);
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change reg: LockSource = lockSourceRegistry();
+    change pa: LockSource = lockSourcePath("packages/a");
+    change good: Text = "sha256-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    change short: Text = "sha256-0123";
+    change d1: LockDependency = LockDependency { name: "alpha", version: "1.0.0" };
+    change d2: LockDependency = LockDependency { name: "beta", version: "1.0.0" };
+    change deps: I64 = [d1, d2];
+    change e: LockEntry = LockEntry { name: "demo", version: "1.0.0", source: reg, integrity: good, dependencies: deps };
+    change ePath: LockEntry = LockEntry { name: "demo", version: "1.0.0", source: pa, integrity: good, dependencies: deps };
+    change eBadIntegrity: LockEntry = LockEntry { name: "demo", version: "1.0.0", source: reg, integrity: short, dependencies: deps };
+
+    // Dependency count is the number of pairs.
+    actual = lockEntryDependencyCount(e); failures = failures + (actual != 2);
+
+    // Identity: both name and version must agree.
+    actual = lockEntryIdentityMatches(e, "demo", "1.0.0"); failures = failures + (actual != 1);
+    actual = lockEntryIdentityMatches(e, "other", "1.0.0"); failures = failures + (actual != 0);
+    actual = lockEntryIdentityMatches(e, "demo", "2.0.0"); failures = failures + (actual != 0);
+
+    // Source: registry matches registry, path matches path only.
+    actual = lockEntrySourceMatches(e, reg); failures = failures + (actual != 1);
+    actual = lockEntrySourceMatches(e, pa); failures = failures + (actual != 0);
+    actual = lockEntrySourceMatches(ePath, pa); failures = failures + (actual != 1);
+    actual = lockEntrySourceMatches(ePath, reg); failures = failures + (actual != 0);
+
+    // Integrity length.
+    actual = lockEntryIntegrityValid(e); failures = failures + (actual != 1);
+    actual = lockEntryIntegrityValid(eBadIntegrity); failures = failures + (actual != 0);
+
+    give failures;
+}

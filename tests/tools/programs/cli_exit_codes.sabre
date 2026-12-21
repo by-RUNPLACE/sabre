@@ -1,0 +1,51 @@
+// Tools unit test: tools/src/cli_exit.sabre exit codes.
+// Every routine is copied verbatim from tools/src/cli_exit.sabre (module
+// header omitted: stage0 has no module linking and the first unit is the
+// entry). The contract: 0 success, 1 user error or failing tests, 2 internal
+// error. Exit code is the number of failed checks, so 0 means all passed.
+
+expose routine exit_ok() -> I32 { give 0; }
+expose routine exit_user_error() -> I32 { give 1; }
+expose routine exit_internal_error() -> I32 { give 2; }
+
+expose routine exit_for_failures(failures: I64) -> I32 {
+    select failures > 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+expose routine exit_is_success(code: I32) -> Bool {
+    give code == 0;
+}
+
+expose routine exit_is_known(code: I32) -> Bool {
+    give code >= 0 && code <= 2;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = exit_ok(); failures = failures + (actual != 0);
+    actual = exit_user_error(); failures = failures + (actual != 1);
+    actual = exit_internal_error(); failures = failures + (actual != 2);
+
+    actual = exit_for_failures(0); failures = failures + (actual != 0);
+    actual = exit_for_failures(1); failures = failures + (actual != 1);
+    actual = exit_for_failures(37); failures = failures + (actual != 1);
+    actual = exit_for_failures(0 - 1); failures = failures + (actual != 0);
+
+    actual = exit_is_success(0); failures = failures + (actual != 1);
+    actual = exit_is_success(1); failures = failures + (actual != 0);
+    actual = exit_is_success(2); failures = failures + (actual != 0);
+    actual = exit_is_success(0 - 1); failures = failures + (actual != 0);
+
+    actual = exit_is_known(0); failures = failures + (actual != 1);
+    actual = exit_is_known(1); failures = failures + (actual != 1);
+    actual = exit_is_known(2); failures = failures + (actual != 1);
+    actual = exit_is_known(3); failures = failures + (actual != 0);
+    actual = exit_is_known(0 - 1); failures = failures + (actual != 0);
+
+    give failures;
+}

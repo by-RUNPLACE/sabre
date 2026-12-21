@@ -1,0 +1,63 @@
+// Tools unit test: tools/src/sabre_cli_args.sabre global flag accessors.
+// offline, json_output, verbose, help_requested and version_requested are
+// copied verbatim from tools/src/sabre_cli_args.sabre together with the
+// cli_args helpers they call (module header omitted: stage0 has no module
+// linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine argument_index(args, word: Text) -> I64 {
+    change index = 0;
+    repeat arg in args {
+        select arg == word {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+expose routine has_flag(args, flag: Text) -> Bool {
+    give argument_index(args, flag) >= 0;
+}
+
+expose routine offline(args) -> Bool {
+    give has_flag(args, "--offline");
+}
+expose routine json_output(args) -> Bool {
+    give has_flag(args, "--json");
+}
+expose routine verbose(args) -> Bool {
+    give has_flag(args, "--verbose");
+}
+expose routine help_requested(args) -> Bool {
+    give has_flag(args, "--help");
+}
+expose routine version_requested(args) -> Bool {
+    give has_flag(args, "--version");
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change offlineWord: Text = "--offline";
+    change json: Text = "--json";
+    change vFlag: Text = "--verbose";
+    change hFlag: Text = "--help";
+    change verFlag: Text = "--version";
+    change args: I64 = [offlineWord, json, vFlag, hFlag, verFlag];
+    change plain: I64 = ["sabre", "build"];
+
+    actual = offline(args); failures = failures + (actual != 1);
+    actual = json_output(args); failures = failures + (actual != 1);
+    actual = verbose(args); failures = failures + (actual != 1);
+    actual = help_requested(args); failures = failures + (actual != 1);
+    actual = version_requested(args); failures = failures + (actual != 1);
+
+    actual = offline(plain); failures = failures + (actual != 0);
+    actual = json_output(plain); failures = failures + (actual != 0);
+    actual = verbose(plain); failures = failures + (actual != 0);
+    actual = help_requested(plain); failures = failures + (actual != 0);
+    actual = version_requested(plain); failures = failures + (actual != 0);
+
+    give failures;
+}
