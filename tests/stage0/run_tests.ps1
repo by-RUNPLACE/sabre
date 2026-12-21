@@ -413,6 +413,19 @@ $cases = @(
     @{ name = 'short-circuit stops at closing paren'; source = 'unit main() -> I32 { give (1 || console.write("q")) + 5; }'; exit = 6; output = '' },
     @{ name = 'and in repeat condition'; source = 'unit main() -> I32 { change n = 0; repeat n < 3 && n != 2 { n = n + 1; } give n; }'; exit = 2 },
     @{ name = 'not of and'; source = 'unit main() -> I32 { give !(0 && 0); }'; exit = 1 },
+    # The short-circuit scan must stop at a '{' that starts a block (select arm
+    # list, repeat body) and still scan a record literal inside the operand.
+    @{ name = 'select and short circuit'; source = 'unit main() -> I32 { select 0 && 1 { 1 => { give 1; } _ => { give 2; } } give 3; }'; exit = 2 },
+    @{ name = 'select or short circuit'; source = 'unit main() -> I32 { select 1 || 2 { 1 => { give 1; } _ => { give 2; } } give 3; }'; exit = 1 },
+    @{ name = 'select and evaluates right'; source = 'unit main() -> I32 { select 1 && 0 { 0 => { give 10; } _ => { give 20; } } give 3; }'; exit = 10 },
+    @{ name = 'select or evaluates right'; source = 'unit main() -> I32 { select 0 || 0 { 0 => { give 30; } _ => { give 40; } } give 3; }'; exit = 30 },
+    @{ name = 'select and short circuit on binding'; source = 'unit main() -> I32 { change a = 0; change b = 1; select a && b { 1 => { give 1; } _ => { give 2; } } give 3; }'; exit = 2 },
+    @{ name = 'select or short circuit on binding'; source = 'unit main() -> I32 { change a = 1; change b = 0; select a || b { 1 => { give 1; } _ => { give 2; } } give 3; }'; exit = 1 },
+    @{ name = 'repeat condition and short circuit'; source = 'unit main() -> I32 { repeat 0 && 1 { give 9; } give 7; }'; exit = 7 },
+    @{ name = 'repeat condition or short circuit'; source = 'unit main() -> I32 { change i = 0; repeat 1 || i { i = i + 1; stop; } give i; }'; exit = 1 },
+    @{ name = 'repeat until or short circuit'; source = 'unit main() -> I32 { repeat { } until 1 || 1; give 8; }'; exit = 8 },
+    @{ name = 'record literal in skipped operand'; source = 'record P { x: I32; } unit main() -> I32 { select 0 && P { x: 1 }.x { 1 => { give 1; } _ => { give 7; } } give 9; }'; exit = 7 },
+    @{ name = 'record literal in evaluated operand'; source = 'record P { x: I32; } unit main() -> I32 { select 1 && P { x: 1 }.x { 1 => { give 1; } _ => { give 7; } } give 9; }'; exit = 1 },
     # parse_assignment2 keeps a binding index in r15; a call on the RHS or in an
     # index must not clobber it.
     @{ name = 'assignment from routine call'; source = 'routine f() -> I32 { give 7; } unit main() -> I32 { change t = 0; t = f(); give t; }'; exit = 7 },

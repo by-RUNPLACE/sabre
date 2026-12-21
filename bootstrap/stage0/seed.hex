@@ -2429,7 +2429,7 @@ E8 24 00 00 00                                       ; call parse_logic_and (0x7
 0F B6 C0                                             ; 0x761B movzx eax,al
 48 89 45 F8                                          ; 0x761E mov [rbp-8],rax
 EB D1                                                ; jmp or loop (0x75F5)
-E8 65 00 00 00                                       ; call skip_expression (0x768E)
+E8 87 42 00 00                                       ; 0x7624 call skip_expression_ext (0xB8B0)
 48 C7 45 F8 01 00 00 00                              ; 0x7629 mov qword [rbp-8],1
 EB C2                                                ; jmp or loop (0x75F5)
 48 8B 45 F8                                          ; 0x7633 mov rax,[rbp-8]
@@ -2454,7 +2454,7 @@ E8 96 9F FF FF                                       ; call parse_compare (0x160
 0F B6 C0                                             ; 0x7670 movzx eax,al
 48 89 45 F8                                          ; 0x7673 mov [rbp-8],rax
 EB D1                                                ; jmp and loop (0x764A)
-E8 10 00 00 00                                       ; call skip_expression (0x768E)
+E8 32 42 00 00                                       ; 0x7679 call skip_expression_ext (0xB8B0)
 48 C7 45 F8 00 00 00 00                              ; 0x767E mov qword [rbp-8],0
 EB C2                                                ; jmp and loop (0x764A)
 48 8B 45 F8                                          ; 0x7688 mov rax,[rbp-8]
@@ -5678,5 +5678,130 @@ C9                                                 ; 0xB8A3 leave
 C3                                                 ; 0xB8A4 ret
 ; ---- to_len @0xB8A5: not argc/argv; len_hook keeps its own dispatch ----
 E9 57 BE FF FF                                     ; 0xB8A5 jmp len_hook (0x7701)
-; 0xB8AA spare to image end
-zeros 1878
+; 0xB8AA..0xB8AF spare (6)
+zeros 6
+; ---- skip_expression_ext @0xB8B0: scan a short-circuited operand ----
+; The same scan as skip_expression at 0x768E (which stays as dead code), with
+; one change: a '{' at nesting depth 0 ends the operand unless it is a record
+; literal. A '{' after a word that names a declared record type is a record
+; literal (the record_variant_or_resolve rule at 0x8EEE); any other '{' opens
+; a block - a select arm list, a repeat body, a defer block, a routine body -
+; and the statement parser must see it. Deeper braces stay balanced groups.
+31 C9                                              ; 0xB8B0 xor ecx,ecx (nesting depth)
+0F B6 03                                           ; 0xB8B2 movzx eax,[rbx] (loop)
+84 C0                                              ; 0xB8B5 test al,al
+74 69                                              ; 0xB8B7 jz done (0xB922)
+3C 22                                              ; 0xB8B9 cmp al,'"'
+74 4D                                              ; 0xB8BB je string (0xB90A)
+3C 28                                              ; 0xB8BD cmp al,'('
+74 2D                                              ; 0xB8BF je open (0xB8EE)
+3C 5B                                              ; 0xB8C1 cmp al,'['
+74 29                                              ; 0xB8C3 je open (0xB8EE)
+3C 7B                                              ; 0xB8C5 cmp al,'{'
+74 5A                                              ; 0xB8C7 je brace (0xB923)
+3C 29                                              ; 0xB8C9 cmp al,')'
+74 28                                              ; 0xB8CB je close (0xB8F5)
+3C 5D                                              ; 0xB8CD cmp al,']'
+74 24                                              ; 0xB8CF je close (0xB8F5)
+3C 7D                                              ; 0xB8D1 cmp al,'}'
+74 20                                              ; 0xB8D3 je close (0xB8F5)
+85 C9                                              ; 0xB8D5 test ecx,ecx
+75 10                                              ; 0xB8D7 jnz next (0xB8E9)
+3C 3B                                              ; 0xB8D9 cmp al,';'
+74 45                                              ; 0xB8DB je done (0xB922)
+3C 2C                                              ; 0xB8DD cmp al,','
+74 41                                              ; 0xB8DF je done (0xB922)
+3C 26                                              ; 0xB8E1 cmp al,'&'
+74 1B                                              ; 0xB8E3 je maybe (0xB900)
+3C 7C                                              ; 0xB8E5 cmp al,'|'
+74 17                                              ; 0xB8E7 je maybe (0xB900)
+48 FF C3                                           ; 0xB8E9 inc rbx (next)
+EB C4                                              ; 0xB8EC jmp loop (0xB8B2)
+FF C1                                              ; 0xB8EE inc ecx (open)
+48 FF C3                                           ; 0xB8F0 inc rbx
+EB BD                                              ; 0xB8F3 jmp loop (0xB8B2)
+85 C9                                              ; 0xB8F5 test ecx,ecx (close)
+74 29                                              ; 0xB8F7 jz done (0xB922)
+FF C9                                              ; 0xB8F9 dec ecx
+48 FF C3                                           ; 0xB8FB inc rbx
+EB B2                                              ; 0xB8FE jmp loop (0xB8B2)
+38 43 01                                           ; 0xB900 cmp [rbx+1],al (maybe: '&&' or '||')
+74 1D                                              ; 0xB903 je done (0xB922)
+48 FF C3                                           ; 0xB905 inc rbx (single '&' or '|')
+EB A8                                              ; 0xB908 jmp loop (0xB8B2)
+48 FF C3                                           ; 0xB90A inc rbx (string: past quote)
+0F B6 03                                           ; 0xB90D movzx eax,[rbx] (string loop)
+84 C0                                              ; 0xB910 test al,al
+74 0E                                              ; 0xB912 jz done (0xB922)
+3C 22                                              ; 0xB914 cmp al,'"'
+74 05                                              ; 0xB916 je end (0xB91D)
+48 FF C3                                           ; 0xB918 inc rbx
+EB F0                                              ; 0xB91B jmp string loop (0xB90D)
+48 FF C3                                           ; 0xB91D inc rbx (end)
+EB 90                                              ; 0xB920 jmp loop (0xB8B2)
+C3                                                 ; 0xB922 ret (done)
+; brace @0xB923: at depth 0 decide record literal vs block start
+85 C9                                              ; 0xB923 test ecx,ecx
+75 C7                                              ; 0xB925 jnz open (0xB8EE)
+E8 08 00 00 00                                     ; 0xB927 call brace_record_literal (0xB934)
+85 C0                                              ; 0xB92C test eax,eax
+74 F2                                              ; 0xB92E jz done (0xB922)
+31 C9                                              ; 0xB930 xor ecx,ecx (record_find clobbered it)
+EB BA                                              ; 0xB932 jmp open (0xB8EE)
+; ---- brace_record_literal @0xB934: is the '{' at rbx a record literal? ----
+; Scans back over spaces/tabs to the preceding word and calls record_find.
+; eax = 1 when the word names a record type, else 0. A word after '.' is a
+; field or case name, not a type. rbx is unchanged; other registers scratch.
+49 89 D8                                           ; 0xB934 mov r8,rbx
+49 FF C8                                           ; 0xB937 dec r8 (back_ws)
+41 8A 00                                           ; 0xB93A mov al,[r8]
+3C 20                                              ; 0xB93D cmp al,' '
+74 F6                                              ; 0xB93F je back_ws (0xB937)
+3C 09                                              ; 0xB941 cmp al,9
+74 F2                                              ; 0xB943 je back_ws (0xB937)
+3C 5F                                              ; 0xB945 cmp al,0x5F (word test)
+74 17                                              ; 0xB947 je word_end (0xB960)
+3C 30                                              ; 0xB949 cmp al,'0'
+72 04                                              ; 0xB94B jb word_letter (0xB951)
+3C 39                                              ; 0xB94D cmp al,'9'
+76 0F                                              ; 0xB94F jbe word_end (0xB960)
+88 C2                                              ; 0xB951 mov dl,al (word_letter)
+80 CA 20                                           ; 0xB953 or dl,0x20
+80 FA 61                                           ; 0xB956 cmp dl,'a'
+72 59                                              ; 0xB959 jb not_record (0xB9B4)
+80 FA 7A                                           ; 0xB95B cmp dl,'z'
+77 54                                              ; 0xB95E ja not_record (0xB9B4)
+4D 89 C1                                           ; 0xB960 mov r9,r8 (word_end)
+49 FF C8                                           ; 0xB963 dec r8 (scan)
+41 8A 00                                           ; 0xB966 mov al,[r8]
+3C 5F                                              ; 0xB969 cmp al,0x5F (word test)
+74 17                                              ; 0xB96B je word_yes (0xB984)
+3C 30                                              ; 0xB96D cmp al,'0'
+72 04                                              ; 0xB96F jb word_letter2 (0xB975)
+3C 39                                              ; 0xB971 cmp al,'9'
+76 0F                                              ; 0xB973 jbe word_yes (0xB984)
+88 C2                                              ; 0xB975 mov dl,al (word_letter2)
+80 CA 20                                           ; 0xB977 or dl,0x20
+80 FA 61                                           ; 0xB97A cmp dl,'a'
+72 07                                              ; 0xB97D jb word_found (0xB986)
+80 FA 7A                                           ; 0xB97F cmp dl,'z'
+77 02                                              ; 0xB982 ja word_found (0xB986)
+EB DD                                              ; 0xB984 jmp scan (0xB963) (word_yes)
+49 FF C0                                           ; 0xB986 inc r8 (word_found: start)
+4C 89 CA                                           ; 0xB989 mov rdx,r9
+4C 29 C2                                           ; 0xB98C sub rdx,r8
+48 FF C2                                           ; 0xB98F inc rdx (length)
+41 80 78 FF 2E                                     ; 0xB992 cmp byte [r8-1],'.'
+74 1B                                              ; 0xB997 je not_record (0xB9B4)
+4C 89 C0                                           ; 0xB999 mov rax,r8
+48 83 EC 20                                        ; 0xB99C sub rsp,0x20 (shadow space)
+E8 5B C8 FF FF                                     ; 0xB9A0 call record_find (0x8200)
+48 83 C4 20                                        ; 0xB9A5 add rsp,0x20
+83 F8 FF                                           ; 0xB9A9 cmp eax,-1
+74 06                                              ; 0xB9AC je not_record (0xB9B4)
+B8 01 00 00 00                                     ; 0xB9AE mov eax,1
+C3                                                 ; 0xB9B3 ret
+31 C0                                              ; 0xB9B4 xor eax,eax (not_record)
+C3                                                 ; 0xB9B6 ret
+; 0xB9B7 spare to image end
+zeros 1609

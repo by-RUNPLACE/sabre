@@ -41,7 +41,7 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 ## Snapshot (2026-12-21, verified after the last merge)
 
 - seed: exit 46; 45568 bytes (image 0xC000).
-- tests: stage0 573, spec 156, e2e 24, unit 102, compile-fail 37 = 892 cases,
+- tests: stage0 584, spec 156, e2e 24, unit 102, compile-fail 37 = 903 cases,
   linker 36 checks and 99 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
@@ -51,6 +51,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
   follow it.
 
 ## Done
+
+- stage0: short-circuit scan stops at a block brace (`skip_expression_ext` 0xB8B0), fixing `select a && b {` and `repeat cond {`; stage0 584/584.
 
 - stage0 `argc()`/`argv(i)` builtins for program arguments after the source path; stage0 573/573, every suite green.
 
