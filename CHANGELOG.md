@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- assembler: indirect jmp/call, loop/jrcxz, RIP-relative disp32, push imm, leave/enter and short xchg encoders (jumps.sabre, stack.sabre, encoder_short.sabre), probe-verified.
 - stage0 integer literals: hexadecimal `0x`, binary `0b` and octal `0o` prefixes and `_` digit separators (only between digits, I64::MAX range check in every base), parsed by `parse_number_ext` at 0xF280; 19 stage0 cases (657/657).
 - stage0 module support: use aliases (16 imports), single-file lias.routine(args) resolution, and recorded expose/private visibility with a self-module exception; tables at 0xEC00, code 0xAB66..0xAEB7. 39 stage0 cases (638/638).
 - stage0 binding table 32 -> 128 entries (names at 0x2114, lengths/values/mutability relocated to 0xE000/0xE400/0xE800), image 0x10000, seed 61952 bytes (0xF200); 24 displacements recomputed and the cap test re-encoded with imm32 (0x80 sign-extends). The spec and compile-fail fixtures moved to the 129th binding. 599/599 stage0.

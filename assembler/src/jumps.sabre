@@ -1,0 +1,64 @@
+unit sabre.assembler.jumps;
+
+// x86-64 control-flow encoders beyond encoder.sabre's direct jmp E9/EB,
+// jcc 0F 80+cc / 70+cc and call E8: indirect jmp/call through a register
+// (FF /4, FF /2), the loop family E2/E1/E0 and jrcxz E3, and the
+// RIP-relative disp32 helper.
+// Values are I64; multi-byte encoders return an array of bytes (lowest
+// address first). Stage0 cannot link modules, so the small helpers are
+// repeated from modrm.sabre.
+
+expose routine regLow(reg: I64) -> I64 { give reg % 8; }
+expose routine regHigh(reg: I64) -> I64 { give reg / 8; }
+
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + regLow(reg) * 8 + regLow(rm);
+}
+
+expose routine modrmReg(reg: I64, rm: I64) -> I64 {
+    give modrm(3, reg, rm);
+}
+
+expose routine lowByte(n: I64) -> I64 {
+    value r = n - (n / 256) * 256;
+    select r < 0 {
+        1 => { give r + 256; }
+        _ => { give r; }
+    }
+    give r;
+}
+
+// jmp r/m64 through a register: FF /4, REX.B for r8..r15. No REX.W: the
+// near indirect operand size is 64-bit by default in long mode.
+expose routine encodeJmpRm64(rm: I64) -> I64 {
+    select regHigh(rm) {
+        1 => { give [65, 255, modrmReg(4, rm)]; }
+        _ => { give [255, modrmReg(4, rm)]; }
+    }
+}
+
+// call r/m64 through a register: FF /2, REX.B for r8..r15.
+expose routine encodeCallRm64(rm: I64) -> I64 {
+    select regHigh(rm) {
+        1 => { give [65, 255, modrmReg(2, rm)]; }
+        _ => { give [255, modrmReg(2, rm)]; }
+    }
+}
+
+// loop-family rel8 opcode by id: 0 loop E2, 1 loope E1, 2 loopne E0,
+// 3 jrcxz E3.
+expose routine loopOpcode(id: I64) -> I64 {
+    value table = [226, 225, 224, 227];
+    give table[id];
+}
+
+// loop-family rel8 branch: opcode cb.
+expose routine encodeLoopRel8(id: I64, rel: I64) -> I64 {
+    give [loopOpcode(id), lowByte(rel)];
+}
+
+// RIP-relative disp32: target - next, where next is the address of the
+// instruction's last byte plus one. memory.sabre's encRip takes the result.
+expose routine disp32(target: I64, next: I64) -> I64 {
+    give target - next;
+}

@@ -1,0 +1,48 @@
+unit sabre.assembler.stack;
+
+// x86-64 stack encoders beyond encoder.sabre's push/pop r64 (50+rd /
+// 58+rd, already carrying REX.B for r8..r15) and memory.sabre's push/pop
+// memory forms (FF /6, 8F /0): push imm8/imm32, leave and enter.
+// Values are I64; multi-byte encoders return an array of bytes (lowest
+// address first). Stage0 cannot link modules, so the small helpers are
+// repeated from modrm.sabre.
+
+expose routine lowByte(n: I64) -> I64 {
+    value r = n - (n / 256) * 256;
+    select r < 0 {
+        1 => { give r + 256; }
+        _ => { give r; }
+    }
+    give r;
+}
+
+expose routine highByte(n: I64) -> I64 {
+    give (n - lowByte(n)) / 256;
+}
+
+expose routine byteAt(n: I64, index: I64) -> I64 {
+    select index {
+        0 => { give lowByte(n); }
+        _ => { give byteAt(highByte(n), index - 1); }
+    }
+}
+
+// push imm8: 6A ib, sign-extended to 64 bits on the stack.
+expose routine encodePushImm8(imm: I64) -> I64 {
+    give [106, lowByte(imm)];
+}
+
+// push imm32: 68 id, sign-extended to 64 bits on the stack.
+expose routine encodePushImm32(imm: I64) -> I64 {
+    give [104, byteAt(imm, 0), byteAt(imm, 1), byteAt(imm, 2), byteAt(imm, 3)];
+}
+
+// leave: C9 (rsp = rbp, then pop rbp).
+expose routine encodeLeave() -> I64 {
+    give 201;
+}
+
+// enter frame, nesting: C8 iw ib (push rbp, rbp = rsp, allocate frame).
+expose routine encodeEnter(frame: I64, nesting: I64) -> I64 {
+    give [200, byteAt(frame, 0), byteAt(frame, 1), lowByte(nesting)];
+}

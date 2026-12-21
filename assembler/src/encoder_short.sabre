@@ -1,0 +1,18 @@
+unit sabre.assembler.encoder_short;
+
+// x86-64 one-byte short-form encoders. Values are I64; multi-byte
+// encoders return an array of bytes (lowest address first).
+// encoder_more.sabre has the general xchg r/m64, r64 87 /r form.
+
+expose routine regLow(reg: I64) -> I64 { give reg % 8; }
+expose routine regHigh(reg: I64) -> I64 { give reg / 8; }
+
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+
+// xchg rax, r64: REX.W 90+rd. REX.W is required: without it the form is
+// 32-bit and zero-extends both operands. reg 0 gives 48 90, a nop alias.
+expose routine encodeXchgRaxR64(reg: I64) -> I64 {
+    give [rex(1, 0, 0, regHigh(reg)), 144 + regLow(reg)];
+}
