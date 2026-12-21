@@ -1,0 +1,37 @@
+// Unit test: text.text index_of_byte.
+// Routine copied verbatim from stdlib/text/text.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine index_of_byte(text: Text, target: I64) -> I64 {
+    change i: I64 = 0;
+    value n: I64 = len(text);
+    repeat i < n {
+        select text[i] == target {
+            1 => { give i; }
+        }
+        i = i + 1;
+    }
+    give 0 - 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    value word = "abcabc";
+
+    // First occurrence, not last.
+    actual = index_of_byte(word, 'a'); failures = failures + (actual != 0);
+    actual = index_of_byte(word, 'b'); failures = failures + (actual != 1);
+    actual = index_of_byte(word, 'c'); failures = failures + (actual != 2);
+    actual = index_of_byte("aa", 'a'); failures = failures + (actual != 0);
+    // Absent in a non-empty and in the empty text.
+    actual = index_of_byte(word, 'z'); failures = failures + (actual != 0 - 1);
+    actual = index_of_byte("", 'a'); failures = failures + (actual != 0 - 1);
+    // NUL is found like any other byte.
+    actual = index_of_byte("\0x", 0); failures = failures + (actual != 0);
+    actual = index_of_byte("x\0", 0); failures = failures + (actual != 1);
+
+    give failures;
+}

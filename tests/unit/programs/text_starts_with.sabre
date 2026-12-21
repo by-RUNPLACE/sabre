@@ -1,0 +1,45 @@
+// Unit test: text.text starts_with.
+// Routine copied verbatim from stdlib/text/text.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine starts_with(text: Text, prefix: Text) -> I64 {
+    change n: I64 = len(prefix);
+    select n > len(text) {
+        1 => { give 0; }
+    }
+    change i: I64 = 0;
+    repeat i < n {
+        select text[i] != prefix[i] {
+            1 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    value word = "hello";
+    value empty = "";
+
+    // A real prefix, one byte and several.
+    actual = starts_with(word, "h"); failures = failures + (actual != 1);
+    actual = starts_with(word, "he"); failures = failures + (actual != 1);
+    // A text is a prefix of itself; the empty prefix matches everything.
+    actual = starts_with(word, word); failures = failures + (actual != 1);
+    actual = starts_with(word, empty); failures = failures + (actual != 1);
+    actual = starts_with(empty, empty); failures = failures + (actual != 1);
+    // A prefix longer than the text cannot match.
+    actual = starts_with(word, "hellox"); failures = failures + (actual != 0);
+    actual = starts_with(empty, "a"); failures = failures + (actual != 0);
+    // Same length, different byte.
+    actual = starts_with(word, "hi"); failures = failures + (actual != 0);
+    // A suffix or a longer run is not a prefix.
+    actual = starts_with(word, "ello"); failures = failures + (actual != 0);
+    actual = starts_with(word, "hello!"); failures = failures + (actual != 0);
+
+    give failures;
+}

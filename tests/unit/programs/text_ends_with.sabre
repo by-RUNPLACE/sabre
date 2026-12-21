@@ -1,0 +1,45 @@
+// Unit test: text.text ends_with.
+// Routine copied verbatim from stdlib/text/text.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine ends_with(text: Text, suffix: Text) -> I64 {
+    change n: I64 = len(suffix);
+    change total: I64 = len(text);
+    select n > total {
+        1 => { give 0; }
+    }
+    change offset: I64 = total - n;
+    change i: I64 = 0;
+    repeat i < n {
+        select text[offset + i] != suffix[i] {
+            1 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    value word = "banana";
+    value empty = "";
+
+    // A real suffix, one byte and several.
+    actual = ends_with(word, "a"); failures = failures + (actual != 1);
+    actual = ends_with(word, "ana"); failures = failures + (actual != 1);
+    // A text is a suffix of itself; the empty suffix matches everything.
+    actual = ends_with(word, word); failures = failures + (actual != 1);
+    actual = ends_with(word, empty); failures = failures + (actual != 1);
+    actual = ends_with(empty, empty); failures = failures + (actual != 1);
+    // A suffix longer than the text cannot match.
+    actual = ends_with(word, "bananax"); failures = failures + (actual != 0);
+    actual = ends_with(empty, "a"); failures = failures + (actual != 0);
+    // A prefix or a same-length mismatch is not a suffix.
+    actual = ends_with(word, "ban"); failures = failures + (actual != 0);
+    actual = ends_with(word, "bananb"); failures = failures + (actual != 0);
+
+    give failures;
+}

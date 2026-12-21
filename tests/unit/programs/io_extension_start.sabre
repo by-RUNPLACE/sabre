@@ -1,0 +1,67 @@
+// Unit test: io.path extension_start.
+// Routine copied verbatim from stdlib/io/path.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Also embeds basename_start and is_separator because extension_start calls them.
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine is_separator(byte: I64) -> I64 {
+    select byte == '/' {
+        1 => { give 1; }
+    }
+    select byte == '\\' {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+expose routine basename_start(path: Text) -> I64 {
+    change start: I64 = 0;
+    change i: I64 = 0;
+    value n: I64 = len(path);
+    repeat i < n {
+        select is_separator(path[i]) {
+            1 => { start = i + 1; }
+        }
+        i = i + 1;
+    }
+    give start;
+}
+
+expose routine extension_start(path: Text) -> I64 {
+    change dot: I64 = 0 - 1;
+    change start: I64 = basename_start(path);
+    change i: I64 = start;
+    value n: I64 = len(path);
+    repeat i < n {
+        select path[i] == '.' {
+            1 => {
+                select i > start {
+                    1 => { dot = i; }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    give dot;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    // The last dot of the basename.
+    actual = extension_start("a.txt"); failures = failures + (actual != 1);
+    actual = extension_start("a.b.c"); failures = failures + (actual != 3);
+    actual = extension_start("dir.d/file.e"); failures = failures + (actual != 10);
+    // An empty extension after a trailing dot.
+    actual = extension_start("a."); failures = failures + (actual != 1);
+    // None: no dot, empty path, a dotfile, or a dot only in a directory.
+    actual = extension_start("abc"); failures = failures + (actual != 0 - 1);
+    actual = extension_start(""); failures = failures + (actual != 0 - 1);
+    actual = extension_start(".gitignore"); failures = failures + (actual != 0 - 1);
+    actual = extension_start("dir.d/file"); failures = failures + (actual != 0 - 1);
+    actual = extension_start("a/b"); failures = failures + (actual != 0 - 1);
+
+    give failures;
+}

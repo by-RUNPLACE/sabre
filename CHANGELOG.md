@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- stdlib text and io domains: `stdlib/text/text.sabre` (empty, byte_at, starts/ends_with, equals, index_of_byte, count_byte, is_ascii) and `stdlib/io/path.sabre` (separator, basename, extension, join_size), 13 unit programs (115/115).
 - tests/spec: 12 cases for contract dispatch, extend/conforms, use aliases with visibility and hex/binary/octal literals (168/168). `self.x = 5` is recorded as unsupported.
 - assembler: indirect jmp/call, loop/jrcxz, RIP-relative disp32, push imm, leave/enter and short xchg encoders (jumps.sabre, stack.sabre, encoder_short.sabre), probe-verified.
 - stage0 integer literals: hexadecimal `0x`, binary `0b` and octal `0o` prefixes and `_` digit separators (only between digits, I64::MAX range check in every base), parsed by `parse_number_ext` at 0xF280; 19 stage0 cases (657/657).

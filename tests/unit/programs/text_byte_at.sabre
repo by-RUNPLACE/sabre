@@ -1,0 +1,45 @@
+// Unit test: text.text byte_at.
+// Routine copied verbatim from stdlib/text/text.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine byte_at(text: Text, index: I64) -> I64 {
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index >= len(text) {
+        1 => { give 0; }
+    }
+    give text[index];
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    value word = "abc";
+    value empty = "";
+    value eacute = "\u{00E9}";
+
+    // Every byte of "abc", as Char literals.
+    actual = byte_at(word, 0); failures = failures + (actual != 'a');
+    actual = byte_at(word, 1); failures = failures + (actual != 'b');
+    actual = byte_at(word, 2); failures = failures + (actual != 'c');
+
+    // Out-of-range reads give 0 instead of trapping.
+    actual = byte_at(word, 3); failures = failures + (actual != 0);
+    actual = byte_at(word, 0 - 1); failures = failures + (actual != 0);
+    actual = byte_at(empty, 0); failures = failures + (actual != 0);
+    actual = byte_at(word, 9223372036854775807); failures = failures + (actual != 0);
+
+    // Indexes are bytes: the two UTF-8 bytes of the e-acute character.
+    actual = byte_at(eacute, 0); failures = failures + (actual != 195);
+    actual = byte_at(eacute, 1); failures = failures + (actual != 169);
+    actual = byte_at(eacute, 2); failures = failures + (actual != 0);
+
+    // NUL is a byte: index 0 reads 0 and index 1 of "\0x" reads the x.
+    actual = byte_at("\0x", 0); failures = failures + (actual != 0);
+    actual = byte_at("\0x", 1); failures = failures + (actual != 'x');
+
+    give failures;
+}

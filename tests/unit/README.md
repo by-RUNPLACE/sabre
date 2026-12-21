@@ -36,7 +36,7 @@ echo $LASTEXITCODE
 `bootstrap/stage0/seed.exe`:
 
 ```
-84 passed, 0 failed, 84 programs run
+115 passed, 0 failed, 115 programs run
 ```
 
 Exit code 0. The 14 `set_*`, `map_*` and `heap_*` programs were run
@@ -141,8 +141,21 @@ corrected against the documented ring layout and both programs now exit 0.
 | `heap_is_empty` | `stdlib/core/heap.sabre` | `programs/heap_heap_is_empty.sabre` |
 | `is_square` | `stdlib/core/integer.sabre` | `programs/integer_is_square.sabre` |
 | `reverse_digits` | `stdlib/core/integer.sabre` | `programs/integer_reverse_digits.sabre` |
+| `is_empty` | `stdlib/text/text.sabre` | `programs/text_is_empty.sabre` |
+| `byte_at` | `stdlib/text/text.sabre` | `programs/text_byte_at.sabre` |
+| `starts_with` | `stdlib/text/text.sabre` | `programs/text_starts_with.sabre` |
+| `ends_with` | `stdlib/text/text.sabre` | `programs/text_ends_with.sabre` |
+| `equals` | `stdlib/text/text.sabre` | `programs/text_equals.sabre` |
+| `index_of_byte` | `stdlib/text/text.sabre` | `programs/text_index_of_byte.sabre` |
+| `count_byte` | `stdlib/text/text.sabre` | `programs/text_count_byte.sabre` |
+| `is_ascii` | `stdlib/text/text.sabre` | `programs/text_is_ascii.sabre` |
+| `is_separator` | `stdlib/io/path.sabre` | `programs/io_is_separator.sabre` |
+| `basename_start` | `stdlib/io/path.sabre` | `programs/io_basename_start.sabre` |
+| `extension_start` | `stdlib/io/path.sabre` | `programs/io_extension_start.sabre` |
+| `has_extension` | `stdlib/io/path.sabre` | `programs/io_has_extension.sabre` |
+| `join_size` | `stdlib/io/path.sabre` | `programs/io_join_size.sabre` |
 
-All 75 exposed routines are covered. Nine further programs (`asm_modrm`, `asm_memory`, `asm_bytes`, `asm_encoder`, `asm_encoder_more`, `asm_memory_rip`, `asm_memory_base`, `asm_memory_sib`, `asm_memory_pushpop`) embed the `assembler/src` helpers verbatim and check hand-computed encodings; they cover assembler code, not stdlib routines. `prelude_clamp.sabre` also embeds `min`
+All 106 exposed routines are covered. Nine further programs (`asm_modrm`, `asm_memory`, `asm_bytes`, `asm_encoder`, `asm_encoder_more`, `asm_memory_rip`, `asm_memory_base`, `asm_memory_sib`, `asm_memory_pushpop`) embed the `assembler/src` helpers verbatim and check hand-computed encodings; they cover assembler code, not stdlib routines. `prelude_clamp.sabre` also embeds `min`
 and `max` because `clamp` calls them; `math_lcm.sabre` also embeds `gcd`
 because `lcm` calls it; `sort_sort_array.sabre` also embeds `insertion_sort`
 because `sort_array` calls it; `queue_queue_clear.sabre` also embeds

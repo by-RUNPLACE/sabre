@@ -1,0 +1,31 @@
+// Unit test: text.text is_empty.
+// Routine copied verbatim from stdlib/text/text.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine is_empty(text: Text) -> I64 {
+    select len(text) == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    value empty = "";
+    value one = "a";
+    value blank = " ";
+
+    // No bytes: empty.
+    actual = is_empty(empty); failures = failures + (actual != 1);
+    // Any byte, even a space, is content.
+    actual = is_empty(one); failures = failures + (actual != 0);
+    actual = is_empty(blank); failures = failures + (actual != 0);
+    // A NUL byte and a multi-byte character are content too.
+    actual = is_empty("\0"); failures = failures + (actual != 0);
+    actual = is_empty("\u{00E9}"); failures = failures + (actual != 0);
+
+    give failures;
+}

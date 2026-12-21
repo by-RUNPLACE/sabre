@@ -1,0 +1,32 @@
+// Unit test: io.path is_separator.
+// Routine copied verbatim from stdlib/io/path.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine is_separator(byte: I64) -> I64 {
+    select byte == '/' {
+        1 => { give 1; }
+    }
+    select byte == '\\' {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    // Both separators.
+    actual = is_separator('/'); failures = failures + (actual != 1);
+    actual = is_separator('\\'); failures = failures + (actual != 1);
+    // Other bytes.
+    actual = is_separator('a'); failures = failures + (actual != 0);
+    actual = is_separator(0); failures = failures + (actual != 0);
+    actual = is_separator(':'); failures = failures + (actual != 0);
+    actual = is_separator('.'); failures = failures + (actual != 0);
+    actual = is_separator(' '); failures = failures + (actual != 0);
+
+    give failures;
+}

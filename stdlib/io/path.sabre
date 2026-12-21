@@ -1,0 +1,89 @@
+// SABRE path routines over Text: byte scans and length helpers.
+// Stage0 subset notes:
+// - Text is an immutable descriptor. There is no concatenation or slicing,
+//   so join_size gives the byte length a joined path would have instead of
+//   building it.
+// - Both '/' and '\\' are separators, so POSIX and Windows spellings work.
+// - Indexes are byte offsets into the Text. A path that ends with a separator
+//   has an empty basename starting at len(path).
+// - There is no Bool type: flags are 0 or 1 in I64.
+
+unit io.path;
+
+// 1 when byte is '/' or '\\', otherwise 0.
+expose routine is_separator(byte: I64) -> I64 {
+    select byte == '/' {
+        1 => { give 1; }
+    }
+    select byte == '\\' {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// Index of the first byte of the final component: one past the last
+// separator, or 0 when the path has none. Equals len(path) when the path ends
+// with a separator.
+expose routine basename_start(path: Text) -> I64 {
+    change start: I64 = 0;
+    change i: I64 = 0;
+    value n: I64 = len(path);
+    repeat i < n {
+        select is_separator(path[i]) {
+            1 => { start = i + 1; }
+        }
+        i = i + 1;
+    }
+    give start;
+}
+
+// Index of the '.' that starts the extension of the final component, or -1
+// when there is none. The extension is the last '.' after the basename start,
+// so ".gitignore" has none (the dot starts the name) and "a." has an empty
+// one.
+expose routine extension_start(path: Text) -> I64 {
+    change dot: I64 = 0 - 1;
+    change start: I64 = basename_start(path);
+    change i: I64 = start;
+    value n: I64 = len(path);
+    repeat i < n {
+        select path[i] == '.' {
+            1 => {
+                select i > start {
+                    1 => { dot = i; }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    give dot;
+}
+
+// 1 when the final component has an extension, otherwise 0.
+expose routine has_extension(path: Text) -> I64 {
+    change at: I64 = extension_start(path);
+    give at >= 0;
+}
+
+// Byte length of base and name joined into one path: the two lengths plus one
+// separator. An empty side adds nothing, and a separator already at the end of
+// base or the start of name is not doubled.
+expose routine join_size(base: Text, name: Text) -> I64 {
+    change base_len: I64 = len(base);
+    change name_len: I64 = len(name);
+    select base_len == 0 {
+        1 => { give name_len; }
+    }
+    select name_len == 0 {
+        1 => { give base_len; }
+    }
+    change last: I64 = base[base_len - 1];
+    select is_separator(last) {
+        1 => { give base_len + name_len; }
+    }
+    change first: I64 = name[0];
+    select is_separator(first) {
+        1 => { give base_len + name_len; }
+    }
+    give base_len + name_len + 1;
+}

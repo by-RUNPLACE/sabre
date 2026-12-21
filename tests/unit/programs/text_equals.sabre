@@ -1,0 +1,43 @@
+// Unit test: text.text equals.
+// Routine copied verbatim from stdlib/text/text.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine equals(left: Text, right: Text) -> I64 {
+    change n: I64 = len(left);
+    select n != len(right) {
+        1 => { give 0; }
+    }
+    change i: I64 = 0;
+    repeat i < n {
+        select left[i] != right[i] {
+            1 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    value word = "abc";
+
+    // Same bytes.
+    actual = equals(word, "abc"); failures = failures + (actual != 1);
+    actual = equals(word, word); failures = failures + (actual != 1);
+    actual = equals("", ""); failures = failures + (actual != 1);
+    // Same length, different byte.
+    actual = equals(word, "abd"); failures = failures + (actual != 0);
+    // A prefix is not equal, in either order.
+    actual = equals(word, "ab"); failures = failures + (actual != 0);
+    actual = equals("ab", word); failures = failures + (actual != 0);
+    actual = equals(word, ""); failures = failures + (actual != 0);
+    // Embedded NUL bytes are content.
+    actual = equals("a\0b", "a\0b"); failures = failures + (actual != 1);
+    actual = equals("a\0b", "a"); failures = failures + (actual != 0);
+    actual = equals("a\0b", "a b"); failures = failures + (actual != 0);
+
+    give failures;
+}

@@ -1,0 +1,37 @@
+// Unit test: text.text is_ascii.
+// Routine copied verbatim from stdlib/text/text.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine is_ascii(text: Text) -> I64 {
+    change i: I64 = 0;
+    value n: I64 = len(text);
+    repeat i < n {
+        select text[i] >= 128 {
+            1 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    value word = "abc";
+
+    actual = is_ascii(word); failures = failures + (actual != 1);
+    actual = is_ascii(""); failures = failures + (actual != 1);
+    actual = is_ascii(" "); failures = failures + (actual != 1);
+    // NUL and the top of the 7-bit range are ASCII.
+    actual = is_ascii("\0"); failures = failures + (actual != 1);
+    actual = is_ascii("~"); failures = failures + (actual != 1);
+    // Multi-byte UTF-8 has bytes above 127.
+    actual = is_ascii("\u{00E9}"); failures = failures + (actual != 0);
+    actual = is_ascii("\u{20AC}"); failures = failures + (actual != 0);
+    actual = is_ascii("a\u{00E9}"); failures = failures + (actual != 0);
+    actual = is_ascii("abc\u{00E9}"); failures = failures + (actual != 0);
+
+    give failures;
+}

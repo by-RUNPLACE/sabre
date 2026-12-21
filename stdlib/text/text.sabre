@@ -1,0 +1,128 @@
+// SABRE text byte routines: inspecting Text without concatenation or slicing.
+// Stage0 subset notes:
+// - Text is an immutable descriptor {data, byte length}. text[i] is a
+//   bounds-checked UTF-8 byte as an integer 0..255. The subset has no
+//   concatenation, slicing or mutation, so every routine here works on whole
+//   Text values, byte indexing and integer results.
+// - len(text) is the byte length, not a character count.
+// - There is no Bool type: flags are 0 or 1 in I64.
+// - A routine never changes its Text arguments.
+// - Byte indexes are byte positions, so a multi-byte UTF-8 character spans
+//   several of them.
+
+unit text.text;
+
+// 1 when text has no bytes, otherwise 0.
+expose routine is_empty(text: Text) -> I64 {
+    select len(text) == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// Byte at index as an integer, or 0 when index is outside 0..len(text)-1.
+// A wrapper over text[index], which traps instead of returning on a bad index.
+expose routine byte_at(text: Text, index: I64) -> I64 {
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index >= len(text) {
+        1 => { give 0; }
+    }
+    give text[index];
+}
+
+// 1 when the first bytes of text equal prefix, otherwise 0.
+// The empty prefix matches every text, including the empty one.
+expose routine starts_with(text: Text, prefix: Text) -> I64 {
+    change n: I64 = len(prefix);
+    select n > len(text) {
+        1 => { give 0; }
+    }
+    change i: I64 = 0;
+    repeat i < n {
+        select text[i] != prefix[i] {
+            1 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}
+
+// 1 when the last bytes of text equal suffix, otherwise 0.
+// The empty suffix matches every text, including the empty one.
+expose routine ends_with(text: Text, suffix: Text) -> I64 {
+    change n: I64 = len(suffix);
+    change total: I64 = len(text);
+    select n > total {
+        1 => { give 0; }
+    }
+    change offset: I64 = total - n;
+    change i: I64 = 0;
+    repeat i < n {
+        select text[offset + i] != suffix[i] {
+            1 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}
+
+// 1 when left and right have the same bytes, otherwise 0.
+// Embedded NUL bytes are content, unlike a C string comparison.
+expose routine equals(left: Text, right: Text) -> I64 {
+    change n: I64 = len(left);
+    select n != len(right) {
+        1 => { give 0; }
+    }
+    change i: I64 = 0;
+    repeat i < n {
+        select left[i] != right[i] {
+            1 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}
+
+// Index of the first byte equal to target, or -1 when target is absent.
+// target is compared as a byte value; a value above 255 never matches.
+expose routine index_of_byte(text: Text, target: I64) -> I64 {
+    change i: I64 = 0;
+    value n: I64 = len(text);
+    repeat i < n {
+        select text[i] == target {
+            1 => { give i; }
+        }
+        i = i + 1;
+    }
+    give 0 - 1;
+}
+
+// Number of bytes equal to target. A value above 255 counts 0.
+expose routine count_byte(text: Text, target: I64) -> I64 {
+    change total: I64 = 0;
+    change i: I64 = 0;
+    value n: I64 = len(text);
+    repeat i < n {
+        select text[i] == target {
+            1 => { total = total + 1; }
+        }
+        i = i + 1;
+    }
+    give total;
+}
+
+// 1 when every byte is below 128 (7-bit ASCII, NUL included), otherwise 0.
+// An empty text is ASCII.
+expose routine is_ascii(text: Text) -> I64 {
+    change i: I64 = 0;
+    value n: I64 = len(text);
+    repeat i < n {
+        select text[i] >= 128 {
+            1 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}
