@@ -1,0 +1,117 @@
+// SABRE runtime: async task states and transition rules.
+// Mirrors specification/async.md §3.3, §4.2, §5.1, §9.2, §9.4 and §10.3.
+// The executor loop, waker and frame storage need a thread pool, shared
+// memory and a pinned frame, which stage0 cannot express; this unit holds
+// the state ids and the pure rules the executor must follow.
+
+unit runtime.async;
+
+// Executor states of one task's future. Ready: queued for a poll.
+// Suspended: the last poll returned Pending. Done: the last poll returned
+// Ready. Cancelled: the future was dropped and is never resumed.
+variant TaskState {
+    Ready,
+    Suspended,
+    Done,
+    Cancelled,
+}
+
+expose routine task_state_name(state: TaskState) -> Text {
+    select state {
+        TaskState.Ready => { give "Ready"; }
+        TaskState.Suspended => { give "Suspended"; }
+        TaskState.Done => { give "Done"; }
+        TaskState.Cancelled => { give "Cancelled"; }
+    }
+    give "";
+}
+
+// Ready(v) is terminal: the output has moved out and the future MUST NOT
+// be polled again (§4.2 rule 2). A cancelled future is never resumed
+// (§9.4).
+expose routine task_state_is_terminal(state: TaskState) -> I64 {
+    select state {
+        TaskState.Done => { give 1; }
+        TaskState.Cancelled => { give 1; }
+    }
+    give 0;
+}
+
+// Only a ready task is polled. A suspended task becomes ready when its
+// waker is called; the executor parks when the ready queue is empty
+// (§10.3).
+expose routine task_state_can_poll(state: TaskState) -> I64 {
+    select state {
+        TaskState.Ready => { give 1; }
+    }
+    give 0;
+}
+
+// A poll of a ready task returns Pending (suspended) or Ready (done). A
+// waker call makes a suspended task ready. Dropping a ready or suspended
+// future cancels it (§9.2, §9.4). Done and Cancelled are terminal.
+expose routine task_can_transition(from: TaskState, to: TaskState) -> I64 {
+    select from {
+        TaskState.Ready => {
+            select to {
+                TaskState.Suspended => { give 1; }
+                TaskState.Done => { give 1; }
+                TaskState.Cancelled => { give 1; }
+            }
+        }
+        TaskState.Suspended => {
+            select to {
+                TaskState.Ready => { give 1; }
+                TaskState.Cancelled => { give 1; }
+            }
+        }
+    }
+    give 0;
+}
+
+// A poll that returns Pending suspends the task (§4.2 rule 3).
+expose routine task_after_pending(state: TaskState) -> TaskState {
+    select state {
+        TaskState.Ready => { give TaskState.Suspended; }
+    }
+    give state;
+}
+
+// A poll that returns Ready completes the task; the executor drops the
+// frame and never polls it again (§4.2 rule 2, §9.2).
+expose routine task_after_ready(state: TaskState) -> TaskState {
+    select state {
+        TaskState.Ready => { give TaskState.Done; }
+    }
+    give state;
+}
+
+// Waking a suspended task makes it ready; a wake in any other state is
+// spurious, which futures must tolerate (§4.2 rule 4).
+expose routine task_after_wake(state: TaskState) -> TaskState {
+    select state {
+        TaskState.Suspended => { give TaskState.Ready; }
+    }
+    give state;
+}
+
+// Cancellation of a suspended task drops its future at the suspension
+// point (§9.4); a ready future may equally be dropped before its next
+// poll (§9.2). A completed task stays done.
+expose routine task_after_cancel(state: TaskState) -> TaskState {
+    select state {
+        TaskState.Done => { give TaskState.Done; }
+        TaskState.Cancelled => { give TaskState.Cancelled; }
+    }
+    give TaskState.Cancelled;
+}
+
+// Coroutine state numbers (§5.1): 0 is the entry, suspend point k is k,
+// and completion is final and never resumed (§3.3).
+expose routine coroutine_entry_state() -> U64 {
+    give 0;
+}
+
+expose routine coroutine_state_is_suspend(state: U64, suspend_points: U64) -> I64 {
+    give state >= 1 && state <= suspend_points;
+}

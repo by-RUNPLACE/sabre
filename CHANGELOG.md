@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- runtime concurrency, async task-state and IO error units (concurrency.sabre, async.sabre, error.sabre), probe-verified with mutation.
 - tests/e2e: 6 whole programs for variants, contracts, modules with aliases, hex/bit operations, 41-binding scopes and a record priority queue (30/30).
 - compiler x64 codegen unit (compiler/src/x64.sabre): register tables, instruction forms, SIR-to-form selection, Windows argument assignment and frame sizes, probe-verified.
 - stdlib text and io domains: `stdlib/text/text.sabre` (empty, byte_at, starts/ends_with, equals, index_of_byte, count_byte, is_ascii) and `stdlib/io/path.sabre` (separator, basename, extension, join_size), 13 unit programs (115/115).

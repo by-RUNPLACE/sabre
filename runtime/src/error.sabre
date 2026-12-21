@@ -1,0 +1,91 @@
+// SABRE runtime: I/O error shape and propagation rules.
+// Mirrors specification/runtime.md §6.3. Errors are values, not
+// exceptions: a fallible runtime I/O routine returns Result<T, IoError>
+// and the caller decides whether to panic. Platform calls and Result
+// itself need generics, pointers and foreign calls that stage0 cannot
+// express, so this unit holds the error record and the pure rules.
+
+unit runtime.error;
+
+// I/O error kinds (§6.3). Programs match on kind, not on the platform code.
+variant IoErrorKind {
+    NotFound,
+    PermissionDenied,
+    AlreadyExists,
+    InvalidInput,
+    Interrupted,
+    WouldBlock,
+    BrokenPipe,
+    UnexpectedEnd,
+    NoSpace,
+    TooManyOpenFiles,
+    NotSupported,
+    Other,
+}
+
+// kind is the stable classification; platform_code keeps the Win32 error
+// or Linux errno for diagnostics.
+record IoError {
+    kind: IoErrorKind;
+    platform_code: U32;
+}
+
+expose routine io_error_kind_name(kind: IoErrorKind) -> Text {
+    select kind {
+        IoErrorKind.NotFound => { give "NotFound"; }
+        IoErrorKind.PermissionDenied => { give "PermissionDenied"; }
+        IoErrorKind.AlreadyExists => { give "AlreadyExists"; }
+        IoErrorKind.InvalidInput => { give "InvalidInput"; }
+        IoErrorKind.Interrupted => { give "Interrupted"; }
+        IoErrorKind.WouldBlock => { give "WouldBlock"; }
+        IoErrorKind.BrokenPipe => { give "BrokenPipe"; }
+        IoErrorKind.UnexpectedEnd => { give "UnexpectedEnd"; }
+        IoErrorKind.NoSpace => { give "NoSpace"; }
+        IoErrorKind.TooManyOpenFiles => { give "TooManyOpenFiles"; }
+        IoErrorKind.NotSupported => { give "NotSupported"; }
+        IoErrorKind.Other => { give "Other"; }
+    }
+    give "";
+}
+
+expose routine io_error_kind(error: IoError) -> IoErrorKind {
+    give error.kind;
+}
+
+expose routine io_error_platform_code(error: IoError) -> U32 {
+    give error.platform_code;
+}
+
+// The runtime retries Interrupted internally for blocking calls, so it is
+// returned only when a retry is not possible (§6.3).
+expose routine io_error_is_interrupted(kind: IoErrorKind) -> I64 {
+    select kind {
+        IoErrorKind.Interrupted => { give 1; }
+    }
+    give 0;
+}
+
+// UnexpectedEnd is for fixed-length reads at higher layers; a plain read
+// returns 0 bytes at end of input (§6.3).
+expose routine io_error_is_unexpected_end(kind: IoErrorKind) -> I64 {
+    select kind {
+        IoErrorKind.UnexpectedEnd => { give 1; }
+    }
+    give 0;
+}
+
+expose routine read_zero_bytes_is_end_of_input() -> I64 {
+    give 1;
+}
+
+// An I/O error does not panic unless the caller chooses to panic on it
+// (§6.3).
+expose routine io_error_panics_by_default() -> I64 {
+    give 0;
+}
+
+// On the panic path stderr writes ignore errors: there is nothing left to
+// report them to (§6.3).
+expose routine panic_write_reports_errors() -> I64 {
+    give 0;
+}

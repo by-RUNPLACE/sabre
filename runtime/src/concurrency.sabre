@@ -1,0 +1,129 @@
+// SABRE runtime: concurrency state ids and transition rules.
+// Mirrors specification/runtime.md §5.3 and specification/concurrency.md
+// §2.2, §2.7, §6.1-§6.3. Mutex, condvar and task objects need shared
+// memory, atomics and OS waits; stage0 is single-threaded with no shared
+// memory or foreign calls, so only state ids and pure rules are here.
+
+unit runtime.concurrency;
+
+// Mutex lifecycle (§5.3): initialized before use, destroyed only when no
+// thread can still use it.
+variant MutexState {
+    Uninitialized,
+    Unlocked,
+    Locked,
+    Destroyed,
+}
+
+// Recursively locking a non-recursive mutex is a programming error
+// (deadlock or undefined behavior), so only an unlocked mutex is locked.
+expose routine mutex_can_lock(state: MutexState) -> I64 {
+    select state {
+        MutexState.Unlocked => { give 1; }
+    }
+    give 0;
+}
+
+// Unlocking a mutex owned by another thread is a programming error. The
+// state does not carry the owner, so the caller supplies it.
+expose routine mutex_can_unlock(state: MutexState, is_owner: I64) -> I64 {
+    select is_owner == 0 {
+        1 => { give 0; }
+    }
+    select state {
+        MutexState.Locked => { give 1; }
+    }
+    give 0;
+}
+
+// Destroying a locked mutex is a programming error; a destroyed or
+// uninitialized one is not destroyed again.
+expose routine mutex_can_destroy(state: MutexState) -> I64 {
+    select state {
+        MutexState.Unlocked => { give 1; }
+    }
+    give 0;
+}
+
+// State after a successful operation; an invalid operation changes nothing.
+expose routine mutex_after_lock(state: MutexState) -> MutexState {
+    select state {
+        MutexState.Unlocked => { give MutexState.Locked; }
+    }
+    give state;
+}
+
+expose routine mutex_after_unlock(state: MutexState) -> MutexState {
+    select state {
+        MutexState.Locked => { give MutexState.Unlocked; }
+    }
+    give state;
+}
+
+// condvar_wait requires the mutex locked by the caller; it releases the
+// mutex while waiting and reacquires it before returning (§5.3).
+expose routine condvar_wait_requires_lock(state: MutexState) -> I64 {
+    select state {
+        MutexState.Locked => { give 1; }
+    }
+    give 0;
+}
+
+expose routine condvar_mutex_after_wait() -> MutexState {
+    give MutexState.Locked;
+}
+
+// signal and broadcast with no waiter are valid no-ops; wakeups may be
+// spurious (§5.3).
+expose routine condvar_wake_requires_waiter() -> I64 {
+    give 0;
+}
+
+// Branch states of a structured task (concurrency.md §2.2, §2.7, §6.3).
+// The scope completes only when every branch has finished or been canceled
+// and joined; there is no detached state.
+variant BranchState {
+    Spawned,
+    Running,
+    Finished,
+    Canceled,
+}
+
+expose routine branch_is_terminal(state: BranchState) -> I64 {
+    select state {
+        BranchState.Finished => { give 1; }
+        BranchState.Canceled => { give 1; }
+    }
+    give 0;
+}
+
+// Spawned -> Running when a worker starts it, Running -> Finished on a
+// normal exit, and either live state -> Canceled when cancellation is
+// requested and the branch is joined. Terminal states do not change.
+expose routine branch_can_transition(from: BranchState, to: BranchState) -> I64 {
+    select from {
+        BranchState.Spawned => {
+            select to {
+                BranchState.Running => { give 1; }
+                BranchState.Canceled => { give 1; }
+            }
+        }
+        BranchState.Running => {
+            select to {
+                BranchState.Finished => { give 1; }
+                BranchState.Canceled => { give 1; }
+            }
+        }
+    }
+    give 0;
+}
+
+// Cancellation is a cooperative flag, never a thread kill or an
+// asynchronous unwind, and task_cancel is idempotent (§2.7, §6.1).
+expose routine task_cancel_kills_thread() -> I64 {
+    give 0;
+}
+
+expose routine task_cancel_is_idempotent() -> I64 {
+    give 1;
+}
