@@ -1,0 +1,37 @@
+// wasm32 target facts in the stage0 SABRE subset.
+// target.md is normative; this file is the bootstrap-readable mirror.
+// Integer facts are zero-parameter routines; main gives 0 when the mirror is self-consistent.
+
+routine targetName() -> Text { give "wasm32"; }
+routine targetTriple() -> Text { give "wasm32"; }
+routine objectFormat() -> Text { give "WASM"; }
+routine imageFormat() -> Text { give "WebAssembly binary"; }
+routine dataLayout() -> Text { give "e-p32:32-i8:8-i16:16-i32:32-i64:64-i128:128-f16:16-f32:32-f64:64-a16-s16"; }
+
+routine pointerWidth() -> U64 { give 32; }
+routine pointerAlignment() -> U64 { give 4; }
+routine littleEndian() -> U64 { give 1; }
+routine charSize() -> U64 { give 4; }
+routine textSize() -> U64 { give 16; }
+
+routine pageSize() -> U64 { give 65536; }
+routine maxMemoryPages() -> U64 { give 65536; }
+routine stackAlignment() -> U64 { give 16; }
+routine aggregateRegisterLimit() -> U64 { give 16; }
+
+routine valueI32() -> U64 { give 127; }
+routine valueI64() -> U64 { give 126; }
+routine valueF32() -> U64 { give 125; }
+routine valueF64() -> U64 { give 124; }
+routine valueV128() -> U64 { give 123; }
+routine valueFuncref() -> U64 { give 112; }
+
+routine magicLength() -> U64 { give 4; }
+routine versionLength() -> U64 { give 4; }
+routine sectionType() -> U64 { give 1; }
+routine sectionCode() -> U64 { give 10; }
+routine exportKindFunction() -> U64 { give 0; }
+
+unit main() -> I32 {
+    give pointerWidth() - 32 + pointerAlignment() - 4 + littleEndian() - 1 + charSize() - 4 + textSize() - 16 + pageSize() / 1024 - 64 + maxMemoryPages() / 1024 - 64 + stackAlignment() - 16 + aggregateRegisterLimit() - 16 + valueI32() - 127 + valueI64() - 126 + valueF32() - 125 + valueF64() - 124 + valueV128() - 123 + valueFuncref() - 112 + magicLength() + versionLength() - 8 + sectionType() - 1 + sectionCode() - 10;
+}

@@ -1,0 +1,100 @@
+// Unit test: wasm.sabre encoders (routines copied, comments omitted).
+// Expected bytes are hand-computed; 624485 = E5 8E 26. Exit code is the
+// number of failed checks.
+
+expose routine wasmMagic() -> I64 { give [0, 97, 115, 109]; }
+expose routine wasmVersion() -> I64 { give [1, 0, 0, 0]; }
+expose routine sectionIds() -> I64 { give [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 10, 11]; }
+expose routine writeByte(buffer: I64, offset: I64, byte: I64) -> I64 {
+    change out: I64 = buffer;
+    out[offset] = byte;
+    give offset + 1;
+}
+expose routine writeBytes(buffer: I64, offset: I64, bytes: I64) -> I64 {
+    change out: I64 = buffer; change o: I64 = offset;
+    repeat item in bytes {
+        out[o] = item;
+        o = o + 1;
+    }
+    give o;
+}
+expose routine writeUleb(buffer: I64, offset: I64, n: I64) -> I64 {
+    change out: I64 = buffer; change v: I64 = n; change o: I64 = offset;
+    repeat v >= 128 {
+        out[o] = v % 128 + 128;
+        v = v / 128;
+        o = o + 1;
+    }
+    out[o] = v;
+    give o + 1;
+}
+expose routine writeSleb(buffer: I64, offset: I64, n: I64) -> I64 {
+    change out: I64 = buffer; change v: I64 = n; change o: I64 = offset;
+    change more: I64 = 1;
+    repeat more {
+        change group: I64 = v & 127;
+        v = v >> 7;
+        more = 1 - (v == 0) * ((group & 64) == 0) - (v == 0 - 1) * ((group & 64) != 0);
+        out[o] = group + more * 128;
+        o = o + 1;
+    }
+    give o;
+}
+expose routine writeVecLen(buffer: I64, offset: I64, count: I64) -> I64 { give writeUleb(buffer, offset, count); }
+expose routine writeVec(buffer: I64, offset: I64, items: I64) -> I64 {
+    give writeBytes(buffer, writeVecLen(buffer, offset, len(items)), items);
+}
+expose routine writeSection(buffer: I64, offset: I64, id: I64, contents: I64) -> I64 {
+    give writeBytes(buffer, writeUleb(buffer, writeByte(buffer, offset, id), len(contents)), contents);
+}
+expose routine minimalModule(buffer: I64) -> I64 {
+    change o: I64 = writeBytes(buffer, 0, wasmMagic());
+    o = writeBytes(buffer, o, wasmVersion());
+    o = writeSection(buffer, o, sectionIds()[0], [1, 96, 0, 0]);
+    o = writeSection(buffer, o, sectionIds()[2], [1, 0]);
+    o = writeSection(buffer, o, sectionIds()[6], [1, 4, 109, 97, 105, 110, 0, 0]);
+    give writeSection(buffer, o, sectionIds()[10], [1, 2, 0, 11]);
+}
+
+// Number of leading expected bytes that actual does not match.
+routine check(actual: I64, expected: I64) -> I64 {
+    change bad: I64 = 0;
+    change i: I64 = 0;
+    repeat i < len(expected) {
+        bad = bad + (actual[i] != expected[i]);
+        i = i + 1;
+    }
+    give bad;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change r: I64 = 0;
+    change buf = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    failures = failures + check(wasmMagic(), [0, 97, 115, 109]);
+    failures = failures + check(wasmVersion(), [1, 0, 0, 0]);
+
+    r = writeUleb(buf, 0, 0);
+    failures = failures + (r != 1) + check(buf, [0]);
+    r = writeUleb(buf, 0, 127);
+    failures = failures + (r != 1) + check(buf, [127]);
+    r = writeUleb(buf, 0, 128);
+    failures = failures + (r != 2) + check(buf, [128, 1]);
+    r = writeUleb(buf, 0, 624485);
+    failures = failures + (r != 3) + check(buf, [229, 142, 38]);
+
+    r = writeSleb(buf, 0, 0 - 1);
+    failures = failures + (r != 1) + check(buf, [127]);
+    r = writeSleb(buf, 0, 127);
+    failures = failures + (r != 2) + check(buf, [255, 0]);
+    r = writeSleb(buf, 0, 0 - 65);
+    failures = failures + (r != 2) + check(buf, [191, 127]);
+
+    r = writeSection(buf, 0, 1, [1, 96, 0, 0]);
+    failures = failures + (r != 6) + check(buf, [1, 4, 1, 96, 0, 0]);
+    r = minimalModule(buf);
+    failures = failures + (r != 34) + check(buf, [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 7, 8, 1, 4, 109, 97, 105, 110, 0, 0, 10, 4, 1, 2, 0, 11]);
+
+    give failures;
+}

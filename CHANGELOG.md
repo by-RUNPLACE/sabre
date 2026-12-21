@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- permanent probe suites for tools/src and packages/src (26 + 30 programs, every routine exercised, non-vacuity checked); WebAssembly target definition and wasm binary encoders with a V8-validated minimal module.
 - Linux x86-64 ELF64 target definition and linker constants/header builder (targets/linux-x64, linker/src/elf.sabre + check unit).
 - Darwin Mach-O target and linker constants (targets/darwin-x64, linker/src/macho.sabre + 26-check unit) and ARM64 target plus 15 AArch64 instruction encoders (targets/arm64, assembler/src/aarch64.sabre + 21-check unit).
 - runtime units for allocator operations, formatting counts, atomics ordering, wait/wake and TLS/thread bookkeeping, with mutated probes.
