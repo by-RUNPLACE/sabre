@@ -1,0 +1,81 @@
+// Unit test: assembler encoder_more routines.
+// Routines copied verbatim from assembler/src/modrm.sabre and
+// assembler/src/encoder_more.sabre (module headers omitted: stage0 has no
+// module linking and the first unit is the entry). Expected bytes are
+// hand-computed from the x86-64 encoding rules.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine regLow(reg: I64) -> I64 {
+    give reg % 8;
+}
+expose routine regHigh(reg: I64) -> I64 {
+    give reg / 8;
+}
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+expose routine rexWFor(reg: I64, rm: I64) -> I64 {
+    give rex(1, regHigh(reg), 0, regHigh(rm));
+}
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + regLow(reg) * 8 + regLow(rm);
+}
+expose routine modrmReg(reg: I64, rm: I64) -> I64 {
+    give modrm(3, reg, rm);
+}
+expose routine encodeMovzxR64Rm8(reg: I64, rm: I64) -> I64 {
+    give [rexWFor(reg, rm), 15, 182, modrmReg(reg, rm)];
+}
+expose routine encodeMovzxR64Rm16(reg: I64, rm: I64) -> I64 {
+    give [rexWFor(reg, rm), 15, 183, modrmReg(reg, rm)];
+}
+expose routine encodeImulR64Rm(reg: I64, rm: I64) -> I64 {
+    give [rexWFor(reg, rm), 15, 175, modrmReg(reg, rm)];
+}
+expose routine encodeXchgRmR64(rm: I64, reg: I64) -> I64 {
+    give [rexWFor(reg, rm), 135, modrmReg(reg, rm)];
+}
+expose routine encodeCdqe() -> I64 {
+    give [72, 152];
+}
+expose routine encodeCqo() -> I64 {
+    give [72, 153];
+}
+expose routine encodeDivR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 247, modrmReg(6, reg)];
+}
+expose routine encodeIdivR64(reg: I64) -> I64 {
+    give [rexWFor(0, reg), 247, modrmReg(7, reg)];
+}
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change a: I64 = 0;
+
+    // movzx r9,r12b = 4D 0F B6 CC; movzx r9,r12w = 4D 0F B7 CC.
+    a = encodeMovzxR64Rm8(9, 12);
+    failures = failures + (a[0] != 77) + (a[1] != 15) + (a[2] != 182) + (a[3] != 204);
+    a = encodeMovzxR64Rm16(9, 12);
+    failures = failures + (a[0] != 77) + (a[1] != 15) + (a[2] != 183) + (a[3] != 204);
+
+    // imul r9,r12 = 4D 0F AF CC.
+    a = encodeImulR64Rm(9, 12);
+    failures = failures + (a[0] != 77) + (a[1] != 15) + (a[2] != 175) + (a[3] != 204);
+
+    // xchg r12,r9 = 4D 87 CC (operands are symmetric).
+    a = encodeXchgRmR64(12, 9);
+    failures = failures + (a[0] != 77) + (a[1] != 135) + (a[2] != 204);
+
+    // cdqe = 48 98; cqo = 48 99.
+    a = encodeCdqe();
+    failures = failures + (a[0] != 72) + (a[1] != 152);
+    a = encodeCqo();
+    failures = failures + (a[0] != 72) + (a[1] != 153);
+
+    // div r11 = 49 F7 F3; idiv r11 = 49 F7 FB.
+    a = encodeDivR64(11);
+    failures = failures + (a[0] != 73) + (a[1] != 247) + (a[2] != 243);
+    a = encodeIdivR64(11);
+    failures = failures + (a[0] != 73) + (a[1] != 247) + (a[2] != 251);
+
+    give failures;
+}
