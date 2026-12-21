@@ -1,0 +1,56 @@
+// variant_tokens.sabre - parser-style token classification. Token has unit
+// and payload cases: Number(value), Word(text), Symbol(code) and End. kind()
+// classifies by case, with a keyword arm before the generic word arm;
+// weight() binds the payload fields. main walks an array of tokens.
+// Run: bootstrap\stage0\seed.exe examples\language\variant_tokens.sabre
+
+variant Token {
+    Number(value: I32),
+    Word(text: Text),
+    Symbol(code: I32),
+    End
+}
+
+routine kind(t: Token) -> I32 {
+    select t {
+        Token.Number => { give 0; }
+        Token.Word(text: "let") => { give 1; }
+        Token.Word => { give 2; }
+        Token.Symbol => { give 3; }
+        Token.End => { give 4; }
+    }
+    give 9;
+}
+
+routine weight(t: Token) -> I32 {
+    select t {
+        Token.Number(value) => { give value; }
+        Token.Word(text) => { give len(text); }
+        Token.Symbol(code) => { give code; }
+        Token.End => { give 0; }
+    }
+    give 0;
+}
+
+unit main() -> I32 {
+    value tokens = [
+        Token.Number(42),
+        Token.Word("let"),
+        Token.Symbol(61),
+        Token.Word("ab"),
+        Token.Number(0),
+        Token.End
+    ];
+    change total = 0;
+    console.write("kinds=");
+    repeat tok in tokens {
+        console.write(kind(tok));
+        console.write("/");
+        console.write(weight(tok));
+        console.write(" ");
+        total = total + kind(tok) + weight(tok);
+    }
+    console.write("total=");
+    console.write(total);
+    give 0;
+}

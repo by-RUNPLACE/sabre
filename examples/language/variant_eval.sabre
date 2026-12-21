@@ -1,0 +1,48 @@
+// variant_eval.sabre - variants with payloads on stage0: a small expression
+// tree evaluated by a recursive routine. Num carries a value, Add and Mul two
+// subexpressions, Neg one. select binds payload fields positionally, matches a
+// literal payload with a named subpattern, and ignores a payload with a bare
+// case path.
+// Run: bootstrap\stage0\seed.exe examples\language\variant_eval.sabre
+
+variant Expr {
+    Num(value: I32),
+    Add(left: Expr, right: Expr),
+    Mul(left: Expr, right: Expr),
+    Neg(value: Expr)
+}
+
+routine eval(e: Expr) -> I32 {
+    select e {
+        Expr.Num(value: 0) => { give 0; }
+        Expr.Num(value) => { give value; }
+        Expr.Add(left, right) => { give eval(left) + eval(right); }
+        Expr.Mul(left, right) => { give eval(left) * eval(right); }
+        Expr.Neg(inner) => { give 0 - eval(inner); }
+    }
+    give 0;
+}
+
+// The bare case path matches any payload and reports the node kind.
+routine shape(e: Expr) -> I32 {
+    select e {
+        Expr.Num => { give 1; }
+        Expr.Add => { give 2; }
+        Expr.Mul => { give 3; }
+        Expr.Neg => { give 4; }
+    }
+    give 0;
+}
+
+unit main() -> I32 {
+    value tree = Expr.Add(Expr.Mul(Expr.Num(6), Expr.Num(7)), Expr.Neg(Expr.Num(2)));
+    console.write("eval=");
+    console.write(eval(tree));
+    console.write(" shortcut=");
+    console.write(eval(Expr.Mul(Expr.Num(0), Expr.Num(5))));
+    console.write(" shape=");
+    console.write(shape(tree));
+    console.write(" len=");
+    console.write(len(tree));
+    give 0;
+}

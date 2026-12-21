@@ -2,7 +2,7 @@
 
 SABRE programs.
 
-- `language/` - worked examples of one language topic each. The nine Core
+- `language/` - worked examples of one language topic each. The twelve
   examples in the table below run on stage0. `records.sabre`, `variants.sabre`,
   `contracts.sabre`, `generics.sabre` and `ownership.sabre` are design examples
   for the full language: they are specifications of intent and do not run until
@@ -43,13 +43,17 @@ Recorded 2026-12-21 by running each program with the seed injected from
 | `select_patterns.sabre` | select patterns: literals, wildcard, binding arms, array literals | 0 | `total=97 points=74 char=A label=warn outer=misc` |
 | `record_inventory.sabre` | records: literals, field reads, direct and chained field assignment | 0 | `before=10 after=25 cap=10 fit=1` |
 | `defer_scopes.sabre` | `defer` LIFO, per-iteration defers, block and arm scoping | 0 | `sum=(iter 0) (iter 1) (iter 2) [body] [defer 10] 3 value=3 inner=101 inner=101 outer=1 arm=8 back=1` |
+| `variant_eval.sabre` | variants with payloads: recursive tree evaluator, literal, binding and bare-case patterns | 0 | `eval=40 shortcut=0 shape=2 len=4` |
+| `variant_machine.sabre` | variants with unit and payload cases: state machine stepped in a loop | 0 | `Closed Opening(2) Opening(1) Opening(0) Open(90) Closing(1) Closing(0) Closed Jammed(7) ` |
+| `variant_tokens.sabre` | variants with payloads: token classification with keyword, binding and payload-ignoring arms | 0 | `kinds=0/42 1/3 3/61 2/2 0/0 4/0 total=118` |
 
 `text_and_files.sabre` creates `sabre_roundtrip.txt` in the working directory.
 
 The five design examples in `language/` (`records.sabre`, `variants.sabre`,
 `contracts.sabre`, `generics.sabre`, `ownership.sabre`) are not runnable yet:
-stage0 has no variants, contracts, generics, `extend` or ownership checking, so
-it prints `SABRE: parse error` and exits 1 on each. They document the intended
+they use full-language features stage0 does not implement, such as
+`console.error`, contracts, generics, `extend` and ownership checking, so each
+prints `SABRE: parse error` and exits 1. They document the intended
 full-language form and are expected to run once the compiler exists.
 
 ## stage0 examples
@@ -90,7 +94,11 @@ stay inside it:
   the same elements, because `a[i] = ...` on the parameter itself is rejected.
 - `file.save` and `file.read` take Text paths of at most 259 bytes. The path in
   `text_and_files.sabre` is relative to the working directory.
-- `select` has no variant or record patterns; a bare identifier arm binds the
-  whole scrutinee and array patterns match literal elements only.
+- `select` matches variant path patterns and payload fields, but has no record
+  patterns and no nested variant or record patterns inside a payload field; a
+  bare identifier arm binds the whole scrutinee and array patterns match
+  literal elements only.
+- Variants are limited to 4 types, 16 cases and 32 payload fields, with no
+  exhaustiveness check: a select that matches nothing falls through.
 - Records are limited to 4 types and 16 fields, with no record patterns and no
   structural equality.

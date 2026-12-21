@@ -1,0 +1,64 @@
+// variant_machine.sabre - a state machine over a variant with unit and
+// payload cases. Closed is a unit case; Opening and Closing carry a
+// countdown, Open a width, Jammed an error code. step returns the next state,
+// report names the current one, and a loop walks the machine once around.
+// Run: bootstrap\stage0\seed.exe examples\language\variant_machine.sabre
+
+variant Door {
+    Closed,
+    Opening(left: I32),
+    Open(width: I32),
+    Closing(left: I32),
+    Jammed(code: I32)
+}
+
+routine step(state: Door) -> Door {
+    select state {
+        Door.Closed => { give Door.Opening(2); }
+        Door.Opening(left: 0) => { give Door.Open(90); }
+        Door.Opening(left) => { give Door.Opening(left - 1); }
+        Door.Open(width) => { give Door.Closing(1); }
+        Door.Closing(left: 0) => { give Door.Closed; }
+        Door.Closing(left) => { give Door.Closing(left - 1); }
+        Door.Jammed(code) => { give Door.Jammed(code); }
+    }
+    give Door.Closed;
+}
+
+routine report(state: Door) {
+    select state {
+        Door.Closed => { console.write("Closed "); }
+        Door.Opening(left) => {
+            console.write("Opening(");
+            console.write(left);
+            console.write(") ");
+        }
+        Door.Open(width) => {
+            console.write("Open(");
+            console.write(width);
+            console.write(") ");
+        }
+        Door.Closing(left) => {
+            console.write("Closing(");
+            console.write(left);
+            console.write(") ");
+        }
+        Door.Jammed(code) => {
+            console.write("Jammed(");
+            console.write(code);
+            console.write(") ");
+        }
+    }
+}
+
+unit main() -> I32 {
+    change state = Door.Closed;
+    change i = 0;
+    repeat i < 8 {
+        report(state);
+        state = step(state);
+        i = i + 1;
+    }
+    report(Door.Jammed(7));
+    give 0;
+}
