@@ -118,14 +118,14 @@ Statements and declarations:
   foreign operation, so `unsafe` currently grants nothing beyond an ordinary
   block; it does not bypass any check.
 - `select expression { pattern => { ... } }` with wildcard `_`, literal and
-  identifier binding patterns; the first matching arm runs and every later arm
+  identifier binding, variant path and payload patterns; the first matching arm runs and every later arm
   is skipped (including arms after a matched `_`). Array literal patterns match
   element-wise by length and content (`values_equal_ext` 0x8A70), recursively
   for nested arrays and by content for Text elements. A bare identifier (not
   `true`/`false`, which are literals, and not `_`) is an irrefutable binding: it
   matches any value, is immutable, shadows enclosing names and is removed when
-  the arm block ends, including after `stop`/`skip`. No variant, record or
-  payload patterns and no exhaustiveness check. The grammar's rule that a
+  the arm block ends, including after `stop`/`skip`. No record or
+  patterns and no exhaustiveness check. The grammar's rule that a
   select has at least one arm is enforced: an empty select is a parse error.
 - `routine name(params) [-> Type] { ... }` declarations before the unit, and
   calls `name(args)`; up to 4 comma-separated parameters written `name: Type`
@@ -227,10 +227,10 @@ Expressions:
   `SABRE: index out of bounds` and exits with code 3. Nested literals are
   supported.
 
-Not supported yet: nested routine declarations, variant/record patterns,
-`within`, `parallel`, `Bool`,
-variants, contracts, generics, pointers, modules, `use`,
-`expose`, meta, text concatenation/slicing/mutation, file
+Not supported yet: nested routine declarations, record patterns,
+`within`, `parallel`, the `Bool` type,
+contracts, generics, pointers, module resolution (`use` and `expose`/`private`
+are parsed and ignored), meta, text concatenation/slicing/mutation, file
 append/delete and directory operations, and 128-bit integers (a stage0 value
 is 64 bits; `as I128`/`as U128` are parse errors).
 
@@ -254,7 +254,7 @@ rejected. A 33rd simultaneous binding is a parse error (`add_var_checked`
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
-Last recorded result: 465 passed, 0 failed. The harness patches a copy of
+Last recorded result: 475 passed, 0 failed. The harness patches a copy of
 `seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
@@ -439,9 +439,9 @@ data references are RIP-relative. Internal routines use this convention:
 
 | RVA | Routine | Role |
 | --- | --- | --- |
-| 0x1000 | `_start` | entry, gets stdout, calls `parse_top`, exits |
+| 0x1000 | `_start` | entry, gets stdout, calls `runtime_init3` (loads the source, then `parse_top`), exits |
 | 0x102A | `parse_program` | `unit` header, optional return type, block |
-| 0x108C | `parse_block` | statements until `}`; entry jumps to `block_init`, the end to `block_exit` |
+| 0x108C | `parse_block` | statements until `}`; entry jumps to `block_init_ext` (0x8A00), the end to `block_exit_ext` (0x8A30) |
 | 0x10AD | `parse_statement` | keyword dispatch, binding, assignment, `give` |
 | 0x114D | `parse_binding` | name, optional type, `=`, value, store |
 | 0x11AC | `parse_assignment` (superseded) | dead copy; statements use the cave version |
@@ -461,7 +461,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x1740 | `repeat_or_assignment` | dispatch `repeat` and `select` |
 | 0x17A0 | `parse_repeat` (superseded) | dead copy; repeat_or_assignment calls the cave version |
 | 0x1830 | `skip_block` | brace matching; a NUL before the matching `}` is a parse error |
-| 0x1860 | `parse_select` (superseded) | dead copy; `repeat_or_assignment` calls `parse_select2` |
+| 0x1860 | `parse_select` (superseded) | dead copy; `repeat_or_assignment` calls `parse_select3` at 0x8730 |
 | 0x1900 | `parse_top` | declarations before the unit; `top_dispatch_ext` handles routine/record/unit |
 | 0x1980 | `parse_routine_decl` (superseded) | dead copy; parse_top calls the cave version |
 | 0x19F0 | `add_routine` | append to the routine table |
@@ -499,6 +499,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x35EE | `term_op_extend` | handles `%` (modulo); the operand is `parse_cast` |
 | 0x3620 | `load_source_file` | loads a `.sabre` file from argv (quoted or bare) or keeps built-in |
 | 0x3760 | `module_call_ext` | parses `module.method(args)` into a stack argument array |
+| 0x3800 | `module_skip_top` | `use` skips to `;`; `expose` returns to the top loop; any other word is a parse error |
+| 0x3860 | `handle_unit_ext` | accepts `unit dotted.name;` (module header) or the normal `unit(...)` form |
 | 0x37C2 | `strip_text_handler` | `strip_comments` text mode: keep a quoted span across `\"` and `\\` |
 | 0x37DA | `text_err_stub` | text literal parse error |
 | 0x37DF | `text_heap_stub` | escaped Text heap exhaustion |
@@ -508,6 +510,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3A20 | `file_read` | `file.read`: CreateFileA/ReadFile into heap/CloseHandle |
 | 0x3B0A | `unsafe_dispatch` | dispatch `unsafe` before `repeat_or_assignment`; run its block |
 | 0x3B3C | `text_create_desc` | register a Text descriptor from `r10`/`rax`; `rbx = r9+1` |
+| 0x3B6E | `check_text_capacity` | parse error when the 32-entry Text descriptor table is full |
 | 0x3B80 | `io_error` | write `SABRE: io error`, ExitProcess(2) |
 | 0x3BB3 | `quoted_path_copy` | copy a quoted argv[1] to 0x7408 without quotes (max 259 bytes) |
 | 0x3D00 | source | program text read from `_start` |

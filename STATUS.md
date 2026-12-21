@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-20. States: NOT STARTED, PLANNED, IN DEVELOPMENT, IMPLEMENTED,
+Updated 2026-12-21. States: NOT STARTED, PLANNED, IN DEVELOPMENT, IMPLEMENTED,
 TESTED, STABLE. Nothing here is STABLE.
 
 ## Summary
@@ -19,7 +19,7 @@ claim.
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 45568-byte (0xB200) hand-encoded PE, image 0xC000; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped; patterns are `_`, integer/Text/Char/`true`/`false`/array literals, identifier bindings scoped to the arm and `Name.Case` variant paths); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads and direct field assignment; up to 4 types and 16 fields), basic variants (declarations, `Name.Case` tagged heap values, payload fields with positional/named construction and payload patterns in select; up to 4 types, 16 cases and 32 fields), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `()` unit literal (represented as 0), `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads a `.sabre` source file from argv (4 KB buffer; a quoted path is copied without its quotes, so paths with spaces load) or uses the built-in source. | 475/475 tests in `tests/stage0/run_tests.ps1`; 129/129 spec cases in `tests/spec/run_spec_tests.ps1`; 12/12 programs in `tests/e2e/run_e2e_tests.ps1` |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped; patterns are `_`, integer/Text/Char/`true`/`false`/array literals, identifier bindings scoped to the arm and `Name.Case` variant paths); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads and direct field assignment; up to 4 types and 16 fields), basic variants (declarations, `Name.Case` tagged heap values, payload fields with positional/named construction and payload patterns in select; up to 4 types, 16 cases and 32 fields), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `()` unit literal (represented as 0), `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 32-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads a `.sabre` source file from argv (4 KB buffer; a quoted path is copied without its quotes, so paths with spaces load) or uses the built-in source. | 475/475 tests in `tests/stage0/run_tests.ps1`; 156/156 spec cases in `tests/spec/run_spec_tests.ps1`; 24/24 programs in `tests/e2e/run_e2e_tests.ps1` |
 | Native compiler (SABRE to x86-64) | IN DEVELOPMENT | front-end SABRE source: token ids/predicates, keyword lookup and a recursive-descent expression/statement-skeleton parser over an integer token stream; parse-checked by the seed, no driver or codegen yet | `compiler/src/` |
 | Type checker | NOT STARTED | specified | `specification/types.md` |
 | Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
@@ -63,8 +63,9 @@ claim.
 
 ## Known limitations of stage0
 
-- Only the listed subset: no variants, contracts, generics, pointers,
-  modules, `within`, `parallel` or meta.
+- Only the listed subset: no contracts, generics, pointers, module
+  resolution, `within`, `parallel` or meta. Records and variants exist in
+  their basic forms.
 - `use` does not resolve modules; `expose`/`private` visibility prefixes are
   parsed and ignored, so visibility is not enforced.
 - `()` parses as the unit literal but is represented as the integer 0; stage0
@@ -119,12 +120,13 @@ claim.
   left for the two-character lookahead.
 - `stop`/`skip` unwind immediately out of `select` arms, nested blocks and routine calls (the calling statement is abandoned when the call returns). A `stop` in a routine called from a loop condition abandons the loop and the enclosing block instead of resuming it.
 - `select` supports `_`, integer/Text/Char/`true`/`false`/array literal
-  patterns, identifier bindings and `Name.Case` variant paths (unit cases
-  only); array patterns compare length and
+  patterns, identifier bindings and `Name.Case` variant paths and payload patterns
+  `Name.Case(field)` / `Name.Case(field: pattern)`; array patterns compare length and
   elements (nested arrays recursively, Text by content). A binding matches any
   value, is immutable, shadows enclosing names and is removed when the arm
   block ends (also on `stop`/`skip`). There is no
-  exhaustiveness check, no payload pattern and no record pattern.
+  exhaustiveness check and no record pattern; nested variant or record
+  patterns inside a payload field are not supported.
 - `defer { ... }` is limited to 95 pending blocks and is parsed only when it
   runs: a syntax error inside a deferred block is reported at scope exit, not
   when the `defer` is read. A `give` inside a deferred block replaces the value
@@ -169,7 +171,7 @@ claim.
   during bootstrap growth. They work, but the gap is unused.
 - The PE writer exists only as hand-placed header bytes inside the seed.
 - Symbol-table offsets are documented in comments, not enforced by a tool.
-- Eight `.text` routine header comments in `seed.hex` name an address 12 bytes
+- Fifteen `.text` routine header comments in `seed.hex` name an address 12 bytes
   below the first instruction (for example `parse_block @0x1080`, first
   instruction at 0x108C), the `data` header is at 0x150A while its content
   starts at 0x1569, one comment reads `sub rsp,0x1004` for bytes that encode
