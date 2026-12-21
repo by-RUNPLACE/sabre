@@ -7,6 +7,13 @@ Changelog; versions follow semantic versioning.
 
 ### Added
 
+- stage0 block scoping: `parse_block` now enters `block_init_ext` (0x8A00)
+  and leaves through `block_exit_ext` (0x8A30), which save and restore the
+  binding count per block. Bindings declared in a block, including a loop
+  body, are gone at its end instead of accumulating in the flat table; the
+  old `block_init`/`block_exit` are superseded. 3 stage0 cases (389/389) and
+  1 spec case (115/115).
+
 - stage0 select: an empty select is now a parse error, as the grammar requires
   at least one arm. `parse_select3` parses the first arm unconditionally
   (do-while) and checks for `}` only before later arms. 2 stage0 cases

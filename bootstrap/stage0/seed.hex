@@ -94,13 +94,13 @@ C3                                               ; 0x108B ret
 
 ; ---- parse_block @0x1080 ----
 55                                               ; 0x108C push rbp
-E9 F5 6D 00 00                                   ; 0x108D jmp block_init (0x7E87)
+E9 6E 79 00 00                                   ; 0x108D jmp block_init_ext (extended 0x8A00)
 90 90 90                                         ; 0x1092 nop (layout)
 80 3B 7D                                         ; 0x1095 cmp byte [rbx],'}'
 0F 84 0A 00 00 00                                ; 0x1098 je 0x1098
 E8 0A 00 00 00                                   ; 0x109E call parse_statement (0x109E)
 E9 A4 6C 00 00                                   ; 0x10A3 jmp unwind_check (0x7D4C)
-E9 00 6E 00 00                                   ; 0x10A8 jmp block_exit (0x7EAD)
+E9 83 79 00 00                                   ; 0x10A8 jmp block_exit_ext (extended 0x8A30)
 
 ; ---- parse_statement @0x10A1 ----
 55                                               ; 0x10AD push rbp
@@ -3835,4 +3835,27 @@ EB E1                                            ; 0x89C0 jmp scan (0x89A3)
 E9 08 A5 FF FF                                   ; 0x89C2 jmp 0x2ECF (parse_assignment2)
 ; expr @0x89C7
 E9 F2 A4 FF FF                                   ; 0x89C7 jmp 0x2EBE (expression statement)
-zeros 13876
+zeros 52
+; ---- block_init_ext @0x8A00: save defer and binding counts for this scope ----
+; parse_block (0x108D) jumps here instead of block_init. The binding count is
+; restored by block_exit_ext, so block bindings are lexically scoped instead
+; of accumulating in the flat 32-entry table.
+90                                              ; 0x8A00 nop (parse_block already pushed rbp)
+48 89 E5                                        ; 0x8A01 mov rbp,rsp
+48 83 EC 10                                     ; 0x8A04 sub rsp,0x10
+48 8B 05 F1 C2 FF FF                            ; 0x8A08 mov rax,[rip+0x3D0F] (defer_count 0x4D00)
+48 89 45 F8                                     ; 0x8A0F mov [rbp-8],rax (defer base)
+48 8B 05 F2 96 FF FF                            ; 0x8A13 mov rax,[rip+0x690E] (var_count 0x210C)
+48 89 45 F0                                     ; 0x8A1A mov [rbp-0x10],rax (binding base)
+E8 8A 88 FF FF                                  ; 0x8A1E call skip_ws (0x12AD)
+E9 6D 86 FF FF                                  ; 0x8A23 jmp 0x1095 (statement loop)
+zeros 8
+; ---- block_exit_ext @0x8A30: run this scope's defers, restore its bindings ----
+48 8B 4D F8                                     ; 0x8A30 mov rcx,[rbp-8] (defer base)
+E8 82 F4 FF FF                                  ; 0x8A34 call run_defers (0x7EBB)
+48 8B 4D F0                                     ; 0x8A39 mov rcx,[rbp-0x10] (binding base)
+48 89 0D C8 96 FF FF                            ; 0x8A3D mov [rip+0x6938],rcx (var_count 0x210C)
+48 FF C3                                        ; 0x8A44 inc rbx (past '}')
+C9                                              ; 0x8A47 leave
+C3                                              ; 0x8A48 ret
+zeros 13751
