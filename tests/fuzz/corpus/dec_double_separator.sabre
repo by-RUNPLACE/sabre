@@ -1,0 +1,3 @@
+// Fuzz corpus: two digit separators in a row.
+// Targets: separator placement rules in decimal; expect the parse error.
+unit main() { value n = 1__0; }

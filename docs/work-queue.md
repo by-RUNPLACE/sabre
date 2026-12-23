@@ -23,6 +23,12 @@ Every area entry: scope, status, evidence (commit / test result).
 
 - none.
 
+## Defect findings
+
+- Deep nesting: 2650 nested parentheses parse; 2700 overflow the seed stack
+  (0xC00000FD, deterministic). A nesting limit with a clean parse error is
+  needed. Input kept: `tests/fuzz/crashes/crash_deep_parens_3000.sabre`.
+
 ## Next areas (in order)
 
 Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:

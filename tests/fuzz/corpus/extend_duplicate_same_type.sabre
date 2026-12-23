@@ -1,0 +1,7 @@
+// Fuzz corpus: the same type is extended twice and the second block is empty.
+// Targets: duplicate extend blocks and missing required members; expect the parse error.
+record R { }
+contract C { routine f(); }
+extend R conforms C { routine f() { } }
+extend R conforms C { }
+unit main() { }

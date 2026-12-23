@@ -1,0 +1,4 @@
+// Fuzz corpus: a contract with 17 members, one over the 16-member capacity.
+// Targets: contract member table overflow; expect the parse error.
+contract C { routine r0(); routine r1(); routine r2(); routine r3(); routine r4(); routine r5(); routine r6(); routine r7(); routine r8(); routine r9(); routine r10(); routine r11(); routine r12(); routine r13(); routine r14(); routine r15(); routine r16(); }
+unit main() { }

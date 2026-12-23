@@ -1,0 +1,4 @@
+// Fuzz corpus: a payload field subpattern is a nested array literal.
+// Targets: parse_subpattern with a bracketed pattern; stage0 accepts it.
+variant V { A(x: I32) }
+unit main() { select V.A(1) { V.A(x: [1, 2]) => { } _ => { } } }

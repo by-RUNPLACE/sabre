@@ -1,0 +1,3 @@
+// Fuzz corpus: a select arm pattern is a deeply nested array literal.
+// Targets: recursive array pattern equality; stage0 accepts it.
+unit main() { select [[[1]]] { [[[1]]] => { give 0; } } }

@@ -1,0 +1,3 @@
+// Fuzz corpus: 48 hexadecimal digits (192 bits), far beyond I64.
+// Targets: multi-prefix digit accumulation without wrapping; expect the parse error.
+unit main() { value n = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF; }

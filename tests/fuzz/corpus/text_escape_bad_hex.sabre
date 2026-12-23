@@ -1,0 +1,3 @@
+// Fuzz corpus: a \u escape with non-hex digits.
+// Targets: esc_u_ext hex scanning; expect the parse error.
+unit main() { value t = "\u{ZZ}"; }

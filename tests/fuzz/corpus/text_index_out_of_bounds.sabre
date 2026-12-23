@@ -1,0 +1,3 @@
+// Fuzz corpus: index past the end of a Text value.
+// Targets: Text index bounds check; expect the runtime diagnostic (exit 3).
+unit main() { console.write("abc"[5]); }

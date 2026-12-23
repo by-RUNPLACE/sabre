@@ -1,0 +1,6 @@
+// Fuzz corpus: an extend conforms list ends with a dangling '+'.
+// Targets: contract_list parsing inside extend; expect the parse error.
+record R { }
+contract C { }
+extend R conforms C + { }
+unit main() { }

@@ -1,0 +1,4 @@
+// Fuzz corpus: a use path has an empty segment.
+// Targets: module path segment parsing between two dots; expect the parse error.
+use a..b;
+unit main() { }

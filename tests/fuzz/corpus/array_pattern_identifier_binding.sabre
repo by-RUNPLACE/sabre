@@ -1,0 +1,3 @@
+// Fuzz corpus: an array pattern contains an identifier element.
+// Targets: array literal patterns are literals only; expect the parse error.
+unit main() { select [1, 2] { [p, 2] => { } } }

@@ -1,0 +1,4 @@
+// Fuzz corpus: a variant payload field list ends with a comma.
+// Targets: payload field list parsing; expect the parse error.
+variant V { A(x: I32,) }
+unit main() { }

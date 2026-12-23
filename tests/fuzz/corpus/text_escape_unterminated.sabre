@@ -1,0 +1,3 @@
+// Fuzz corpus: a \u escape without the closing brace.
+// Targets: esc_u_ext running into the closing quote; expect the parse error.
+unit main() { value t = "\u{41"; }

@@ -1,0 +1,3 @@
+// Fuzz corpus: hexadecimal prefix without digits.
+// Targets: integer literal scanning after 0x; expect the parse error.
+unit main() { value n = 0x; }

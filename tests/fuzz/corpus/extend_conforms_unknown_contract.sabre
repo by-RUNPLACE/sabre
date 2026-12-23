@@ -1,0 +1,6 @@
+// Fuzz corpus: the second contract in a conforms list does not exist.
+// Targets: contract lookup for every entry of a conforms list; expect the parse error.
+record R { }
+contract C { }
+extend R conforms C + Nope { }
+unit main() { }

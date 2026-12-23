@@ -1,0 +1,4 @@
+// Fuzz corpus: a payload pattern binds the same field name twice.
+// Targets: pattern field binding with duplicate names; stage0 accepts it.
+variant V { A(x: I32, y: I32) }
+unit main() { select V.A(1, 2) { V.A(x, x) => { } _ => { } } }

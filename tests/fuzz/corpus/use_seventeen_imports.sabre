@@ -1,0 +1,20 @@
+// Fuzz corpus: 17 use declarations, one over the 16-import capacity.
+// Targets: module alias table overflow; expect the parse error.
+use m0;
+use m1;
+use m2;
+use m3;
+use m4;
+use m5;
+use m6;
+use m7;
+use m8;
+use m9;
+use m10;
+use m11;
+use m12;
+use m13;
+use m14;
+use m15;
+use m16;
+unit main() { }

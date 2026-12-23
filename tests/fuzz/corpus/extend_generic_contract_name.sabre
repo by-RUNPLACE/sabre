@@ -1,0 +1,7 @@
+// Fuzz corpus: a conforms list names a contract with generic arguments.
+// Targets: contract name lookup in a conforms list (the generic arguments are
+// not matched against the declared contract); expect the parse error.
+contract C<T> { routine f(x: T) -> T; }
+record R { }
+extend R conforms C<I32> { routine f(x: I32) -> I32 { give x; } }
+unit main() -> I32 { give 0 * f(1); }

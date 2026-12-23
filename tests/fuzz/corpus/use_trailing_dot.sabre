@@ -1,0 +1,4 @@
+// Fuzz corpus: a use path ends with a dot.
+// Targets: module path segment parsing after '.'; expect the parse error.
+use a.;
+unit main() { }

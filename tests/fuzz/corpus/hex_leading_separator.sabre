@@ -1,0 +1,3 @@
+// Fuzz corpus: a digit separator directly after the 0x prefix.
+// Targets: separator placement rules; expect the parse error.
+unit main() { value n = 0x_1; }

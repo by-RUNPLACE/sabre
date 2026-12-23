@@ -1,0 +1,4 @@
+// Fuzz corpus: index an escaped Text literal by UTF-8 byte.
+// Targets: Text indexing after escape decoding; stage0 accepts it and
+// console.write prints 65.
+unit main() { console.write("\u{41}"[0]); }

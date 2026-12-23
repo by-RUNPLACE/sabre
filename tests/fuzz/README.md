@@ -39,6 +39,45 @@ Generated inputs are written to a temporary directory under `%TEMP%`, never
 into the repository. Only crashing inputs are saved, under `crashes/`, as
 `crash_<mode>_<seed>_<n>.sabre`.
 
+## Corpus
+
+`corpus/` holds 30 curated structured-but-hostile inputs, one per file. Each
+file starts with a comment naming its target. Unlike the generated inputs they
+are not random: each one sits on a specific edge of the implemented subset.
+
+| Group | Files | Examples |
+| --- | --- | --- |
+| contracts, extend, conforms | 6 | duplicate member, 17 members, dangling `+`, unknown contract, duplicate extend, `conforms C<I32>` |
+| use alias paths | 3 | 17 imports, trailing dot, empty segment |
+| integer literals | 5 | `0x`/`0o` without digits, 48 hex digits, `0x_1`, `1__0` |
+| variant payload patterns | 3 | duplicate binding, nested array subpattern, trailing comma |
+| array patterns | 2 | nested arrays, identifier element |
+| Text escapes and indexing | 4 | `\u{ZZ}`, `\u{41`, escaped index, out-of-bounds index |
+| deep nesting | 4 | 2500 parens, 800 unsafe blocks, 400 select arms, 512 nested array literals |
+| generics | 3 | generic declaration, `f<I64>(1)` call, unclosed `<T` |
+
+Run the whole corpus through the same classification with:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Replay tests/fuzz/corpus
+```
+
+Recorded 2026-12-23 against the current seed:
+
+```
+files:      30
+accepted:   9
+rejected:   20
+runtime:    1
+timeout:    0
+crashes:    0
+```
+
+The runtime input is `text_index_out_of_bounds.sabre` (exit 3, `SABRE: index
+out of bounds`). No input crashes or hangs. The deep-nesting files are sized
+to stay under the source capacity and under the observed parser stack limit;
+`array_literal_512_levels.sabre` exactly fills the 8192-byte array heap.
+
 ## Generator
 
 ### soup
@@ -288,6 +327,12 @@ is no remaining defect from this corpus. The saved inputs are kept as
 regression files; replay never deletes them. The two runs of this replay
 produced identical output.
 
+2026-12-23, after adding `corpus/` and `crashes/crash_deep_parens_3000.sabre`:
+the corpus replay is clean (30 files, 0 crashes, see Corpus), and the crashes
+replay reports files=29, accepted=20, rejected=6, runtime=2, timeout=0,
+crashes=1 and exits 1. The one crash-class input is the stack overflow
+documented at the end of this file; it is kept as a reproducer.
+
 ## Finding: quoted source path (fixed)
 
 While validating the harness, a direct run against the original seed showed
@@ -359,3 +404,24 @@ prints 37 `A`s and then never exits, while `j < 37` exits 0. The 38th entry
 starts at 0x2908, the loop flag documented in `bootstrap/stage0/README.md`.
 A loop with 40 plain (no escape) Text literals exits 0.
 Saved input: `crashes/crash_structured_11_178.sabre`.
+
+## Finding: stack overflow on deeply nested parentheses (open)
+
+The parser recurses once per nesting level, so deeply nested parentheses
+exhaust the 1 MB stack. Measured on the current seed with an initializer of N
+nested parentheses (`unit main() { value x = (((...1...))); }`):
+
+| N | Source bytes | Result |
+| --- | --- | --- |
+| 2000 | 4028 | exit 0 |
+| 2500 | 5028 | exit 0 |
+| 2650 | 5328 | exit 0 |
+| 2700 | 5428 | exit 0xC00000FD (stack overflow) |
+| 3000 | 6028 | exit 0xC00000FD (stack overflow) |
+
+The boundary is between 2650 and 2700 levels, well under the observed source
+capacity, and the overflow is deterministic (3/3 runs at 3000 levels). The
+harness classifies 0xC00000FD as a crash. The reproducer is kept as
+`crashes/crash_deep_parens_3000.sabre`; replaying `crashes/` reports it as the
+one crash-class input. A nesting limit that reports a parse error would turn
+this back into an ordinary rejection.

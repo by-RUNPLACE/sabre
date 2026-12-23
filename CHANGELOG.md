@@ -6,6 +6,10 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- fuzz corpus: 30 structured hostile inputs for contracts, use paths, literals, payload/array patterns, Text escapes, deep nesting and generics; replay 30 files, 0 crashes.
+
+### Known issues
+- seed stack overflow (0xC00000FD) on ~2700 nested parentheses (2650 parses); kept as tests/fuzz/crashes/crash_deep_parens_3000.sabre, needs a nesting limit.
 - stdlib io buffered byte stream (stdlib/io/buffer.sabre): init/len/remaining, byte and slice writes, reads, peek, compact, clear, line scan and equality over a caller-owned array, with 11 unit programs.
 - stdlib math statistics and PRNG modules (stats.sabre, rng.sabre): sum/min/max/range/mean/median/variance/stddev/clamp and xorshift64 + PCG32 over caller state, with 15 unit programs and documented vectors.
 - debug adapter protocol unit (tools/src/dap_protocol.sabre): DAP message kinds, command ids, capabilities, pending request table, breakpoint validation and error summaries, probe-verified.

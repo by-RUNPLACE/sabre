@@ -1,0 +1,4 @@
+// Fuzz corpus: a contract declares the same routine member twice.
+// Targets: contract member table duplicate detection; expect the parse error.
+contract C { routine f(); routine f(); }
+unit main() { }

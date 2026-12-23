@@ -1,0 +1,5 @@
+// Fuzz corpus: a call with explicit generic arguments.
+// Targets: generic argument syntax at a call site (not supported); expect
+// the parse error.
+routine f<T>(x: T) -> T { give x; }
+unit main() -> I32 { give 0 * f<I64>(1); }

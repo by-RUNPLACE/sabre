@@ -1,0 +1,4 @@
+// Fuzz corpus: a generic parameter list without its '>'.
+// Targets: skip_generic_params on a malformed list; expect the parse error.
+routine f<T(x: T) -> T { give x; }
+unit main() { }

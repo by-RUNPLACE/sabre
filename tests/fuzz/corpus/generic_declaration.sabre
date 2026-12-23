@@ -1,0 +1,5 @@
+// Fuzz corpus: a routine declaration with a generic parameter.
+// Targets: skip_generic_params on routine declarations; stage0 accepts it
+// (the parameter is skipped) and the call itself is non-generic.
+routine f<T>(x: T) -> T { give x; }
+unit main() -> I32 { give 0 * f(1); }
