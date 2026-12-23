@@ -1,0 +1,121 @@
+// SABRE debugger - DAP ids, request state and messages. Mirrors editor.md 10.
+
+unit sabre.tools.dap_protocol;
+
+// Message types.
+expose routine kindRequest() -> I32 { give 0; }
+expose routine kindResponse() -> I32 { give 1; }
+expose routine kindEvent() -> I32 { give 2; }
+
+// DAP commands, in initialize order (sync: debug_commands.sabre).
+variant DapCommand {
+    Initialize, Launch, Attach, SetBreakpoints, SetExceptionBreakpoints,
+    ConfigurationDone, Threads, StackTrace, Scopes, Variables, Continue, Next,
+    StepIn, StepOut, Pause, Disconnect,
+}
+
+// Integer id of a command value (case index + 1), matching DAP order.
+expose routine commandId(command) -> I32 {
+    give command[1] + 1;
+}
+
+// Initialize response capability flags; the first four are in 0.1.
+// Conditional breakpoints (S12) and attach (S11) are not.
+expose routine capConfigurationDone() -> I32 { give 1; }
+expose routine capExceptionBreakpoints() -> I32 { give 2; }
+expose routine capTerminate() -> I32 { give 3; }
+expose routine capDisconnect() -> I32 { give 4; }
+
+expose routine capabilitySupported(flag: I32) -> I64 {
+    give flag >= capConfigurationDone() && flag <= capDisconnect();
+}
+
+// Request state: seq is the next message seq, pendingCount the table entries.
+record DapState {
+    seq: I64;
+    pendingCount: I64;
+}
+
+expose routine dapStateNew() -> DapState {
+    give DapState { seq: 1, pendingCount: 0 };
+}
+
+expose routine dapNextSeq(state) -> I64 {
+    change work = state;
+    value seq = work.seq;
+    work.seq = seq + 1;
+    give seq;
+}
+
+// Pending request table: two columns per entry (request seq, command id).
+expose routine pendingFind(table, count: I64, requestSeq: I64) -> I64 {
+    change work = table;
+    change i: I64 = 0;
+    repeat i < count {
+        select work[i * 2] == requestSeq { 1 => { give i; } }
+        i = i + 1;
+    }
+    give 0 - 1;
+}
+
+// Add requestSeq: its index, or -1 when it exists or the table is full.
+expose routine pendingAdd(state, table, requestSeq: I64, command: I32) -> I64 {
+    change s = state;
+    value index = s.pendingCount;
+    select pendingFind(table, index, requestSeq) >= 0 || index >= len(table) / 2 { 1 => { give 0 - 1; } }
+    change work = table;
+    work[index * 2] = requestSeq;
+    work[index * 2 + 1] = command;
+    s.pendingCount = index + 1;
+    give index;
+}
+
+// Message slots: [kind, seq, requestSeq, command, success, event]. Unused
+// slots are 0; an event's reason uses debug_state.sabre stop ids 1..5.
+expose routine responseNew(state, requestSeq: I64, command: I32, success: I64) {
+    give [kindResponse(), dapNextSeq(state), requestSeq, command, success, 0];
+}
+
+expose routine eventNew(state, event: I32) {
+    give [kindEvent(), dapNextSeq(state), 0, 0, 1, event];
+}
+
+// Event ids.
+expose routine eventInitialized() -> I32 { give 1; }
+expose routine eventStopped() -> I32 { give 2; }
+
+// Breakpoint request validation (editor.md 10.3): lines are one-based and a
+// request carries at most 64 breakpoints.
+expose routine breakpointLineValid(line: I64) -> I64 {
+    give line >= 1;
+}
+
+expose routine breakpointCountValid(count: I64) -> I64 {
+    give count >= 0 && count <= 64;
+}
+
+// Verified flag: 1 only when the line is valid and in the resolved line table.
+expose routine breakpointVerified(line: I64, resolved, count: I64) -> I64 {
+    select breakpointLineValid(line) == 0 { 1 => { give 0; } }
+    change i: I64 = 0;
+    repeat i < count {
+        select resolved[i] == line { 1 => { give 1; } }
+        i = i + 1;
+    }
+    give 0;
+}
+
+// Command errors: 0 = none; attach (3) is not in 0.1 (S11); ids outside 1..16 too.
+expose routine errNone() -> I32 { give 0; }
+expose routine errUnsupportedCommand() -> I32 { give 1; }
+
+expose routine commandError(command: I32) -> I32 {
+    select command < 1 || command > 16 || command == 3 { 1 => { give errUnsupportedCommand(); } }
+    give errNone();
+}
+
+// Summary text of an error, "" for none.
+expose routine errorText(err: I32) -> Text {
+    select err == errUnsupportedCommand() { 1 => { give "unsupported command"; } }
+    give "";
+}
