@@ -1,0 +1,126 @@
+// SABRE self-hosted compiler - code emission core.
+// A byte buffer over a caller-owned array (its length is the capacity) and
+// a label table with forward references (specification/codegen.md 9.7,
+// 10). Frame state is in codegen_frame.sabre; x64 encoders in
+// codegen_x64*.sabre: each file stays under 4096 bytes. Stage0 has no
+// modules, so this unit stands alone. Positions are threaded; -1 is an
+// error.
+
+unit sabre.selfhost.codegen;
+
+// Error value of the buffer and label routines.
+expose routine emit_error() -> I64 { give 0 - 1; }
+
+// Append one byte at pos; the next position, or -1 when it does not fit.
+expose routine emit_byte(buf: I64, pos: I64, b: I64) -> I64 {
+    select pos < 0 || pos >= len(buf) { 1 => { give emit_error(); } }
+    change a = buf;
+    a[pos] = b & 255;
+    give pos + 1;
+}
+
+// Little-endian 16-bit value.
+expose routine emit_word(buf: I64, pos: I64, v: I64) -> I64 {
+    give emit_byte(buf, emit_byte(buf, pos, v & 255), (v >> 8) & 255);
+}
+
+// Little-endian 64-bit value: 8 bytes, low first.
+expose routine emit_qword(buf: I64, pos: I64, v: I64) -> I64 {
+    change p: I64 = pos;
+    change x: I64 = v;
+    change n: I64 = 0;
+    repeat n < 8 {
+        p = emit_byte(buf, p, x & 255);
+        x = x >> 8;
+        n = n + 1;
+    }
+    give p;
+}
+
+// Overwrite one byte at an emitted position.
+expose routine patch_byte(buf: I64, at: I64, b: I64) -> I64 {
+    select at < 0 || at >= len(buf) { 1 => { give emit_error(); } }
+    change a = buf;
+    a[at] = b & 255;
+    give at + 1;
+}
+
+// Overwrite 8 bytes little-endian; the end position or -1.
+expose routine patch_qword(buf: I64, at: I64, v: I64) -> I64 {
+    select at < 0 || at + 8 > len(buf) { 1 => { give emit_error(); } }
+    change a = buf;
+    change x: I64 = v;
+    change n: I64 = 0;
+    repeat n < 8 {
+        a[at + n] = x & 255;
+        x = x >> 8;
+        n = n + 1;
+    }
+    give at + 8;
+}
+
+// REL32 at `at`: target - (at + 4) (codegen.md 9.7); caller checks bounds.
+expose routine patch_rel32(buf: I64, at: I64, target: I64) {
+    change a = buf;
+    change v: I64 = target - at - 4;
+    change n: I64 = 0;
+    repeat n < 4 {
+        a[at + n] = v & 255;
+        v = v >> 8;
+        n = n + 1;
+    }
+}
+
+// --- label table ---
+// defs[id] is a position or -1; fix is [id, at, ...] with count entries used.
+
+// 1 when id names an entry of defs.
+expose routine label_valid(defs: I64, id: I64) -> I64 {
+    give id >= 0 && id < len(defs);
+}
+
+// Lookup: the position, or -1 when the label is undefined or out of range.
+expose routine label_lookup(defs: I64, id: I64) -> I64 {
+    select label_valid(defs, id) { 1 => { give defs[id]; } }
+    give emit_error();
+}
+
+// Define a label at a position; the position or -1 for an invalid id.
+expose routine label_define(defs: I64, id: I64, at: I64) -> I64 {
+    select label_valid(defs, id) { 1 => { change d = defs; d[id] = at; give at; } }
+    give emit_error();
+}
+
+// Record a forward reference: the field at `at` wants label id. Returns the
+// new pending count, or -1 when fix has no room for two more words.
+expose routine label_reference(fix: I64, count: I64, id: I64, at: I64) -> I64 {
+    select count < 0 || count * 2 + 1 >= len(fix) { 1 => { give emit_error(); } }
+    change f = fix;
+    f[count * 2] = id;
+    f[count * 2 + 1] = at;
+    give count + 1;
+}
+
+// Patch every pending reference whose label is defined; unresolved entries
+// are compacted to the front of fix and the remaining count is returned.
+expose routine label_resolve(fix: I64, count: I64, defs: I64, buf: I64) -> I64 {
+    change f = fix;
+    change keep: I64 = 0;
+    change i: I64 = 0;
+    repeat i < count {
+        change id: I64 = f[i * 2];
+        change at: I64 = f[i * 2 + 1];
+        change target: I64 = label_lookup(defs, id);
+        select target >= 0 && at >= 0 && at + 4 <= len(buf) {
+            1 => { patch_rel32(buf, at, target); }
+            _ => {
+                f[keep * 2] = id;
+                f[keep * 2 + 1] = at;
+                keep = keep + 1;
+            }
+        }
+        i = i + 1;
+    }
+    give keep;
+}
+

@@ -1,0 +1,112 @@
+// SABRE self-hosted compiler - x86-64 instruction emission, core.
+// Encodes XIR instructions as bytes, following specification/codegen.md 4-8
+// and the assembler interface of 11.3. Stage0 has no modules, so the helpers
+// of assembler/src/modrm.sabre are repeated here (Sync: regLow, regHigh, rex,
+// modrm); byte positions are threaded and the caller owns the buffer
+// capacity (codegen.sabre is the checked core). Stage0 allows at most four
+// parameters, so opcode and ModRM are packed into one word (om, od).
+// Control flow, addressing, frame emission and relocation slots are in
+// codegen_x64_more.sabre: a size split, each file under 4096 bytes.
+// Register numbers: rax 0 rcx 1 rdx 2 rbx 3 rsp 4 rbp 5 rsi 6 rdi 7, r8..r15
+// 8..15.
+
+unit sabre.selfhost.codegen_x64;
+
+// --- encoding helpers ---
+
+expose routine reg_low(reg: I64) -> I64 { give reg % 8; }
+expose routine reg_high(reg: I64) -> I64 { give reg / 8; }
+
+// REX prefix: 0x40 plus the W, R, X and B bits.
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+
+// ModRM byte from raw fields: mod 0..3, reg and rm register numbers.
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + reg_low(reg) * 8 + reg_low(rm);
+}
+
+// One byte at pos; the next position.
+expose routine put(buf: I64, pos: I64, b: I64) -> I64 {
+    change a = buf;
+    a[pos] = b & 255;
+    give pos + 1;
+}
+
+// Little-endian 32-bit value.
+expose routine put32(buf: I64, pos: I64, v: I64) -> I64 {
+    change p: I64 = pos;
+    change x: I64 = v;
+    change n: I64 = 0;
+    repeat n < 4 {
+        p = put(buf, p, x & 255);
+        x = x >> 8;
+        n = n + 1;
+    }
+    give p;
+}
+
+// Little-endian 64-bit value: two 32-bit halves.
+expose routine put64(buf: I64, pos: I64, v: I64) -> I64 {
+    give put32(buf, put32(buf, pos, v), v >> 32);
+}
+
+// REX prefix, opcode, ModRM: the skeleton of a register form. om packs the
+// opcode and the ModRM byte as op * 256 + m.
+expose routine emit3(buf: I64, pos: I64, r: I64, om: I64) -> I64 {
+    give put(buf, put(buf, put(buf, pos, r), om / 256), om % 256);
+}
+
+// --- data movement and ALU ---
+
+// mov r/m64, r64: REX.W 89 /r.
+expose routine mov_rr(buf: I64, pos: I64, dst: I64, src: I64) -> I64 {
+    give emit3(buf, pos, rex(1, reg_high(src), 0, reg_high(dst)), 137 * 256 + modrm(3, src, dst));
+}
+
+// mov r64, imm, shortest form: B8+rd imm32 (zero-extends, 32-bit
+// non-negative), REX.W C7 /0 imm32 (sign-extends, signed 32-bit), else
+// REX.W B8+rd imm64.
+expose routine mov_ri(buf: I64, pos: I64, reg: I64, imm: I64) -> I64 {
+    select imm >= 0 && imm <= 4294967295 {
+        1 => {
+            change p: I64 = pos;
+            select reg_high(reg) == 1 { 1 => { p = put(buf, p, 65); } }
+            give put32(buf, put(buf, p, 184 + reg_low(reg)), imm);
+        }
+    }
+    select imm >= 0 - 2147483648 && imm <= 2147483647 {
+        1 => {
+            value p = put(buf, pos, 72);
+            value q = put(buf, p, 199);
+            give put32(buf, put(buf, q, modrm(3, 0, reg)), imm);
+        }
+    }
+    value p = put(buf, pos, rex(1, 0, 0, reg_high(reg)));
+    give put64(buf, put(buf, p, 184 + reg_low(reg)), imm);
+}
+
+// ALU op ids: 0 add, 1 or, 2 and, 3 sub, 4 xor, 5 cmp.
+expose routine alu_opcode(op: I64) -> I64 {
+    select op {
+        0 => { give 1; }
+        1 => { give 9; }
+        2 => { give 33; }
+        3 => { give 41; }
+        4 => { give 49; }
+    }
+    give 57;
+}
+
+// ALU r/m64, r64: REX.W opcode /r, dst is r/m. od packs op * 16 + dst.
+expose routine alu_rr(buf: I64, pos: I64, od: I64, src: I64) -> I64 {
+    value dst = od % 16;
+    give emit3(buf, pos, rex(1, reg_high(src), 0, reg_high(dst)), alu_opcode(od / 16) * 256 + modrm(3, src, dst));
+}
+
+// test r/m64, r64: REX.W 85 /r.
+expose routine test_rr(buf: I64, pos: I64, a: I64, b: I64) -> I64 {
+    give emit3(buf, pos, rex(1, reg_high(b), 0, reg_high(a)), 133 * 256 + modrm(3, b, a));
+}
+

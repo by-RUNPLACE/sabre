@@ -1,0 +1,81 @@
+// SABRE self-hosted compiler - function frame state.
+// Stack frame layout, alignment, prologue and epilogue sizes per
+// specification/codegen.md 8: shadow space and the outgoing area (8.1),
+// the 16-byte alignment rule (8.2), the fixed callee-saved order (6.7) and
+// the prologue/epilogue forms (8.4). Split from codegen.sabre to stay under
+// 4096 bytes; stage0 has no modules, so it stands alone.
+// The Microsoft x64 facts: 32 bytes of shadow space, rsp 16-byte aligned
+// before every call, entry rsp % 16 == 8.
+
+unit sabre.selfhost.codegen_frame;
+
+expose routine frame_error() -> I64 { give 0 - 1; }
+
+// 32-byte shadow space for every call (6.6).
+expose routine frame_shadow() -> I64 { give 32; }
+
+// Round up to a multiple of 16; 0 for n <= 0.
+expose routine frame_round16(n: I64) -> I64 {
+    select n <= 0 { 1 => { give 0; } }
+    give ((n + 15) / 16) * 16;
+}
+
+// Outgoing area: shadow space plus one 8-byte word per stack argument,
+// rounded to 16 (6.4, 8.2).
+expose routine frame_outgoing(words: I64) -> I64 {
+    select words <= 0 { 1 => { give frame_shadow(); } }
+    give frame_round16(frame_shadow() + words * 8);
+}
+
+// N with 8 + 8p + N == 0 (mod 16) for p pushes (8.2): N % 16 is 8 for even p
+// and 0 for odd p; the smallest such N >= n.
+expose routine frame_align(n: I64, pushed: I64) -> I64 {
+    change odd: I64 = 0;
+    select pushed > 0 { 1 => { odd = pushed % 2; } }
+    value want: I64 = 8 - 8 * odd;
+    value m: I64 = n * (n > 0);
+    give ((m + 15 - want) / 16) * 16 + want;
+}
+
+// sub rsp, N is 4 bytes for a signed imm8, 7 for imm32 (8.4); add rsp, N has
+// the same sizes, so one routine serves both.
+expose routine frame_sub_bytes(n: I64) -> I64 {
+    select n >= 0 && n <= 127 { 1 => { give 4; } }
+    give 7;
+}
+
+// p pushes in the fixed order rbx rbp rdi rsi r12 r13 r14 r15 (6.7): the
+// first four are 1-byte pushes, the rest need a REX prefix.
+expose routine frame_saved_bytes(p: I64) -> I64 {
+    select p <= 0 { 1 => { give 0; } }
+    select p <= 4 { 1 => { give p; } }
+    select p >= 8 { 1 => { give 12; } }
+    give 4 + 2 * (p - 4);
+}
+
+// Aligned frame size: locals plus the outgoing area (8.1, 8.2).
+expose routine frame_size(locals: I64, words: I64, pushed: I64) -> I64 {
+    give frame_align(locals + frame_outgoing(words), pushed);
+}
+
+// Prologue: pushes, then sub rsp, N (8.4).
+expose routine frame_prologue(size: I64, pushed: I64) -> I64 {
+    give frame_saved_bytes(pushed) + frame_sub_bytes(size);
+}
+
+// Epilogue: add rsp, N, reverse pops, ret (8.4).
+expose routine frame_epilogue(size: I64, pushed: I64) -> I64 {
+    give frame_sub_bytes(size) + frame_saved_bytes(pushed) + 1;
+}
+
+// 1 when rsp is 16-byte aligned before a call with this frame (8.2).
+expose routine frame_aligned(size: I64, pushed: I64) -> I64 {
+    give (8 + 8 * pushed + size) % 16 == 0;
+}
+
+// Stack argument word slot >= 4 lives at [rsp + 32 + 8*(slot-4)] (6.1, 6.4);
+// -1 for a register slot.
+expose routine frame_stack_arg(slot: I64) -> I64 {
+    select slot < 4 { 1 => { give frame_error(); } }
+    give frame_shadow() + (slot - 4) * 8;
+}

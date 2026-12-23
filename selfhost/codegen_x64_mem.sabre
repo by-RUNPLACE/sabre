@@ -1,0 +1,78 @@
+// SABRE self-hosted compiler - x86-64 memory addressing emission.
+// lea r64, [base + disp] with ModRM, the SIB byte for rsp/r12 bases and the
+// displacement size rule of specification/codegen.md 4.5-4.6, mirroring
+// assembler/src/modrm.sabre (Sync: regLow, regHigh, rex, modrm, fitsI8,
+// memMod, dispSize). Stage0 has no modules, so the helpers are repeated
+// here; positions are threaded and the caller owns the buffer capacity.
+// Split from codegen_x64_frame.sabre to stay under 4096 bytes.
+
+// [base + disp] address operand of a lea.
+record Mem {
+    base: I64;
+    disp: I64;
+}
+
+unit sabre.selfhost.codegen_x64_mem;
+
+expose routine reg_low(reg: I64) -> I64 { give reg % 8; }
+expose routine reg_high(reg: I64) -> I64 { give reg / 8; }
+
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + reg_low(reg) * 8 + reg_low(rm);
+}
+
+// 1 when n fits a signed 8-bit displacement.
+expose routine fits_i8(n: I64) -> I64 {
+    give (n + 128 >= 0) * (n < 128);
+}
+
+// ModRM mod for [base + disp]: 0 none, 1 disp8, 2 disp32. RBP and R13 as a
+// base always need a displacement.
+expose routine mem_mod(disp: I64, base_low: I64) -> I64 {
+    value zero = (disp == 0) * (base_low != 5);
+    give (1 - zero) * (2 - fits_i8(disp));
+}
+
+expose routine disp_size(disp: I64, base_low: I64) -> I64 {
+    select mem_mod(disp, base_low) {
+        0 => { give 0; }
+        1 => { give 1; }
+        _ => { give 4; }
+    }
+}
+
+expose routine put(buf: I64, pos: I64, b: I64) -> I64 {
+    change a = buf;
+    a[pos] = b & 255;
+    give pos + 1;
+}
+
+expose routine put32(buf: I64, pos: I64, v: I64) -> I64 {
+    change p: I64 = pos;
+    change x: I64 = v;
+    change n: I64 = 0;
+    repeat n < 4 {
+        p = put(buf, p, x & 255);
+        x = x >> 8;
+        n = n + 1;
+    }
+    give p;
+}
+
+// lea r64, [base + disp]: REX.W 8D /r, a SIB byte when the base is rsp or
+// r12, then 0, 1 or 4 displacement bytes.
+expose routine lea_base(buf: I64, pos: I64, dst: I64, m: Mem) -> I64 {
+    value low = reg_low(m.base);
+    change p: I64 = put(buf, put(buf, pos, rex(1, reg_high(dst), 0, reg_high(m.base))), 141);
+    p = put(buf, p, modrm(mem_mod(m.disp, low), dst, m.base));
+    select low == 4 { 1 => { p = put(buf, p, 36); } }
+    select disp_size(m.disp, low) {
+        0 => { give p; }
+        1 => { give put(buf, p, m.disp & 255); }
+        _ => { give put32(buf, p, m.disp); }
+    }
+}

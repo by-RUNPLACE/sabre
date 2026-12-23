@@ -1,0 +1,146 @@
+// SABRE package manager: workspace members, selection and build order.
+// Contract: specification/packages.md 7 and 8.2. A member list is flat
+// [name, version, path, ...] stride 3. A requirement naming a member, or a
+// path requirement resolving to one, is a member edge (7.5). Build order puts
+// dependencies first; a cycle is E7012 (8.1). Schema 1 has no default-members
+// or exclude field (7.4, OPEN P13): every member is selected by default and
+// selection is a mask the caller may clear. No module imports: Requirement is
+// mirrored from packages/src/dependency.sabre and the order algorithm from
+// packages/src/graph.sabre.
+
+unit sabre.packages.workspace;
+
+// Sync: packages/src/dependency.sabre Requirement.
+record Requirement {
+    kind: I64;
+    range: Text;
+    path: Text;
+}
+
+record WorkspaceSummary {
+    members: I64;
+    edges: I64;
+    ordered: I64;
+    code: I64;
+}
+
+expose routine workspaceMemberCount(members) -> I64 { give len(members) / 3; }
+expose routine workspaceMemberName(members, index: I64) -> Text { give members[index * 3]; }
+expose routine workspaceMemberVersion(members, index: I64) -> Text { give members[index * 3 + 1]; }
+expose routine workspaceMemberPath(members, index: I64) -> Text { give members[index * 3 + 2]; }
+
+// Index of the first member whose stride-3 field equals text, or -1.
+// Field 0 is name, 1 version, 2 path.
+expose routine workspaceFindMemberField(members, field: I64, text: Text) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(members) / 3 {
+        select members[i * 3 + field] == text { 1 => { give i; } }
+        i = i + 1;
+    }
+    give -1;
+}
+
+expose routine workspaceFindMember(members, name: Text) -> I64 {
+    give workspaceFindMemberField(members, 0, name);
+}
+
+expose routine workspaceFindMemberPath(members, path: Text) -> I64 {
+    give workspaceFindMemberField(members, 2, path);
+}
+
+// Default-members rule: no field exists in schema 1 (7.4, P13), so select all.
+expose routine workspaceSelectAll(members, selected) -> I64 {
+    change mask = selected;
+    change i: I64 = 0;
+    repeat i < len(members) / 3 {
+        mask[i] = 1;
+        i = i + 1;
+    }
+    give len(members) / 3;
+}
+
+// Exclude rule: clear one member's mask bit and report the index.
+expose routine workspaceExclude(selected, index: I64) -> I64 {
+    change mask = selected;
+    mask[index] = 0;
+    give index;
+}
+
+// A requirement naming a member is an edge to it; a path requirement
+// resolves by member path instead (7.5). -1 when no member matches.
+expose routine workspaceDependencyTarget(members, name: Text, requirement: Requirement) -> I64 {
+    select requirement.kind == 1 {
+        1 => { give workspaceFindMemberPath(members, requirement.path); }
+    }
+    give workspaceFindMember(members, name);
+}
+
+// dependencyLists[i] is member i's flat [name, requirement, ...] list.
+// edges is caller scratch of 2 * total dependencies words; each edge is
+// [dependent, dependency] member indexes. Returns the edge count.
+expose routine workspaceMemberEdges(members, dependencyLists, edges) -> I64 {
+    change out = edges;
+    change count: I64 = 0;
+    change m: I64 = 0;
+    repeat dependencies in dependencyLists {
+        change d: I64 = 0;
+        repeat d < len(dependencies) / 2 {
+            change target = workspaceDependencyTarget(members, dependencies[d * 2], dependencies[d * 2 + 1]);
+            select target >= 0 {
+                1 => { out[count * 2] = m; out[count * 2 + 1] = target; count = count + 1; }
+            }
+            d = d + 1;
+        }
+        m = m + 1;
+    }
+    give count;
+}
+
+// Repeated placement, dependencies first, the order graphTopologicalOrder
+// yields. edges holds edgeCount pairs; marks and order are scratch arrays of
+// memberCount words (len(marks) is memberCount). Returns the number placed;
+// fewer than memberCount means a cycle.
+expose routine workspaceBuildOrder(edgeCount: I64, edges, marks, order) -> I64 {
+    change placed = marks;
+    change result = order;
+    change i: I64 = 0;
+    repeat i < len(placed) { placed[i] = 0; i = i + 1; }
+    change tail: I64 = 0;
+    change added: I64 = 1;
+    repeat added {
+        added = 0;
+        i = 0;
+        repeat i < len(placed) {
+            select placed[i] {
+                0 => {
+                    change ready: I64 = 1;
+                    change e: I64 = 0;
+                    repeat e < edgeCount {
+                        select edges[e * 2] == i && placed[edges[e * 2 + 1]] == 0 { 1 => { ready = 0; } }
+                        e = e + 1;
+                    }
+                    select ready {
+                        1 => { placed[i] = 1; result[tail] = i; tail = tail + 1; added = added + 1; }
+                    }
+                }
+            }
+            i = i + 1;
+        }
+    }
+    give tail;
+}
+
+// Sync: packages/src/diagnostic.sabre diagDependencyCycle.
+expose routine workspaceBuildCode(ordered: I64, memberCount: I64) -> I64 {
+    select ordered < memberCount { 1 => { give 7012; } }
+    give 0;
+}
+
+expose routine workspaceSummary(memberCount: I64, edgeCount: I64, ordered: I64) -> WorkspaceSummary {
+    give WorkspaceSummary {
+        members: memberCount,
+        edges: edgeCount,
+        ordered: ordered,
+        code: workspaceBuildCode(ordered, memberCount)
+    };
+}

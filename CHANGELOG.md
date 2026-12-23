@@ -6,6 +6,8 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- selfhost x64 codegen units (codegen, codegen_frame, codegen_x64, codegen_x64_control, codegen_x64_frame, codegen_x64_mem): emission buffer, label table, frame layout, instruction encoders, relocations and memory forms, probe-verified.
+- package workspace unit (packages/src/workspace.sabre): member tables, lookup, edges, topological build order and summary, probe-verified.
 - compiler optimizer unit (compiler/src/optimizer.sabre): checked constant folding, CSE value numbering, use counts, strength reduction, branch folding, DCE and the pass driver, probe-verified.
 - compiler incremental dependency unit (compiler/src/incremental.sabre): CRC-64 fingerprints, dep-graph records, dirty propagation, query result cache and invalidation, probe-verified.
 - fuzz corpus: 30 structured hostile inputs for contracts, use paths, literals, payload/array patterns, Text escapes, deep nesting and generics; replay 30 files, 0 crashes.

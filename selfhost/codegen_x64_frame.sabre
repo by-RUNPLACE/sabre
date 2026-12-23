@@ -1,0 +1,128 @@
+// SABRE self-hosted compiler - x86-64 stack and frame emission.
+// push/pop and the prologue/epilogue of specification/codegen.md 8.4: push
+// the callee-saved GPRs in the fixed order (6.7), sub rsp, N with N from
+// codegen_frame.sabre (shadow space and 16-byte alignment included), and the
+// exact mirror plus ret. Stage0 has no modules, so the encoding helpers are
+// repeated here (Sync: regLow, regHigh, rex). Positions are threaded; the
+// caller owns the buffer capacity. [base + disp] lea is in
+// codegen_x64_mem.sabre: a size split.
+
+unit sabre.selfhost.codegen_x64_frame;
+
+// --- encoding helpers ---
+
+expose routine reg_low(reg: I64) -> I64 { give reg % 8; }
+expose routine reg_high(reg: I64) -> I64 { give reg / 8; }
+
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+
+expose routine put(buf: I64, pos: I64, b: I64) -> I64 {
+    change a = buf;
+    a[pos] = b & 255;
+    give pos + 1;
+}
+
+expose routine put32(buf: I64, pos: I64, v: I64) -> I64 {
+    change p: I64 = pos;
+    change x: I64 = v;
+    change n: I64 = 0;
+    repeat n < 4 {
+        p = put(buf, p, x & 255);
+        x = x >> 8;
+        n = n + 1;
+    }
+    give p;
+}
+
+// --- stack and addressing ---
+
+// push r64: 50+rd, REX.B for r8..r15.
+expose routine push(buf: I64, pos: I64, reg: I64) -> I64 {
+    select reg_high(reg) == 1 {
+        1 => { give put(buf, put(buf, pos, 65), 80 + reg_low(reg)); }
+    }
+    give put(buf, pos, 80 + reg_low(reg));
+}
+
+// pop r64: 58+rd, REX.B for r8..r15.
+expose routine pop(buf: I64, pos: I64, reg: I64) -> I64 {
+    select reg_high(reg) == 1 {
+        1 => { give put(buf, put(buf, pos, 65), 88 + reg_low(reg)); }
+    }
+    give put(buf, pos, 88 + reg_low(reg));
+}
+
+// --- frame emission (codegen.md 8.4) ---
+
+// sub rsp, N: REX.W 83 EC ib (imm8) or REX.W 81 EC id (imm32).
+expose routine sub_rsp(buf: I64, pos: I64, n: I64) -> I64 {
+    value p = put(buf, put(buf, pos, 72), 131);
+    select n >= 0 && n <= 127 { 1 => { give put(buf, put(buf, p, 236), n); } }
+    give put32(buf, put(buf, p, 129), n);
+}
+
+// add rsp, N: the same sizes, modrm /0.
+expose routine add_rsp(buf: I64, pos: I64, n: I64) -> I64 {
+    value p = put(buf, put(buf, pos, 72), 131);
+    select n >= 0 && n <= 127 { 1 => { give put(buf, put(buf, p, 196), n); } }
+    give put32(buf, put(buf, p, 129), n);
+}
+
+// mov rbp, rsp: 48 89 E5.
+expose routine mov_rbp_rsp(buf: I64, pos: I64) -> I64 {
+    give put(buf, put(buf, put(buf, pos, 72), 137), 229);
+}
+
+// leave: mov rsp, rbp; pop rbp.
+expose routine leave(buf: I64, pos: I64) -> I64 { give put(buf, pos, 201); }
+
+// ret: C3.
+expose routine ret(buf: I64, pos: I64) -> I64 { give put(buf, pos, 195); }
+
+// Callee-saved GPR at index 0..7 of the fixed order (6.7):
+// rbx rbp rdi rsi r12 r13 r14 r15.
+expose routine saved_reg(i: I64) -> I64 {
+    select i {
+        0 => { give 3; }
+        1 => { give 5; }
+        2 => { give 7; }
+        3 => { give 6; }
+    }
+    give 12 + (i - 4);
+}
+
+// Push the first count registers of the fixed order.
+expose routine push_saved(buf: I64, pos: I64, count: I64) -> I64 {
+    change p: I64 = pos;
+    change i: I64 = 0;
+    repeat i < count {
+        p = push(buf, p, saved_reg(i));
+        i = i + 1;
+    }
+    give p;
+}
+
+// Pop them in reverse order.
+expose routine pop_saved(buf: I64, pos: I64, count: I64) -> I64 {
+    change p: I64 = pos;
+    change i: I64 = 0;
+    repeat i < count {
+        p = pop(buf, p, saved_reg(count - 1 - i));
+        i = i + 1;
+    }
+    give p;
+}
+
+// Prologue: the pushed callee-saved GPRs, then sub rsp, N. N comes from the
+// frame state and includes the shadow space, so rsp is 16-byte aligned
+// before every call.
+expose routine frame_setup(buf: I64, pos: I64, size: I64, pushed: I64) -> I64 {
+    give sub_rsp(buf, push_saved(buf, pos, pushed), size);
+}
+
+// Epilogue: add rsp, N, reverse pops, ret.
+expose routine frame_teardown(buf: I64, pos: I64, size: I64, pushed: I64) -> I64 {
+    give ret(buf, pop_saved(buf, add_rsp(buf, pos, size), pushed));
+}

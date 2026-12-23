@@ -1,0 +1,116 @@
+// SABRE self-hosted compiler - x86-64 control flow, RIP-relative addressing,
+// relocation slots and SIR-to-XIR selection (specification/codegen.md 5,
+// 9.7, 10). Stage0 has no modules: the encoding helpers of
+// assembler/src/modrm.sabre are repeated here (Sync: regLow, regHigh, rex,
+// modrm). Positions are threaded and the caller owns the buffer capacity.
+// Frame emission: codegen_x64_frame.sabre; base+disp lea:
+// codegen_x64_mem.sabre (split).
+
+// A 32-bit field at `at` naming a symbol; the object writer turns it into a
+// COFF relocation record. kind ids: 1 ADDR64, 3 ADDR32NB, 4 REL32.
+record Reloc {
+    at: I64;
+    kind: I64;
+    symbol: I64;
+}
+
+unit sabre.selfhost.codegen_x64_control;
+
+// --- encoding helpers ---
+
+expose routine reg_low(reg: I64) -> I64 { give reg % 8; }
+expose routine reg_high(reg: I64) -> I64 { give reg / 8; }
+
+expose routine rex(w: I64, r: I64, x: I64, b: I64) -> I64 {
+    give 64 + w * 8 + r * 4 + x * 2 + b;
+}
+
+expose routine modrm(mod: I64, reg: I64, rm: I64) -> I64 {
+    give mod * 64 + reg_low(reg) * 8 + reg_low(rm);
+}
+
+expose routine put(buf: I64, pos: I64, b: I64) -> I64 {
+    change a = buf;
+    a[pos] = b & 255;
+    give pos + 1;
+}
+
+expose routine put32(buf: I64, pos: I64, v: I64) -> I64 {
+    change p: I64 = pos;
+    change x: I64 = v;
+    change n: I64 = 0;
+    repeat n < 4 {
+        p = put(buf, p, x & 255);
+        x = x >> 8;
+        n = n + 1;
+    }
+    give p;
+}
+
+// REX prefix, opcode, ModRM; om packs the last two as op * 256 + m.
+expose routine emit3(buf: I64, pos: I64, r: I64, om: I64) -> I64 {
+    give put(buf, put(buf, put(buf, pos, r), om / 256), om % 256);
+}
+
+// --- control flow ---
+// jcc, jmp and call end in a 4-byte PC-relative slot at end - 4.
+
+// jcc rel32: 0F 80+cc and a slot.
+expose routine jcc(buf: I64, pos: I64, cc: I64) -> I64 {
+    value p = put(buf, pos, 15);
+    give put32(buf, put(buf, p, 128 + cc), 0);
+}
+
+// jmp rel32: E9 and a slot.
+expose routine jmp(buf: I64, pos: I64) -> I64 {
+    give put32(buf, put(buf, pos, 233), 0);
+}
+
+// call rel32: E8 and a relocation slot.
+expose routine call_rel32(buf: I64, pos: I64) -> I64 {
+    give put32(buf, put(buf, pos, 232), 0);
+}
+
+expose routine ret(buf: I64, pos: I64) -> I64 { give put(buf, pos, 195); }
+
+// --- addressing ---
+
+// lea r64, [rip + disp32]: REX.W 8D /r, mod 00 rm 101; slot at end - 4.
+expose routine lea_rip(buf: I64, pos: I64, dst: I64) -> I64 {
+    give put32(buf, emit3(buf, pos, rex(1, reg_high(dst), 0, 0), 141 * 256 + modrm(0, dst, 5)), 0);
+}
+
+// --- relocation slots (codegen.md 9.7) ---
+
+expose routine reloc_rel32() -> I64 { give 4; }
+
+// The REL32 slot of a call or RIP-relative lea that ended at `end`.
+expose routine reloc_at(end: I64, kind: I64, symbol: I64) -> I64 {
+    give Reloc { at: end - 4, kind: kind, symbol: symbol };
+}
+
+// --- SIR to XIR selection ---
+// SIR ids are this unit's (Sync: compiler/src/x64.sabre): 1 const, 2 copy,
+// 3 move, 4 borrow shared, 5 borrow exclusive, 6 fn, 7 add, 8 sub, 9 mul,
+// 10 div, 11 rem, 12 eq, 13 lt, 14 cast, 15 call; 16 store, 17 assign;
+// 21 goto, 22 branch, 23 switch, 24 match, 25 match.move, 26 return,
+// 27 trap, 28 unreachable.
+// XIR form ids: 0 none, 1 mov, 2 add, 3 sub, 4 imul, 5 cmp, 6 test, 7 jcc,
+// 8 jmp, 9 call, 10 ret, 11 lea, 12 movzx, 16 idiv, 22 ud2.
+
+// The XIR form implementing a SIR kind, or 0. div/rem start with the zero
+// divisor test (5.3), branch is jcc after test, trap is a call to the trap.
+expose routine xir_form(sir: I64) -> I64 {
+    select sir < 0 || sir > 28 { 1 => { give 0; } }
+    give [0, 1, 1, 1, 1, 1, 11, 2, 3, 4, 6, 16, 5, 5, 12, 9, 1, 1, 0, 0, 0, 8, 7, 5, 5, 5, 10, 9, 22][sir];
+}
+
+// Comparison kinds: 0 eq, 1 ne, 2 lt, 3 le, 4 gt, 5 ge.
+// x64 condition codes (codegen.md 5.5, Sync encoder.sabre jccOpcode):
+// 2 b, 3 ae, 4 e, 5 ne, 6 be, 7 a, 12 l, 13 ge, 14 le, 15 g.
+expose routine xir_cc(kind: I64, signed: I64) -> I64 {
+    change table: I64 = [4, 5, 2, 6, 7, 3];
+    select signed { 1 => { table = [4, 5, 12, 14, 15, 13]; } }
+    select kind < 0 || kind > 5 { 1 => { give 4; } }
+    give table[kind];
+}
