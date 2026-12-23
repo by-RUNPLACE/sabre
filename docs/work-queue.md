@@ -25,7 +25,7 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Defect findings
 
-- A Char literal holding a double quote is rejected in a declaration initializer: `value x = '"';` and `value x = '\"';` are parse errors, while `give '"';` works. The initializer scanner probably treats the quote as a Text opener.
+- A Char literal holding a double quote is rejected outside expression statements: `value x = '"';`, `change x = '"';`, `x = '"';` and `value x = ('"');` are parse errors, while `give '"';` works. Every other Char value tested ('a', ' ', ';', '}', '{', '&') works in binding position, so only the double quote is affected. Pre-existing (reproduced on the seed at 32129fa).
 - Deep nesting: 2650 nested parentheses parse; 2700 overflow the seed stack
   (0xC00000FD, deterministic). A nesting limit with a clean parse error is
   needed. Input kept: `tests/fuzz/crashes/crash_deep_parens_3000.sabre`.
