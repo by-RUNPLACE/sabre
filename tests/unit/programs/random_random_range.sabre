@@ -1,0 +1,69 @@
+// Unit test: random.random_range.
+// Routines copied verbatim from stdlib/random/random.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine random_next_u32(state) -> I64 {
+    change work: I64 = state;
+    change word: I64 = work[0] & 4294967295;
+    change step: I64 = work[1] & 4294967295;
+    word = (1664525 * word + 1013904223 + step) & 4294967295;
+    work[0] = word;
+    give word;
+}
+
+expose routine random_below(state, limit: I64) -> I64 {
+    select limit <= 0 {
+        1 => { give 0; }
+    }
+    change drawn: I64 = random_next_u32(state);
+    give drawn % limit;
+}
+
+expose routine random_range(state, lo: I64, hi: I64) -> I64 {
+    select hi <= lo {
+        1 => { give lo; }
+    }
+    change span: I64 = hi - lo + 1;
+    change offset: I64 = random_below(state, span);
+    give lo + offset;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change state: I64 = [5, 0];
+
+    // hi < lo gives lo and does not advance.
+    actual = random_range(state, 5, 3);
+    failures = failures + (actual != 5);
+    failures = failures + (state[0] != 5);
+
+    // hi == lo gives lo and does not advance.
+    actual = random_range(state, 7, 7);
+    failures = failures + (actual != 7);
+    failures = failures + (state[0] != 5);
+
+    // 10..20 from state 1: 10 + 1015568748 % 11, inside the bounds.
+    state[0] = 1;
+    actual = random_range(state, 10, 20);
+    expected = 17;
+    failures = failures + (actual != expected);
+    failures = failures + (actual < 10);
+    failures = failures + (actual > 20);
+
+    // -5..5 from state 2: -5 + 1017233273 % 11.
+    state[0] = 2;
+    actual = random_range(state, -5, 5);
+    expected = -4;
+    failures = failures + (actual != expected);
+
+    // Two-value range 3..4 from state 1: 3 + even % 2.
+    state[0] = 1;
+    actual = random_range(state, 3, 4);
+    failures = failures + (actual != 3);
+    failures = failures + (state[0] != 1015568748);
+
+    give failures;
+}

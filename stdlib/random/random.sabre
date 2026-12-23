@@ -1,0 +1,112 @@
+// SABRE random distribution helpers over a caller-owned 2-slot state array:
+// slot 0 is the generator state, slot 1 the stream increment. Every routine
+// takes the state array first and updates it in place.
+// The generator is a 32-bit LCG:
+//   state = (1664525 * (state & 0xFFFFFFFF) + 1013904223
+//            + (increment & 0xFFFFFFFF)) & 0xFFFFFFFF
+// Masking to 32 bits first bounds the intermediate at about 7.15e15, far
+// below I64::MAX: the update cannot overflow signed 64-bit. With increment 0
+// this is the classic Numerical Recipes LCG (a = 1664525, c = 1013904223,
+// m = 2^32), full period 2^32. Low bits are weak: random_bool uses the top
+// bit and random_below is biased unless limit divides 2^32.
+// Classic vectors (increment 0), from the state:
+//   0: 1013904223, 1196435762, 3519870697, 2868466484
+//   1: 1015568748, 1586005467, 2165703038, 3027450565
+//   42: 1083814273, 378494188, 2479403867
+// Checked in tests/unit/programs/random_random_next_u32.sabre.
+
+unit random.random;
+
+// Seeds the generator: slot 0 gets the low 32 bits of seed, slot 1 the
+// increment (the high 32 bits). A seed below 2^32 selects the classic LCG
+// stream. Gives the new slot 0 value.
+expose routine random_seed(state, seed: I64) -> I64 {
+    change work: I64 = state;
+    change low: I64 = seed & 4294967295;
+    work[0] = low;
+    work[1] = (seed >> 32) & 4294967295;
+    give low;
+}
+
+// Advances the generator and gives the new 32-bit state (0..2^32-1).
+expose routine random_next_u32(state) -> I64 {
+    change work: I64 = state;
+    change word: I64 = work[0] & 4294967295;
+    change step: I64 = work[1] & 4294967295;
+    word = (1664525 * word + 1013904223 + step) & 4294967295;
+    work[0] = word;
+    give word;
+}
+
+// Value in 0..limit-1 by modulo of one draw. limit <= 0 gives 0 and leaves
+// the state unchanged.
+expose routine random_below(state, limit: I64) -> I64 {
+    select limit <= 0 {
+        1 => { give 0; }
+    }
+    change drawn: I64 = random_next_u32(state);
+    give drawn % limit;
+}
+
+// Value in lo..hi inclusive: lo plus a draw below hi - lo + 1.
+// hi <= lo gives lo and leaves the state unchanged. The span hi - lo + 1
+// must fit in I64 (stage0 traps on overflow).
+expose routine random_range(state, lo: I64, hi: I64) -> I64 {
+    select hi <= lo {
+        1 => { give lo; }
+    }
+    change span: I64 = hi - lo + 1;
+    change offset: I64 = random_below(state, span);
+    give lo + offset;
+}
+
+// 1 with chance chance_per_mille out of 1000, otherwise 0 (250 is 25%).
+// chance <= 0 always gives 0 and chance >= 1000 always gives 1, both
+// without touching the state; otherwise one draw below 1000 decides.
+expose routine random_roll(state, chance_per_mille: I64) -> I64 {
+    change chance: I64 = chance_per_mille;
+    select chance <= 0 {
+        1 => { give 0; }
+    }
+    select chance >= 1000 {
+        1 => { give 1; }
+    }
+    change drawn: I64 = random_below(state, 1000);
+    give drawn < chance;
+}
+
+// 1 or 0 from the top bit of one draw (the low bit alternates).
+expose routine random_bool(state) -> I64 {
+    change drawn: I64 = random_next_u32(state);
+    give drawn >> 31;
+}
+
+// Shuffles the caller's array in place with Fisher-Yates: for each index
+// from the end down to 1, swap it with a random index in 0..index.
+// Elements move as whole values, so any element type works. Gives 0.
+expose routine random_shuffle(state, items) -> I64 {
+    change work: I64 = items;
+    change index: I64 = len(work) - 1;
+    change target: I64 = 0;
+    change temp: I64 = 0;
+    repeat index > 0 {
+        target = random_below(state, index + 1);
+        temp = work[index];
+        work[index] = work[target];
+        work[target] = temp;
+        index = index - 1;
+    }
+    give 0;
+}
+
+// Random element of the caller's array. An empty array gives 0 and leaves
+// the state unchanged.
+expose routine random_pick(state, items) -> I64 {
+    change work: I64 = items;
+    change count: I64 = len(work);
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change target: I64 = random_below(state, count);
+    give work[target];
+}

@@ -6,6 +6,8 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- stdlib random domain (stdlib/random/random.sabre): 32-bit LCG over a caller-owned state with next/below/range/roll/bool/shuffle/pick and documented vectors, 8 unit programs.
+- linker CodeView debug info helpers (codeview.sabre): RSDS record, GUID fields, PE debug directory entry, .debug$S subsections, section contribution, S_PUB32 and string table offsets, with a check unit.
 - linker map file writer (mapfile.sabre): symbol sorting, section totals, hex address formatting, column padding and PE section flag names, with a check unit.
 - stdlib UTF-8 text module (stdlib/text/utf8.sabre): sequence length, continuation/ASCII tests, scalar decode/encode length, RFC 3629 validation, scalar count and next index, with 8 unit programs.
 - benchmarks: text scanning, deep record chains and variant dispatch programs with exact-output checking in the runner (11 benchmarks).

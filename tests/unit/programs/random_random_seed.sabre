@@ -1,0 +1,51 @@
+// Unit test: random.random_seed.
+// Routine copied verbatim from stdlib/random/random.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine random_seed(state, seed: I64) -> I64 {
+    change work: I64 = state;
+    change low: I64 = seed & 4294967295;
+    work[0] = low;
+    work[1] = (seed >> 32) & 4294967295;
+    give low;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change state: I64 = [0, 0, 5];
+
+    // Seed 42: the low word is stored, the increment is cleared.
+    actual = random_seed(state, 42);
+    failures = failures + (actual != 42);
+    failures = failures + (state[0] != 42);
+    failures = failures + (state[1] != 0);
+    failures = failures + (state[2] != 5);
+
+    // Seed 0.
+    actual = random_seed(state, 0);
+    failures = failures + (actual != 0);
+    failures = failures + (state[0] != 0);
+
+    // Seed 0x123456789 = 4886718345: low word, then increment 1.
+    actual = random_seed(state, 4886718345);
+    expected = 591751049;
+    failures = failures + (actual != expected);
+    failures = failures + (state[0] != expected);
+    failures = failures + (state[1] != 1);
+
+    // Negative seed: both words are the masked word.
+    actual = random_seed(state, -1);
+    expected = 4294967295;
+    failures = failures + (actual != expected);
+    failures = failures + (state[1] != expected);
+
+    // Reseeding overwrites the previous increment.
+    actual = random_seed(state, 7);
+    failures = failures + (state[0] != 7);
+    failures = failures + (state[1] != 0);
+
+    give failures;
+}

@@ -1,0 +1,83 @@
+// Unit test: random.random_roll.
+// Routines copied verbatim from stdlib/random/random.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine random_next_u32(state) -> I64 {
+    change work: I64 = state;
+    change word: I64 = work[0] & 4294967295;
+    change step: I64 = work[1] & 4294967295;
+    word = (1664525 * word + 1013904223 + step) & 4294967295;
+    work[0] = word;
+    give word;
+}
+
+expose routine random_below(state, limit: I64) -> I64 {
+    select limit <= 0 {
+        1 => { give 0; }
+    }
+    change drawn: I64 = random_next_u32(state);
+    give drawn % limit;
+}
+
+expose routine random_roll(state, chance_per_mille: I64) -> I64 {
+    change chance: I64 = chance_per_mille;
+    select chance <= 0 {
+        1 => { give 0; }
+    }
+    select chance >= 1000 {
+        1 => { give 1; }
+    }
+    change drawn: I64 = random_below(state, 1000);
+    give drawn < chance;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change state: I64 = [9, 0];
+
+    // chance 0: never, and no advance.
+    actual = random_roll(state, 0);
+    failures = failures + (actual != 0);
+    failures = failures + (state[0] != 9);
+
+    // Negative chance: never, and no advance.
+    actual = random_roll(state, -5);
+    failures = failures + (actual != 0);
+    failures = failures + (state[0] != 9);
+
+    // chance 1000: always, and no advance.
+    actual = random_roll(state, 1000);
+    failures = failures + (actual != 1);
+    failures = failures + (state[0] != 9);
+
+    // Above 1000: always, and no advance.
+    actual = random_roll(state, 5000);
+    failures = failures + (actual != 1);
+    failures = failures + (state[0] != 9);
+
+    // State 1 draws 748 below 1000: chance 500 misses.
+    state[0] = 1;
+    actual = random_roll(state, 500);
+    failures = failures + (actual != 0);
+    failures = failures + (state[0] != 1015568748);
+
+    // Boundary: 748 is not below 748 but is below 749.
+    state[0] = 1;
+    actual = random_roll(state, 748);
+    failures = failures + (actual != 0);
+    state[0] = 1;
+    actual = random_roll(state, 749);
+    failures = failures + (actual != 1);
+
+    // State 2 draws 273: chance 273 misses, 274 hits.
+    state[0] = 2;
+    actual = random_roll(state, 273);
+    failures = failures + (actual != 0);
+    state[0] = 2;
+    actual = random_roll(state, 274);
+    failures = failures + (actual != 1);
+
+    give failures;
+}

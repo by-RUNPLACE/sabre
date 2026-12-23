@@ -1,0 +1,78 @@
+// Unit test: random.random_shuffle.
+// Routines copied verbatim from stdlib/random/random.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Expected permutations were simulated independently with PowerShell using
+// the same LCG and Fisher-Yates steps.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine random_next_u32(state) -> I64 {
+    change work: I64 = state;
+    change word: I64 = work[0] & 4294967295;
+    change step: I64 = work[1] & 4294967295;
+    word = (1664525 * word + 1013904223 + step) & 4294967295;
+    work[0] = word;
+    give word;
+}
+
+expose routine random_below(state, limit: I64) -> I64 {
+    select limit <= 0 {
+        1 => { give 0; }
+    }
+    change drawn: I64 = random_next_u32(state);
+    give drawn % limit;
+}
+
+expose routine random_shuffle(state, items) -> I64 {
+    change work: I64 = items;
+    change index: I64 = len(work) - 1;
+    change target: I64 = 0;
+    change temp: I64 = 0;
+    repeat index > 0 {
+        target = random_below(state, index + 1);
+        temp = work[index];
+        work[index] = work[target];
+        work[target] = temp;
+        index = index - 1;
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change state: I64 = [12345, 0];
+    change data: I64 = [1, 2, 3, 4, 5];
+
+    // [1,2,3,4,5] from state 12345 becomes [1,2,3,5,4].
+    actual = random_shuffle(state, data);
+    failures = failures + (actual != 0);
+    failures = failures + (data[0] != 1);
+    failures = failures + (data[1] != 2);
+    failures = failures + (data[2] != 3);
+    failures = failures + (data[3] != 5);
+    failures = failures + (data[4] != 4);
+    failures = failures + (state[0] != 2726892157);
+
+    // [10,20,30] from state 7 becomes [30,20,10].
+    change other: I64 = [10, 20, 30];
+    state[0] = 7;
+    actual = random_shuffle(state, other);
+    failures = failures + (other[0] != 30);
+    failures = failures + (other[1] != 20);
+    failures = failures + (other[2] != 10);
+
+    // One element: unchanged, no draw.
+    change single: I64 = [9];
+    state[0] = 7;
+    actual = random_shuffle(state, single);
+    failures = failures + (single[0] != 9);
+    failures = failures + (state[0] != 7);
+
+    // Empty array: gives 0, no draw.
+    change empty: I64 = [];
+    actual = random_shuffle(state, empty);
+    failures = failures + (actual != 0);
+    failures = failures + (state[0] != 7);
+
+    give failures;
+}

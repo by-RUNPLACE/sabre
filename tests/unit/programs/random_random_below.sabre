@@ -1,0 +1,64 @@
+// Unit test: random.random_below.
+// Routines copied verbatim from stdlib/random/random.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine random_next_u32(state) -> I64 {
+    change work: I64 = state;
+    change word: I64 = work[0] & 4294967295;
+    change step: I64 = work[1] & 4294967295;
+    word = (1664525 * word + 1013904223 + step) & 4294967295;
+    work[0] = word;
+    give word;
+}
+
+expose routine random_below(state, limit: I64) -> I64 {
+    select limit <= 0 {
+        1 => { give 0; }
+    }
+    change drawn: I64 = random_next_u32(state);
+    give drawn % limit;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change state: I64 = [1, 0];
+
+    // limit 10 from state 1: 1015568748 % 10, and the state advances.
+    actual = random_below(state, 10);
+    expected = 8;
+    failures = failures + (actual != expected);
+    failures = failures + (state[0] != 1015568748);
+
+    // limit 1 always gives 0 but still advances the state.
+    state[0] = 5;
+    actual = random_below(state, 1);
+    failures = failures + (actual != 0);
+    failures = failures + (state[0] != 1022226848);
+
+    // limit 0 gives 0 and leaves the state unchanged.
+    state[0] = 5;
+    actual = random_below(state, 0);
+    failures = failures + (actual != 0);
+    failures = failures + (state[0] != 5);
+
+    // A negative limit gives 0 and leaves the state unchanged.
+    actual = random_below(state, -3);
+    failures = failures + (actual != 0);
+    failures = failures + (state[0] != 5);
+
+    // limit 7 from state 3: 1018897798 % 7.
+    state[0] = 3;
+    actual = random_below(state, 7);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // limit 4 from state 12345: 87628868 % 4.
+    state[0] = 12345;
+    actual = random_below(state, 4);
+    failures = failures + (actual != 0);
+
+    give failures;
+}

@@ -1,0 +1,66 @@
+// Unit test: random.random_pick.
+// Routines copied verbatim from stdlib/random/random.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine random_next_u32(state) -> I64 {
+    change work: I64 = state;
+    change word: I64 = work[0] & 4294967295;
+    change step: I64 = work[1] & 4294967295;
+    word = (1664525 * word + 1013904223 + step) & 4294967295;
+    work[0] = word;
+    give word;
+}
+
+expose routine random_below(state, limit: I64) -> I64 {
+    select limit <= 0 {
+        1 => { give 0; }
+    }
+    change drawn: I64 = random_next_u32(state);
+    give drawn % limit;
+}
+
+expose routine random_pick(state, items) -> I64 {
+    change work: I64 = items;
+    change count: I64 = len(work);
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change target: I64 = random_below(state, count);
+    give work[target];
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change state: I64 = [12345, 0];
+    change data: I64 = [10, 20, 30, 40];
+
+    // First draw is 87628868, target 0.
+    actual = random_pick(state, data);
+    failures = failures + (actual != 10);
+    failures = failures + (state[0] != 87628868);
+
+    // From state 2 the draw is 1017233273, target 1.
+    state[0] = 2;
+    actual = random_pick(state, data);
+    failures = failures + (actual != 20);
+
+    // One element: always it, and the state advances.
+    change single: I64 = [7];
+    state[0] = 99;
+    actual = random_pick(state, single);
+    failures = failures + (actual != 7);
+    expected = (1664525 * 99 + 1013904223) & 4294967295;
+    failures = failures + (state[0] != expected);
+
+    // Empty array: gives 0 and does not advance.
+    change empty: I64 = [];
+    state[0] = 55;
+    actual = random_pick(state, empty);
+    failures = failures + (actual != 0);
+    failures = failures + (state[0] != 55);
+
+    give failures;
+}

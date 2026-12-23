@@ -1,0 +1,83 @@
+// Self-check for codeview.sabre. Exit code = failed check count.
+// stage0 has no module linking; the routines under test are mirrored here.
+
+unit sabre.linker.codeview_check;
+
+routine rsds_signature() -> I64 { give 1396986706; }
+routine rsds_field(f: I64) -> I64 { change v = [0, 4, 20, 24]; give v[f]; }
+routine rsds_size(p: I64) -> I64 { give 24 + p + 1; }
+routine guid_field(f: I64) -> I64 { change v = [0, 4, 6, 8]; give v[f]; }
+routine guid_first_word(a: I64, b: I64) -> I64 { give a + b * 4294967296; }
+routine debug_field(f: I64) -> I64 { change v = [0, 4, 8, 10, 12, 16, 20, 24]; give v[f]; }
+routine debug_type_codeview() -> I64 { give 2; }
+routine debug_entry_head(out, kind: I64, stamp: I64) -> I64 {
+    change w = out;
+    w[0] = stamp * 4294967296;
+    w[1] = kind * 4294967296;
+    give w;
+}
+routine debug_entry_body(out, size: I64, address: I64, pointer: I64) -> I64 {
+    change w = out;
+    w[2] = size + address * 4294967296;
+    w[3] = pointer;
+    give w;
+}
+routine cv_signature_c13() -> I64 { give 4; }
+routine subsection_header_size() -> I64 { give 8; }
+routine subsection_kind(k: I64) -> I64 { change v = [241, 242, 243, 244, 245, 246]; give v[k]; }
+routine subsection_padded_size(n: I64) -> I64 { give (n + 3) / 4 * 4; }
+routine section_contribution_version() -> I64 { give 4046371373; }
+routine section_contribution_offset(i: I64) -> I64 { give 4 + i * 28; }
+routine s_pub32_kind() -> I64 { give 4366; }
+routine s_pub32_field(f: I64) -> I64 { change v = [0, 2, 4, 8, 12, 14]; give v[f]; }
+routine public_function() -> I64 { give 2; }
+routine s_pub32_length(n: I64) -> I64 { give n + 13; }
+routine s_pub32_size(n: I64) -> I64 { give n + 15; }
+routine string_next_offset(o: I64, n: I64) -> I64 { give o + n + 1; }
+
+routine check(actual: I64, expected: I64) -> I64 { give actual != expected; }
+
+unit main() -> I32 {
+    change f: I64 = 0;
+
+    // RSDS: "RSDS", then GUID at 4, age at 20 and NUL-terminated path at 24.
+    f = f + check(rsds_signature(), 82 + 83 * 256 + 68 * 65536 + 83 * 16777216);
+    f = f + check(rsds_field(1), 4) + check(rsds_field(3), 24);
+    f = f + check(rsds_size(9), 34) + check((rsds_size(9) + 3) / 4 * 4, 36);
+
+    // GUID: Data1, Data2, Data3, Data4 at 0, 4, 6, 8; first word packs 1 and 2.
+    f = f + check(guid_field(0), 0) + check(guid_field(3), 8);
+    f = f + check(guid_first_word(305419896, 39612), 170132549949048);
+
+    // IMAGE_DEBUG_DIRECTORY: type 2 at byte 12; words for size 32,
+    // address 0x2000, pointer 0x600.
+    f = f + check(debug_field(4), 12) + check(debug_type_codeview(), 2);
+    change e = [0, 0, 0, 0];
+    debug_entry_head(e, 2, 0);
+    debug_entry_body(e, 32, 8192, 1536);
+    f = f + check(e[0], 0) + check(e[1], 8589934592);
+    f = f + check(e[2], 35184372088864) + check(e[3], 1536);
+
+    // .debug$S: CV_SIGNATURE_C13, 8-byte subsection header, 4-byte padding.
+    f = f + check(cv_signature_c13(), 4) + check(subsection_header_size(), 8);
+    f = f + check(subsection_kind(0), 241) + check(subsection_kind(5), 246);
+    f = f + check(subsection_padded_size(5), 8) + check(subsection_padded_size(9), 12);
+    f = f + check(8 + subsection_padded_size(5), 16);
+
+    // Section contribution: 0xF12EBA2D = 0xEFFE0000 + 19970605, then
+    // 28-byte entries after the version word.
+    f = f + check(section_contribution_version(), 4026400768 + 19970605);
+    f = f + check(section_contribution_offset(0), 4) + check(section_contribution_offset(3), 88);
+
+    // S_PUB32 "main": length 17, record 19, padded 20.
+    f = f + check(s_pub32_field(5), 14) + check(s_pub32_kind(), 4366) + check(public_function(), 2);
+    f = f + check(s_pub32_length(4), 17) + check(s_pub32_size(4), 19);
+    f = f + check((s_pub32_size(4) + 3) / 4 * 4, 20);
+    // First record word: reclen 17 | S_PUB32 << 16 | function << 32.
+    f = f + check(s_pub32_length(4) + s_pub32_kind() * 65536 + public_function() * 4294967296, 8876064785);
+
+    // String table: NUL-terminated entries with cumulative offsets.
+    f = f + check(string_next_offset(0, 7), 8) + check(string_next_offset(9, 5), 15);
+
+    give f;
+}

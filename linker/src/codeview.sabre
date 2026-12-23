@@ -1,0 +1,82 @@
+// SABRE CodeView/PDB debug information layout (self-hosted linker unit).
+// Sources: specification/debug-info.md 3.3 and 13, Microsoft cvinfo.h.
+// codeview_check.sabre mirrors these; stage0 has no module linking.
+
+unit sabre.linker.codeview;
+
+// CV_INFO_PDB70 (RSDS): u32 signature, 16-byte GUID, u32 age, path + NUL.
+expose routine rsds_signature() -> I64 { give 1396986706; } // 0x53445352 "RSDS"
+expose routine rsds_field(field: I64) -> I64 {
+    change values = [0, 4, 20, 24]; // signature, GUID, age, path
+    give values[field];
+}
+expose routine pdb_path_size(path_length: I64) -> I64 { give path_length + 1; }
+expose routine rsds_size(path_length: I64) -> I64 { give 24 + path_length + 1; }
+
+// A GUID is Data1 u32, Data2 u16, Data3 u16, Data4[8], little-endian.
+expose routine guid_size() -> I64 { give 16; }
+expose routine guid_field(field: I64) -> I64 {
+    change values = [0, 4, 6, 8]; // Data1, Data2, Data3, Data4
+    give values[field];
+}
+expose routine guid_first_word(data1: I64, data2: I64) -> I64 { give data1 + data2 * 4294967296; }
+
+// IMAGE_DEBUG_DIRECTORY (data directory index 6), 28 bytes.
+expose routine debug_directory_index() -> I64 { give 6; }
+expose routine debug_directory_size() -> I64 { give 28; }
+expose routine debug_field(field: I64) -> I64 {
+    change values = [0, 4, 8, 10, 12, 16, 20, 24];
+    give values[field]; // characteristics, timestamp, major, minor, type, size, address, pointer
+}
+expose routine debug_type_codeview() -> I64 { give 2; }
+
+// Entry as four 8-byte words; characteristics and major/minor stay zero.
+expose routine debug_entry_head(out, kind: I64, timestamp: I64) -> I64 {
+    change words = out;
+    words[0] = timestamp * 4294967296;
+    words[1] = kind * 4294967296;
+    give words;
+}
+expose routine debug_entry_body(out, size: I64, address: I64, pointer: I64) -> I64 {
+    change words = out;
+    words[2] = size + address * 4294967296;
+    words[3] = pointer;
+    give words;
+}
+
+// .debug$S / .debug$T: u32 CV_SIGNATURE_C13, then subsections of u32 kind,
+// u32 payload length, payload, and zero padding to a 4-byte multiple.
+expose routine cv_signature_c13() -> I64 { give 4; }
+expose routine subsection_header_size() -> I64 { give 8; }
+// Kinds: symbols, lines, string table, file checksums, frame data, inlinee lines.
+expose routine subsection_kind(kind: I64) -> I64 {
+    change values = [241, 242, 243, 244, 245, 246];
+    give values[kind];
+}
+expose routine subsection_padded_size(length: I64) -> I64 { give (length + 3) / 4 * 4; }
+
+// PDB Section Contribution substream: u32 version 0xF12EBA2D (DBISCImpv),
+// then 28-byte entries; offsets relative to an entry.
+expose routine section_contribution_version() -> I64 { give 4046371373; } // 0xEFFE0000 + 19970605
+expose routine section_contribution_size() -> I64 { give 28; }
+expose routine section_contribution_field(field: I64) -> I64 {
+    change values = [0, 2, 4, 8, 12, 16, 18, 20, 24];
+    give values[field]; // section, pad, offset, size, characteristics, module, pad, data crc, reloc crc
+}
+expose routine section_contribution_offset(index: I64) -> I64 { give 4 + index * 28; }
+
+// Symbol records: u16 length (excludes itself), u16 kind, payload; 4-aligned.
+expose routine symbol_header_size() -> I64 { give 4; } // u16 length, u16 kind
+expose routine s_pub32_kind() -> I64 { give 4366; } // 0x110E
+expose routine s_pub32_field(field: I64) -> I64 {
+    change values = [0, 2, 4, 8, 12, 14]; // length, kind, flags, offset, segment, name
+    give values[field];
+}
+expose routine public_function() -> I64 { give 2; } // CV_PUBSYMFLAGS cvpsfFunction
+// Length: kind (2) + flags (4) + offset (4) + segment (2) + name + NUL.
+expose routine s_pub32_length(name_length: I64) -> I64 { give name_length + 13; }
+expose routine s_pub32_size(name_length: I64) -> I64 { give name_length + 15; }
+
+// String table: NUL-terminated entries; offsets count from the table start.
+expose routine string_entry_size(name_length: I64) -> I64 { give name_length + 1; }
+expose routine string_next_offset(offset: I64, name_length: I64) -> I64 { give offset + name_length + 1; }
