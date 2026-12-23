@@ -64,6 +64,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 
 ## Done
 
+- compiler typecheck core verified by a verbatim probe (19 checks): fixed tc_expect's array aliasing and an unguarded rb[1] read in tc_unify_step.
+
 - tests/e2e: 6 whole programs exercising variants, contracts, module aliases, bit literals, deep scopes and a record priority queue; 30/30.
 
 - stage0 hex/binary/octal literals with `_` separators (`parse_number_ext` 0xF280); stage0 657/657, every suite green.

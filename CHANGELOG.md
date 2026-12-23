@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- compiler typecheck fixes found by a verbatim probe: tc_expect returns a fresh context instead of mutating its argument, and tc_unify_step reads a parameter payload only after the kind matches (it trapped on [29,n] vs a primitive). Probe: 19 checks, exit 0; a mutated copy exits 1.
 - stage0 explicit generic arguments at use sites: record literals (Box<I64> { ... }), variant construction (Maybe<I64>.Just(1)) and routine calls (id<I64>(5)) are parsed and ignored; a '<' that is not a balanced list followed by '{', '.' or '(' stays a comparison (skip_use_type_args 0xFE44, skip_type_args_then_ws 0xFE17); stage0 674/674.
 - compiler type checker split into typecheck.sabre (context, unification, subtyping, argument checks) and typecheck_rules.sabre (literal typing, fallback, error table with mirrored private helpers) to fit the 8192-byte source buffer; parse suite 156/156.
 - stage0 generic parameter lists on record, variant and routine declarations (record_generic_head 0xFD24, variant_generic_head 0xFD88, routine_generic_head 0xFCB4); parameters are placeholders, explicit use-site arguments are still rejected; stage0 suite 668/668.

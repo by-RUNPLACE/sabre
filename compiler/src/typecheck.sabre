@@ -16,7 +16,7 @@ expose routine tc_is_error(t) {
 expose routine tc_ctx(expected) {
     give [expected, [0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0], 0];
 }
-expose routine tc_expect(ctx, t) { change c = ctx; c[0] = t; give c; }
+expose routine tc_expect(ctx, t) { give [t, ctx[1], ctx[2], ctx[3]]; }
 expose routine tc_expected(ctx) { give ctx[0]; }
 expose routine tc_sub_count(ctx) { give ctx[3]; }
 expose routine tc_sub_key(ctx, i) { give ctx[1][i]; }
@@ -122,7 +122,9 @@ routine tc_unify_step(ctx, a, b) {
     value vb = (kb == 29) + (kb == 31);
     select va {
         1 => {
-            select (ka == kb) * (ra[1] == rb[1]) { 1 => { give 1; } }
+            select ka == kb {
+                1 => { select ra[1] == rb[1] { 1 => { give 1; } } }
+            }
             give tc_bind(ctx, ra[1], rb);
         }
     }
