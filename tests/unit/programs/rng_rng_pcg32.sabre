@@ -1,0 +1,77 @@
+// Unit test: math.rng rng_pcg32.
+// Routines copied verbatim from stdlib/math/rng.sabre (rng_add64 and rng_mul64
+// are callees of rng_pcg32). Module header omitted: stage0 has no module
+// linking and the first unit is the entry. Expected outputs and states were
+// computed independently with BigInteger 64-bit arithmetic.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+// a + b modulo 2^64 without a signed overflow trap, by adding 32-bit halves.
+routine rng_add64(a, b) -> I64 {
+    change a_lo: I64 = a & 4294967295;
+    change a_hi: I64 = (a >> 32) & 4294967295;
+    change b_lo: I64 = b & 4294967295;
+    change b_hi: I64 = (b >> 32) & 4294967295;
+    change lo: I64 = a_lo + b_lo;
+    change carry: I64 = lo >> 32;
+    change hi: I64 = (a_hi + b_hi + carry) & 4294967295;
+    give (hi << 32) | (lo & 4294967295);
+}
+
+// a * b modulo 2^64 by 64 shift-and-add steps through rng_add64, so no
+// intermediate value overflows. Both operands are any I64.
+routine rng_mul64(a, b) -> I64 {
+    change result: I64 = 0;
+    change x: I64 = a;
+    change y: I64 = b;
+    change i: I64 = 0;
+    repeat i < 64 {
+        select y & 1 {
+            1 => { result = rng_add64(result, x); }
+        }
+        x = x << 1;
+        y = y >> 1;
+        i = i + 1;
+    }
+    give result;
+}
+
+// PCG32 output. state[0] is the 64-bit state, state[1] the increment (odd for
+// the full period); state must hold at least two elements. Advances state[0]:
+// state = state * 6364136223846793005 + increment (mod 2^64). Gives the 32-bit
+// output: xorshifted = ((state >> 18) ^ state) >> 27, rot = state >> 59,
+// output = (xorshifted >> rot) | (xorshifted << ((32 - rot) & 31)).
+expose routine rng_pcg32(state) -> I64 {
+    change s: I64 = state;
+    change old: I64 = s[0];
+    change product: I64 = rng_mul64(old, 6364136223846793005);
+    s[0] = rng_add64(product, s[1]);
+    change x: I64 = ((old >> 18) & 70368744177663) ^ old;
+    change xs: I64 = (x >> 27) & 4294967295;
+    change rot: I64 = (old >> 59) & 31;
+    give ((xs >> rot) | (xs << ((32 - rot) & 31))) & 4294967295;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change state: I64 = [42, 1442695040888963407];
+
+    actual = rng_pcg32(state);
+    expected = 0;
+    failures = failures + (actual != expected) + (state[0] != -7964744663189004623);
+
+    actual = rng_pcg32(state);
+    expected = 1971522493;
+    failures = failures + (actual != expected) + (state[0] != 4159066171780167020);
+
+    actual = rng_pcg32(state);
+    expected = 242089394;
+    failures = failures + (actual != expected) + (state[0] != 7615522811268512075);
+
+    actual = rng_pcg32(state);
+    expected = 3457789919;
+    failures = failures + (actual != expected) + (state[0] != -6817952583752890242);
+
+    give failures;
+}

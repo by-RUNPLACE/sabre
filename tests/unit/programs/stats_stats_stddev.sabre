@@ -1,0 +1,116 @@
+// Unit test: math.stats stats_stddev.
+// Routines copied verbatim from stdlib/math/stats.sabre (stats_sum,
+// stats_mean_floor, stats_variance and stats_isqrt are callees of
+// stats_stddev). Module header omitted: stage0 has no module linking and the
+// first unit is the entry. Exit code is the number of failed checks.
+
+// Sum; 0 when empty. Fits: the mathematical sum.
+expose routine stats_sum(items) -> I64 {
+    change t: I64 = 0;
+    repeat item in items {
+        t = t + item;
+    }
+    give t;
+}
+
+// Mean rounded toward negative infinity; 0 when empty. Fits: the sum.
+expose routine stats_mean_floor(items) -> I64 {
+    change n: I64 = len(items);
+    select n <= 0 {
+        1 => { give 0; }
+    }
+    change t: I64 = stats_sum(items);
+    change q: I64 = t / n;
+    select t % n < 0 {
+        1 => { q = q - 1; }
+    }
+    give q;
+}
+
+// Sum of squared deviations from stats_mean_floor, divided by count with
+// floor; 0 when empty. Fits: element - mean, its square, the running total.
+expose routine stats_variance(items) -> I64 {
+    change n: I64 = len(items);
+    select n <= 0 {
+        1 => { give 0; }
+    }
+    change m: I64 = stats_mean_floor(items);
+    change t: I64 = 0;
+    repeat item in items {
+        change d: I64 = item - m;
+        t = t + d * d;
+    }
+    give t / n;
+}
+
+// Floor square root of a non-negative value; a negative value gives 0.
+// Fits: nothing (bit <= 1 << 62 and result < 2^32).
+routine stats_isqrt(value: I64) -> I64 {
+    change n: I64 = value;
+    change result: I64 = 0;
+    change bit: I64 = 1 << 62;
+    repeat bit > 0 {
+        select n >= result + bit {
+            1 => {
+                n = n - (result + bit);
+                result = (result >> 1) + bit;
+            }
+            _ => { result = result >> 1; }
+        }
+        bit = bit >> 2;
+    }
+    give result;
+}
+
+// Floor square root of stats_variance; 0 when empty. Fits: variance limits.
+expose routine stats_stddev(items) -> I64 {
+    give stats_isqrt(stats_variance(items));
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // An empty array gives 0.
+    actual = stats_stddev([]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Variance 1, square root 1.
+    actual = stats_stddev([1, 2, 3, 4]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Mean 3, squares 4 + 4, variance 4, square root 2.
+    actual = stats_stddev([1, 5]);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // Variance 0.
+    actual = stats_stddev([1, 2]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Mean 5, squares 25 + 25, variance 25, square root 5.
+    actual = stats_stddev([0, 10]);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // No spread.
+    actual = stats_stddev([2, 2, 2]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Variance 2, floor square root 1.
+    actual = stats_stddev([0, 1, 2, 3, 4]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Mean 3, squares 9 + 16, variance 12, floor square root 3.
+    actual = stats_stddev([0, 7]);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

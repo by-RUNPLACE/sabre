@@ -1,0 +1,148 @@
+// SABRE math statistics over an integer array.
+// len(array) is the element count; empty input gives 0 unless stated.
+// Arithmetic is checked signed 64-bit: each routine states which
+// intermediates must fit in I64, else the run traps (exit 5).
+
+unit math.stats;
+
+// Sum; 0 when empty. Fits: the mathematical sum.
+expose routine stats_sum(items) -> I64 {
+    change t: I64 = 0;
+    repeat item in items {
+        t = t + item;
+    }
+    give t;
+}
+
+// Shared body of stats_min and stats_max; largest != 0 selects the maximum.
+routine stats_extreme(items, largest) -> I64 {
+    change found: I64 = 0;
+    change seen: I64 = 0;
+    repeat item in items {
+        change take: I64 = item < found;
+        select largest {
+            1 => { take = item > found; }
+        }
+        select seen == 0 || take {
+            1 => { found = item; }
+        }
+        seen = 1;
+    }
+    give found;
+}
+
+// Smallest element; 0 when empty. Fits: nothing.
+expose routine stats_min(items) -> I64 {
+    give stats_extreme(items, 0);
+}
+
+// Largest element; 0 when empty. Fits: nothing.
+expose routine stats_max(items) -> I64 {
+    give stats_extreme(items, 1);
+}
+
+// max - min; 0 when empty. Fits: max - min.
+expose routine stats_range(items) -> I64 {
+    give stats_max(items) - stats_min(items);
+}
+
+// Mean rounded toward negative infinity; 0 when empty. Fits: the sum.
+expose routine stats_mean_floor(items) -> I64 {
+    change n: I64 = len(items);
+    select n <= 0 {
+        1 => { give 0; }
+    }
+    change t: I64 = stats_sum(items);
+    change q: I64 = t / n;
+    select t % n < 0 {
+        1 => { q = q - 1; }
+    }
+    give q;
+}
+
+// Median: middle element, or floor midpoint of the two middle elements for an
+// even count. items is unchanged; scratch is overwritten and must hold at
+// least len(items) elements. Gives 0 when items is empty or scratch is short.
+// Fits: nothing.
+expose routine stats_median(items, scratch) -> I64 {
+    change n: I64 = len(items);
+    select n <= 0 || n > len(scratch) {
+        1 => { give 0; }
+    }
+    change w: I64 = scratch;
+    change i: I64 = 0;
+    repeat i < n {
+        w[i] = items[i];
+        i = i + 1;
+    }
+    i = 1;
+    change j: I64 = 0;
+    change k: I64 = 0;
+    repeat i < n {
+        j = i;
+        k = w[j];
+        repeat j > 0 && w[j - 1] > k {
+            w[j] = w[j - 1];
+            j = j - 1;
+        }
+        w[j] = k;
+        i = i + 1;
+    }
+    change m: I64 = n / 2;
+    select n % 2 {
+        1 => { give w[m]; }
+    }
+    give (w[m - 1] & w[m]) + ((w[m - 1] ^ w[m]) >> 1);
+}
+
+// Sum of squared deviations from stats_mean_floor, divided by count with
+// floor; 0 when empty. Fits: element - mean, its square, the running total.
+expose routine stats_variance(items) -> I64 {
+    change n: I64 = len(items);
+    select n <= 0 {
+        1 => { give 0; }
+    }
+    change m: I64 = stats_mean_floor(items);
+    change t: I64 = 0;
+    repeat item in items {
+        change d: I64 = item - m;
+        t = t + d * d;
+    }
+    give t / n;
+}
+
+// Floor square root of a non-negative value; a negative value gives 0.
+// Fits: nothing (bit <= 1 << 62 and result < 2^32).
+routine stats_isqrt(value: I64) -> I64 {
+    change n: I64 = value;
+    change result: I64 = 0;
+    change bit: I64 = 1 << 62;
+    repeat bit > 0 {
+        select n >= result + bit {
+            1 => {
+                n = n - (result + bit);
+                result = (result >> 1) + bit;
+            }
+            _ => { result = result >> 1; }
+        }
+        bit = bit >> 2;
+    }
+    give result;
+}
+
+// Floor square root of stats_variance; 0 when empty. Fits: variance limits.
+expose routine stats_stddev(items) -> I64 {
+    give stats_isqrt(stats_variance(items));
+}
+
+// value limited to [lower, upper]; lower > upper gives lower for a value
+// below lower and upper for one above upper. Fits: nothing.
+expose routine stats_clamp(value: I64, lower: I64, upper: I64) -> I64 {
+    select value < lower {
+        1 => { give lower; }
+    }
+    select value > upper {
+        1 => { give upper; }
+    }
+    give value;
+}

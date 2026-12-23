@@ -1,0 +1,48 @@
+// Unit test: math.rng rng_xorshift_seed.
+// Routine copied verbatim from stdlib/math/rng.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+// Stores seed in state[0] and gives 1. A zero seed is rejected: 0 is a fixed
+// point of xorshift64, so it gives 0 and leaves state unchanged.
+expose routine rng_xorshift_seed(state, seed) -> I64 {
+    select seed == 0 {
+        1 => { give 0; }
+    }
+    change s: I64 = state;
+    s[0] = seed;
+    give 1;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change state: I64 = [123];
+
+    // A nonzero seed is stored and gives 1.
+    actual = rng_xorshift_seed(state, 77);
+    expected = 1;
+    failures = failures + (actual != expected);
+    failures = failures + (state[0] != 77);
+
+    // A zero seed is rejected: gives 0 and leaves the state unchanged.
+    actual = rng_xorshift_seed(state, 0);
+    expected = 0;
+    failures = failures + (actual != expected);
+    failures = failures + (state[0] != 77);
+
+    // A negative seed is nonzero, so it is accepted.
+    actual = rng_xorshift_seed(state, -5);
+    expected = 1;
+    failures = failures + (actual != expected);
+    failures = failures + (state[0] != -5);
+
+    // The documented test seed.
+    actual = rng_xorshift_seed(state, 88172645463325252);
+    expected = 1;
+    failures = failures + (actual != expected);
+    failures = failures + (state[0] != 88172645463325252);
+
+    give failures;
+}

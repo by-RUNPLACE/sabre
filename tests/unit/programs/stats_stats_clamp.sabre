@@ -1,0 +1,66 @@
+// Unit test: math.stats stats_clamp.
+// Routine copied verbatim from stdlib/math/stats.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+// value limited to [lower, upper]; lower > upper gives lower for a value
+// below lower and upper for one above upper. Fits: nothing.
+expose routine stats_clamp(value: I64, lower: I64, upper: I64) -> I64 {
+    select value < lower {
+        1 => { give lower; }
+    }
+    select value > upper {
+        1 => { give upper; }
+    }
+    give value;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // Inside the range is unchanged.
+    actual = stats_clamp(5, 1, 10);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Below the lower bound.
+    actual = stats_clamp(0, 1, 10);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Above the upper bound.
+    actual = stats_clamp(11, 1, 10);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    // Negative range.
+    actual = stats_clamp(-5, -3, 3);
+    expected = -3;
+    failures = failures + (actual != expected);
+
+    // Above a negative upper bound.
+    actual = stats_clamp(5, -3, 3);
+    expected = 3;
+    failures = failures + (actual != expected);
+
+    // Exactly at each bound.
+    actual = stats_clamp(1, 1, 10);
+    expected = 1;
+    failures = failures + (actual != expected);
+    actual = stats_clamp(10, 1, 10);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    // lower > upper is not checked: a value below lower gives lower, one
+    // above upper gives upper.
+    actual = stats_clamp(0, 5, -5);
+    expected = 5;
+    failures = failures + (actual != expected);
+    actual = stats_clamp(9, 5, -5);
+    expected = -5;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

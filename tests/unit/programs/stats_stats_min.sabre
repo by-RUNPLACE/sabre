@@ -1,0 +1,74 @@
+// Unit test: math.stats stats_min.
+// Routines copied verbatim from stdlib/math/stats.sabre (stats_extreme is a
+// callee of stats_min). Module header omitted: stage0 has no module linking
+// and the first unit is the entry. Exit code is the failed-check count.
+
+// Shared body of stats_min and stats_max; largest != 0 selects the maximum.
+routine stats_extreme(items, largest) -> I64 {
+    change found: I64 = 0;
+    change seen: I64 = 0;
+    repeat item in items {
+        change take: I64 = item < found;
+        select largest {
+            1 => { take = item > found; }
+        }
+        select seen == 0 || take {
+            1 => { found = item; }
+        }
+        seen = 1;
+    }
+    give found;
+}
+
+// Smallest element; 0 when empty. Fits: nothing.
+expose routine stats_min(items) -> I64 {
+    give stats_extreme(items, 0);
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // An empty array gives 0.
+    actual = stats_min([]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Smallest in the middle.
+    actual = stats_min([3, 1, 2]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // All positive: the seen flag must not leave 0 as the result.
+    actual = stats_min([5, 2, 9]);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // All negative.
+    actual = stats_min([-5, -2, -9]);
+    expected = -9;
+    failures = failures + (actual != expected);
+
+    // One element.
+    actual = stats_min([4]);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    // Equal elements.
+    actual = stats_min([2, 2, 2]);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // Mixed signs, negative is smallest.
+    actual = stats_min([-1, 0, -3]);
+    expected = -3;
+    failures = failures + (actual != expected);
+
+    // First element is the smallest.
+    actual = stats_min([7, 8]);
+    expected = 7;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- stdlib math statistics and PRNG modules (stats.sabre, rng.sabre): sum/min/max/range/mean/median/variance/stddev/clamp and xorshift64 + PCG32 over caller state, with 15 unit programs and documented vectors.
 - debug adapter protocol unit (tools/src/dap_protocol.sabre): DAP message kinds, command ids, capabilities, pending request table, breakpoint validation and error summaries, probe-verified.
 - compiler SIR lowering unit (compiler/src/sir_lower.sabre): HIR-to-SIR instruction arena, basic blocks with terminators, implicit returns, error paths, probe-verified.
 - package publish unit (packages/src/publish.sabre): state transitions, manifest/archive validation, FNV checksum, payload ids and error mapping, probe-verified.

@@ -1,0 +1,75 @@
+// Unit test: math.stats stats_range.
+// Routines copied verbatim from stdlib/math/stats.sabre (stats_extreme,
+// stats_min and stats_max are callees of stats_range). Module header omitted:
+// stage0 has no module linking and the first unit is the entry.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+// Shared body of stats_min and stats_max; largest != 0 selects the maximum.
+routine stats_extreme(items, largest) -> I64 {
+    change found: I64 = 0;
+    change seen: I64 = 0;
+    repeat item in items {
+        change take: I64 = item < found;
+        select largest {
+            1 => { take = item > found; }
+        }
+        select seen == 0 || take {
+            1 => { found = item; }
+        }
+        seen = 1;
+    }
+    give found;
+}
+
+// Smallest element; 0 when empty. Fits: nothing.
+expose routine stats_min(items) -> I64 {
+    give stats_extreme(items, 0);
+}
+
+// Largest element; 0 when empty. Fits: nothing.
+expose routine stats_max(items) -> I64 {
+    give stats_extreme(items, 1);
+}
+
+// max - min; 0 when empty. Fits: max - min.
+expose routine stats_range(items) -> I64 {
+    give stats_max(items) - stats_min(items);
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // An empty array gives 0.
+    actual = stats_range([]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Ordinary spread.
+    actual = stats_range([3, 1, 9]);
+    expected = 8;
+    failures = failures + (actual != expected);
+
+    // Mixed signs span both sides of zero.
+    actual = stats_range([-5, 5]);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    // One element has no spread.
+    actual = stats_range([4]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // All negative: max - min is positive.
+    actual = stats_range([-9, -2]);
+    expected = 7;
+    failures = failures + (actual != expected);
+
+    // Equal elements.
+    actual = stats_range([2, 2, 2]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

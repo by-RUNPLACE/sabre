@@ -1,0 +1,55 @@
+// Unit test: math.stats stats_sum.
+// Routine copied verbatim from stdlib/math/stats.sabre (module header
+// omitted: stage0 has no module linking and the first unit is the entry).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine stats_sum(items) -> I64 {
+    change t: I64 = 0;
+    repeat item in items {
+        t = t + item;
+    }
+    give t;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // An empty array sums to 0.
+    actual = stats_sum([]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // One element.
+    actual = stats_sum([5]);
+    expected = 5;
+    failures = failures + (actual != expected);
+
+    // Positive values.
+    actual = stats_sum([1, 2, 3, 4]);
+    expected = 10;
+    failures = failures + (actual != expected);
+
+    // Mixed signs cancel.
+    actual = stats_sum([-5, 5]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // All negative.
+    actual = stats_sum([-3, -4]);
+    expected = -7;
+    failures = failures + (actual != expected);
+
+    // Mixed order and signs.
+    actual = stats_sum([3, -1, 2]);
+    expected = 4;
+    failures = failures + (actual != expected);
+
+    // Zero elements do not change the sum.
+    actual = stats_sum([0, 7, 0]);
+    expected = 7;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

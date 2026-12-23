@@ -1,0 +1,113 @@
+// SABRE math pseudo-random generator state held in a caller-owned I64 array.
+// Deterministic, not cryptographic. Stage0 has no allocation and no closures:
+// state lives in the caller's array and routines update it in place. An array
+// parameter is immutable as a binding, so routines that store copy it to a
+// change local first; the local aliases the same storage.
+
+unit math.rng;
+
+// Stores seed in state[0] and gives 1. A zero seed is rejected: 0 is a fixed
+// point of xorshift64, so it gives 0 and leaves state unchanged.
+expose routine rng_xorshift_seed(state, seed) -> I64 {
+    select seed == 0 {
+        1 => { give 0; }
+    }
+    change s: I64 = state;
+    s[0] = seed;
+    give 1;
+}
+
+// One xorshift64 step (shifts 13, 7, 17) on state[0] and gives the new value.
+// The state must be non-zero; seed it with rng_xorshift_seed. state must hold
+// at least one element. Left shifts drop the high bits, so no overflow trap;
+// the right shift is arithmetic, so it is masked to 57 bits.
+expose routine rng_xorshift64(state) -> I64 {
+    change s: I64 = state;
+    change x: I64 = s[0];
+    x = x ^ (x << 13);
+    x = x ^ ((x >> 7) & 144115188075855871);
+    x = x ^ (x << 17);
+    s[0] = x;
+    give x;
+}
+
+// Next 64-bit value: alias of rng_xorshift64, the source for the routines
+// below.
+expose routine rng_next_u64(state) -> I64 {
+    give rng_xorshift64(state);
+}
+
+// a + b modulo 2^64 without a signed overflow trap, by adding 32-bit halves.
+routine rng_add64(a, b) -> I64 {
+    change a_lo: I64 = a & 4294967295;
+    change a_hi: I64 = (a >> 32) & 4294967295;
+    change b_lo: I64 = b & 4294967295;
+    change b_hi: I64 = (b >> 32) & 4294967295;
+    change lo: I64 = a_lo + b_lo;
+    change carry: I64 = lo >> 32;
+    change hi: I64 = (a_hi + b_hi + carry) & 4294967295;
+    give (hi << 32) | (lo & 4294967295);
+}
+
+// a * b modulo 2^64 by 64 shift-and-add steps through rng_add64, so no
+// intermediate value overflows. Both operands are any I64.
+routine rng_mul64(a, b) -> I64 {
+    change result: I64 = 0;
+    change x: I64 = a;
+    change y: I64 = b;
+    change i: I64 = 0;
+    repeat i < 64 {
+        select y & 1 {
+            1 => { result = rng_add64(result, x); }
+        }
+        x = x << 1;
+        y = y >> 1;
+        i = i + 1;
+    }
+    give result;
+}
+
+// PCG32 output. state[0] is the 64-bit state, state[1] the increment (odd for
+// the full period); state must hold at least two elements. Advances state[0]:
+// state = state * 6364136223846793005 + increment (mod 2^64). Gives the 32-bit
+// output: xorshifted = ((state >> 18) ^ state) >> 27, rot = state >> 59,
+// output = (xorshifted >> rot) | (xorshifted << ((32 - rot) & 31)).
+expose routine rng_pcg32(state) -> I64 {
+    change s: I64 = state;
+    change old: I64 = s[0];
+    change product: I64 = rng_mul64(old, 6364136223846793005);
+    s[0] = rng_add64(product, s[1]);
+    change x: I64 = ((old >> 18) & 70368744177663) ^ old;
+    change xs: I64 = (x >> 27) & 4294967295;
+    change rot: I64 = (old >> 59) & 31;
+    give ((xs >> rot) | (xs << ((32 - rot) & 31))) & 4294967295;
+}
+
+// next_u64 modulo limit. limit <= 0 gives 0 and does not advance the state.
+// The sign bit of the draw is cleared first, so the value is non-negative but
+// not exactly uniform (0 is twice as likely as any other magnitude); the
+// modulo then favours low remainders. Use a power-of-two limit for exact
+// uniformity.
+expose routine rng_next_bounded(state, limit) -> I64 {
+    select limit <= 0 {
+        1 => { give 0; }
+    }
+    change raw: I64 = rng_next_u64(state);
+    change mag: I64 = raw & 9223372036854775807;
+    give mag % limit;
+}
+
+// Fisher-Yates shuffle of items in place using rng_next_bounded; gives 0.
+// Every index pair is swapped by element assignment, so items is any array.
+expose routine rng_shuffle(items, state) -> I64 {
+    change a: I64 = items;
+    change i: I64 = len(a) - 1;
+    repeat i > 0 {
+        change j: I64 = rng_next_bounded(state, i + 1);
+        change t: I64 = a[i];
+        a[i] = a[j];
+        a[j] = t;
+        i = i - 1;
+    }
+    give 0;
+}

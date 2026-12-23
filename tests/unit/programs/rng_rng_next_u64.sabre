@@ -1,0 +1,46 @@
+// Unit test: math.rng rng_next_u64.
+// Routines copied verbatim from stdlib/math/rng.sabre (rng_xorshift64 is a
+// callee of rng_next_u64). Module header omitted: stage0 has no module
+// linking and the first unit is the entry. Expected values computed
+// independently with 64-bit arithmetic. Exit code is the failed-check count.
+
+// One xorshift64 step (shifts 13, 7, 17) on state[0] and gives the new value.
+// The state must be non-zero; seed it with rng_xorshift_seed. state must hold
+// at least one element. Left shifts drop the high bits, so no overflow trap;
+// the right shift is arithmetic, so it is masked to 57 bits.
+expose routine rng_xorshift64(state) -> I64 {
+    change s: I64 = state;
+    change x: I64 = s[0];
+    x = x ^ (x << 13);
+    x = x ^ ((x >> 7) & 144115188075855871);
+    x = x ^ (x << 17);
+    s[0] = x;
+    give x;
+}
+
+// Next 64-bit value: alias of rng_xorshift64, the source for the routines
+// below.
+expose routine rng_next_u64(state) -> I64 {
+    give rng_xorshift64(state);
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change state: I64 = [88172645463325252];
+
+    actual = rng_next_u64(state);
+    expected = 8748534153485358512;
+    failures = failures + (actual != expected) + (state[0] != expected);
+
+    actual = rng_next_u64(state);
+    expected = 3040900993826735515;
+    failures = failures + (actual != expected) + (state[0] != expected);
+
+    actual = rng_next_u64(state);
+    expected = 3453997556048239312;
+    failures = failures + (actual != expected) + (state[0] != expected);
+
+    give failures;
+}

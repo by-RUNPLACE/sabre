@@ -1,0 +1,92 @@
+// Unit test: math.stats stats_variance.
+// Routines copied verbatim from stdlib/math/stats.sabre (stats_sum and
+// stats_mean_floor are callees of stats_variance). Module header omitted:
+// stage0 has no module linking and the first unit is the entry.
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+// Sum; 0 when empty. Fits: the mathematical sum.
+expose routine stats_sum(items) -> I64 {
+    change t: I64 = 0;
+    repeat item in items {
+        t = t + item;
+    }
+    give t;
+}
+
+// Mean rounded toward negative infinity; 0 when empty. Fits: the sum.
+expose routine stats_mean_floor(items) -> I64 {
+    change n: I64 = len(items);
+    select n <= 0 {
+        1 => { give 0; }
+    }
+    change t: I64 = stats_sum(items);
+    change q: I64 = t / n;
+    select t % n < 0 {
+        1 => { q = q - 1; }
+    }
+    give q;
+}
+
+// Sum of squared deviations from stats_mean_floor, divided by count with
+// floor; 0 when empty. Fits: element - mean, its square, the running total.
+expose routine stats_variance(items) -> I64 {
+    change n: I64 = len(items);
+    select n <= 0 {
+        1 => { give 0; }
+    }
+    change m: I64 = stats_mean_floor(items);
+    change t: I64 = 0;
+    repeat item in items {
+        change d: I64 = item - m;
+        t = t + d * d;
+    }
+    give t / n;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+
+    // An empty array gives 0.
+    actual = stats_variance([]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // No spread.
+    actual = stats_variance([2, 2, 2]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Mean 2: squares 1 + 0 + 1 + 4 = 6, 6 / 4 floors to 1.
+    actual = stats_variance([1, 2, 3, 4]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Mean 2: squares 1 + 1 = 2, 2 / 2 = 1.
+    actual = stats_variance([1, 3]);
+    expected = 1;
+    failures = failures + (actual != expected);
+
+    // Mean 1: squares 0 + 1 = 1, 1 / 2 floors to 0.
+    actual = stats_variance([1, 2]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Mean 0: squares 4 + 0 + 4 = 8, 8 / 3 floors to 2.
+    actual = stats_variance([-2, 0, 2]);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    // One element has no spread.
+    actual = stats_variance([5]);
+    expected = 0;
+    failures = failures + (actual != expected);
+
+    // Mean 2: squares 4 + 1 + 0 + 1 + 4 = 10, 10 / 5 = 2.
+    actual = stats_variance([0, 1, 2, 3, 4]);
+    expected = 2;
+    failures = failures + (actual != expected);
+
+    give failures;
+}

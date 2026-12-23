@@ -1,0 +1,59 @@
+// Unit test: math.rng rng_xorshift64.
+// Routine copied verbatim from stdlib/math/rng.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Expected values computed independently with 64-bit arithmetic
+// (PowerShell [long] shifts and a BigInteger reference agree).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+// One xorshift64 step (shifts 13, 7, 17) on state[0] and gives the new value.
+// The state must be non-zero; seed it with rng_xorshift_seed. state must hold
+// at least one element. Left shifts drop the high bits, so no overflow trap;
+// the right shift is arithmetic, so it is masked to 57 bits.
+expose routine rng_xorshift64(state) -> I64 {
+    change s: I64 = state;
+    change x: I64 = s[0];
+    x = x ^ (x << 13);
+    x = x ^ ((x >> 7) & 144115188075855871);
+    x = x ^ (x << 17);
+    s[0] = x;
+    give x;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+    change expected: I64 = 0;
+    change state: I64 = [88172645463325252];
+
+    actual = rng_xorshift64(state);
+    expected = 8748534153485358512;
+    failures = failures + (actual != expected) + (state[0] != expected);
+
+    actual = rng_xorshift64(state);
+    expected = 3040900993826735515;
+    failures = failures + (actual != expected) + (state[0] != expected);
+
+    actual = rng_xorshift64(state);
+    expected = 3453997556048239312;
+    failures = failures + (actual != expected) + (state[0] != expected);
+
+    actual = rng_xorshift64(state);
+    expected = -2015011221783540763;
+    failures = failures + (actual != expected) + (state[0] != expected);
+
+    actual = rng_xorshift64(state);
+    expected = 8204724074003728306;
+    failures = failures + (actual != expected) + (state[0] != expected);
+
+    actual = rng_xorshift64(state);
+    expected = -645497764151228867;
+    failures = failures + (actual != expected) + (state[0] != expected);
+
+    // A zero state is a fixed point: it stays zero.
+    change zero_state: I64 = [0];
+    actual = rng_xorshift64(zero_state);
+    expected = 0;
+    failures = failures + (actual != expected) + (zero_state[0] != 0);
+
+    give failures;
+}
