@@ -1,0 +1,54 @@
+// defer_resource.sabre - defer as a resource guard. process() acquires a
+// lock and a buffer and releases them LIFO, whether it gives early or not;
+// a loop body registers one defer per iteration and each sees its own slot.
+// Run: bootstrap\stage0\seed.exe examples\stage0\defer_resource.sabre
+
+routine process(job: I32) -> I32 {
+    console.write("[lock ");
+    console.write(job);
+    console.write("] ");
+    defer {
+        console.write("[unlock ");
+        console.write(job);
+        console.write("] ");
+    }
+    console.write("[open ");
+    console.write(job);
+    console.write("] ");
+    defer {
+        console.write("[close ");
+        console.write(job);
+        console.write("] ");
+    }
+    select job == 5 {
+        1 => {
+            console.write("[abort] ");
+            give 0 - 1;
+        }
+        _ => { }
+    }
+    give job * 10;
+}
+
+unit main() -> I32 {
+    console.write("ok=");
+    console.write(process(2));
+    console.write(" early=");
+    console.write(process(5));
+    console.write(" ");
+    change i = 0;
+    repeat i < 2 {
+        value slot = i;
+        defer {
+            console.write("[tick ");
+            console.write(slot);
+            console.write("] ");
+        }
+        console.write("[work ");
+        console.write(slot);
+        console.write("] ");
+        i = i + 1;
+    }
+    console.write("done");
+    give 0;
+}

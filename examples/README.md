@@ -7,8 +7,9 @@ SABRE programs.
   `contracts.sabre`, `generics.sabre` and `ownership.sabre` are design examples
   for the full language: they are specifications of intent and do not run until
   the compiler exists.
-- `stage0/` - short programs in the subset the machine-code seed runs. They
-  contain no comments.
+- `stage0/` - short programs in the subset the machine-code seed runs. The
+  first five are one-line expression examples; the four feature examples carry
+  a header comment.
 
 Every file is valid SABRE according to `../specification/`. If an example and
 the specification disagree, the specification wins and the example is fixed.
@@ -69,6 +70,23 @@ They write nothing.
 | `precedence.sabre` | 3 | `1 + 2 * 3 - 4` |
 | `variables.sabre` | 46 | `40 + 2 * 3` through `value`/`change` and assignment |
 
+## stage0 feature examples
+
+Recorded 2026-12-23 by running each program with the seed injected from
+`bootstrap/stage0/seed.hex`. Each is a small complete program, not a feature
+demo, and writes one line with `console.write`.
+
+| File | Topic | Exit | Output |
+| --- | --- | --- | --- |
+| `shape_contract.sabre` | contracts, `extend ... conforms`, default method, dispatch per receiver type | 0 | `circle=12 circle=48 shape=15 shape=12 tri=21 total=108` |
+| `module_inventory.sabre` | dotted unit header, `use ... as`, `expose`/`private` through the alias | 0 | `value=84 low=0 reorder=29` |
+| `color_bits.sabre` | hex and binary literals, bitwise and/shift, channel packing | 0 | `rgb=192,128,64 dim=6307872 visible=0 blink=1` |
+| `defer_resource.sabre` | `defer` guards, LIFO on `give`, per-iteration defers | 0 | `ok=[lock 2] [open 2] [close 2] [unlock 2] 20 early=[lock 5] [open 5] [abort] [close 5] [unlock 5] -1 [work 0] [tick 0] [work 1] [tick 1] done` |
+
+`module_inventory.sabre` declares `unit shop.inventory;` and calls its own
+routines through `use shop.inventory as inv;`. The private `reorderPoint` is
+reachable through the alias because the alias names the file's own module.
+
 ## stage0 limits these examples illustrate
 
 The supported subset is listed in `../bootstrap/stage0/README.md`. The examples
@@ -78,9 +96,10 @@ stay inside it:
   `unit main() -> I32 { ... }` and ends with `give 0` (or a computed value in
   `stage0/`), which is the recorded exit code. `unit main;` would be bodyless
   and would run nothing.
-- There are no imports or modules yet, so `arrays.sabre` copies its `sum`,
-  `find` and `sort` routines into the file instead of loading them from
-  `stdlib/core`.
+- `use` aliases resolve routine calls and `expose`/`private` visibility is
+  checked through them, but there is no file loading or separate compilation,
+  so `arrays.sabre` copies its `sum`, `find` and `sort` routines into the file
+  instead of loading them from `stdlib/core`.
 - Text has no concatenation, slicing or escape sequences, so output is built
   from several `console.write` calls and each program writes one line.
 - Every value is one 64-bit word. `arithmetic.sabre` casts with `as I8`/`as U8`;

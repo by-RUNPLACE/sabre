@@ -1,0 +1,68 @@
+// shape_contract.sabre - contracts and method dispatch. Shape requires
+// area() and provides a default label(); Circle, Rect and Tri extend it, and
+// each receiver type dispatches to its own area. Arrays of shapes are totalled.
+// Run: bootstrap\stage0\seed.exe examples\stage0\shape_contract.sabre
+
+contract Shape {
+    routine area() -> I32;
+    routine label() -> Text { give "shape"; }
+}
+
+record Circle {
+    radius: I32;
+}
+
+record Rect {
+    width: I32;
+    height: I32;
+}
+
+record Tri {
+    base: I32;
+    rise: I32;
+}
+
+extend Circle conforms Shape {
+    routine area() -> I32 { give self.radius * self.radius * 3; }
+    routine label() -> Text { give "circle"; }
+}
+
+extend Rect conforms Shape {
+    routine area() -> I32 { give self.width * self.height; }
+}
+
+extend Tri conforms Shape {
+    routine area() -> I32 { give self.base * self.rise / 2; }
+    routine label() -> Text { give "tri"; }
+}
+
+unit main() -> I32 {
+    value circles = [Circle { radius: 2 }, Circle { radius: 4 }];
+    value rects = [Rect { width: 3, height: 5 }, Rect { width: 6, height: 2 }];
+    value tris = [Tri { base: 6, rise: 7 }];
+    change total = 0;
+    repeat c in circles {
+        console.write(c.label());
+        console.write("=");
+        console.write(c.area());
+        console.write(" ");
+        total = total + c.area();
+    }
+    repeat r in rects {
+        console.write(r.label());
+        console.write("=");
+        console.write(r.area());
+        console.write(" ");
+        total = total + r.area();
+    }
+    repeat t in tris {
+        console.write(t.label());
+        console.write("=");
+        console.write(t.area());
+        console.write(" ");
+        total = total + t.area();
+    }
+    console.write("total=");
+    console.write(total);
+    give 0;
+}

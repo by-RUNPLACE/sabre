@@ -1,0 +1,40 @@
+// color_bits.sabre - hexadecimal and binary literals with bit operations.
+// A packed RGB word is split into channels, dimmed by half and packed again;
+// a binary flag byte is decoded with masks and shifts.
+// Run: bootstrap\stage0\seed.exe examples\stage0\color_bits.sabre
+
+routine channel(word: I32, shift: I32) -> I32 {
+    give (word >> shift) & 0xFF;
+}
+
+routine dim(byte: I32) -> I32 {
+    give byte / 2;
+}
+
+routine pack(red: I32, green: I32, blue: I32) -> I32 {
+    give red << 16 | green << 8 | blue;
+}
+
+unit main() -> I32 {
+    value color = 0x00_C0_80_40;
+    value red = channel(color, 16);
+    value green = channel(color, 8);
+    value blue = channel(color, 0);
+    value dimmed = pack(dim(red), dim(green), dim(blue));
+    value flags = 0b1010_0110;
+    value visible = flags & 0b0000_0001;
+    value blink = flags >> 5 & 1;
+    console.write("rgb=");
+    console.write(red);
+    console.write(",");
+    console.write(green);
+    console.write(",");
+    console.write(blue);
+    console.write(" dim=");
+    console.write(dimmed);
+    console.write(" visible=");
+    console.write(visible);
+    console.write(" blink=");
+    console.write(blink);
+    give 0;
+}

@@ -1,0 +1,33 @@
+// module_inventory.sabre - module-style declarations. The dotted unit header
+// names this file's module, use brings it in under an as alias, and
+// expose/private decide what a call through that alias may reach.
+// Run: bootstrap\stage0\seed.exe examples\stage0\module_inventory.sabre
+
+unit shop.inventory;
+
+use shop.inventory as inv;
+use core.console;
+
+expose routine stockValue(price: I32, count: I32) -> I32 {
+    give price * count;
+}
+
+expose routine lowStock(count: I32, floor: I32) -> I32 {
+    give count <= floor;
+}
+
+private routine reorderPoint(count: I32) -> I32 {
+    give count * 2 + 5;
+}
+
+unit main() -> I32 {
+    value price = 7;
+    value count = 12;
+    console.write("value=");
+    console.write(inv.stockValue(price, count));
+    console.write(" low=");
+    console.write(inv.lowStock(count, 5));
+    console.write(" reorder=");
+    console.write(inv.reorderPoint(count));
+    give 0;
+}
