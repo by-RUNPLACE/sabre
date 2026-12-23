@@ -9,14 +9,19 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Running
 
-- none. Subagents hit the free-model usage limit again and the four queued
-  agents were cancelled; the main session continues the areas directly, one
-  verified commit at a time.
+- 20 subagents in flight in disjoint areas (2026-12-23):
+  generics completion in the seed (`seed.hex`); assembler `memory_alu_more`;
+  compiler `typecheck.sabre`; compiler `lower.sabre`; compiler `mangle.sabre`;
+  linker `elf_image`; linker `macho_image`; linker `reloc`; linker
+  `imports_build`; runtime `stdio`/`io`; stdlib collections domain; stdlib core
+  more routines; tools disassembler; tools linter; tools debugger/profiler;
+  packages registry/cache/fetch; selfhost lexer; spec conformance cases
+  (169+); compile-fail cases; examples. Each finished area is verified by the
+  main session, documented, committed and pushed, then replaced.
 
 ## Blocked
 
-- Subagent execution is blocked by the free-model usage limit (2026-12-20).
-  Direct work in the main session is not blocked.
+- none.
 
 ## Next areas (in order)
 
