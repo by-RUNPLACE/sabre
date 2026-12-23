@@ -89,7 +89,12 @@ Statements and declarations:
   The unit name is not required to be `main` yet.
 - `record Name { field: Type; ... }` declarations before the unit; up to 4
   record types and 16 fields total. Field types are skipped with balanced
-  brackets and parentheses, not checked.
+  brackets and parentheses, not checked. A generic parameter list
+  `record Name<T, ...>` (up to 4 parameters) is parsed and ignored.
+- `variant Name<T, ...>` and `routine name<T, ...>` generic parameter lists
+  (up to 4) are parsed and ignored; a generic parameter is a placeholder for
+  any type. Explicit generic arguments at use sites (`f<I64>(x)`,
+  `Box<I64> { ... }`) are not accepted yet.
 - `use` declarations and `expose`/`private` visibility prefixes are parsed and
   ignored; there is no module resolution or visibility enforcement.
 - `value name[: Type] = expression;`
@@ -239,7 +244,7 @@ Expressions:
 
 Not supported yet: nested routine declarations, record patterns,
 `within`, `parallel`, the `Bool` type,
-generics, pointers, module resolution (`use` and `expose`/`private`
+explicit generic arguments at use sites, pointers, module resolution (`use` and `expose`/`private`
 are parsed and ignored), meta, text concatenation/slicing/mutation, file
 append/delete and directory operations, and 128-bit integers (a stage0 value
 is 64 bits; `as I128`/`as U128` are parse errors).
@@ -625,6 +630,11 @@ data references are RIP-relative. Internal routines use this convention:
 | 0xA73D | `check_conformance` | every required contract member is provided |
 | 0xA85E | `method_or_field` | `.name` postfix: method dispatch or field read |
 | 0xB000 | contract tables | contract names, member lists, conformance pairs, extend methods (to 0xB660) |
+| 0xF343 | generics tables | routine/record/variant generic parameter counts and list spans (to 0xFB8F) |
+| 0xFB90 | `scan_generic_args` | count and balance a `<...>` argument list |
+| 0xFCB4 | `routine_generic_head` | routine generic parameters, then `(` |
+| 0xFD24 | `record_generic_head` | record generic parameters, then `{` |
+| 0xFD88 | `variant_generic_head` | variant generic parameters, then `{` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

@@ -1221,8 +1221,7 @@ zeros 2464
 E8 AD E7 FF FF                                   ; 0x2A48 call read_word (0x11FA)
 49 89 C5                                         ; 0x2A4D mov r13,rax
 49 89 D6                                         ; 0x2A50 mov r14,rdx
-B1 28                                            ; 0x2A53 mov cl,'('
-E8 3D E8 FF FF                                   ; 0x2A55 call expect_char (0x1297)
+E8 5C D2 00 00 90 90                             ; 0x2A53 call routine_generic_head (0xFCB4); nop x2
 48 89 5D F8                                      ; 0x2A5A mov [rbp-8],rbx (parameter list start)
 45 31 FF                                         ; 0x2A5E xor r15d,r15d (parameter count)
 E8 47 E8 FF FF                                   ; 0x2A61 call skip_ws (0x12AD)
@@ -3360,8 +3359,7 @@ E8 E7 8E FF FF                                   ; 0x830E call 0x11FA
 48 89 45 F0                                      ; 0x8345 mov [rbp-16],rax
 48 8D 3D F8 FC FF FF                             ; 0x8349 lea rdi,[rip+record_field_starts]
 48 89 04 CF                                      ; 0x8350 mov [rdi+rcx*8],rax
-B1 7B                                            ; 0x8354 mov cl,'{'
-E8 3C 8F FF FF                                   ; 0x8356 call 0x1297
+E9 CB 79 00 00 90 90                             ; 0x8354 jmp record_generic_head (0xFD24); nop x2: record generics, then '{'
 E8 4D 8F FF FF                                   ; 0x835B call 0x12AD
 80 3B 7D                                         ; 0x8360 cmp byte [rbx],'}'
 0F 84 44 00 00 00                                ; 0x8363 je prd_done
@@ -3939,8 +3937,7 @@ E8 C3 84 FF FF           ; 0x8D32 call read_word (0x11FA)
 48 89 45 F0              ; 0x8D69 mov [rbp-16],rax (case start)
 48 8D 3D D4 FD FF FF     ; 0x8D6D lea rdi,[rip-0x22C] (variant_case_starts 0x8B48)
 48 89 04 CF              ; 0x8D74 mov [rdi+rcx*8],rax
-B1 7B                    ; 0x8D78 mov cl,'{'
-E8 18 85 FF FF           ; 0x8D7A call expect_char (0x1297)
+E9 0B 70 00 00 90 90     ; 0x8D78 jmp variant_generic_head (0xFD88); nop x2: variant generics, then '{'
 ; case loop @0x8D7F: at least one case (grammar)
 E8 76 84 FF FF           ; 0x8D7F call read_word (0x11FA)
 48 8B 0D FD FD FF FF     ; 0x8D84 mov rcx,[rip-0x203] (case_total 0x8B88)
@@ -6132,4 +6129,193 @@ C9                                               ; 0xF33C leave
 C3                                               ; 0xF33D ret
 E9 AE 2C FF FF                                   ; 0xF33E error: jmp error_thunk (0x1FF1)
 ; 0xF343..0x10000 spare (3261)
-zeros 3261
+; =====================================================================
+; Generics support: generic parameter lists on routine, record and
+; variant declarations, and explicit generic arguments at use sites.
+; Types are still parsed and ignored; a generic parameter is a
+; placeholder that accepts any value. Tables and code live in the free
+; .idata tail 0xF343..0x10000.
+; =====================================================================
+; ---- generics tables @0xF343 ----
+; 0xF343 routine_generic_counts[128] (1024): generic parameter count per routine
+zeros 1024
+; 0xF743 routine_generic_ptrs[128] (1024): source span ('<') of each routine list
+zeros 1024
+; 0xFB43 record_generic_counts[4] (32)
+zeros 32
+; 0xFB63 variant_generic_counts[4] (32)
+zeros 32
+; 0xFB83 pending_type_args (8): explicit argument count, -1 = none
+zeros 8
+; 0xFB8B..0xFB8F pad
+zeros 5
+
+; ---- scan_generic_args @0xFB90: rbx at '<'; eax = argument count or -1 ----
+; Counts top-level comma-separated arguments, balances ()[]<> and skips a
+; '->' arrow. An empty list, a leading/double/trailing comma, an unbalanced
+; end or a '{' '}' ';' '=' at depth 0 fails with eax = -1. On success r8 is
+; the character after the closing '>'. rbx is unchanged; no argument type
+; is validated beyond the bracket balance.
+55                                              ; 0xFB90 push rbp
+48 89 E5                                        ; 0xFB91 mov rbp,rsp
+48 83 EC 10                                     ; 0xFB94 sub rsp,0x10
+48 89 5D F8                                     ; 0xFB98 mov [rbp-8],rbx (list start)
+4C 8D 43 01                                     ; 0xFB9C lea r8,[rbx+1] (scan cursor)
+45 31 C9                                        ; 0xFBA0 xor r9d,r9d (bracket depth)
+41 BA 01 00 00 00                                ; 0xFBA3 mov r10d,1 (nothing yet / after comma)
+45 31 DB                                        ; 0xFBA9 xor r11d,r11d (comma count)
+41 0F B6 00                                     ; 0xFBAC movzx eax,byte [r8] (loop)
+84 C0                                           ; 0xFBB0 test al,al
+0F 84 F5 00 00 00                                ; 0xFBB2 jz sga_fail (0xFCAD)
+3C 3C                                           ; 0xFBB8 cmp al,'<'
+0F 84 6B 00 00 00                                ; 0xFBBA je sga_open (0xFC2B)
+3C 5B                                           ; 0xFBC0 cmp al,'['
+0F 84 63 00 00 00                                ; 0xFBC2 je sga_open (0xFC2B)
+3C 28                                           ; 0xFBC8 cmp al,'('
+0F 84 5B 00 00 00                                ; 0xFBCA je sga_open (0xFC2B)
+3C 3E                                           ; 0xFBD0 cmp al,'>'
+0F 84 9A 00 00 00                                ; 0xFBD2 je sga_gt (0xFC72)
+3C 5D                                           ; 0xFBD8 cmp al,']'
+0F 84 56 00 00 00                                ; 0xFBDA je sga_close (0xFC36)
+3C 29                                           ; 0xFBE0 cmp al,')'
+0F 84 4E 00 00 00                                ; 0xFBE2 je sga_close (0xFC36)
+3C 2C                                           ; 0xFBE8 cmp al,','
+0F 84 5A 00 00 00                                ; 0xFBEA je sga_comma (0xFC4A)
+3C 20                                           ; 0xFBF0 cmp al,' '
+0F 84 2B 00 00 00                                ; 0xFBF2 je sga_next (0xFC23)
+3C 09                                           ; 0xFBF8 cmp al,9
+0F 84 23 00 00 00                                ; 0xFBFA je sga_next (0xFC23)
+3C 7B                                           ; 0xFC00 cmp al,'{'
+0F 84 A5 00 00 00                                ; 0xFC02 je sga_fail (0xFCAD)
+3C 7D                                           ; 0xFC08 cmp al,'}'
+0F 84 9D 00 00 00                                ; 0xFC0A je sga_fail (0xFCAD)
+3C 3B                                           ; 0xFC10 cmp al,';'
+0F 84 95 00 00 00                                ; 0xFC12 je sga_fail (0xFCAD)
+3C 3D                                           ; 0xFC18 cmp al,'='
+0F 84 8D 00 00 00                                ; 0xFC1A je sga_fail (0xFCAD)
+45 31 D2                                        ; 0xFC20 xor r10d,r10d (ordinary character)
+49 FF C0                                        ; 0xFC23 inc r8 (next)
+E9 81 FF FF FF                                  ; 0xFC26 jmp sga_loop (0xFBAC)
+41 FF C1                                        ; 0xFC2B inc r9d (open)
+45 31 D2                                        ; 0xFC2E xor r10d,r10d
+E9 ED FF FF FF                                  ; 0xFC31 jmp sga_next (0xFC23)
+45 85 C9                                        ; 0xFC36 test r9d,r9d (close)
+0F 84 6E 00 00 00                               ; 0xFC39 jz sga_fail (0xFCAD)
+41 FF C9                                        ; 0xFC3F dec r9d
+45 31 D2                                        ; 0xFC42 xor r10d,r10d
+E9 D9 FF FF FF                                  ; 0xFC45 jmp sga_next (0xFC23)
+45 85 C9                                        ; 0xFC4A test r9d,r9d (comma)
+0F 85 17 00 00 00                               ; 0xFC4D jnz sga_comma_in (0xFC6A)
+45 85 D2                                        ; 0xFC53 test r10d,r10d
+0F 85 51 00 00 00                               ; 0xFC56 jnz sga_fail (0xFCAD): empty argument
+41 FF C3                                        ; 0xFC5C inc r11d
+41 BA 01 00 00 00                               ; 0xFC5F mov r10d,1
+E9 B9 FF FF FF                                  ; 0xFC65 jmp sga_next (0xFC23)
+45 31 D2                                        ; 0xFC6A xor r10d,r10d (comma_in)
+E9 B1 FF FF FF                                  ; 0xFC6D jmp sga_next (0xFC23)
+41 80 78 FF 2D                                  ; 0xFC72 cmp byte [r8-1],'-' (gt)
+0F 84 14 00 00 00                               ; 0xFC77 je sga_arrow (0xFC91): '->'
+45 85 C9                                        ; 0xFC7D test r9d,r9d
+0F 84 13 00 00 00                               ; 0xFC80 jz sga_end (0xFC99)
+41 FF C9                                        ; 0xFC86 dec r9d
+45 31 D2                                        ; 0xFC89 xor r10d,r10d
+E9 92 FF FF FF                                  ; 0xFC8C jmp sga_next (0xFC23)
+45 31 D2                                        ; 0xFC91 xor r10d,r10d (arrow)
+E9 8A FF FF FF                                  ; 0xFC94 jmp sga_next (0xFC23)
+45 85 D2                                        ; 0xFC99 test r10d,r10d (end)
+0F 85 0B 00 00 00                               ; 0xFC9C jnz sga_fail (0xFCAD): empty/trailing comma
+41 FF C3                                        ; 0xFCA2 inc r11d (argument count)
+49 FF C0                                        ; 0xFCA5 inc r8 (past '>')
+44 89 D8                                        ; 0xFCA8 mov eax,r11d
+C9                                              ; 0xFCAB leave
+C3                                              ; 0xFCAC ret
+B8 FF FF FF FF                                  ; 0xFCAD mov eax,-1 (fail)
+C9                                              ; 0xFCB2 leave
+C3                                              ; 0xFCB3 ret
+
+; ---- routine_generic_head @0xFCB4: routine generics, then '(' ----
+; Hook at 0x2A53 replaces `mov cl,'(' ; call expect_char`. Parses an
+; optional <...> list (capacity 4), records count and list span at the
+; routine's index (routine_count, the index add_routine will assign),
+; then requires '('.
+55                                              ; 0xFCB4 push rbp
+48 89 E5                                        ; 0xFCB5 mov rbp,rsp
+48 83 EC 10                                     ; 0xFCB8 sub rsp,0x10
+E8 EC 15 FF FF                                  ; 0xFCBC call skip_ws (0x12AD)
+80 3B 3C                                        ; 0xFCC1 cmp byte [rbx],'<'
+0F 85 4C 00 00 00                               ; 0xFCC4 jnz rgh_paren (0xFD16)
+48 89 5D F8                                     ; 0xFCCA mov [rbp-8],rbx (list start)
+E8 BD FE FF FF                                  ; 0xFCCE call scan_generic_args (0xFB90)
+83 F8 FF                                        ; 0xFCD3 cmp eax,-1
+0F 84 43 00 00 00                               ; 0xFCD6 je rgh_err (0xFD1F)
+83 F8 04                                        ; 0xFCDC cmp eax,4 (parameter capacity)
+0F 87 3A 00 00 00                               ; 0xFCDF ja rgh_err (0xFD1F)
+4C 89 C3                                        ; 0xFCE5 mov rbx,r8
+48 8B 0D 11 63 FF FF                            ; 0xFCE8 mov rcx,[rip+0x6311] (routine_count 0x6000)
+48 81 F9 80 00 00 00                            ; 0xFCEF cmp rcx,128 (routine capacity)
+0F 83 1A 00 00 00                               ; 0xFCF6 jae rgh_paren (0xFD16): add_routine diagnoses
+48 8D 3D 40 F6 FF FF                            ; 0xFCFC lea rdi,[rip-0x9C0] (routine_generic_counts 0xF343)
+48 89 04 CF                                     ; 0xFD03 mov [rdi+rcx*8],rax
+48 8D 3D 35 FA FF FF                            ; 0xFD07 lea rdi,[rip-0x5CB] (routine_generic_ptrs 0xF743)
+48 8B 55 F8                                     ; 0xFD0E mov rdx,[rbp-8]
+48 89 14 CF                                     ; 0xFD12 mov [rdi+rcx*8],rdx
+B1 28                                           ; 0xFD16 mov cl,'(' (rgh_paren)
+E8 7A 15 FF FF                                  ; 0xFD18 call expect_char (0x1297)
+C9                                              ; 0xFD1D leave
+C3                                              ; 0xFD1E ret
+E9 CD 22 FF FF                                  ; 0xFD1F jmp error_thunk (0x1FF1)
+
+; ---- record_generic_head @0xFD24: record generics, then '{' ----
+; Hook at 0x8354 replaces `mov cl,'{' ; call expect_char`. Parses an
+; optional <...> list (capacity 4), records the count at the record's
+; index (record_count, not yet incremented), then requires '{'.
+E8 84 15 FF FF                                   ; 0xFD24 call skip_ws (0x12AD)
+80 3B 3C                                         ; 0xFD29 cmp byte [rbx],'<'
+0F 85 31 00 00 00                                ; 0xFD2C jnz rgh2_none (0xFD63)
+E8 59 FE FF FF                                   ; 0xFD32 call scan_generic_args (0xFB90)
+83 F8 FF                                         ; 0xFD37 cmp eax,-1
+0F 84 43 00 00 00                                ; 0xFD3A je rgh2_fail (0xFD83)
+83 F8 04                                         ; 0xFD40 cmp eax,4
+0F 87 3A 00 00 00                                ; 0xFD43 ja rgh2_fail (0xFD83)
+4C 89 C3                                         ; 0xFD49 mov rbx,r8
+48 8B 0D AD 82 FF FF                             ; 0xFD4C mov rcx,[rip+0x82AD] (record_count 0x8000)
+48 8D 3D E9 FD FF FF                             ; 0xFD53 lea rdi,[rip-0x217] (record_generic_counts 0xFB43)
+48 89 04 CF                                      ; 0xFD5A mov [rdi+rcx*8],rax
+E9 14 00 00 00                                   ; 0xFD5E jmp rgh2_brace (0xFD77)
+48 8B 0D 96 82 FF FF                             ; 0xFD63 mov rcx,[rip+0x8296] (record_count) (none)
+48 8D 3D D2 FD FF FF                             ; 0xFD6A lea rdi,[rip-0x22E] (record_generic_counts)
+31 C0                                            ; 0xFD71 xor eax,eax
+48 89 04 CF                                      ; 0xFD73 mov [rdi+rcx*8],rax
+B1 7B                                            ; 0xFD77 mov cl,'{' (brace)
+E8 19 15 FF FF                                   ; 0xFD79 call expect_char (0x1297)
+E9 D8 85 FF FF                                   ; 0xFD7E jmp 0x835B (after the record '{')
+E9 69 22 FF FF                                   ; 0xFD83 jmp error_thunk (0x1FF1) (fail)
+
+; ---- variant_generic_head @0xFD88: variant generics, then '{' ----
+; Hook at 0x8D78 replaces `mov cl,'{' ; call expect_char`; same shape,
+; count at the variant's index (variant_count 0x8B00, not yet
+; incremented), table variant_generic_counts 0xFB63.
+E8 20 15 FF FF                                   ; 0xFD88 call skip_ws (0x12AD)
+80 3B 3C                                         ; 0xFD8D cmp byte [rbx],'<'
+0F 85 31 00 00 00                                ; 0xFD90 jnz vgh_none (0xFDC7)
+E8 F5 FD FF FF                                   ; 0xFD96 call scan_generic_args (0xFB90)
+83 F8 FF                                         ; 0xFD9B cmp eax,-1
+0F 84 43 00 00 00                                ; 0xFD9E je vgh_fail (0xFDE7)
+83 F8 04                                         ; 0xFDA4 cmp eax,4
+0F 87 3A 00 00 00                                ; 0xFDA7 ja vgh_fail (0xFDE7)
+4C 89 C3                                         ; 0xFDAD mov rbx,r8
+48 8B 0D 49 8D FF FF                             ; 0xFDB0 mov rcx,[rip-0x72B7] (variant_count 0x8B00)
+48 8D 3D A5 FD FF FF                             ; 0xFDB7 lea rdi,[rip-0x25B] (variant_generic_counts 0xFB63)
+48 89 04 CF                                      ; 0xFDBE mov [rdi+rcx*8],rax
+E9 14 00 00 00                                   ; 0xFDC2 jmp vgh_brace (0xFDDB)
+48 8B 0D 32 8D FF FF                             ; 0xFDC7 mov rcx,[rip-0x72CE] (variant_count) (none)
+48 8D 3D 8E FD FF FF                             ; 0xFDCE lea rdi,[rip-0x272] (variant_generic_counts)
+31 C0                                            ; 0xFDD5 xor eax,eax
+48 89 04 CF                                      ; 0xFDD7 mov [rdi+rcx*8],rax
+B1 7B                                            ; 0xFDDB mov cl,'{' (brace)
+E8 B5 14 FF FF                                   ; 0xFDDD call expect_char (0x1297)
+E9 98 8F FF FF                                   ; 0xFDE2 jmp 0x8D7F (case loop)
+E9 05 22 FF FF                                   ; 0xFDE7 jmp error_thunk (0x1FF1) (fail)
+
+; ---- 0xFDEC.. code space for later stages ----
+zeros 532

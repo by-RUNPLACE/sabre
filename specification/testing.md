@@ -1072,7 +1072,7 @@ Fact, exactly:
 | `tests/packages` | `run_packages_tests.ps1` | 30 probes | 30 passed, 0 failed | exit 0 = every check passed (`packages/src`) |
 | `tests/runtime` | `run_runtime_tests.ps1` | 18 probes | 18 passed, 0 failed | exit 0 = every check passed (`runtime/src`) |
 
-  Total: 1064 recorded cases (657 + 183 + 30 + 157 + 37), plus 36 linker checks
+  Total: 1075 recorded cases (668 + 183 + 30 + 157 + 37), plus 36 linker checks
   and 99 parse-checked units, 26 tools probes and 30 package probes.
 - `tests/stage0` has no README. Its 592 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's
