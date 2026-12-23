@@ -1,0 +1,5 @@
+unit main() -> I32 {
+    value t = "A\u{E9}B\0";
+    value n = len(t);
+    give t[0] + t[1] + t[2] + t[3] + t[n - 1] + n;
+}

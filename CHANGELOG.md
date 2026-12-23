@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- tests/spec: cases 169-183 for defers, nested unsafe scopes, record chains as arguments, variant payload arrays, select conditions, Text index boundaries and traps, integer casts, short-circuit effects, recursion depth, file overwrite roundtrip, Char/\u escapes, Text ordering, division signs and defer on skip/stop; spec suite 183/183.
 - stranded agent work completed and verified by the main session: assembler memory ALU forms (memory_alu_more), selfhost type checking (typecheck, typecheck_unify), tools disassembly tables and LSP server, package registry, and the stdlib collections domain (bit_set, deque, dynamic_array, list, ordered_map, ordered_map_ops); all parse-checked, parse suite 154/155 (the oversized compiler typecheck is separate).
 - selfhost x64 codegen units (codegen, codegen_frame, codegen_x64, codegen_x64_control, codegen_x64_frame, codegen_x64_mem): emission buffer, label table, frame layout, instruction encoders, relocations and memory forms, probe-verified.
 - package workspace unit (packages/src/workspace.sabre): member tables, lookup, edges, topological build order and summary, probe-verified.

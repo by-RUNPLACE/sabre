@@ -1,0 +1,9 @@
+unit main() -> I32 {
+    change n = 0;
+    n = n + (0 && console.write("a"));
+    n = n + (1 || console.write("b"));
+    n = n + (1 && console.write("c"));
+    n = n + (0 || console.write("d"));
+    console.write(n);
+    give (0 && 1 / 0) + (1 || 1 / 0) + (1 && 2) + (2 || 3);
+}

@@ -1,0 +1,17 @@
+routine label(n: I32) -> I32 {
+    value x = 1000;
+    change r = 0;
+    select n {
+        x => {
+            select x > 10 {
+                1 => { r = x + 1; }
+                _ => { r = x - 1; }
+            }
+        }
+    }
+    give r + x % 1000;
+}
+
+unit main() -> I32 {
+    give label(20) * 100 + label(5);
+}

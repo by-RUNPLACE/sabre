@@ -1,0 +1,16 @@
+variant Item {
+    Tagged(id: I32, name: Text),
+    Plain
+}
+
+unit main() -> I32 {
+    value items = [Item.Tagged(4, "ab"), Item.Plain, Item.Tagged(7, "xyz")];
+    change total = 0;
+    repeat item in items {
+        select item {
+            Item.Tagged(id: n, name: t) => { total = total + n * 10 + len(t); }
+            Item.Plain => { total = total + 1; }
+        }
+    }
+    give total;
+}

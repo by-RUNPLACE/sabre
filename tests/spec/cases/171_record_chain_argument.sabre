@@ -1,0 +1,18 @@
+record Point { x: I32; y: I32; }
+record Segment { a: Point; b: Point; }
+
+routine sum_point(p: Point) -> I32 {
+    give p.x + p.y;
+}
+
+routine sum_segment(s: Segment) -> I32 {
+    give sum_point(s.a) + sum_point(s.b);
+}
+
+unit main() -> I32 {
+    change s = Segment { a: Point { x: 1, y: 2 }, b: Point { x: 3, y: 4 } };
+    s.a.x = 10;
+    s.b.y = 20;
+    s.b = Point { x: 5, y: 6 };
+    give sum_segment(s);
+}

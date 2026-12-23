@@ -1,0 +1,9 @@
+unit main() -> I32 {
+    file.save("spec179_overwrite.txt", "first longer content");
+    file.save("spec179_overwrite.txt", "xy");
+    value t = file.read("spec179_overwrite.txt");
+    console.write(t);
+    file.save("spec179_overwrite.txt", "");
+    value e = file.read("spec179_overwrite.txt");
+    give len(t) + len(e) + (t == "xy");
+}

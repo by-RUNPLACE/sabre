@@ -1,0 +1,9 @@
+// Char literal escapes and \u{...} scalars; a char literal holding an
+// escaped double quote is left out (seed defect, docs/work-queue.md).
+unit main() -> I32 {
+    value a = ' ' + '~';
+    value b = '\0' + '\r' + '\n' + '\t';
+    value c = '\\' + '\'';
+    value d = '\u{10FFFF}';
+    give a + b + c + '\u{41}' + (d == 1114111) * 100 + ('\u{D7FF}' == 55295) * 10 + ('\u{E000}' == 57344);
+}

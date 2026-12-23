@@ -1,0 +1,10 @@
+routine sum(n: I32) -> I32 {
+    select n {
+        0 => { give 0; }
+        _ => { give n + sum(n - 1); }
+    }
+}
+
+unit main() -> I32 {
+    give sum(100);
+}

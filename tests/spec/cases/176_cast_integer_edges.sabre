@@ -1,0 +1,12 @@
+unit main() -> I32 {
+    value z = 0 - 1;
+    value b1 = (200 as I8) == (0 - 56);
+    value b2 = (z as U8) == 255;
+    value b3 = (32768 as I16) == (0 - 32768);
+    value b4 = (z as U16) == 65535;
+    value b5 = (4294967295 as I32) == z;
+    value b6 = (z as U32) == 4294967295;
+    value b7 = ((0 - 123456789) as I64) == (0 - 123456789);
+    value b8 = (z as U64) == z;
+    give b1 + b2 * 2 + b3 * 4 + b4 * 8 + b5 * 16 + b6 * 32 + b7 * 64 + b8 * 128;
+}

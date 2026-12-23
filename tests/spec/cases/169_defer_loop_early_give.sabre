@@ -1,0 +1,15 @@
+unit main() -> I32 {
+    defer { console.write("R"); }
+    change i = 0;
+    repeat i < 4 {
+        defer { console.write("L"); }
+        console.write(i);
+        i = i + 1;
+        select i {
+            2 => { give 9; }
+            _ => { }
+        }
+        defer { console.write("M"); }
+    }
+    give 0;
+}

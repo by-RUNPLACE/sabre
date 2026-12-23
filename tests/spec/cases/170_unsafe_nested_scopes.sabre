@@ -1,0 +1,18 @@
+routine f() -> I32 {
+    defer { console.write("r"); }
+    unsafe {
+        value x = 1;
+        defer { console.write("o"); }
+        unsafe {
+            value x = 2;
+            defer { console.write("i"); }
+            console.write(x);
+            give 7;
+        }
+    }
+    give 0;
+}
+
+unit main() -> I32 {
+    give f();
+}

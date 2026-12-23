@@ -1,0 +1,8 @@
+unit main() -> I32 {
+    value a = "ab";
+    value b = "abc";
+    value c = "\0a";
+    value d = "\0b";
+    value e = "abc";
+    give (a < b) + (b > a) * 2 + (a <= b) * 4 + (b >= a) * 8 + (b == e) * 16 + (c < d) * 32 + (d <= c) * 64 + (c != d) * 128 + (b <= e) * 256 + (a >= b) * 512;
+}

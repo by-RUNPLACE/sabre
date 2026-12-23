@@ -25,6 +25,7 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Defect findings
 
+- A Char literal holding a double quote is rejected in a declaration initializer: `value x = '"';` and `value x = '\"';` are parse errors, while `give '"';` works. The initializer scanner probably treats the quote as a Text opener.
 - Deep nesting: 2650 nested parentheses parse; 2700 overflow the seed stack
   (0xC00000FD, deterministic). A nesting limit with a clean parse error is
   needed. Input kept: `tests/fuzz/crashes/crash_deep_parens_3000.sabre`.
@@ -52,7 +53,7 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 ## Snapshot (2026-12-21, verified after the last merge)
 
 - seed: exit 46; 61952 bytes (image 0x10000).
-- tests: stage0 657, spec 168, e2e 30, unit 115, compile-fail 37 = 1007 cases,
+- tests: stage0 657, spec 183, e2e 30, unit 157, compile-fail 37 = 1064 cases,
   linker 36 checks and 99 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256

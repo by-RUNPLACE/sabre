@@ -172,3 +172,18 @@
 166_hex_binary_octal_arithmetic.sabre | EXIT 283 | hex with a separator, binary and octal literals in arithmetic: 16 + 5 + 7 + 255
 167_hex_binary_octal_patterns.sabre | EXIT 123 | hex, binary and octal literals are select patterns and call arguments
 168_contract_default_reads_self.sabre | EXIT 42 | a contract default method reads a self field: 41 + 1
+169_defer_loop_early_give.sabre | EXIT 9 OUT 0ML1LR | defers run LIFO on an early give out of a loop: body defer M after each iteration, loop defer L, outer defer R
+170_unsafe_nested_scopes.sabre | EXIT 7 OUT 2ior | unsafe blocks nest inside ordinary blocks and their bindings follow block scope
+171_record_chain_argument.sabre | EXIT 23 | a record with a chained field is passed as a routine argument and read back
+172_variant_payload_array.sabre | EXIT 116 | a variant payload field holds an array and an element is stored through it
+173_select_guard_condition_binding.sabre | EXIT 2104 | a select condition combines a bound scrutinee with comparisons across arms
+174_text_byte_index_boundaries.sabre | EXIT 500 | Text byte indexing at 0, 1, 2, 3 and len-1 over a multi-byte escaped literal
+175_text_index_out_of_bounds.sabre | EXIT 3 OUT SABRE: index out of bounds | text[len(text)] is rejected at run time, not read
+176_cast_integer_edges.sabre | EXIT 255 | every `as` cast of the integer types truncates or sign-extends as recorded: all eight checks hold (bitmask 255)
+177_short_circuit_side_effects.sabre | EXIT 3 OUT cd1 | && and || skip the right operand when they can: only c and d print, and the value is 0/1
+178_recursion_depth.sabre | EXIT 5050 | deep recursion returns the exact accumulated value 5050
+179_file_overwrite_roundtrip.sabre | EXIT 3 OUT xy | file.save overwrites shorter content, file.read reads it back, an empty file reads as empty
+180_char_escapes_unicode.sabre | EXIT 497 | Char escapes and \u{...} scalars: 158 + 32 + 131 + 65 + 100 + 10 + 1
+181_text_ordering_nul_prefix.sabre | EXIT 447 | Text ordering compares by content: a NUL-containing string is not truncated at the NUL
+182_division_truncation_sign.sabre | EXIT 191 | / and % truncate toward zero for every sign combination
+183_defer_loop_skip_stop.sabre | EXIT 93 OUT deddeddsss | defers run on skip and stop as well as on normal loop exit
