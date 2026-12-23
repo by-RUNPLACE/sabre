@@ -1,0 +1,101 @@
+// SABRE compiler - incremental query database model (bootstrap source).
+// specification/incremental.md: fingerprints (3.4), dependency records
+// (2.4), query result cache (5.3) and invalidation (4.1, 4.3, 5.5).
+// Tables are flat caller-owned I64 arrays (stage0 has no Bool or dynamic
+// arrays and one 64-bit word per value).
+// SHA-256 (3.4) needs 128/256-bit arithmetic, absent here. fp_bytes is
+// CRC-64/ECMA-182 (poly 0x42F0E1EBA9EA3693, MSB-first, init 0, no final xor):
+// a stable 64-bit mix, not collision resistant; fp_text length-prefixes (3.4).
+// Check value: fp_bytes("123456789") = 0x6C40DF5F0B497347.
+unit sabre.compiler.incremental;
+
+// Fingerprints (3.4, 4.1).
+expose routine fp_bytes(text) { give fp_at(0, text, 0); }
+routine fp_at(h, text, i) {
+    select i >= len(text) { 1 => { give h; } }
+    give fp_at(fp_bits(h ^ ((text[i] & 255) << 56), 8), text, i + 1);
+}
+routine fp_bits(acc, n) {
+    select n == 0 { 1 => { give acc; } }
+    select (acc & (1 << 63)) != 0 {
+        1 => { give fp_bits((acc << 1) ^ 4823603603198064275, n - 1); }
+    }
+    give fp_bits(acc << 1, n - 1);
+}
+expose routine fp_text(text) { give fp_mix(fp_bytes(text), len(text)); }
+expose routine fp_mix(h, word) { give fp_word(h, word, 0); }
+routine fp_word(h, word, i) {
+    select i >= 8 { 1 => { give h; } }
+    give fp_word(fp_bits(h ^ (((word >> (i * 8)) & 255) << 56), 8), word, i + 1);
+}
+// Domain-separated query key hash (3.4).
+expose routine key_hash(kind, key) { give fp_mix(fp_text(kind), key); }
+
+// Dep graph (2.4): node id = index; nodes width 4 [kind, key hash, fp, color],
+// entries width 2 [valid, persisted fingerprint], edges width 3 [from, to,
+// fp at read]; from depends on to. Color: 0 red, 1 green, 2 busy.
+expose routine node_new(kind, key, fp) { give [kind, key, fp, 0]; }
+expose routine edge_new(from, to, fp) { give [from, to, fp]; }
+expose routine entry_new(fp) { give [1, fp]; }
+// 4.1, 5.3: usable only if valid and the stored fingerprint matches the
+// fingerprint re-derived from the value.
+expose routine entry_usable(entry, fp) { give entry[0] * (entry[1] == fp); }
+
+// Dirty marks: one word per node; a changed input marks transitive
+// dependents by a depth-first walk over reverse edges, each once.
+expose routine dirty_mark(edges, dirty, node) {
+    change d = dirty;
+    d[node] = 1;
+    give dirty_walk(edges, d, node, 0);
+}
+routine dirty_walk(edges, dirty, node, e) {
+    change d = dirty;
+    select e >= len(edges) / 3 { 1 => { give 1; } }
+    select edges[e * 3 + 1] == node {
+        1 => {
+            value dependent = edges[e * 3];
+            select d[dependent] == 0 {
+                1 => {
+                    d[dependent] = 1;
+                    dirty_walk(edges, d, dependent, 0);
+                }
+            }
+        }
+    }
+    give dirty_walk(edges, d, node, e + 1);
+}
+expose routine dirty_is(dirty, node) { give dirty[node]; }
+
+// Query result cache (5.3): flat width 3 per slot [key hash, valid flag,
+// result slot]. Disk entries are immutable; the flag models in-memory reuse
+// and invalidation.
+expose routine cache_find(cache, key) { give find_at(cache, key, 0); }
+routine find_at(cache, key, i) {
+    select i >= len(cache) / 3 { 1 => { give 0 - 1; } }
+    select cache[i * 3] == key { 1 => { give i; } }
+    give find_at(cache, key, i + 1);
+}
+expose routine cache_result(cache, key, fallback) {
+    value slot = cache_find(cache, key);
+    select slot < 0 { 1 => { give fallback; } }
+    select cache[slot * 3 + 1] == 0 { 1 => { give fallback; } }
+    give cache[slot * 3 + 2];
+}
+expose routine cache_store(cache, key, result) {
+    change c = cache;
+    value slot = cache_find(c, key);
+    select slot < 0 { 1 => { give 0; } }
+    c[slot * 3 + 1] = 1;
+    c[slot * 3 + 2] = result;
+    give 1;
+}
+expose routine cache_invalidate(cache, key) {
+    change c = cache;
+    value slot = cache_find(c, key);
+    select slot < 0 { 1 => { give 0; } }
+    c[slot * 3 + 1] = 0;
+    give 1;
+}
+
+// 4.3: equal fingerprints promote the node.
+expose routine promote(old_fp, new_fp) { give old_fp == new_fp; }

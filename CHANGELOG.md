@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- compiler incremental dependency unit (compiler/src/incremental.sabre): CRC-64 fingerprints, dep-graph records, dirty propagation, query result cache and invalidation, probe-verified.
 - fuzz corpus: 30 structured hostile inputs for contracts, use paths, literals, payload/array patterns, Text escapes, deep nesting and generics; replay 30 files, 0 crashes.
 
 ### Known issues
