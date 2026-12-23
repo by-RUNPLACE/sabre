@@ -1,0 +1,108 @@
+// SABRE compiler - HIR to SIR lowering (bootstrap source).
+// env = [arena, blocks, state]: arena stride 6 kind a b c flags block, blocks
+// stride 3 first terminator end, state 4 count blocks current error.
+
+unit sabre.compiler.sir_lower;
+
+// HIR kinds (sync: hir.sabre): 0 error, 1 path, 2 lit, 3 self, 4 unary,
+// 5 binary, 6 call, 7 field, 8 index, 9 block, 10 give, 11 stop, 12 skip,
+// 13 arg, 14 stmts.
+// SIR kinds (sync: sir.sabre): 21 goto (a = edge), 22 branch, 26 return.
+routine sir_is_rvalue(k: I64) -> I64 { give k >= 1 && k <= 15; }
+routine sir_is_term(k: I64) -> I64 { give k >= 21 && k <= 28; }
+routine sir_noreturn(k: I64) -> I64 { give k == 27 || k == 28; }
+
+// HIR kind to SIR family (sync: sir.sabre sir_kind_of).
+expose routine hir_sir(h: I64) -> I64 {
+    select h < 0 || h > 14 { 1 => { give 0; } }
+    give [0, 2, 1, 2, 8, 9, 11, 43, 44, 51, 26, 21, 21, 52, 53][h];
+}
+
+// Append one instruction; ops is [a, b, c]. Gives index + 1, or 0 when full.
+// Flags: 1 terminator, 2 noreturn, 4 rvalue.
+expose routine sir_emit(env, kind, ops) -> I64 {
+    change arena: I64 = env[0];
+    change state: I64 = env[2];
+    value i = state[0];
+    select i >= len(arena) / 6 { 1 => { state[3] = 5001; give 0; } }
+    arena[i * 6] = kind;
+    arena[i * 6 + 1] = ops[0];
+    arena[i * 6 + 2] = ops[1];
+    arena[i * 6 + 3] = ops[2];
+    arena[i * 6 + 4] = sir_is_term(kind) * (1 + sir_noreturn(kind) * 2) + (1 - sir_is_term(kind)) * sir_is_rvalue(kind) * 4;
+    arena[i * 6 + 5] = state[2];
+    state[0] = i + 1;
+    give i + 1;
+}
+
+routine sir_last_term(env) -> I64 {
+    value state = env[2];
+    select state[0] == 0 { 1 => { give 0; } }
+    give sir_is_term(env[0][(state[0] - 1) * 6]);
+}
+
+// Open (close 0) or close (close 1) a block; -1 on overflow or a bad block.
+expose routine sir_block(env, close) -> I64 {
+    change blocks: I64 = env[1];
+    change state: I64 = env[2];
+    select close == 0 {
+        1 => {
+            value b = state[1];
+            select b >= len(blocks) / 3 { 1 => { state[3] = 5001; give 0 - 1; } }
+            blocks[b * 3] = state[0];
+            blocks[b * 3 + 1] = 0 - 1;
+            blocks[b * 3 + 2] = state[0];
+            state[1] = b + 1;
+            state[2] = b;
+            give b;
+        }
+    }
+    value b = state[2];
+    value at = state[0] - 1;
+    select b < 0 || at < blocks[b * 3] || sir_last_term(env) == 0 { 1 => { state[3] = 5002; give 0 - 1; } }
+    blocks[b * 3 + 1] = at;
+    blocks[b * 3 + 2] = at + 1;
+    give at;
+}
+
+// Lower one HIR node into the arena: result id, 0 empty, -1 error.
+expose routine lower_into(env, node) -> I64 {
+    select node <= 0 { 1 => { give node; } }
+    select node[0] {
+        1 => { give sir_emit(env, 2, [node[1], 41, 0]); }
+        2 => { give sir_emit(env, 1, [node[2], node[1], 0]); }
+        5 => {
+            value l = lower_into(env, node[2]);
+            value r = lower_into(env, node[3]);
+            give sir_emit(env, 9, [node[1], l, r]);
+        }
+        9 => { give lower_block(env, node); }
+        10 => {
+            select len(node) == 1 { 1 => { give sir_emit(env, 26, [0, 0, 0]); } }
+            give sir_emit(env, 26, [lower_into(env, node[1]), 0, 0]);
+        }
+        11 => { give sir_emit(env, 21, [0 - 1, 0, 0]); }
+        12 => { give sir_emit(env, 21, [0 - 1, 1, 0]); }
+        14 => { give lower_stmts(env, node); }
+    }
+    give 0 - 1;
+}
+
+// One SIR block per HIR block; a fall-through gets an implicit return.
+routine lower_block(env, node) -> I64 {
+    value b = sir_block(env, 0);
+    select b < 0 { 1 => { give b; } }
+    value r = lower_stmts(env, node[1]);
+    select r < 0 { 1 => { give r; } }
+    select sir_last_term(env) == 0 { 1 => { sir_emit(env, 26, [0, 0, 0]); } }
+    give sir_block(env, 1);
+}
+
+// Statements; after a terminator the rest is unreachable.
+routine lower_stmts(env, list) -> I64 {
+    select list == 0 { 1 => { give 0; } }
+    value r = lower_into(env, list[1]);
+    select r < 0 { 1 => { give r; } }
+    select sir_last_term(env) { 1 => { give 0; } }
+    give lower_stmts(env, list[2]);
+}
