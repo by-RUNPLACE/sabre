@@ -1,0 +1,117 @@
+// SABRE compiler - SIR optimizer core (specification/optimizer.md).
+// Arena [kinds, xs, ys]: kinds[i] opcode, xs[i]/ys[i] operands (const payload
+// in xs), 0 null. Kinds 1 const, 2 copy, 3 add, 4 sub, 5 mul, 6 div, 7 rem,
+// 8 neg, 9 eq, 10 lt, 11 branch, 12 call, 0 removed.
+
+unit sabre.compiler.optimizer;
+
+routine opt_safe(a, b, lim) {
+    give (a <= lim) * (a >= 0 - lim) * (b <= lim) * (b >= 0 - lim);
+}
+
+expose routine opt_eval(kind, a, b) {
+    value h = 4611686018427387903;
+    value m = 9223372036854775807;
+    select (kind == 3) + (kind == 4) { 1 => { select opt_safe(a, b, h) { 1 => { select kind == 3 { 1 => { give [1, a + b]; } } give [1, a - b]; } } } }
+    select kind == 5 { 1 => { select opt_safe(a, b, 3037000499) { 1 => { give [1, a * b]; } } } }
+    select (kind == 6) + (kind == 7) { 1 => { select b != 0 { 1 => { select (a == 0 - m - 1) * (b == 0 - 1) { 1 => { give [0, 0]; } } select kind == 6 { 1 => { give [1, a / b]; } } give [1, a % b]; } } } }
+    give [0, 0];
+}
+
+expose routine opt_cse(arena, table, id) {
+    value h = (arena[0][id] + arena[1][id] + arena[2][id]) & (len(table) - 1);
+    value rep = table[h];
+    select rep == 0 {
+        1 => {
+            change t = table;
+            t[h] = id;
+            give 0;
+        }
+    }
+    give rep * (rep != id) * (arena[0][rep] == arena[0][id]) * (arena[1][rep] == arena[1][id]) * (arena[2][rep] == arena[2][id]);
+}
+
+routine opt_uses(arena, id) {
+    change n = 0;
+    change i = 1;
+    repeat i < len(arena[0]) {
+        select (arena[0][i] != 0) * (arena[0][i] != 1) { 1 => { n = n + (arena[1][i] == id) + (arena[2][i] == id); } }
+        i = i + 1;
+    }
+    give n;
+}
+
+routine opt_set(arena, id, kind, v) {
+    change k = arena[0];
+    change x = arena[1];
+    change y = arena[2];
+    k[id] = kind;
+    x[id] = v;
+    y[id] = 0;
+    give 1;
+}
+
+expose routine opt_rw(arena, id) {
+    value kind = arena[0][id];
+    value x = arena[1][id];
+    value y = arena[2][id];
+    select (kind >= 3) * (kind <= 10) {
+        1 => {
+            select (arena[0][x] == 1) * (arena[0][y] == 1) {
+                1 => {
+                    value r = opt_eval(kind, arena[1][x], arena[1][y]);
+                    select r[0] == 1 { 1 => { give opt_set(arena, id, 1, r[1]); } }
+                    give 0;
+                }
+            }
+            select (kind == 3) * (arena[0][y] == 1) * (arena[1][y] == 0) { 1 => { give opt_set(arena, id, 2, x); } }
+            select (kind == 5) * (arena[0][y] == 1) * (arena[1][y] == 1) { 1 => { give opt_set(arena, id, 2, x); } }
+        }
+    }
+    give 0;
+}
+
+expose routine opt_br(arena, id) {
+    value c = arena[1][id];
+    select arena[0][c] != 1 { 1 => { give 0 - 1; } }
+    give arena[1][c] != 0;
+}
+
+// Driver state: [changed, pass id, round, budget].
+expose routine opt_state(budget) { give [0, 0, 0, budget]; }
+
+expose routine opt_dce(arena) {
+    give opt_dce1(arena, 1, 0);
+}
+
+routine opt_dce1(arena, i, removed) {
+    select i >= len(arena[0]) { 1 => { give removed; } }
+    value kd = arena[0][i];
+    value pure = (kd == 1) + (kd == 2) + (kd == 9) + (kd == 10);
+    value dead = (kd != 0) * pure * (opt_uses(arena, i) == 0);
+    select dead == 1 {
+        1 => {
+            change k = arena[0];
+            k[i] = 0;
+        }
+    }
+    give opt_dce1(arena, i + 1, removed + dead);
+}
+
+routine opt_pass(arena, table, i, changed) {
+    select i >= len(arena[0]) { 1 => { give changed; } }
+    change c = changed + opt_rw(arena, i);
+    value kind = arena[0][i];
+    select (kind >= 1) * (kind <= 10) {
+        1 => {
+            value rep = opt_cse(arena, table, i);
+            select rep != 0 { 1 => { c = c + opt_set(arena, i, 2, rep); } }
+        }
+    }
+    give opt_pass(arena, table, i + 1, c);
+}
+
+expose routine opt_driver(arena, keys, s) {
+    select (s[0] == 0 && s[2] > 0) || s[2] >= s[3] { 1 => { give s; } }
+    give opt_driver(arena, keys, [opt_pass(arena, keys, 1, 0) + opt_dce(arena), s[1] + 1, s[2] + 1, s[3]]);
+}
