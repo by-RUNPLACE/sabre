@@ -1,0 +1,99 @@
+// SABRE self-hosted compiler - type checker core: type ids, the type arena,
+// integer literal typing and Bool/Unit rules. Forms: specification/types.md,
+// rules: specification/type-inference.md; kind ids follow compiler/src/types.
+// Arena: one I64 array, 12 type slots, 16 argument words: [0] count, [1] args
+// used, then per type parallel segments (kind, arity, arg start, span) read by
+// arena_word(a, id, slot); args at 50 + position.
+
+unit sabre.selfhost.typecheck;
+
+expose routine err_none() -> I64 { give 0; }
+expose routine err_type_mismatch() -> I64 { give 3001; }
+expose routine err_literal_range() -> I64 { give 3009; }
+
+expose routine arena_empty() -> I64 {
+    give [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0];
+}
+expose routine arena_word(a: I64, id: I64, slot: I64) -> I64 { give a[2 + slot * 12 + id]; }
+expose routine arena_arg_at(a: I64, id: I64, n: I64) -> I64 { give a[50 + arena_word(a, id, 2) + n]; }
+expose routine arena_add(a: I64, kind: I64, arity: I64, arg_start: I64) -> I64 {
+    change a2: I64 = a;
+    value id: I64 = a2[0];
+    select id >= 12 { 1 => { give 0 - 1; } }
+    a2[2 + id] = kind; a2[14 + id] = arity; a2[26 + id] = arg_start; a2[38 + id] = 0;
+    a2[0] = id + 1;
+    give id;
+}
+expose routine arena_set_span(a: I64, id: I64, span: I64) -> I64 {
+    change a2: I64 = a;
+    a2[38 + id] = span;
+    give a2;
+}
+expose routine arena_push_arg(a: I64, t: I64) -> I64 {
+    change a2: I64 = a;
+    value pos: I64 = a2[1];
+    select pos >= 16 { 1 => { give 0 - 1; } }
+    a2[50 + pos] = t; a2[1] = pos + 1;
+    give pos;
+}
+
+// Arity by form: primitive 0; reference (20, 21, 27), parameter 29 and
+// borrow 25 / mutate 26 one argument; variable 30 two (index, class).
+expose routine type_make(a: I64, kind: I64, x: I64, y: I64) -> I64 {
+    value start: I64 = a[1];
+    select kind == 30 {
+        1 => { arena_push_arg(a, x); arena_push_arg(a, y); give arena_add(a, kind, 2, start); }
+    }
+    select (kind == 20) + (kind == 21) + (kind == 27) + (kind == 29) + (kind == 25) + (kind == 26) > 0 {
+        1 => { arena_push_arg(a, x); give arena_add(a, kind, 1, start); }
+    }
+    give arena_add(a, kind, 0, start);
+}
+
+expose routine kind_is_signed(k: I64) -> I64 { give k >= 2 && k <= 6; }
+
+// Width table indexed by kind; I128/U128 hold any 64-bit word. A non-integer
+// kind (Bool, float, aggregate) never fits.
+expose routine literal_fits(k: I64, value: I64) -> I64 {
+    select k < 2 || k > 11 { 1 => { give 0; } }
+    value w: I64 = [0, 0, 8, 16, 32, 64, 128, 8, 16, 32, 64, 128][k];
+    select w >= 64 { 1 => { give (k <= 6) + (value >= 0) > 0; } }
+    value limit: I64 = 1 << (w - 1);
+    select kind_is_signed(k) { 1 => { give value >= 0 - limit && value <= limit - 1; } }
+    give value >= 0 && value < limit * 2;
+}
+
+// A variable expectation defers to the caller (unify with a class 1 variable).
+expose routine literal_expect(a: I64, t: I64, value: I64) -> I64 {
+    value k: I64 = arena_word(a, t, 0);
+    select k == 30 {
+        1 => {
+            select arena_arg_at(a, t, 1) == 2 { 1 => { give err_type_mismatch(); } }
+            give err_none();
+        }
+    }
+    select k == 31 { 1 => { give err_none(); } }
+    select k >= 2 && k <= 11 {
+        1 => {
+            select literal_fits(k, value) { 1 => { give err_none(); } }
+            give err_literal_range();
+        }
+    }
+    give err_type_mismatch();
+}
+
+// Conditions and && / || require Bool (kind 1); `give;` requires Unit (18).
+expose routine condition_expect(a: I64, t: I64) -> I64 {
+    value k: I64 = arena_word(a, t, 0);
+    select (k == 1) + (k == 19) + (k == 30) + (k == 31) > 0 { 1 => { give err_none(); } }
+    give err_type_mismatch();
+}
+expose routine unit_expect(a: I64, t: I64) -> I64 {
+    value k: I64 = arena_word(a, t, 0);
+    select (k == 18) + (k == 19) + (k == 30) + (k == 31) > 0 { 1 => { give err_none(); } }
+    give err_type_mismatch();
+}

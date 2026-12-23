@@ -1,0 +1,83 @@
+unit sabre.assembler.memory_alu_more;
+
+// ALU memory forms over encMem: test 85 /r; shifts D1/D3/C1 /4 /5 /7 (+ib);
+// inc/dec FF /0 /1 and byte FE /0 /1; neg/not F7 /3 /2; imul 0F AF.
+// Stage0 has no module linking: memory helpers are mirrored here. Byte
+// arrays, lowest address first; byte inc/dec keep 0x40|B REX.
+
+expose routine regLow(reg: I64) -> I64 { give reg % 8; }
+expose routine regHigh(reg: I64) -> I64 { give reg / 8; }
+expose routine lowByte(n: I64) -> I64 { value r = n % 256; give r + (r < 0) * 256; }
+expose routine byteAt(n: I64, index: I64) -> I64 {
+    select index {
+        0 => { give lowByte(n); }
+        _ => { give byteAt((n - lowByte(n)) / 256, index - 1); }
+    }
+}
+
+// Append low byte of imm to a 3..8-byte form.
+expose routine appendByte8(m: I64, imm: I64) -> I64 {
+    value b = lowByte(imm);
+    select len(m) {
+        3 => { give [m[0], m[1], m[2], b]; }
+        4 => { give [m[0], m[1], m[2], m[3], b]; }
+        5 => { give [m[0], m[1], m[2], m[3], m[4], b]; }
+        6 => { give [m[0], m[1], m[2], m[3], m[4], m[5], b]; }
+        7 => { give [m[0], m[1], m[2], m[3], m[4], m[5], m[6], b]; }
+        8 => { give [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], b]; }
+        _ => { give m; }
+    }
+}
+
+// Memory core: code = opcode * 32 + w * 16 + regField; w 1 = REX.W, 0 = 0x40|B.
+expose routine memCore(code: I64, base: I64, disp: I64) -> I64 {
+    value low = regLow(base);
+    value rf = code % 16;
+    value mod = (1 - (disp == 0) * (low != 5)) * (2 - (disp + 128 >= 0) * (disp < 128));
+    change m = [64 + ((code / 16) % 2) * 8 + regHigh(rf) * 4 + regHigh(base), code / 32, mod * 64 + regLow(rf) * 8 + low];
+    select low == 4 {
+        1 => { m = appendByte8(m, 32 + low); }
+        _ => { m = m; }
+    }
+    select mod {
+        1 => { m = appendByte8(m, disp); }
+        2 => {
+            m = appendByte8(m, byteAt(disp, 0));
+            m = appendByte8(m, byteAt(disp, 1));
+            m = appendByte8(m, byteAt(disp, 2));
+            m = appendByte8(m, byteAt(disp, 3));
+        }
+        _ => { m = m; }
+    }
+    give m;
+}
+
+// encMem(opcode, regField, base, disp) as memory.sabre; encMem8 drops REX.W.
+expose routine encMem(opcode: I64, regField: I64, base: I64, disp: I64) -> I64 { give memCore(opcode * 32 + 16 + regField, base, disp); }
+expose routine encMem8(opcode: I64, regField: I64, base: I64, disp: I64) -> I64 { give memCore(opcode * 32 + regField, base, disp); }
+
+// Two-byte-opcode memory form: REX.W 0F opcode2 ModRM SIB? disp?.
+expose routine encMem0F(opcode2: I64, regField: I64, base: I64, disp: I64) -> I64 {
+    value m = encMem(opcode2, regField, base, disp);
+    select len(m) {
+        3 => { give [m[0], 15, m[1], m[2]]; }
+        4 => { give [m[0], 15, m[1], m[2], m[3]]; }
+        5 => { give [m[0], 15, m[1], m[2], m[3], m[4]]; }
+        7 => { give [m[0], 15, m[1], m[2], m[3], m[4], m[5], m[6]]; }
+        8 => { give [m[0], 15, m[1], m[2], m[3], m[4], m[5], m[6], m[7]]; }
+        _ => { give m; }
+    }
+}
+
+// Wrappers: r reg, b base, d disp, e shift ext (4 shl, 5 shr, 7 sar), i imm8.
+expose routine encodeTestRegMem(r: I64, b: I64, d: I64) -> I64 { give encMem(133, r, b, d); }
+expose routine encodeShiftMem1(b: I64, d: I64, e: I64) -> I64 { give encMem(209, e, b, d); }
+expose routine encodeShiftMemCl(b: I64, d: I64, e: I64) -> I64 { give encMem(211, e, b, d); }
+expose routine encodeShiftMemImm8(b: I64, d: I64, e: I64, i: I64) -> I64 { give appendByte8(encMem(193, e, b, d), i); }
+expose routine encodeIncMem(b: I64, d: I64) -> I64 { give encMem(255, 0, b, d); }
+expose routine encodeDecMem(b: I64, d: I64) -> I64 { give encMem(255, 1, b, d); }
+expose routine encodeIncMem8(b: I64, d: I64) -> I64 { give encMem8(254, 0, b, d); }
+expose routine encodeDecMem8(b: I64, d: I64) -> I64 { give encMem8(254, 1, b, d); }
+expose routine encodeNegMem(b: I64, d: I64) -> I64 { give encMem(247, 3, b, d); }
+expose routine encodeNotMem(b: I64, d: I64) -> I64 { give encMem(247, 2, b, d); }
+expose routine encodeImulMemReg(b: I64, d: I64, r: I64) -> I64 { give encMem0F(175, r, b, d); }

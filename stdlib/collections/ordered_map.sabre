@@ -1,0 +1,100 @@
+// SABRE collections ordered map: caller-owned key/value pairs kept sorted by
+// ascending distinct key, complementing core.map (insertion order).
+// Slot 0 is the pair count; pair i has its key at 1 + 2*i and value at
+// 2 + 2*i; capacity = (len(map) - 1) / 2, so length 1 has capacity 0.
+// Callers initialize slot 0 to 0 and keep the sorted invariant; metadata
+// counts outside 0..capacity are invalid. No imports; array parameters are
+// aliased into change bindings before stores; loops call no routines.
+// Bulk operations are in ordered_map_ops.sabre.
+
+unit collections.ordered_map;
+
+// Insert a new pair keeping ascending key order. Gives 1 when inserted, or 0
+// when key is present, the map is full, or count is negative; a rejected
+// insert changes nothing.
+expose routine ordered_map_insert(m, key, value) -> I64 {
+    change work: I64 = m;
+    change count: I64 = work[0];
+    change capacity: I64 = (len(work) - 1) / 2;
+    select count < 0 || count >= capacity {
+        1 => { give 0; }
+    }
+    change pos: I64 = count;
+    change index: I64 = 0;
+    repeat index < count {
+        change current: I64 = work[1 + index * 2];
+        select current == key {
+            1 => { give 0; }
+        }
+        select current > key {
+            1 => {
+                pos = index;
+                stop;
+            }
+        }
+        index = index + 1;
+    }
+    change shift: I64 = count;
+    repeat shift > pos {
+        work[1 + shift * 2] = work[1 + (shift - 1) * 2];
+        work[2 + shift * 2] = work[2 + (shift - 1) * 2];
+        shift = shift - 1;
+    }
+    work[1 + pos * 2] = key;
+    work[2 + pos * 2] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+// Pair index of key in 0..count-1 by binary search, or -1 when absent; a
+// negative count gives -1.
+expose routine ordered_map_find(m, key) -> I64 {
+    change work: I64 = m;
+    change low: I64 = 0;
+    change high: I64 = work[0] - 1;
+    change found: I64 = 0 - 1;
+    change mid: I64 = 0;
+    repeat low <= high {
+        mid = low + (high - low) / 2;
+        change current: I64 = work[1 + mid * 2];
+        select current == key {
+            1 => {
+                found = mid;
+                stop;
+            }
+        }
+        select current < key {
+            1 => { low = mid + 1; }
+            0 => { high = mid - 1; }
+        }
+    }
+    give found;
+}
+
+// Value of pair index, or 0 when index is outside 0..count-1.
+expose routine ordered_map_value_at(m, index) -> I64 {
+    change work: I64 = m;
+    select index < 0 || index >= work[0] {
+        1 => { give 0; }
+    }
+    give work[2 + index * 2];
+}
+
+// Smallest key, or 0 when the map is empty (count <= 0).
+expose routine ordered_map_min_key(m) -> I64 {
+    change work: I64 = m;
+    select work[0] <= 0 {
+        1 => { give 0; }
+    }
+    give work[1];
+}
+
+// Largest key, or 0 when the map is empty (count <= 0).
+expose routine ordered_map_max_key(m) -> I64 {
+    change work: I64 = m;
+    change count: I64 = work[0];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    give work[1 + (count - 1) * 2];
+}

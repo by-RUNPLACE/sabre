@@ -1,0 +1,126 @@
+// SABRE collections list: indexed helpers over a caller-owned sequence.
+// A list lives in one caller-owned I64 array: slot 0 holds the element count
+// and slots 1..count hold the elements in order. The remaining slots are
+// capacity: capacity = len(list) - 1. An array of length 1 is an empty list
+// with capacity 0. Callers initialize slot 0 to 0; metadata counts outside
+// 0..capacity are invalid, as in core.set.
+// Stage0 notes: no module imports; array parameters are aliased into change
+// bindings before stores; loops call no routines.
+
+unit collections.list;
+
+// Number of elements in the list.
+expose routine list_count(items) -> I64 {
+    change work: I64 = items;
+    give work[0];
+}
+
+// Element at index, or 0 when index is outside 0..count-1. Use list_count to
+// tell a stored zero from an out-of-range index. A negative count yields 0.
+expose routine list_get(items, index) -> I64 {
+    change work: I64 = items;
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index >= work[0] {
+        1 => { give 0; }
+    }
+    give work[index + 1];
+}
+
+// Store value at index. Gives 1 when stored, or 0 when index is outside
+// 0..count-1; a rejected store changes nothing.
+expose routine list_set(items, index, value) -> I64 {
+    change work: I64 = items;
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index >= work[0] {
+        1 => { give 0; }
+    }
+    work[index + 1] = value;
+    give 1;
+}
+
+// 1 when an element equals value, otherwise 0. Equality is == (Text by
+// content). A negative count holds no elements.
+expose routine list_contains(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => { give 1; }
+        }
+        index = index + 1;
+    }
+    give 0;
+}
+
+// Index of the first element equal to value, or -1 when absent.
+expose routine list_index_of(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        select work[index + 1] == value {
+            1 => { give index; }
+        }
+        index = index + 1;
+    }
+    give 0 - 1;
+}
+
+// Reverse the active elements in place. Gives 0.
+// Slots after count are untouched, and a list of fewer than two elements is
+// unchanged.
+expose routine list_reverse(items) -> I64 {
+    change work: I64 = items;
+    change left: I64 = 0;
+    change right: I64 = work[0] - 1;
+    change temp: I64 = 0;
+    repeat left < right {
+        temp = work[left + 1];
+        work[left + 1] = work[right + 1];
+        work[right + 1] = temp;
+        left = left + 1;
+        right = right - 1;
+    }
+    give 0;
+}
+
+// Store value in every active element. Gives 0.
+// Slots after count are untouched; a negative count fills nothing.
+expose routine list_fill(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change index: I64 = 0;
+    repeat index < count {
+        work[index + 1] = value;
+        index = index + 1;
+    }
+    give 0;
+}
+
+// Replace dst with a copy of src's active elements. Gives 1 when copied, or
+// 0 when src's count is negative or exceeds dst's capacity; a rejected copy
+// leaves dst unchanged. src may be dst.
+expose routine list_copy(dst, src) -> I64 {
+    change target: I64 = dst;
+    change source: I64 = src;
+    change count: I64 = source[0];
+    change capacity: I64 = len(target) - 1;
+    select count < 0 {
+        1 => { give 0; }
+    }
+    select count > capacity {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < count {
+        target[index + 1] = source[index + 1];
+        index = index + 1;
+    }
+    target[0] = count;
+    give 1;
+}

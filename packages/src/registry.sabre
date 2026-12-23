@@ -1,0 +1,202 @@
+// SABRE package manager: registry index entries, lookups and yank rules.
+// Contract: specification/packages.md 6.2-6.5 and specification/tooling.md
+// ("Registry interface"): GET /index/<name> returns schema 1 version entries
+// { version, integrity, yanked }; archives are content-addressed by SHA-256;
+// a published version is immutable and republishing is rejected (E7018); a
+// yank hides a version from new resolution while a lockfile that pins it keeps
+// building; an archive that disagrees with its index entry is rejected (E7009
+// or E7014). Synthetic stage0 model: nameId stands in for the package-name
+// hash (stage0 cannot hash or concatenate Text), and an index line is a flat
+// token array [nameId, major, minor, patch, pre, checksum, yanked] with stride
+// 7. Index JSON decoding and HTTP are the driver's job once buildable.
+
+unit sabre.packages.registry;
+
+// Sync: packages/src/version.sabre Version.
+record Version {
+    major: I64;
+    minor: I64;
+    patch: I64;
+    pre: I64;
+}
+
+record RegistryEntry {
+    nameId: I64;
+    version: Version;
+    checksum: Text;
+    yanked: I64;
+}
+
+// Sync: packages/src/diagnostic.sabre diagManifestIdentityMismatch.
+expose routine registryCodeIdentity() -> I64 { give 7009; }
+// Sync: packages/src/diagnostic.sabre diagDependencyNotFound.
+expose routine registryCodeNotFound() -> I64 { give 7010; }
+// Sync: packages/src/diagnostic.sabre diagIntegrityMismatch.
+expose routine registryCodeIntegrity() -> I64 { give 7014; }
+// Sync: packages/src/diagnostic.sabre diagPackageYanked.
+expose routine registryCodeYanked() -> I64 { give 7016; }
+// Sync: packages/src/diagnostic.sabre diagPublishRejected.
+expose routine registryCodePublishRejected() -> I64 { give 7018; }
+
+expose routine registrySchema() -> I64 { give 1; }
+expose routine registryLineStride() -> I64 { give 7; }
+
+expose routine registryVersion(major: I64, minor: I64, patch: I64) -> Version {
+    give Version { major: major, minor: minor, patch: patch, pre: [] };
+}
+
+expose routine registryVersionPre(major: I64, minor: I64, patch: I64, pre: I64) -> Version {
+    give Version { major: major, minor: minor, patch: patch, pre: pre };
+}
+
+// Semver identity as version.sabre defines it: core plus prerelease pairs.
+expose routine registryPreEqual(aPre, bPre) -> I64 {
+    select len(aPre) != len(bPre) { 1 => { give 0; } }
+    change i: I64 = 0;
+    repeat i < len(aPre) / 2 {
+        select aPre[i * 2] != bPre[i * 2] { 1 => { give 0; } }
+        select aPre[i * 2 + 1] != bPre[i * 2 + 1] { 1 => { give 0; } }
+        i = i + 1;
+    }
+    give 1;
+}
+
+expose routine registryVersionEqual(a: Version, b: Version) -> I64 {
+    select a.major != b.major || a.minor != b.minor || a.patch != b.patch { 1 => { give 0; } }
+    give registryPreEqual(a.pre, b.pre);
+}
+
+expose routine registryEntry(nameId: I64, version: Version, checksum: Text, yanked: I64) -> RegistryEntry {
+    give RegistryEntry { nameId: nameId, version: version, checksum: checksum, yanked: yanked };
+}
+
+expose routine registryEntryIsYanked(e: RegistryEntry) -> I64 {
+    give e.yanked != 0;
+}
+
+// New resolution sees only non-yanked versions.
+expose routine registryEntrySelectable(e: RegistryEntry) -> I64 {
+    give e.yanked == 0;
+}
+
+// A yanked version stays usable when an existing lockfile pins it.
+expose routine registryEntryBuildable(e: RegistryEntry, pinned: I64) -> I64 {
+    give e.yanked == 0 || pinned != 0;
+}
+
+// Yank marks the entry; the archive is not deleted. Reversal is OPEN P12.
+expose routine registryYankEntry(e: RegistryEntry) -> RegistryEntry {
+    give RegistryEntry { nameId: e.nameId, version: e.version, checksum: e.checksum, yanked: 1 };
+}
+
+// "sha256-" + 64 lowercase hex digits: 7 + 64 = 71 bytes.
+// Sync: packages/src/lockfile.sabre lockIntegrityLength.
+expose routine registryIntegrityOk(text: Text) -> I64 {
+    select len(text) != 71 { 1 => { give 0; } }
+    select text[0] != 115 || text[1] != 104 || text[2] != 97 { 1 => { give 0; } }
+    select text[3] != 50 || text[4] != 53 || text[5] != 54 || text[6] != 45 { 1 => { give 0; } }
+    change i: I64 = 7;
+    repeat i < 71 {
+        change c: I64 = text[i];
+        change digit = c >= 48 && c <= 57;
+        change lower = c >= 97 && c <= 102;
+        select digit == 0 && lower == 0 { 1 => { give 0; } }
+        i = i + 1;
+    }
+    give 1;
+}
+
+// One index line at offset; pre is a flat prerelease token array.
+expose routine registryLineValid(line, offset: I64) -> I64 {
+    select offset < 0 { 1 => { give 0; } }
+    select offset + 7 > len(line) { 1 => { give 0; } }
+    select line[offset + 1] < 0 || line[offset + 2] < 0 || line[offset + 3] < 0 { 1 => { give 0; } }
+    select line[offset + 6] != 0 && line[offset + 6] != 1 { 1 => { give 0; } }
+    give registryIntegrityOk(line[offset + 5]);
+}
+
+expose routine registryEntryFromLine(line, offset: I64) -> RegistryEntry {
+    change v = Version {
+        major: line[offset + 1],
+        minor: line[offset + 2],
+        patch: line[offset + 3],
+        pre: line[offset + 4]
+    };
+    give RegistryEntry {
+        nameId: line[offset],
+        version: v,
+        checksum: line[offset + 5],
+        yanked: line[offset + 6]
+    };
+}
+
+// Each element of lines is one index line array.
+expose routine registryIndexEntryAt(lines, index: I64) -> RegistryEntry {
+    change line = lines[index];
+    give registryEntryFromLine(line, 0);
+}
+
+// Index of the entry with this exact package name id and version, or -1.
+expose routine registryFindEntry(entries, nameId: I64, version: Version) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(entries) {
+        change e = entries[i];
+        select e.nameId == nameId && registryVersionEqual(e.version, version) {
+            1 => { give i; }
+        }
+        i = i + 1;
+    }
+    give -1;
+}
+
+expose routine registryFindSelectable(entries, nameId: I64, version: Version) -> I64 {
+    change found = registryFindEntry(entries, nameId, version);
+    select found < 0 { 1 => { give -1; } }
+    select registryEntrySelectable(entries[found]) { 1 => { give found; } }
+    give -1;
+}
+
+// Exact version lookup: 0 found and selectable, 7016 yanked, 7010 absent.
+expose routine registryResolveCode(entries, nameId: I64, version: Version) -> I64 {
+    change found = registryFindEntry(entries, nameId, version);
+    select found < 0 { 1 => { give registryCodeNotFound(); } }
+    select registryEntrySelectable(entries[found]) { 1 => { give 0; } }
+    give registryCodeYanked();
+}
+
+// Any candidate for a name: 0 selectable exists, 7016 all yanked, 7010 none.
+// Mirrors the outcome of packages/src/resolve.sabre resolveMissingCode.
+expose routine registrySelectionCode(entries, nameId: I64) -> I64 {
+    change known: I64 = 0;
+    change i: I64 = 0;
+    repeat i < len(entries) {
+        change e = entries[i];
+        select e.nameId == nameId {
+            1 => {
+                known = 1;
+                select registryEntrySelectable(e) { 1 => { give 0; } }
+            }
+        }
+        i = i + 1;
+    }
+    select known == 0 { 1 => { give registryCodeNotFound(); } }
+    give registryCodeYanked();
+}
+
+// Publish URL <nameId>/<version> against the manifest entry and current index:
+// identity mismatch is 7009; an existing version is immutable (7018).
+expose routine registryPublishCode(entries, nameId: I64, version: Version, entry: RegistryEntry) -> I64 {
+    select entry.nameId != nameId { 1 => { give registryCodeIdentity(); } }
+    select registryVersionEqual(entry.version, version) == 0 { 1 => { give registryCodeIdentity(); } }
+    select registryFindEntry(entries, nameId, version) >= 0 { 1 => { give registryCodePublishRejected(); } }
+    give 0;
+}
+
+// Index entry against the authoritative archive manifest and archive hash:
+// name/version disagreement is 7009, checksum disagreement is 7014.
+expose routine registryEntryArchiveCode(e: RegistryEntry, nameId: I64, version: Version, archiveChecksum: Text) -> I64 {
+    select e.nameId != nameId { 1 => { give registryCodeIdentity(); } }
+    select registryVersionEqual(e.version, version) == 0 { 1 => { give registryCodeIdentity(); } }
+    select e.checksum != archiveChecksum { 1 => { give registryCodeIntegrity(); } }
+    give 0;
+}

@@ -1,0 +1,167 @@
+// SABRE language server - framing, pending requests, cancellation and
+// response parts (specification/editor.md 2.2, 2.5, 4.5; LSP 3.17).
+// Sync: ids repeated from lsp_protocol.sabre / lsp_dispatch.sabre.
+
+unit sabre.tools.lsp_server;
+
+// 0 request, 1 response, 2 notification.
+expose routine messageKind(hasId: I64, hasMethod: I64) -> I32 {
+    select hasMethod == 0 { 1 => { give 1; } }
+    select hasId != 0 { 1 => { give 0; } }
+    give 2;
+}
+
+// Index of needle in text at or after from, or -1.
+expose routine textFind(t: Text, n: Text, from: I64) -> I64 {
+    change tl: I64 = len(t); change nl: I64 = len(n);
+    select nl == 0 { 1 => { give -1; } }
+    change i: I64 = from;
+    repeat i + nl <= tl {
+        change j: I64 = 0;
+        repeat j < nl && t[i + j] == n[j] { j = j + 1; }
+        select j == nl { 1 => { give i; } }
+        i = i + 1;
+    }
+    give -1;
+}
+
+expose routine digitValue(byte: I64) -> I64 {
+    select byte >= '0' && byte <= '9' { 1 => { give byte - '0'; } }
+    give -1;
+}
+
+// Content-Length of a header block, or -1: header missing, no digits, a
+// non-digit after them, no CR/LF terminator, or above the one-buffer limit.
+expose routine contentLength(t: Text) -> I64 {
+    change at: I64 = textFind(t, "Content-Length", 0);
+    select at < 0 { 1 => { give -1; } }
+    change s: I64 = at + len("Content-Length");
+    repeat s < len(t) && (t[s] == ' ' || t[s] == '\t') { s = s + 1; }
+    change e: I64 = s;
+    repeat e < len(t) && digitValue(t[e]) >= 0 { e = e + 1; }
+    select e == s || e >= len(t) || (t[e] != '\r' && t[e] != '\n') { 1 => { give -1; } }
+    change v: I64 = 0;
+    change i: I64 = s;
+    repeat i < e {
+        change d: I64 = digitValue(t[i]);
+        select d < 0 { 1 => { give -1; } }
+        v = v * 10 + d;
+        select v > 1048576 { 1 => { give -1; } }
+        i = i + 1;
+    }
+    give v;
+}
+
+// Body start after a complete header block (CRLF CRLF or LF LF) of length
+// bytes, or -1 when the block or the body is incomplete.
+expose routine bodyAt(t: Text, length: I64) -> I64 {
+    change s: I64 = textFind(t, "\r\n\r\n", 0);
+    select s >= 0 { 1 => { s = s + 4; } }
+    select s < 0 {
+        1 => {
+            s = textFind(t, "\n\n", 0);
+            select s < 0 { 1 => { give -1; } }
+            s = s + 2;
+        }
+    }
+    select length < 0 || s + length > len(t) { 1 => { give -1; } }
+    give s;
+}
+
+// Phases: 0 header, 1 body, 2 dispatch, 3 write, 4 done.
+expose routine phaseNext(phase: I32, headerDone: I64, bodyLeft: I64, isRequest: I64) -> I32 {
+    select phase == 0 && headerDone != 0 { 1 => { give 1; } }
+    select phase == 1 && bodyLeft <= 0 { 1 => { give 2; } }
+    select phase == 2 && isRequest != 0 { 1 => { give 3; } }
+    select phase >= 2 { 1 => { give 4; } }
+    give phase;
+}
+
+// Pending requests: parallel arrays in caller-owned storage - slot i holds
+// the id value and id kind while i < count. Kind 0/1 is a live number/Text
+// id; +2 marks it cancelled. The record groups them: a routine takes at
+// most 4 parameters.
+record Pending {
+    ids: [Json];
+    kinds: [I32];
+    count: I64;
+}
+
+// Add a request; gives its slot, or -1 when the table is full.
+expose routine pendingAdd(table, id, kind: I32) -> I64 {
+    change w = table; change slot: I64 = w.count;
+    change ids = w.ids;
+    select slot >= len(ids) { 1 => { give -1; } }
+    ids[slot] = id;
+    change kinds = w.kinds; kinds[slot] = kind;
+    w.count = slot + 1;
+    give slot;
+}
+
+// Slot of the request with this id and kind, or -1. A cancelled slot still
+// matches: its kind is the request kind plus 2.
+expose routine pendingFind(table, id, kind: I32) -> I64 {
+    change w = table; change ids = w.ids; change kinds = w.kinds;
+    change i: I64 = 0;
+    repeat i < w.count {
+        select kinds[i] % 2 == kind && ids[i] == id { 1 => { give i; } }
+        i = i + 1;
+    }
+    give -1;
+}
+
+// Free a slot by moving the last request into it; 1, or 0 for a bad slot.
+expose routine pendingRemove(table, slot: I64) -> I64 {
+    change w = table;
+    select slot < 0 || slot >= w.count { 1 => { give 0; } }
+    change last: I64 = w.count - 1;
+    change ids = w.ids; ids[slot] = ids[last];
+    change kinds = w.kinds; kinds[slot] = kinds[last];
+    w.count = last;
+    give 1;
+}
+
+// $/cancelRequest: mark the request cancelled; 1 when found, 0 otherwise.
+// Advisory (editor.md 4.5): a request already computing may still finish.
+expose routine cancelRequest(table, id, kind: I32) -> I64 {
+    change slot: I64 = pendingFind(table, id, kind);
+    select slot < 0 { 1 => { give 0; } }
+    change kinds = table.kinds; kinds[slot] = kinds[slot] + 2;
+    give 1;
+}
+
+// Error table ids. 0-4 mirror lsp_dispatch.sabre errNone 0,
+// errServerNotInitialized 1, errMethodNotFound 2, errInvalidRequest 3,
+// errDropped 4; 5-9 are the remaining JSON-RPC/LSP codes.
+expose routine errorIdRequestCancelled() -> I32 { give 8; }
+expose routine errorIdContentModified() -> I32 { give 9; }
+
+// JSON-RPC 2.0 and LSP 3.17 error code by table id; 0 is no response.
+// Sync: lsp_protocol.sabre err* routines, same values.
+expose routine errorCode(id: I32) -> I32 {
+    change code = [0, -32002, -32601, -32600, 0, -32700, -32602, -32603, -32800, -32801];
+    select id < 0 || id >= len(code) { 1 => { give 0; } }
+    give code[id];
+}
+
+// Error code for a finished request, removed from the table: 0 sends the
+// result; a cancelled request without a result sends RequestCancelled, or
+// ContentModified when a document changed under it (editor.md 4.5).
+expose routine finishRequest(table, slot: I64, resultReady: I64, modified: I64) -> I32 {
+    change w = table;
+    select slot < 0 || slot >= w.count { 1 => { give 0; } }
+    change kinds = w.kinds; change k: I64 = kinds[slot];
+    pendingRemove(table, slot);
+    select k < 2 || resultReady != 0 { 1 => { give 0; } }
+    select modified != 0 { 1 => { give errorCode(errorIdContentModified()); } }
+    give errorCode(errorIdRequestCancelled());
+}
+
+// Response parts: the version, the echoed id, then exactly one member.
+expose routine responseVersion() -> Text { give "2.0"; }
+
+// Member id for an error code: result 0 or error 1.
+expose routine responseMember(code: I32) -> I32 {
+    select code != 0 { 1 => { give 1; } }
+    give 0;
+}

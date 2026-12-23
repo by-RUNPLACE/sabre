@@ -1,0 +1,97 @@
+// SABRE collections deque: ring helpers over the core.queue state layout.
+// Slot 0 is the head index (0..capacity-1), slot 1 the element count, and
+// slots 2..len-1 the ring; capacity = len(deque) - 2. Logical index 0 is the
+// front and count-1 the back. These routines complement core.queue: they add
+// push_front, pop_back, indexed get/set and reverse over the same state.
+// Stage0 notes: no imports; bad metadata gives 0 and changes nothing; array
+// parameters are aliased into change bindings before stores; loops call no
+// routines.
+
+unit collections.deque;
+
+// Prepend value at the front. Gives 1 when stored, or 0 when capacity is
+// non-positive, count is negative or full, or head is outside 0..capacity-1.
+// A rejected push changes nothing.
+expose routine deque_push_front(queue, value) -> I64 {
+    change work: I64 = queue;
+    change capacity: I64 = len(work) - 2;
+    change count: I64 = work[1];
+    change head: I64 = work[0];
+    select capacity <= 0 || count < 0 || count >= capacity || head < 0 || head >= capacity {
+        1 => { give 0; }
+    }
+    change slot: I64 = (head + capacity - 1) % capacity;
+    work[2 + slot] = value;
+    work[0] = slot;
+    work[1] = count + 1;
+    give 1;
+}
+
+// Remove and give the back element. An empty or invalid deque changes nothing
+// and gives 0; use the count in slot 1 to tell a stored zero from a miss.
+expose routine deque_pop_back(queue) -> I64 {
+    change work: I64 = queue;
+    change capacity: I64 = len(work) - 2;
+    change count: I64 = work[1];
+    change head: I64 = work[0];
+    select capacity <= 0 || count <= 0 || head < 0 || head >= capacity {
+        1 => { give 0; }
+    }
+    change slot: I64 = (head + count - 1) % capacity;
+    change value: I64 = work[2 + slot];
+    work[1] = count - 1;
+    give value;
+}
+
+// Element at logical index from the front (0 is the front), or 0 when index
+// is outside 0..count-1 or the state is empty or invalid.
+expose routine deque_get(queue, index) -> I64 {
+    change work: I64 = queue;
+    change capacity: I64 = len(work) - 2;
+    change count: I64 = work[1];
+    change head: I64 = work[0];
+    select capacity <= 0 || count <= 0 || index < 0 || index >= count || head < 0 || head >= capacity {
+        1 => { give 0; }
+    }
+    give work[2 + (head + index) % capacity];
+}
+
+// Store value at logical index from the front. Gives 1 when stored, or 0 when
+// index is outside 0..count-1 or the state is empty or invalid; a rejected
+// store changes nothing.
+expose routine deque_set(queue, index, value) -> I64 {
+    change work: I64 = queue;
+    change capacity: I64 = len(work) - 2;
+    change count: I64 = work[1];
+    change head: I64 = work[0];
+    select capacity <= 0 || count <= 0 || index < 0 || index >= count || head < 0 || head >= capacity {
+        1 => { give 0; }
+    }
+    work[2 + (head + index) % capacity] = value;
+    give 1;
+}
+
+// Reverse the logical order in place by swapping ring slots. Gives 0. A deque
+// of fewer than two elements or with invalid metadata is left unchanged.
+expose routine deque_reverse(queue) -> I64 {
+    change work: I64 = queue;
+    change capacity: I64 = len(work) - 2;
+    change count: I64 = work[1];
+    change head: I64 = work[0];
+    select capacity <= 0 || count <= 1 || head < 0 || head >= capacity {
+        1 => { give 0; }
+    }
+    change left: I64 = 0;
+    change right: I64 = count - 1;
+    change temp: I64 = 0;
+    repeat left < right {
+        change lslot: I64 = (head + left) % capacity;
+        change rslot: I64 = (head + right) % capacity;
+        temp = work[2 + lslot];
+        work[2 + lslot] = work[2 + rslot];
+        work[2 + rslot] = temp;
+        left = left + 1;
+        right = right - 1;
+    }
+    give 0;
+}

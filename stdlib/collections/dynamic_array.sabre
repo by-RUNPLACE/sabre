@@ -1,0 +1,109 @@
+// SABRE collections dynamic array: grow-checked sequence mutation helpers.
+// Slot 0 is the element count, slots 1..count the elements, capacity =
+// len(items) - 1; an array of length 1 is empty with capacity 0. Callers
+// initialize slot 0 to 0; metadata counts outside 0..capacity are invalid.
+// Stage0 has no allocation: a full push or insert gives 0 instead of growing.
+// The caller provides a larger array and copies elements with list_copy
+// (collections.list). No imports; array parameters are aliased into change
+// bindings before stores; loops call no routines.
+
+unit collections.dynamic_array;
+
+// Append value at index count. Gives 1 when stored, or 0 when full or the
+// count is negative; a rejected push changes nothing.
+expose routine dynamic_array_push(items, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    select count < 0 || count >= capacity {
+        1 => { give 0; }
+    }
+    work[count + 1] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+// Remove and give the last element. An empty array (count <= 0) changes
+// nothing and gives 0; use the count in slot 0 to tell a stored zero from a
+// miss.
+expose routine dynamic_array_pop(items) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    select count <= 0 {
+        1 => { give 0; }
+    }
+    change top: I64 = work[count];
+    work[0] = count - 1;
+    give top;
+}
+
+// 1 when the array cannot accept another push: capacity len(items)-1 is
+// non-positive or count is at least capacity; otherwise 0. A negative count
+// is not full (push rejects it separately).
+expose routine dynamic_array_is_full(items) -> I64 {
+    change work: I64 = items;
+    change capacity: I64 = len(work) - 1;
+    select capacity <= 0 {
+        1 => { give 1; }
+    }
+    give work[0] >= capacity;
+}
+
+// Insert value at index, moving elements at index..count-1 one slot right.
+// Gives 1 when stored, or 0 when full, count is negative, or index is outside
+// 0..count; a rejected insert changes nothing.
+expose routine dynamic_array_insert(items, index, value) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    select count < 0 || count >= capacity || index < 0 || index > count {
+        1 => { give 0; }
+    }
+    change pos: I64 = count;
+    repeat pos > index {
+        work[pos + 1] = work[pos];
+        pos = pos - 1;
+    }
+    work[index + 1] = value;
+    work[0] = count + 1;
+    give 1;
+}
+
+// Remove the element at index, moving later elements one slot left. Gives 1
+// when removed, or 0 when index is outside 0..count-1; a rejected remove
+// changes nothing.
+expose routine dynamic_array_remove(items, index) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    select index < 0 || index >= count {
+        1 => { give 0; }
+    }
+    change pos: I64 = index;
+    repeat pos < count - 1 {
+        work[pos + 1] = work[pos + 2];
+        pos = pos + 1;
+    }
+    work[0] = count - 1;
+    give 1;
+}
+
+// Append every element of the raw array source to the dynamic array. Gives the
+// number appended, or -1 when count is negative or the elements do not all
+// fit the remaining capacity; a rejected extend changes nothing. An empty
+// source appends 0 elements and gives 0.
+expose routine dynamic_array_extend(items, source) -> I64 {
+    change work: I64 = items;
+    change count: I64 = work[0];
+    change capacity: I64 = len(work) - 1;
+    change extra: I64 = len(source);
+    select count < 0 || count + extra > capacity {
+        1 => { give 0 - 1; }
+    }
+    change index: I64 = 0;
+    repeat index < extra {
+        work[count + index + 1] = source[index];
+        index = index + 1;
+    }
+    work[0] = count + extra;
+    give extra;
+}

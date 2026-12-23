@@ -1,0 +1,109 @@
+// SABRE self-hosted compiler - unification for the type checker.
+// specification/type-inference.md 3 (unification, occurs), 4.5 (args).
+// Substitution [used, binding...], -1 unbound, bind-once; resolve walks at most
+// 16 steps. Arena layout and kind ids mirror typecheck.sabre (Sync).
+
+unit sabre.selfhost.typecheck_unify;
+
+// Arena accessors (Sync: typecheck.sabre).
+expose routine arena_word(a: I64, id: I64, slot: I64) -> I64 { give a[2 + slot * 12 + id]; }
+expose routine arena_arg_at(a: I64, id: I64, n: I64) -> I64 {
+    give a[50 + arena_word(a, id, 2) + n];
+}
+
+expose routine err_none() -> I64 { give 0; }
+expose routine err_type_mismatch() -> I64 { give 3001; }
+
+// Substitution table: 8 variables.
+expose routine subst_new() -> I64 {
+    give [0, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1];
+}
+expose routine subst_get(s: I64, v: I64) -> I64 {
+    select v < 0 || v >= s[0] { 1 => { give 0 - 1; } }
+    give s[1 + v];
+}
+expose routine subst_bind(s: I64, v: I64, t: I64) -> I64 {
+    change s2: I64 = s;
+    select v < 0 || v >= s2[0] { 1 => { give err_type_mismatch(); } }
+    select s2[1 + v] >= 0 { 1 => { give err_type_mismatch(); } }
+    s2[1 + v] = t;
+    give err_none();
+}
+
+// Follow variable bindings (16 steps).
+expose routine resolve(a: I64, sub: I64, t: I64) -> I64 {
+    change c: I64 = t;
+    change n: I64 = 0;
+    repeat arena_word(a, c, 0) == 30 && n < 16 {
+        value b: I64 = subst_get(sub, arena_arg_at(a, c, 0));
+        select b < 0 { 1 => { give c; } }
+        c = b;
+        n = n + 1;
+    }
+    give c;
+}
+
+// 1 when variable v occurs in t: the borrow 25 / mutate 26 chain is walked at
+// most 32 steps and a longer type is skipped (0, a documented limitation).
+expose routine occurs(a: I64, sub: I64, t: I64, v: I64) -> I64 {
+    change x: I64 = resolve(a, sub, t);
+    change n: I64 = 0;
+    repeat n < 32 {
+        select x == v { 1 => { give 1; } }
+        value k: I64 = arena_word(a, x, 0);
+        select (k == 25) + (k == 26) == 0 { 1 => { give 0; } }
+        x = resolve(a, sub, arena_arg_at(a, x, 0));
+        n = n + 1;
+    }
+    give 0;
+}
+
+// Unify two types (type-inference.md 3.1): the error type absorbs, a variable
+// binds, a parameter is rigid, nominal references compare declaration ids.
+expose routine unify(a: I64, sub: I64, x: I64, y: I64) -> I64 {
+    value l: I64 = resolve(a, sub, x);
+    value r: I64 = resolve(a, sub, y);
+    select l == r { 1 => { give 0; } }
+    value kl: I64 = arena_word(a, l, 0);
+    value kr: I64 = arena_word(a, r, 0);
+    select kl == 31 || kr == 31 { 1 => { give 0; } }
+    select kl == 30 { 1 => { give unify_var(a, sub, l, r); } }
+    select kr == 30 { 1 => { give unify_var(a, sub, r, l); } }
+    select kl != kr { 1 => { give 3001; } }
+    select (kl == 29) + (kl == 20) + (kl == 21) + (kl == 27) > 0 {
+        1 => {
+            select arena_arg_at(a, l, 0) == arena_arg_at(a, r, 0) { 1 => { give 0; } }
+            give 3001;
+        }
+    }
+    value nl: I64 = arena_word(a, l, 1);
+    select nl != arena_word(a, r, 1) { 1 => { give 3001; } }
+    change i: I64 = 0;
+    repeat i < nl {
+        value e: I64 = unify(a, sub, arena_arg_at(a, l, i), arena_arg_at(a, r, i));
+        select e != 0 { 1 => { give e; } }
+        i = i + 1;
+    }
+    give 0;
+}
+
+// Bind the unbound variable v to t, or unify v's existing binding with t.
+routine unify_var(a: I64, sub: I64, v: I64, t: I64) -> I64 {
+    value i: I64 = arena_arg_at(a, v, 0);
+    value b: I64 = subst_get(sub, i);
+    select b >= 0 { 1 => { give unify(a, sub, b, t); } }
+    select occurs(a, sub, t, v) { 1 => { give err_type_mismatch(); } }
+    give subst_bind(sub, i, t);
+}
+
+// Argument-list conformance (4.5): [count, type...] lists, count then types.
+expose routine args_unify(a: I64, sub: I64, params: I64, args: I64) -> I64 {
+    select params[0] != args[0] { 1 => { give err_type_mismatch(); } }
+    change i: I64 = 1;
+    repeat i <= args[0] {
+        value e: I64 = unify(a, sub, params[i], args[i]);
+        select e != err_none() { 1 => { give e; } }
+        i = i + 1;
+    }
+    give err_none();
+}

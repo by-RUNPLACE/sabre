@@ -1,0 +1,119 @@
+// SABRE collections bit set: a fixed-capacity set of bit indexes over a
+// caller-owned array of 64-bit words. Bit i lives in word i / 64 at bit
+// position i % 64; capacity is 64 * len(words) bits and an empty array is an
+// empty bit set. Bit 63 is the sign bit and works like every other bit.
+// Routines validate bit against 0..64*len(words)-1: a bad bit gives 0 and
+// changes nothing. No imports; arrays are caller-owned and aliased into change
+// bindings before stores; loops call no routines.
+
+unit collections.bit_set;
+
+// 1 when bit is set, or 0 when clear, negative, or at or beyond capacity.
+expose routine bit_set_contains(words, bit) -> I64 {
+    change work: I64 = words;
+    select bit < 0 || bit >= len(work) * 64 {
+        1 => { give 0; }
+    }
+    give (work[bit / 64] >> (bit % 64)) & 1;
+}
+
+// Set bit. Gives 1 when the bit was clear and is now set, or 0 when already
+// set, negative, or at or beyond capacity; a rejected add changes nothing.
+expose routine bit_set_add(words, bit) -> I64 {
+    change work: I64 = words;
+    select bit < 0 || bit >= len(work) * 64 {
+        1 => { give 0; }
+    }
+    change index: I64 = bit / 64;
+    change mask: I64 = 1 << (bit % 64);
+    select (work[index] & mask) != 0 {
+        1 => { give 0; }
+    }
+    work[index] = work[index] | mask;
+    give 1;
+}
+
+// Clear bit. Gives 1 when the bit was set and is now clear, or 0 when already
+// clear, negative, or at or beyond capacity; a rejected remove changes nothing.
+expose routine bit_set_remove(words, bit) -> I64 {
+    change work: I64 = words;
+    select bit < 0 || bit >= len(work) * 64 {
+        1 => { give 0; }
+    }
+    change index: I64 = bit / 64;
+    change mask: I64 = 1 << (bit % 64);
+    select (work[index] & mask) == 0 {
+        1 => { give 0; }
+    }
+    work[index] = work[index] ^ mask;
+    give 1;
+}
+
+// Clear every word. Gives 0. An empty array is unchanged.
+expose routine bit_set_clear(words) -> I64 {
+    change work: I64 = words;
+    change count: I64 = len(work);
+    change index: I64 = 0;
+    repeat index < count {
+        work[index] = 0;
+        index = index + 1;
+    }
+    give 0;
+}
+
+// Number of set bits across every word. An empty array gives 0.
+expose routine bit_set_count(words) -> I64 {
+    change work: I64 = words;
+    change total: I64 = 0;
+    change index: I64 = 0;
+    change count: I64 = len(work);
+    repeat index < count {
+        change word: I64 = work[index];
+        change offset: I64 = 0;
+        repeat offset < 64 {
+            total = total + ((word >> offset) & 1);
+            offset = offset + 1;
+        }
+        index = index + 1;
+    }
+    give total;
+}
+
+// Store the union of left and right word by word into dst:
+// dst[i] = left[i] | right[i]. Gives 1 when every word of dst was written
+// (including an empty dst), or 0 when dst is longer than left or right; a
+// rejected union leaves dst unchanged. dst may be left or right.
+expose routine bit_set_union_into(dst, left, right) -> I64 {
+    change result: I64 = dst;
+    change a: I64 = left;
+    change b: I64 = right;
+    change count: I64 = len(result);
+    select count > len(a) || count > len(b) {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < count {
+        result[index] = a[index] | b[index];
+        index = index + 1;
+    }
+    give 1;
+}
+
+// 1 when both arrays have the same word count and every word is equal,
+// otherwise 0. Two empty arrays are equal.
+expose routine bit_set_equal(left, right) -> I64 {
+    change a: I64 = left;
+    change b: I64 = right;
+    change count: I64 = len(a);
+    select count != len(b) {
+        1 => { give 0; }
+    }
+    change index: I64 = 0;
+    repeat index < count {
+        select a[index] != b[index] {
+            1 => { give 0; }
+        }
+        index = index + 1;
+    }
+    give 1;
+}

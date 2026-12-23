@@ -1,0 +1,227 @@
+// SABRE object inspection - disassembly mnemonic, operand-kind and register
+// tables. Register numbers are shared with assembler/src/modrm.sabre:
+// RAX=0, RCX=1, RDX=2, RBX=3, RSP=4, RBP=5, RSI=6, RDI=7, R8..R15=8..15;
+// XMM registers use the same 0..15 numbering. Condition codes use the
+// encoder.sabre jcc numbering (0 o, 1 no, 2 b, 3 ae, 4 e, 5 ne, 6 be, 7 a,
+// 8 s, 9 ns, 10 p, 11 np, 12 l, 13 ge, 14 le, 15 g).
+// Real toolchain source: stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.disasm_tables;
+
+// Mnemonic ids. 0 = no mnemonic.
+expose routine mnemonicNone() -> I32 { give 0; }
+expose routine mnemonicMov() -> I32 { give 1; }
+expose routine mnemonicAdd() -> I32 { give 2; }
+expose routine mnemonicOr() -> I32 { give 3; }
+expose routine mnemonicAnd() -> I32 { give 4; }
+expose routine mnemonicSub() -> I32 { give 5; }
+expose routine mnemonicXor() -> I32 { give 6; }
+expose routine mnemonicCmp() -> I32 { give 7; }
+expose routine mnemonicTest() -> I32 { give 8; }
+expose routine mnemonicImul() -> I32 { give 9; }
+expose routine mnemonicLea() -> I32 { give 10; }
+expose routine mnemonicMovzx() -> I32 { give 11; }
+expose routine mnemonicPush() -> I32 { give 12; }
+expose routine mnemonicPop() -> I32 { give 13; }
+expose routine mnemonicJmp() -> I32 { give 14; }
+expose routine mnemonicJcc() -> I32 { give 15; }
+expose routine mnemonicCall() -> I32 { give 16; }
+expose routine mnemonicRet() -> I32 { give 17; }
+expose routine mnemonicShl() -> I32 { give 18; }
+expose routine mnemonicShr() -> I32 { give 19; }
+expose routine mnemonicSar() -> I32 { give 20; }
+expose routine mnemonicInc() -> I32 { give 21; }
+expose routine mnemonicDec() -> I32 { give 22; }
+expose routine mnemonicNeg() -> I32 { give 23; }
+expose routine mnemonicNot() -> I32 { give 24; }
+expose routine mnemonicSetcc() -> I32 { give 25; }
+expose routine mnemonicMovsd() -> I32 { give 26; }
+expose routine mnemonicAddsd() -> I32 { give 27; }
+expose routine mnemonicMulsd() -> I32 { give 28; }
+expose routine mnemonicSubsd() -> I32 { give 29; }
+expose routine mnemonicDivsd() -> I32 { give 30; }
+expose routine mnemonicUcomisd() -> I32 { give 31; }
+
+// Highest mnemonic id.
+expose routine mnemonicCount() -> I32 { give 31; }
+
+// Mnemonic name for an id, "" when unknown.
+expose routine mnemonicName(id: I32) -> Text {
+    select id {
+        1 => { give "mov"; }
+        2 => { give "add"; }
+        3 => { give "or"; }
+        4 => { give "and"; }
+        5 => { give "sub"; }
+        6 => { give "xor"; }
+        7 => { give "cmp"; }
+        8 => { give "test"; }
+        9 => { give "imul"; }
+        10 => { give "lea"; }
+        11 => { give "movzx"; }
+        12 => { give "push"; }
+        13 => { give "pop"; }
+        14 => { give "jmp"; }
+        15 => { give "jcc"; }
+        16 => { give "call"; }
+        17 => { give "ret"; }
+        18 => { give "shl"; }
+        19 => { give "shr"; }
+        20 => { give "sar"; }
+        21 => { give "inc"; }
+        22 => { give "dec"; }
+        23 => { give "neg"; }
+        24 => { give "not"; }
+        25 => { give "setcc"; }
+        26 => { give "movsd"; }
+        27 => { give "addsd"; }
+        28 => { give "mulsd"; }
+        29 => { give "subsd"; }
+        30 => { give "divsd"; }
+        31 => { give "ucomisd"; }
+        _ => { give ""; }
+    }
+}
+
+// Mnemonic id of an exact name, 0 when unknown.
+expose routine mnemonicId(word: Text) -> I32 {
+    change i: I64 = 1;
+    repeat i <= mnemonicCount() {
+        select word == mnemonicName(i) { 1 => { give i; } }
+        i = i + 1;
+    }
+    give mnemonicNone();
+}
+
+// Operand kind ids. 0 = no operand.
+expose routine operandNone() -> I32 { give 0; }
+expose routine operandReg64() -> I32 { give 1; }
+expose routine operandReg8() -> I32 { give 2; }
+expose routine operandXmm() -> I32 { give 3; }
+expose routine operandImm8() -> I32 { give 4; }
+expose routine operandImm16() -> I32 { give 5; }
+expose routine operandImm32() -> I32 { give 6; }
+expose routine operandImm64() -> I32 { give 7; }
+expose routine operandRel8() -> I32 { give 8; }
+expose routine operandRel32() -> I32 { give 9; }
+expose routine operandMem() -> I32 { give 10; }
+expose routine operandMemRip() -> I32 { give 11; }
+
+// Width of an operand kind in bytes: register widths for registers, encoded
+// widths for immediates and displacements, 0 for memory and unknown kinds.
+expose routine operandSize(kind: I32) -> I64 {
+    select kind {
+        1 => { give 8; }
+        2 => { give 1; }
+        3 => { give 16; }
+        4 => { give 1; }
+        5 => { give 2; }
+        6 => { give 4; }
+        7 => { give 8; }
+        8 => { give 1; }
+        9 => { give 4; }
+        _ => { give 0; }
+    }
+}
+
+// 1 when kind is an immediate or branch displacement.
+expose routine operandIsImmediate(kind: I32) -> I64 {
+    give kind >= operandImm8() && kind <= operandRel32();
+}
+
+// 1 when kind is a register class (GPR64, GPR8 or XMM).
+expose routine operandIsRegister(kind: I32) -> I64 {
+    give kind >= operandReg64() && kind <= operandXmm();
+}
+
+// 64-bit GPR name by register number 0..15, "" when outside that range.
+expose routine regName(reg: I64) -> Text {
+    select reg {
+        0 => { give "rax"; }
+        1 => { give "rcx"; }
+        2 => { give "rdx"; }
+        3 => { give "rbx"; }
+        4 => { give "rsp"; }
+        5 => { give "rbp"; }
+        6 => { give "rsi"; }
+        7 => { give "rdi"; }
+        8 => { give "r8"; }
+        9 => { give "r9"; }
+        10 => { give "r10"; }
+        11 => { give "r11"; }
+        12 => { give "r12"; }
+        13 => { give "r13"; }
+        14 => { give "r14"; }
+        15 => { give "r15"; }
+        _ => { give ""; }
+    }
+}
+
+// 8-bit GPR name with REX conventions (4..7 are spl, bpl, sil, dil).
+expose routine reg8Name(reg: I64) -> Text {
+    select reg {
+        0 => { give "al"; }
+        1 => { give "cl"; }
+        2 => { give "dl"; }
+        3 => { give "bl"; }
+        4 => { give "spl"; }
+        5 => { give "bpl"; }
+        6 => { give "sil"; }
+        7 => { give "dil"; }
+        8 => { give "r8b"; }
+        9 => { give "r9b"; }
+        10 => { give "r10b"; }
+        11 => { give "r11b"; }
+        12 => { give "r12b"; }
+        13 => { give "r13b"; }
+        14 => { give "r14b"; }
+        15 => { give "r15b"; }
+        _ => { give ""; }
+    }
+}
+
+// XMM register name by number 0..15, "" when outside that range.
+expose routine xmmName(reg: I64) -> Text {
+    select reg {
+        0 => { give "xmm0"; }
+        1 => { give "xmm1"; }
+        2 => { give "xmm2"; }
+        3 => { give "xmm3"; }
+        4 => { give "xmm4"; }
+        5 => { give "xmm5"; }
+        6 => { give "xmm6"; }
+        7 => { give "xmm7"; }
+        8 => { give "xmm8"; }
+        9 => { give "xmm9"; }
+        10 => { give "xmm10"; }
+        11 => { give "xmm11"; }
+        12 => { give "xmm12"; }
+        13 => { give "xmm13"; }
+        14 => { give "xmm14"; }
+        15 => { give "xmm15"; }
+        _ => { give ""; }
+    }
+}
+
+// Condition-code suffix for jcc/setcc 0..15, "" when outside that range.
+expose routine conditionName(cc: I64) -> Text {
+    select cc {
+        0 => { give "o"; }
+        1 => { give "no"; }
+        2 => { give "b"; }
+        3 => { give "ae"; }
+        4 => { give "e"; }
+        5 => { give "ne"; }
+        6 => { give "be"; }
+        7 => { give "a"; }
+        8 => { give "s"; }
+        9 => { give "ns"; }
+        10 => { give "p"; }
+        11 => { give "np"; }
+        12 => { give "l"; }
+        13 => { give "ge"; }
+        14 => { give "le"; }
+        15 => { give "g"; }
+        _ => { give ""; }
+    }
+}
