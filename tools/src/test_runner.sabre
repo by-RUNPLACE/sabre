@@ -1,0 +1,123 @@
+// SABRE toolchain - test discovery, selection, run state and summary.
+// Cases arrive as records; the caller supplies the observed exit and stdout.
+// Contract: specification/tooling.md (Test runner).
+
+unit sabre.tools.test_runner;
+
+// Run state ids.
+expose routine state_queued() -> I32 { give 0; }
+expose routine state_running() -> I32 { give 1; }
+expose routine state_passed() -> I32 { give 2; }
+expose routine state_failed() -> I32 { give 3; }
+expose routine state_skipped() -> I32 { give 4; }
+expose routine state_errored() -> I32 { give 5; }
+
+// One discovered case. source/expected_stdout are Text handles; the flags
+// mark an expected failure or a normal case (both set is an error).
+record TestCase {
+    name: Text;
+    source: Text;
+    expected_exit: I64;
+    expected_stdout: Text;
+    should_fail: I64;
+    should_pass: I64;
+}
+
+// Expected failure: should_fail set and should_pass clear.
+expose routine case_is_expected_failure(test: TestCase) -> Bool {
+    give test.should_fail != 0 && test.should_pass == 0;
+}
+
+// Byte substring match: stage0 cannot slice Text, so compare byte by byte.
+expose routine text_contains(text: Text, part: Text) -> Bool {
+    value size = len(part);
+    value limit = len(text);
+    select size > limit { 1 => { give false; } }
+    change start = 0;
+    repeat start + size <= limit {
+        change equal = 1;
+        change offset = 0;
+        repeat offset < size {
+            equal = equal && text[start + offset] == part[offset];
+            offset = offset + 1;
+        }
+        select equal { 1 => { give true; } }
+        start = start + 1;
+    }
+    give false;
+}
+
+// Name filter; "" selects every case.
+expose routine case_matches(test: TestCase, filter: Text) -> Bool {
+    give text_contains(test.name, filter);
+}
+
+// Discovery order: insertion sort by name, ascending.
+expose routine sort_cases(cases) {
+    change rows = cases;
+    change index = 1;
+    repeat index < len(rows) {
+        change current = rows[index];
+        change hole = index - 1;
+        repeat hole >= 0 && rows[hole].name > current.name {
+            rows[hole + 1] = rows[hole];
+            hole = hole - 1;
+        }
+        rows[hole + 1] = current;
+        index = index + 1;
+    }
+}
+
+expose routine exit_matches(test: TestCase, actual: I64) -> Bool {
+    give actual == test.expected_exit;
+}
+
+// Stdout lines: newlines plus a final unterminated line.
+expose routine line_count(text: Text) -> I64 {
+    change lines = 0;
+    change index = 0;
+    repeat index < len(text) {
+        lines = lines + (text[index] == 10);
+        index = index + 1;
+    }
+    give lines + (len(text) > 0 && text[len(text) - 1] != 10);
+}
+
+expose routine stdout_matches(test: TestCase, actual: Text) -> Bool {
+    give actual == test.expected_stdout;
+}
+
+// Terminal state: unselected skips, malformed errors, expected failure
+// inverts the comparison, otherwise the match decides.
+expose routine state_for_case(selected, test, actual_exit, actual_stdout) -> I32 {
+    select selected == 0 { 1 => { give state_skipped(); } }
+    select test.source == "" || (test.should_fail != 0 && test.should_pass != 0) {
+        1 => { give state_errored(); }
+    }
+    change matched = exit_matches(test, actual_exit) && stdout_matches(test, actual_stdout);
+    select case_is_expected_failure(test) { 1 => { matched = matched == 0; } }
+    select matched { 1 => { give state_passed(); } }
+    give state_failed();
+}
+
+// Summary counters. An errored case counts as failed: the run is not green.
+record Summary {
+    passed: I64;
+    failed: I64;
+    skipped: I64;
+}
+
+expose routine summary_empty() -> Summary {
+    give Summary { passed: 0, failed: 0, skipped: 0 };
+}
+
+expose routine summary_add(summary: Summary, state: I32) -> Summary {
+    value add_pass = state == state_passed();
+    value add_skip = state == state_skipped();
+    value add_fail = state == state_failed() || state == state_errored();
+    give Summary {
+        passed: summary.passed + add_pass,
+        failed: summary.failed + add_fail,
+        skipped: summary.skipped + add_skip
+    };
+}

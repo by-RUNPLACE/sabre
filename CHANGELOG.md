@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- test runner and reporter units (tools/src/test_runner.sabre, test_report.sabre): discovery ordering, selection, case comparison, summary counters, report parts and exit decision, probe-verified.
 - stdlib random domain (stdlib/random/random.sabre): 32-bit LCG over a caller-owned state with next/below/range/roll/bool/shuffle/pick and documented vectors, 8 unit programs.
 - linker CodeView debug info helpers (codeview.sabre): RSDS record, GUID fields, PE debug directory entry, .debug$S subsections, section contribution, S_PUB32 and string table offsets, with a check unit.
 - linker map file writer (mapfile.sabre): symbol sorting, section totals, hex address formatting, column padding and PE section flag names, with a check unit.

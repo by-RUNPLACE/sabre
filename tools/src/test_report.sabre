@@ -1,0 +1,94 @@
+// SABRE toolchain - test reporting.
+// SABRE has no Text concatenation: every line is written as ordered parts with
+// console.write. State ids match test_runner (0 queued, 1 running, 2 passed,
+// 3 failed, 4 skipped, 5 errored). Modules are not linked, so no import.
+// Contract: specification/tooling.md (Test runner).
+
+unit sabre.tools.test_report;
+
+// Status word for a run state.
+expose routine write_status(state: I32) {
+    select state {
+        0 => { console.write("QUEUED"); }
+        1 => { console.write("RUNNING"); }
+        2 => { console.write("PASS"); }
+        3 => { console.write("FAIL"); }
+        4 => { console.write("SKIP"); }
+        5 => { console.write("ERROR"); }
+        _ => { console.write("?"); }
+    }
+}
+
+// Two spaces between the status word and the case name.
+expose routine write_gap() {
+    console.write("  ");
+}
+
+// Case name part.
+expose routine write_name(name: Text) {
+    console.write(name);
+}
+
+// Exit code part: expected then observed.
+expose routine write_exit(expected: I64, actual: I64) {
+    console.write("  exit ");
+    console.write(expected);
+    console.write(" expected, ");
+    console.write(actual);
+    console.write(" got");
+}
+
+// Newline part.
+expose routine write_newline() {
+    console.write("\n");
+}
+
+// One status line: word, name, exit codes.
+expose routine write_case_line(state: I32, name: Text, expected: I64, actual: I64) {
+    write_status(state);
+    write_gap();
+    write_name(name);
+    write_exit(expected, actual);
+    write_newline();
+}
+
+// Failure detail: expected and actual stdout line counts.
+expose routine write_stdout_lines(expected: I64, actual: I64) {
+    console.write("  stdout lines: expected ");
+    console.write(expected);
+    console.write(", got ");
+    console.write(actual);
+    write_newline();
+}
+
+// Failure block: FAIL line, case name, stdout line counts.
+expose routine write_failure(name: Text, expected: I64, actual: I64) {
+    write_status(3);
+    write_gap();
+    write_name(name);
+    write_newline();
+    write_stdout_lines(expected, actual);
+}
+
+// Summary line: passed, failed and skipped counts; the skipped part only
+// appears when something was skipped.
+expose routine write_summary(passed: I64, failed: I64, skipped: I64) {
+    console.write(passed);
+    console.write(" passed, ");
+    console.write(failed);
+    console.write(" failed");
+    select skipped > 0 {
+        1 => {
+            console.write(", ");
+            console.write(skipped);
+            console.write(" skipped");
+        }
+    }
+    write_newline();
+}
+
+// Exit code for a run: 0 without failures, 1 otherwise.
+expose routine exit_decision(failed: I64) -> I32 {
+    select failed > 0 { 1 => { give 1; } }
+    give 0;
+}
