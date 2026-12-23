@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- runtime entry unit (runtime/src/entry.sabre): entry state, startup stage ordering, exit-code mapping and stack-alignment invariants, probe-verified with mutation.
 - examples/stage0: four runnable feature examples (contract dispatch, module aliases with visibility, hex/bit literals, defer LIFO on normal and early return) with recorded output.
 - debugger and profiler source units (debug_commands, debug_state, prof_report) with probe-verified tables and helpers.
 - linker executable image builder (image_build.sabre): DOS/COFF/PE32+ headers, data directories, section headers and the PE checksum, with a check unit.

@@ -1,0 +1,113 @@
+// SABRE runtime: process entry and startup.
+// Mirrors specification/runtime.md §2.1-§2.6, §2.9, §7.2 and §9.4.
+// Stage0 has no pointers or foreign calls, so addresses are plain words
+// and no OS call is made here.
+
+unit runtime.entry;
+
+// State the stub hands to __sabre_runtime_start: argc/argv/envp from the
+// initial stack on Linux (§2.2) or the command line and environment block
+// on Windows (§2.6). They are addresses, not pointers: stage0 has no
+// pointer type. exit_code is the shutdown slot (§2.9).
+record EntryState {
+    argc: U64;
+    argv: U64;
+    env: U64;
+    exit_code: I32;
+}
+
+expose routine entry_state_new(argc: U64, argv: U64, env: U64) -> EntryState {
+    give EntryState { argc: argc, argv: argv, env: env, exit_code: 0 };
+}
+
+expose routine entry_state_with_exit(state: EntryState, code: I32) -> EntryState {
+    give EntryState { argc: state.argc, argv: state.argv, env: state.env, exit_code: code };
+}
+
+// 1 when argc 0 needs no argv, or argc > 0 has an argv base.
+expose routine entry_state_consistent(state: EntryState) -> I64 {
+    select state.argc == 0 {
+        1 => { give 1; }
+    }
+    give state.argv != 0;
+}
+
+// Startup stages in execution order (§2.3, §2.4): runtime init (thread
+// block, TLS, panic state and hook, handles), heap init from the OS, args
+// capture, __sabre_main, exit-code normalization, teardown (flush, fini,
+// TLS destructors, exit).
+variant StartupStage {
+    RuntimeInit,
+    HeapInit,
+    ArgsCapture,
+    MainCall,
+    ExitNormalize,
+    Teardown,
+}
+
+// Order position of a stage; 0 is first.
+expose routine startup_stage_id(stage: StartupStage) -> I64 {
+    select stage {
+        StartupStage.RuntimeInit => { give 0; }
+        StartupStage.HeapInit => { give 1; }
+        StartupStage.ArgsCapture => { give 2; }
+        StartupStage.MainCall => { give 3; }
+        StartupStage.ExitNormalize => { give 4; }
+        StartupStage.Teardown => { give 5; }
+    }
+    give 0 - 1;
+}
+
+// 1 when first runs before second.
+expose routine startup_stage_before(first: StartupStage, second: StartupStage) -> I64 {
+    give startup_stage_id(first) < startup_stage_id(second);
+}
+
+// 1 for the stages that complete before __sabre_main is called.
+expose routine startup_stage_before_main(stage: StartupStage) -> I64 {
+    give startup_stage_id(stage) < startup_stage_id(StartupStage.MainCall);
+}
+
+// Process exit code from main's return value: I32 unchanged, Unit 0
+// (§2.5). Truncated to the low 32 bits, the platform code width. -1 is
+// 0xFFFFFFFF: a Windows parent sees 4294967295, a Linux shell 255 (§2.9).
+expose routine process_exit_code(main_value: I64) -> I32 {
+    give main_value as I32;
+}
+
+// The __sabre_main adapter: Unit gives 0, otherwise the code above.
+expose routine main_exit_code(returns_unit: I64, main_value: I64) -> I32 {
+    select returns_unit != 0 {
+        1 => { give 0; }
+    }
+    give process_exit_code(main_value);
+}
+
+// Code seen by a POSIX parent: exit_group takes an int and the shell keeps
+// the low 8 bits, so 256 is seen as 0 and -1 as 255 (§2.9).
+expose routine linux_observed_exit_code(main_value: I64) -> I32 {
+    give (main_value & 255) as I32;
+}
+
+// 1 when a code is in 0..255 and observed the same on both targets.
+expose routine exit_code_is_portable(code: I64) -> I64 {
+    give code >= 0 && code <= 255;
+}
+
+// Stack invariants (§2.2, §7.2, §9.4): rsp is 16-byte aligned before every
+// call and Win64 callers reserve 32 bytes of shadow space. The stub enters
+// with rsp = 8 (mod 16), so it subtracts (rsp & 15) + 32 before calling
+// __sabre_runtime_start: 40 usually.
+expose routine entry_frame_bytes(rsp: U64) -> U64 {
+    give (rsp & 15) + 32;
+}
+
+// 1 when rsp is 16-byte aligned, the state required before a call.
+expose routine call_ready(rsp: U64) -> I64 {
+    give (rsp & 15) == 0;
+}
+
+// 1 when subtracting the entry frame leaves rsp 16-byte aligned.
+expose routine frame_keeps_call_ready(rsp: U64) -> I64 {
+    give ((rsp - entry_frame_bytes(rsp)) & 15) == 0;
+}
