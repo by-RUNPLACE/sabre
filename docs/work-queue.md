@@ -64,6 +64,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 
 ## Done
 
+- compiler typecheck rules verified by a verbatim probe (27 checks: range limits, literal typing against I8, parameter binding + I32 fallback, error table): no defects.
+
 - compiler typecheck core verified by a verbatim probe (19 checks): fixed tc_expect's array aliasing and an unguarded rb[1] read in tc_unify_step.
 
 - tests/e2e: 6 whole programs exercising variants, contracts, module aliases, bit literals, deep scopes and a record priority queue; 30/30.
