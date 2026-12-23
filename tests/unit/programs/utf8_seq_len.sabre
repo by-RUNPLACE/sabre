@@ -1,0 +1,60 @@
+// Unit test: text.utf8 utf8_seq_len.
+// Routine copied verbatim from stdlib/text/utf8.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine utf8_seq_len(lead: I64) -> I64 {
+    select lead < 0 {
+        1 => { give 0; }
+    }
+    select lead < 128 {
+        1 => { give 1; }
+    }
+    select lead < 194 {
+        1 => { give 0; }
+    }
+    select lead < 224 {
+        1 => { give 2; }
+    }
+    select lead < 240 {
+        1 => { give 3; }
+    }
+    select lead < 245 {
+        1 => { give 4; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    // 1-byte sequences: 0x00..0x7F.
+    actual = utf8_seq_len(0); failures = failures + (actual != 1);
+    actual = utf8_seq_len(65); failures = failures + (actual != 1);
+    actual = utf8_seq_len(127); failures = failures + (actual != 1);
+    // Continuation bytes are not leads.
+    actual = utf8_seq_len(128); failures = failures + (actual != 0);
+    actual = utf8_seq_len(191); failures = failures + (actual != 0);
+    // 0xC0 and 0xC1 would only start overlong forms.
+    actual = utf8_seq_len(192); failures = failures + (actual != 0);
+    actual = utf8_seq_len(193); failures = failures + (actual != 0);
+    // 2-byte leads: 0xC2..0xDF.
+    actual = utf8_seq_len(194); failures = failures + (actual != 2);
+    actual = utf8_seq_len(223); failures = failures + (actual != 2);
+    // 3-byte leads: 0xE0..0xEF.
+    actual = utf8_seq_len(224); failures = failures + (actual != 3);
+    actual = utf8_seq_len(239); failures = failures + (actual != 3);
+    // 4-byte leads: 0xF0..0xF4.
+    actual = utf8_seq_len(240); failures = failures + (actual != 4);
+    actual = utf8_seq_len(244); failures = failures + (actual != 4);
+    // 0xF5..0xFF would exceed U+10FFFF.
+    actual = utf8_seq_len(245); failures = failures + (actual != 0);
+    actual = utf8_seq_len(255); failures = failures + (actual != 0);
+    // Outside the byte range.
+    actual = utf8_seq_len(0 - 1); failures = failures + (actual != 0);
+    actual = utf8_seq_len(256); failures = failures + (actual != 0);
+
+    give failures;
+}

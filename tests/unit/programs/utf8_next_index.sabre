@@ -1,0 +1,129 @@
+// Unit test: text.utf8 utf8_next_index
+// (with utf8_scalar_at, utf8_seq_len, utf8_scalar_len).
+// Routines copied verbatim from stdlib/text/utf8.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1. Exit code is the failed-check count.
+// An I64 byte array stands in for Text here (stage0 does not type-check) to
+// build malformed UTF-8 that Text literals cannot express.
+
+expose routine utf8_seq_len(lead: I64) -> I64 {
+    select lead < 0 {
+        1 => { give 0; }
+    }
+    select lead < 128 {
+        1 => { give 1; }
+    }
+    select lead < 194 {
+        1 => { give 0; }
+    }
+    select lead < 224 {
+        1 => { give 2; }
+    }
+    select lead < 240 {
+        1 => { give 3; }
+    }
+    select lead < 245 {
+        1 => { give 4; }
+    }
+    give 0;
+}
+
+expose routine utf8_scalar_len(scalar: I64) -> I64 {
+    select scalar < 0 {
+        1 => { give 0; }
+    }
+    select scalar < 128 {
+        1 => { give 1; }
+    }
+    select scalar < 2048 {
+        1 => { give 2; }
+    }
+    select scalar < 55296 {
+        1 => { give 3; }
+    }
+    select scalar < 57344 {
+        1 => { give 0; }
+    }
+    select scalar < 65536 {
+        1 => { give 3; }
+    }
+    select scalar < 1114112 {
+        1 => { give 4; }
+    }
+    give 0;
+}
+
+expose routine utf8_scalar_at(text: Text, index: I64) -> I64 {
+    change b: I64 = 0;
+    change n: I64 = 0;
+    change k: I64 = 0;
+    change scalar: I64 = 0;
+    select index < 0 || index >= len(text) {
+        1 => { give -1; }
+    }
+    b = text[index];
+    select b >= 0 && b < 128 {
+        1 => { give b; }
+    }
+    n = utf8_seq_len(b);
+    select n == 0 {
+        1 => { give -1; }
+    }
+    select index + n > len(text) {
+        1 => { give -1; }
+    }
+    scalar = b & ((1 << (7 - n)) - 1);
+    k = 1;
+    repeat k < n {
+        b = text[index + k];
+        select b < 128 || b > 191 {
+            1 => { give -1; }
+        }
+        scalar = (scalar << 6) | (b & 63);
+        k = k + 1;
+    }
+    select utf8_scalar_len(scalar) != n {
+        1 => { give -1; }
+    }
+    give scalar;
+}
+
+expose routine utf8_next_index(text: Text, index: I64) -> I64 {
+    change s: I64 = 0;
+    select index < 0 || index > len(text) {
+        1 => { give -1; }
+    }
+    select index == len(text) {
+        1 => { give index; }
+    }
+    s = utf8_scalar_at(text, index);
+    select s < 0 {
+        1 => { give -1; }
+    }
+    give index + utf8_scalar_len(s);
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+
+    // ASCII boundaries, including the end boundary and out-of-range indexes.
+    got = utf8_next_index("abc", 0); chk = chk + (got != 1);
+    got = utf8_next_index("abc", 1); chk = chk + (got != 2);
+    got = utf8_next_index("abc", 2); chk = chk + (got != 3);
+    got = utf8_next_index("abc", 3); chk = chk + (got != 3);
+    got = utf8_next_index("abc", 4); chk = chk + (got != -1);
+    got = utf8_next_index("abc", -1); chk = chk + (got != -1);
+    // Multi-byte steps: 2, 3 and 4 bytes; an index inside a sequence is -1.
+    got = utf8_next_index("\u{e9}", 0); chk = chk + (got != 2);
+    got = utf8_next_index("\u{e9}", 1); chk = chk + (got != -1);
+    got = utf8_next_index("\u{e9}", 2); chk = chk + (got != 2);
+    got = utf8_next_index("\u{20ac}", 0); chk = chk + (got != 3);
+    got = utf8_next_index("\u{1f600}", 0); chk = chk + (got != 4);
+    // Invalid sequences give -1; a valid ASCII byte advances by one.
+    got = utf8_next_index([226, 130], 0); chk = chk + (got != -1);
+    got = utf8_next_index([128], 0); chk = chk + (got != -1);
+    got = utf8_next_index([65, 128], 0); chk = chk + (got != 1);
+
+    give chk;
+}

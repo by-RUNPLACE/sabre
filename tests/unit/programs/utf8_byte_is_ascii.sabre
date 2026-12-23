@@ -1,0 +1,29 @@
+// Unit test: text.utf8 utf8_byte_is_ascii.
+// Routine copied verbatim from stdlib/text/utf8.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine utf8_byte_is_ascii(b: I64) -> I64 {
+    give (b >= 0) && (b < 128);
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = utf8_byte_is_ascii(0 - 1); failures = failures + (actual != 0);
+    // 0x00..0x7F is ASCII, both ends included.
+    actual = utf8_byte_is_ascii(0); failures = failures + (actual != 1);
+    actual = utf8_byte_is_ascii(65); failures = failures + (actual != 1);
+    actual = utf8_byte_is_ascii(127); failures = failures + (actual != 1);
+    // 0x80 and up start or continue multi-byte sequences.
+    actual = utf8_byte_is_ascii(128); failures = failures + (actual != 0);
+    actual = utf8_byte_is_ascii(191); failures = failures + (actual != 0);
+    actual = utf8_byte_is_ascii(192); failures = failures + (actual != 0);
+    actual = utf8_byte_is_ascii(255); failures = failures + (actual != 0);
+    // Outside the byte range.
+    actual = utf8_byte_is_ascii(256); failures = failures + (actual != 0);
+
+    give failures;
+}

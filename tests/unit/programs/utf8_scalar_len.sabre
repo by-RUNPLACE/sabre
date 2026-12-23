@@ -1,0 +1,60 @@
+// Unit test: text.utf8 utf8_scalar_len.
+// Routine copied verbatim from stdlib/text/utf8.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: tests/unit/run_unit_tests.ps1 (documented in tests/unit/README.md).
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine utf8_scalar_len(scalar: I64) -> I64 {
+    select scalar < 0 {
+        1 => { give 0; }
+    }
+    select scalar < 128 {
+        1 => { give 1; }
+    }
+    select scalar < 2048 {
+        1 => { give 2; }
+    }
+    select scalar < 55296 {
+        1 => { give 3; }
+    }
+    select scalar < 57344 {
+        1 => { give 0; }
+    }
+    select scalar < 65536 {
+        1 => { give 3; }
+    }
+    select scalar < 1114112 {
+        1 => { give 4; }
+    }
+    give 0;
+}
+
+unit main() -> I64 {
+    change failures: I64 = 0;
+    change actual: I64 = 0;
+
+    actual = utf8_scalar_len(0 - 1); failures = failures + (actual != 0);
+    // 1 byte: U+0000..U+007F.
+    actual = utf8_scalar_len(0); failures = failures + (actual != 1);
+    actual = utf8_scalar_len(127); failures = failures + (actual != 1);
+    // 2 bytes: U+0080..U+07FF.
+    actual = utf8_scalar_len(128); failures = failures + (actual != 2);
+    actual = utf8_scalar_len(2047); failures = failures + (actual != 2);
+    // 3 bytes: U+0800..U+FFFF except surrogates.
+    actual = utf8_scalar_len(2048); failures = failures + (actual != 3);
+    actual = utf8_scalar_len(55295); failures = failures + (actual != 3);
+    actual = utf8_scalar_len(65535); failures = failures + (actual != 3);
+    // Surrogates U+D800..U+DFFF are not scalar values.
+    actual = utf8_scalar_len(55296); failures = failures + (actual != 0);
+    actual = utf8_scalar_len(57343); failures = failures + (actual != 0);
+    // Back to 3 bytes after the surrogate block.
+    actual = utf8_scalar_len(57344); failures = failures + (actual != 3);
+    // 4 bytes: U+10000..U+10FFFF.
+    actual = utf8_scalar_len(65536); failures = failures + (actual != 4);
+    actual = utf8_scalar_len(1114111); failures = failures + (actual != 4);
+    // Above U+10FFFF.
+    actual = utf8_scalar_len(1114112); failures = failures + (actual != 0);
+    actual = utf8_scalar_len(9223372036854775807); failures = failures + (actual != 0);
+
+    give failures;
+}

@@ -1,0 +1,153 @@
+// SABRE text UTF-8 routines over Text bytes (RFC 3629).
+// Stage0 subset: Text is an immutable descriptor; text[i] is a byte 0..255,
+// len(text) is the byte count, and there is no Bool type (flags are 0/1).
+unit text.utf8;
+
+// Byte length of the sequence started by lead: 1..4, or 0 when lead is not a
+// valid UTF-8 lead byte (0x80..0xC1 and 0xF5..0xFF, or outside 0..255).
+expose routine utf8_seq_len(lead: I64) -> I64 {
+    select lead < 0 {
+        1 => { give 0; }
+    }
+    select lead < 128 {
+        1 => { give 1; }
+    }
+    select lead < 194 {
+        1 => { give 0; }
+    }
+    select lead < 224 {
+        1 => { give 2; }
+    }
+    select lead < 240 {
+        1 => { give 3; }
+    }
+    select lead < 245 {
+        1 => { give 4; }
+    }
+    give 0;
+}
+
+// 1 when b is a UTF-8 continuation byte (0x80..0xBF), otherwise 0.
+expose routine utf8_is_continuation(b: I64) -> I64 {
+    give (b >= 128) && (b <= 191);
+}
+
+// 1 when b is a 7-bit ASCII byte (0..0x7F), otherwise 0.
+expose routine utf8_byte_is_ascii(b: I64) -> I64 {
+    give (b >= 0) && (b < 128);
+}
+
+// Byte length of scalar in UTF-8: 1..4, or 0 when scalar is not a Unicode
+// scalar value (negative, surrogate U+D800..U+DFFF, or above U+10FFFF).
+expose routine utf8_scalar_len(scalar: I64) -> I64 {
+    select scalar < 0 {
+        1 => { give 0; }
+    }
+    select scalar < 128 {
+        1 => { give 1; }
+    }
+    select scalar < 2048 {
+        1 => { give 2; }
+    }
+    select scalar < 55296 {
+        1 => { give 3; }
+    }
+    select scalar < 57344 {
+        1 => { give 0; }
+    }
+    select scalar < 65536 {
+        1 => { give 3; }
+    }
+    select scalar < 1114112 {
+        1 => { give 4; }
+    }
+    give 0;
+}
+
+// Unicode scalar value of the sequence starting at byte index, or -1 when
+// index is outside 0..len(text)-1, the sequence is truncated, or it is not
+// well-formed: bad lead or continuation byte, overlong form, surrogate, or
+// above U+10FFFF.
+expose routine utf8_scalar_at(text: Text, index: I64) -> I64 {
+    change b: I64 = 0;
+    change n: I64 = 0;
+    change k: I64 = 0;
+    change scalar: I64 = 0;
+    select index < 0 || index >= len(text) {
+        1 => { give -1; }
+    }
+    b = text[index];
+    select b >= 0 && b < 128 {
+        1 => { give b; }
+    }
+    n = utf8_seq_len(b);
+    select n == 0 {
+        1 => { give -1; }
+    }
+    select index + n > len(text) {
+        1 => { give -1; }
+    }
+    scalar = b & ((1 << (7 - n)) - 1);
+    k = 1;
+    repeat k < n {
+        b = text[index + k];
+        select b < 128 || b > 191 {
+            1 => { give -1; }
+        }
+        scalar = (scalar << 6) | (b & 63);
+        k = k + 1;
+    }
+    select utf8_scalar_len(scalar) != n {
+        1 => { give -1; }
+    }
+    give scalar;
+}
+
+// 1 when text is well-formed UTF-8, otherwise 0. Empty text is valid.
+expose routine utf8_validate(text: Text) -> I64 {
+    change i: I64 = 0;
+    change s: I64 = 0;
+    repeat i < len(text) {
+        s = utf8_scalar_at(text, i);
+        select s < 0 {
+            1 => { give 0; }
+        }
+        i = i + utf8_scalar_len(s);
+    }
+    give 1;
+}
+
+// Number of Unicode scalar values in text, or -1 when text is not
+// well-formed UTF-8.
+expose routine utf8_count(text: Text) -> I64 {
+    change i: I64 = 0;
+    change s: I64 = 0;
+    change total: I64 = 0;
+    repeat i < len(text) {
+        s = utf8_scalar_at(text, i);
+        select s < 0 {
+            1 => { give -1; }
+        }
+        i = i + utf8_scalar_len(s);
+        total = total + 1;
+    }
+    give total;
+}
+
+// Byte index after the scalar that starts at index, or -1 when index is
+// outside 0..len(text) or the bytes at index are not well-formed UTF-8.
+// index equal to len(text) is the end boundary and gives len(text).
+expose routine utf8_next_index(text: Text, index: I64) -> I64 {
+    change s: I64 = 0;
+    select index < 0 || index > len(text) {
+        1 => { give -1; }
+    }
+    select index == len(text) {
+        1 => { give index; }
+    }
+    s = utf8_scalar_at(text, index);
+    select s < 0 {
+        1 => { give -1; }
+    }
+    give index + utf8_scalar_len(s);
+}

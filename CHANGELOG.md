@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- stdlib UTF-8 text module (stdlib/text/utf8.sabre): sequence length, continuation/ASCII tests, scalar decode/encode length, RFC 3629 validation, scalar count and next index, with 8 unit programs.
 - benchmarks: text scanning, deep record chains and variant dispatch programs with exact-output checking in the runner (11 benchmarks).
 - formatter layout rules (tools/src/fmt_layout.sabre): indentation, line width, breaking decisions, comment attachment and blank-line policy, probe-verified.
 - runtime entry unit (runtime/src/entry.sabre): entry state, startup stage ordering, exit-code mapping and stack-alignment invariants, probe-verified with mutation.
