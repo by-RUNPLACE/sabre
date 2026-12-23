@@ -1,0 +1,132 @@
+// SABRE linker map/symbol report writer (self-hosted linker component).
+// Stage0 has no Text concatenation: report lines are integer cell
+// sequences and name handles index a caller-owned Text table.
+// Symbols: 5 words [name, section, RVA, size, kind]; sections: 6 words
+// [name, RVA, virtual size, raw size, file offset, characteristics].
+// Columns: 0 address, 1 name, 2 section, 3 size, 4 kind, 5 flags.
+
+unit sabre.linker.mapfile;
+
+// -1, 0 or 1 for two integers or two Text values.
+expose routine sign(x, y) -> I64 {
+    select x < y {
+        true => { give 0 - 1; }
+    }
+    select x > y {
+        true => { give 1; }
+    }
+    give 0;
+}
+
+// Compare two symbol entries: RVA first, then name from the name table.
+expose routine compare_symbols(entries, a, b, names) -> I64 {
+    change r = sign(entries[a * 5 + 2], entries[b * 5 + 2]);
+    select r != 0 {
+        true => { give r; }
+    }
+    give sign(names[entries[a * 5]], names[entries[b * 5]]);
+}
+
+expose routine swap_symbols(entries, a, b) -> I64 {
+    change e = entries;
+    change t = [0, 0, 0, 0, 0];
+    change k: I64 = 0;
+    repeat k < 5 {
+        t[k] = e[a * 5 + k];
+        e[a * 5 + k] = e[b * 5 + k];
+        e[b * 5 + k] = t[k];
+        k = k + 1;
+    }
+    give 0;
+}
+
+// Insertion sort in place: ascending RVA, then name.
+expose routine sort_symbols(entries, count, names) -> I64 {
+    change e = entries;
+    change i: I64 = 1;
+    repeat i < count {
+        change j: I64 = i;
+        repeat j > 0 && compare_symbols(e, j - 1, j, names) > 0 {
+            swap_symbols(e, j - 1, j);
+            j = j - 1;
+        }
+        i = i + 1;
+    }
+    give 0;
+}
+
+// Sum words[at + i * stride] over count entries.
+expose routine size_total(count, words, stride, field) -> I64 {
+    change s: I64 = 0;
+    change i: I64 = 0;
+    repeat i < count {
+        s = s + words[i * stride + field];
+        i = i + 1;
+    }
+    give s;
+}
+// Symbol size at field 3, section virtual and raw sizes at 2 and 3.
+expose routine total_symbol_size(count, entries) -> I64 { give size_total(count, entries, 5, 3); }
+expose routine total_virtual_size(count, sections) -> I64 { give size_total(count, sections, 6, 2); }
+expose routine total_raw_size(count, sections) -> I64 { give size_total(count, sections, 6, 3); }
+// Sections in file order: end of the last section.
+expose routine image_size(count, sections) -> I64 { give sections[(count - 1) * 6 + 4] + sections[(count - 1) * 6 + 3]; }
+
+// Address formatting: ASCII hex digits, most significant first.
+expose routine hex_char(digit) -> I64 {
+    give 48 + digit + 7 * (digit / 10);
+}
+expose routine format_address_hex(out, value, digits) -> I64 {
+    change o = out;
+    change i: I64 = 0;
+    repeat i < digits {
+        o[i] = hex_char((value >> ((digits - 1 - i) * 4)) & 15);
+        i = i + 1;
+    }
+    give digits;
+}
+
+expose routine column_width(column) -> I64 {
+    change widths = [10, 24, 10, 8, 8, 24];
+    give widths[column];
+}
+expose routine column_offset(column) -> I64 {
+    change s: I64 = 0;
+    change i: I64 = 0;
+    repeat i < column {
+        s = s + column_width(i);
+        i = i + 1;
+    }
+    give s;
+}
+// Spaces after a field: pad to the width, at least one separator.
+expose routine padding_for(length, width) -> I64 {
+    select length < width {
+        true => { give width - length; }
+    }
+    give 1;
+}
+
+// Section characteristics: flag handles in PE bit order.
+expose routine flag_count() -> I64 { give 15; }
+expose routine flag_bit(index) -> I64 {
+    change bits = [32, 64, 128, 512, 2048, 4096, 32768, 16777216,
+        33554432, 67108864, 134217728, 268435456, 536870912,
+        1073741824, 2147483648];
+    give bits[index];
+}
+expose routine section_flag_names(out, characteristics) -> I64 {
+    change o = out;
+    change n: I64 = 0;
+    change i: I64 = 0;
+    repeat i < flag_count() {
+        select (characteristics & flag_bit(i)) != 0 {
+            true => {
+                o[n] = i;
+                n = n + 1;
+            }
+        }
+        i = i + 1;
+    }
+    give n;
+}

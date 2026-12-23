@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- linker map file writer (mapfile.sabre): symbol sorting, section totals, hex address formatting, column padding and PE section flag names, with a check unit.
 - stdlib UTF-8 text module (stdlib/text/utf8.sabre): sequence length, continuation/ASCII tests, scalar decode/encode length, RFC 3629 validation, scalar count and next index, with 8 unit programs.
 - benchmarks: text scanning, deep record chains and variant dispatch programs with exact-output checking in the runner (11 benchmarks).
 - formatter layout rules (tools/src/fmt_layout.sabre): indentation, line width, breaking decisions, comment attachment and blank-line policy, probe-verified.
