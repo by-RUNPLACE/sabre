@@ -1,0 +1,110 @@
+// SABRE formatter - line layout: widths, breaks, indentation, comment
+// attachment, blank lines and decision ids in fmt_style's canonical style.
+// stage0 parses this unit; modules are not linked yet.
+
+unit sabre.tools.fmt_layout;
+
+// Columns for a block level (4 spaces each); negative levels clamp to 0.
+expose routine indentSpaces(level: I64) -> I64 {
+    select level <= 0 { 1 => { give 0; } }
+    give level * 4;
+}
+
+// Columns at a block level; a closing-brace line is dedented one level.
+expose routine blockIndent(level: I64, closesBlock: I64) -> I64 {
+    select closesBlock != 0 { 1 => { give indentSpaces(level - 1); } }
+    give indentSpaces(level);
+}
+
+// Columns for a continuation line: one level past the current one.
+expose routine continuationIndent(level: I64) -> I64 {
+    give indentSpaces(level + 1);
+}
+
+expose routine spanLength(start: I64, end: I64) -> I64 {
+    select end > start { 1 => { give end - start; } }
+    give 0;
+}
+
+// Width of a token line: span lengths plus one space between neighbours.
+expose routine lineWidth(lengths) -> I64 {
+    change total: I64 = 0;
+    repeat length in lengths {
+        total = total + length;
+    }
+    change gaps: I64 = len(lengths) - 1;
+    select gaps > 0 { 1 => { give total + gaps; } }
+    give total;
+}
+
+expose routine needsBreak(width: I64, maxWidth: I64) -> I64 {
+    give width > maxWidth;
+}
+
+// Break before an opening brace? Canonical style keeps the brace on its
+// declaration or control-flow line, so width never moves it; a long header
+// breaks inside its argument list. Always 0 by policy.
+expose routine breakBeforeBrace(width: I64, maxWidth: I64) -> I64 {
+    give 0;
+}
+
+expose routine argumentsFit(prefix: I64, argWidths, suffix: I64, maxWidth: I64) -> I64 {
+    give needsBreak(prefix + lineWidth(argWidths) + suffix, maxWidth) == 0;
+}
+
+// 1 when the token at index starts an indent group: the first token, or a
+// level different from the previous token's. The caller bounds index.
+expose routine groupStart(levels, index: I64) -> I64 {
+    select index <= 0 { 1 => { give 1; } }
+    give levels[index] != levels[index - 1];
+}
+
+expose routine commentGap(codeTokens: I64) -> I64 {
+    select codeTokens > 0 { 1 => { give 1; } }
+    give 0;
+}
+
+// Columns for a comment: an own-line comment keeps the indent of the item
+// that follows it; a trailing one stays on its code line's indent.
+expose routine commentIndent(ownLine: I64, itemIndent: I64, codeIndent: I64) -> I64 {
+    select ownLine != 0 { 1 => { give itemIndent; } }
+    give codeIndent;
+}
+
+expose routine blankCollapse(blankLines: I64) -> I64 {
+    select blankLines <= 0 { 1 => { give 0; } }
+    select blankLines > 1 { 1 => { give 1; } }
+    give blankLines;
+}
+
+// Blank lines kept between items: collapsed, none at block start or end.
+expose routine blankBetween(isFirst: I64, isLast: I64, blankLines: I64) -> I64 {
+    select isFirst != 0 { 1 => { give 0; } }
+    select isLast != 0 { 1 => { give 0; } }
+    give blankCollapse(blankLines);
+}
+
+// Decision ids for one token boundary. 0 keeps the line.
+expose routine decisionKeep() -> I32 { give 0; }
+expose routine decisionBreakBefore() -> I32 { give 1; }
+expose routine decisionBreakAfter() -> I32 { give 2; }
+expose routine decisionBreakArguments() -> I32 { give 3; }
+expose routine decisionIndent() -> I32 { give 4; }
+expose routine decisionDedent() -> I32 { give 5; }
+
+expose routine decisionIsBreak(id: I32) -> I64 {
+    give id > decisionKeep() && id <= decisionDedent();
+}
+
+// Indent levels added: 1 for an indented break, -1 for a closing brace.
+expose routine decisionIndentDelta(id: I32) -> I32 {
+    select id == decisionDedent() { 1 => { give 0 - 1; } }
+    select decisionIsBreak(id) == 0 { 1 => { give 0; } }
+    select id == decisionBreakBefore() { 1 => { give 0; } }
+    give 1;
+}
+
+expose routine lineEndDecision(width: I64, maxWidth: I64) -> I32 {
+    select needsBreak(width, maxWidth) != 0 { 1 => { give decisionBreakAfter(); } }
+    give decisionKeep();
+}
