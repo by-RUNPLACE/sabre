@@ -1,0 +1,116 @@
+// SABRE compiler - ABI classification and data layout (bootstrap source).
+// Mirrors specification/abi.md; register numbers match x64.sabre. Target
+// t: 1 Win64, 2 System V. An XMM location is 16 + index.
+unit sabre.compiler.abi;
+
+expose routine abi_align_up(n, align) {
+    select n <= 0 { 1 => { give n; } }
+    select align <= 1 { 1 => { give n; } }
+    give ((n + align - 1) / align) * align;
+}
+
+// Win64 reserves 32 bytes of shadow space (x64.sabre x64_shadow_space).
+expose routine abi_shadow_space(t) {
+    select t == 1 { 1 => { give 32; } }
+    give 0;
+}
+expose routine abi_red_zone(t) {
+    select t == 2 { 1 => { give 128; } }
+    give 0;
+}
+
+expose routine abi_int_regs(t) {
+    select t == 2 { 1 => { give [7, 6, 2, 1, 8, 9]; } }
+    give [1, 2, 8, 9];
+}
+expose routine abi_int_reg(t, slot) {
+    value regs = abi_int_regs(t);
+    select slot < 0 { 1 => { give 0 - 1; } }
+    select slot >= len(regs) { 1 => { give 0 - 1; } }
+    give regs[slot];
+}
+
+expose routine abi_sse_reg(t, slot) {
+    value count = 4 + 4 * (t == 2);
+    select slot < 0 { 1 => { give 0 - 1; } }
+    select slot >= count { 1 => { give 0 - 1; } }
+    give 16 + slot;
+}
+
+// Classes: 0 none, 1 INTEGER, 2 SSE, 3 two INTEGER (16-byte), 4 memory.
+// Variadic calls are not in grammar 0.1 (ffi.md 5).
+expose routine abi_arg_class(size, align, is_float) {
+    value n = abi_align_up(size, align);
+    select n <= 0 { 1 => { give 0; } }
+    select is_float * (n <= 8) { 1 => { give 2; } }
+    select n <= 8 { 1 => { give 1; } }
+    select n <= 16 { 1 => { give 3; } }
+    give 4;
+}
+
+expose routine abi_class_words(cls) {
+    select cls == 0 { 1 => { give 0; } }
+    select cls == 3 { 1 => { give 2; } }
+    give 1;
+}
+
+// Stack word k: Win64 [rsp+32+8k], System V [rsp+8k].
+expose routine abi_stack_arg_offset(t, word) {
+    give abi_shadow_space(t) + word * 8;
+}
+
+expose routine abi_outgoing_size(t, words) {
+    give abi_align_up(abi_shadow_space(t) + words * 8, 16);
+}
+
+// N for p pushes: 8 + 8p + N == 0 (mod 16).
+expose routine abi_frame_align(pushes, n) {
+    value base = abi_align_up(n, 16);
+    select (8 + 8 * pushes + base) % 16 == 0 { 1 => { give base; } }
+    give base + 8;
+}
+
+// Return: rax or xmm0; System V adds rdx and xmm1.
+expose routine abi_ret_gpr(t, index) {
+    select index == 0 { 1 => { give 0; } }
+    select (t == 2) * (index == 1) { 1 => { give 2; } }
+    give 0 - 1;
+}
+expose routine abi_ret_sse(t, index) {
+    select index == 0 { 1 => { give 16; } }
+    select (t == 2) * (index == 1) { 1 => { give 17; } }
+    give 0 - 1;
+}
+
+// Record: declaration order, natural alignment, tail padding.
+expose routine abi_record_align(aligns) { give abi_max(aligns, 0, 1); }
+expose routine abi_field_offset(sizes, aligns, index) {
+    select index <= 0 { 1 => { give 0; } }
+    value prev = abi_field_offset(sizes, aligns, index - 1) + sizes[index - 1];
+    give abi_align_up(prev, aligns[index]);
+}
+expose routine abi_record_size(sizes, aligns) {
+    give abi_align_up(abi_end(sizes, aligns, 0, 0), abi_record_align(aligns));
+}
+routine abi_end(sizes, aligns, i, offset) {
+    select i >= len(sizes) { 1 => { give offset; } }
+    give abi_end(sizes, aligns, i + 1, abi_align_up(offset, aligns[i]) + sizes[i]);
+}
+routine abi_max(values, i, acc) {
+    select i >= len(values) { 1 => { give acc; } }
+    value v = values[i];
+    select v > acc { 1 => { give abi_max(values, i + 1, v); } }
+    give abi_max(values, i + 1, acc);
+}
+
+expose routine abi_variant_align(aligns) { give abi_max(aligns, 0, 4); }
+expose routine abi_variant_size(sizes, aligns) {
+    value a = abi_variant_align(aligns);
+    value payload = abi_align_up(4, a) + abi_max(sizes, 0, 0);
+    give abi_align_up(payload, a);
+}
+
+// Contract object: 16-byte fat pointer; vtable header is 3 pointers.
+expose routine abi_contract_size() { give 16; }
+expose routine abi_contract_align() { give 8; }
+expose routine abi_vtable_size(routines) { give 24 + routines * 8; }
