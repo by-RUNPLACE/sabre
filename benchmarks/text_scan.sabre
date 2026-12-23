@@ -1,0 +1,31 @@
+// Text byte scanning: 25 sweeps over a long Text literal, indexing bytes.
+// Counts vowels and word starts and mixes every byte into a checksum.
+// Exercises Text indexing, Char literals, comparison results as integers,
+// len() on a Text descriptor and integer arithmetic in a loop body.
+// Exit code and printed checksum: checksum after all sweeps.
+unit main() -> I32 {
+    value text = "the quick brown fox jumps over the lazy dog and then the dog naps while the fox trots past the river bank at dawn with a basket of apples and a quiet song about seven windy hills where old stones wait for the sun to climb slowly over the ridge and wake the sleeping village below the bridge near the market square where merchants count their coins and children chase the geese around the fountain until the bell rings twice and everyone turns home";
+    change n = len(text);
+    change checksum = 0;
+    change vowels = 0;
+    change words = 0;
+    change sweep = 0;
+    repeat sweep < 25 {
+        change i = 0;
+        change inword = 0;
+        repeat i < n {
+            change b = text[i];
+            change isv = (b == 'a') + (b == 'e') + (b == 'i') + (b == 'o') + (b == 'u');
+            vowels = vowels + isv;
+            change isw = (b != ' ');
+            words = words + isw * (1 - inword);
+            inword = isw;
+            checksum = (checksum + b * (i % 7 + 1) + isv) % 1000003;
+            i = i + 1;
+        }
+        sweep = sweep + 1;
+    }
+    checksum = (checksum + vowels + words * 1000) % 1000003;
+    console.write(checksum);
+    give checksum;
+}

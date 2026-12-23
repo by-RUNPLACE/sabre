@@ -1,0 +1,35 @@
+// Deep record field chains: 1500 rounds of stores and reads through
+// Root -> Branch -> Twig -> Leaf, with two branches of the same tree.
+// Exercises four-level field assignment, field reads on both sides of an
+// expression and record construction from nested literals.
+// Exit code and printed checksum: r.total after all rounds.
+record Leaf { value: I32; hits: I32; }
+record Twig { leaf: Leaf; weight: I32; }
+record Branch { left: Twig; right: Twig; }
+record Root { core: Branch; spare: Branch; total: I32; }
+
+unit main() -> I32 {
+    change r = Root {
+        core: Branch {
+            left: Twig { leaf: Leaf { value: 3, hits: 0 }, weight: 7 },
+            right: Twig { leaf: Leaf { value: 11, hits: 0 }, weight: 13 }
+        },
+        spare: Branch {
+            left: Twig { leaf: Leaf { value: 17, hits: 0 }, weight: 19 },
+            right: Twig { leaf: Leaf { value: 23, hits: 0 }, weight: 29 }
+        },
+        total: 0
+    };
+    change i = 0;
+    repeat i < 1500 {
+        r.core.left.leaf.value = (r.core.left.leaf.value * 3 + i) % 97;
+        r.core.right.leaf.hits = r.core.right.leaf.hits + r.core.left.leaf.value;
+        r.spare.left.leaf.value = (r.spare.left.leaf.value + r.core.right.leaf.hits) % 89;
+        r.spare.right.leaf.hits = r.spare.right.leaf.hits + r.spare.left.leaf.value;
+        r.core.left.weight = (r.core.left.weight + r.core.left.leaf.value) % 83;
+        r.total = r.total + r.core.left.leaf.value + r.core.right.leaf.hits + r.spare.left.leaf.value + r.spare.right.leaf.hits + r.core.left.weight;
+        i = i + 1;
+    }
+    console.write(r.total);
+    give r.total;
+}

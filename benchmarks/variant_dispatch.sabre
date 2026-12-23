@@ -1,0 +1,29 @@
+// Variant dispatch over a long loop: 1000 rounds of an 8-op program, each op
+// dispatched through a 5-arm select. Exercises payload bindings, a literal
+// payload subpattern, variant path patterns re-parsed every iteration and
+// array element stores into a register file.
+// Exit code and printed checksum: total plus the four registers.
+variant Op { Add(n: I32), Mul(n: I32), Neg, Halt }
+
+unit main() -> I32 {
+    value ops = [Op.Add(3), Op.Mul(5), Op.Neg, Op.Add(7), Op.Mul(2), Op.Halt, Op.Add(11), Op.Mul(3)];
+    change acc = 1;
+    change total = 0;
+    change regs = [0, 0, 0, 0];
+    change round = 0;
+    repeat round < 1000 {
+        repeat op in ops {
+            select op {
+                Op.Add(n: 3) => { acc = (acc + 100) % 1009; regs[0] = regs[0] + acc; }
+                Op.Add(n) => { acc = (acc + n) % 1009; regs[1] = regs[1] + acc; }
+                Op.Mul(n) => { acc = (acc * n) % 1009; regs[2] = regs[2] + acc; }
+                Op.Neg => { acc = (1009 - acc) % 1009; regs[3] = regs[3] + 1; }
+                Op.Halt => { total = total + acc; acc = (acc + 1) % 1009; }
+            }
+        }
+        round = round + 1;
+    }
+    total = total + regs[0] + regs[1] + regs[2] + regs[3];
+    console.write(total);
+    give total;
+}
