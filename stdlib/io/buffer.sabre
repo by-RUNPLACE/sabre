@@ -1,0 +1,150 @@
+// SABRE io byte buffer over a caller-owned I64 array.
+// State: slot 0 read position, slot 1 write position, slot 2 capacity,
+// slots 3..3+capacity-1 data bytes (oldest at slot 3). Invariant:
+// 0 <= read <= write <= capacity <= len(buffer) - 3. buffer_init sets
+// read = write = 0 and capacity = len(buffer) - 3.
+// Stage0: no allocation (the caller owns the array); flags are 0/1 I64;
+// -1 is the empty sentinel; an invalid state gives a sentinel, no change.
+
+unit io.buffer;
+
+// 1 when 0 <= read <= write <= capacity <= len(buffer) - 3, else 0.
+private routine valid(buffer) {
+    select len(buffer) < 3 {
+        1 => { give 0; }
+    }
+    select buffer[0] < 0 || buffer[0] > buffer[1] || buffer[1] > buffer[2]
+        || buffer[2] > len(buffer) - 3 {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+// Reset to empty; capacity becomes len(buffer) - 3. Gives it, or -1.
+expose routine buffer_init(buffer) -> I64 {
+    change w: I64 = buffer;
+    select len(w) < 3 {
+        1 => { give -1; }
+    }
+    w[0] = 0; w[1] = 0;
+    w[2] = len(w) - 3;
+    give w[2];
+}
+
+// Unread byte count (write - read), or -1 when invalid.
+expose routine buffer_len(buffer) -> I64 {
+    select valid(buffer) {
+        0 => { give -1; }
+    }
+    give buffer[1] - buffer[0];
+}
+
+// Writable byte count (capacity - write), or -1 when invalid.
+expose routine buffer_remaining(buffer) -> I64 {
+    select valid(buffer) {
+        0 => { give -1; }
+    }
+    give buffer[2] - buffer[1];
+}
+
+// Append byte: 1 stored, 0 when full or invalid.
+expose routine buffer_write_byte(buffer, byte: I64) -> I64 {
+    change w: I64 = buffer;
+    select valid(w) == 0 || w[1] >= w[2] {
+        1 => { give 0; }
+    }
+    w[3 + w[1]] = byte;
+    w[1] = w[1] + 1;
+    give 1;
+}
+
+// Next byte without consuming it, or -1 when empty or invalid.
+expose routine buffer_peek(buffer) -> I64 {
+    select valid(buffer) == 0 || buffer[0] >= buffer[1] {
+        1 => { give -1; }
+    }
+    give buffer[3 + buffer[0]];
+}
+
+// Remove and give the next byte, or -1 when empty or invalid (peek checks).
+expose routine buffer_read_byte(buffer) -> I64 {
+    change w: I64 = buffer;
+    change byte: I64 = buffer_peek(w);
+    select byte < 0 {
+        1 => { give -1; }
+    }
+    w[0] = w[0] + 1;
+    give byte;
+}
+
+// Move unread bytes to the front; gives the count, or -1 when invalid.
+expose routine buffer_compact(buffer) -> I64 {
+    change w: I64 = buffer;
+    select valid(w) {
+        0 => { give -1; }
+    }
+    w[1] = w[1] - w[0];
+    change i: I64 = 0;
+    repeat i < w[1] {
+        w[3 + i] = w[3 + w[0] + i];
+        i = i + 1;
+    }
+    w[0] = 0;
+    give w[1];
+}
+
+// Drop every unread byte; gives 0, or -1 when invalid.
+expose routine buffer_clear(buffer) -> I64 {
+    change w: I64 = buffer;
+    select valid(w) {
+        0 => { give -1; }
+    }
+    w[0] = 0; w[1] = 0;
+    give 0;
+}
+
+// Bytes before the next LF (10), or -1 when none or invalid; scans only.
+expose routine buffer_reads_line(buffer) -> I64 {
+    select valid(buffer) {
+        0 => { give -1; }
+    }
+    change i: I64 = buffer[0];
+    repeat i < buffer[1] {
+        select buffer[3 + i] == 10 {
+            1 => { give i - buffer[0]; }
+        }
+        i = i + 1;
+    }
+    give -1;
+}
+
+// Append as much of source as fits; gives the count. source must not be buffer.
+expose routine buffer_write_slice(buffer, source) -> I64 {
+    change i: I64 = 0;
+    repeat i < len(source) {
+        select buffer_write_byte(buffer, source[i]) {
+            0 => { give i; }
+        }
+        i = i + 1;
+    }
+    give i;
+}
+
+// 1 when both states are valid and their unread byte sequences are equal.
+expose routine buffer_equal(left, right) -> I64 {
+    select valid(left) == 0 || valid(right) == 0 {
+        1 => { give 0; }
+    }
+    change n: I64 = left[1] - left[0];
+    select n != right[1] - right[0] {
+        1 => { give 0; }
+    }
+    change i: I64 = 0;
+    repeat i < n {
+        select left[3 + left[0] + i] != right[3 + right[0] + i] {
+            1 => { give 0; }
+        }
+        i = i + 1;
+    }
+    give 1;
+}

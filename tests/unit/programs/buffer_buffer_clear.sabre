@@ -1,0 +1,52 @@
+// Unit test: io.buffer buffer_clear.
+// Routines copied verbatim from stdlib/io/buffer.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Also embeds valid because buffer_clear calls it.
+// Run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/unit/run_unit_tests.ps1
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+private routine valid(buffer) {
+    select len(buffer) < 3 {
+        1 => { give 0; }
+    }
+    select buffer[0] < 0 || buffer[0] > buffer[1] || buffer[1] > buffer[2]
+        || buffer[2] > len(buffer) - 3 {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+expose routine buffer_clear(buffer) -> I64 {
+    change w: I64 = buffer;
+    select valid(w) {
+        0 => { give -1; }
+    }
+    w[0] = 0; w[1] = 0;
+    give 0;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change b: I64 = [2, 4, 4, 1, 2, 3, 4];
+
+    // Both positions drop to 0; capacity is kept.
+    got = buffer_clear(b);
+    chk = chk + (got != 0);
+    chk = chk + (b[0] != 0);
+    chk = chk + (b[1] != 0);
+    chk = chk + (b[2] != 4);
+
+    // Clearing an empty buffer is fine.
+    got = buffer_clear(b);
+    chk = chk + (got != 0);
+
+    // Write beyond capacity is invalid: -1 and unchanged.
+    b[0] = 0; b[1] = 5;
+    got = buffer_clear(b);
+    chk = chk + (got != -1);
+    chk = chk + (b[0] != 0);
+    chk = chk + (b[1] != 5);
+
+    give chk;
+}

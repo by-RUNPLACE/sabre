@@ -1,0 +1,51 @@
+// Unit test: io.buffer buffer_init.
+// Routine copied verbatim from stdlib/io/buffer.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/unit/run_unit_tests.ps1
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+expose routine buffer_init(buffer) -> I64 {
+    change w: I64 = buffer;
+    select len(w) < 3 {
+        1 => { give -1; }
+    }
+    w[0] = 0; w[1] = 0;
+    w[2] = len(w) - 3;
+    give w[2];
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change b: I64 = [0, 0, 0, 0, 0, 0];
+    change s: I64 = [7, 8];
+    change t: I64 = [9, 9, 9];
+
+    // Capacity is len - 3 and both positions are reset.
+    got = buffer_init(b);
+    chk = chk + (got != 3);
+    chk = chk + (b[0] != 0);
+    chk = chk + (b[1] != 0);
+    chk = chk + (b[2] != 3);
+
+    // Existing positions are discarded.
+    b[0] = 1; b[1] = 2;
+    got = buffer_init(b);
+    chk = chk + (got != 3);
+    chk = chk + (b[0] != 0);
+    chk = chk + (b[1] != 0);
+
+    // Exactly three slots: empty with capacity 0.
+    got = buffer_init(t);
+    chk = chk + (got != 0);
+    chk = chk + (t[0] != 0);
+    chk = chk + (t[2] != 0);
+
+    // Too short for the metadata: -1 and untouched.
+    got = buffer_init(s);
+    chk = chk + (got != -1);
+    chk = chk + (s[0] != 7);
+    chk = chk + (s[1] != 8);
+
+    give chk;
+}

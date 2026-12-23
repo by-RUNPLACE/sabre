@@ -1,0 +1,70 @@
+// Unit test: io.buffer buffer_write_byte.
+// Routines copied verbatim from stdlib/io/buffer.sabre (module header omitted:
+// stage0 has no module linking and the first unit is the entry).
+// Also embeds valid because buffer_write_byte calls it.
+// Run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/unit/run_unit_tests.ps1
+// Exit code is the number of failed checks, so 0 means all checks passed.
+
+private routine valid(buffer) {
+    select len(buffer) < 3 {
+        1 => { give 0; }
+    }
+    select buffer[0] < 0 || buffer[0] > buffer[1] || buffer[1] > buffer[2]
+        || buffer[2] > len(buffer) - 3 {
+        1 => { give 0; }
+    }
+    give 1;
+}
+
+expose routine buffer_write_byte(buffer, byte: I64) -> I64 {
+    change w: I64 = buffer;
+    select valid(w) == 0 || w[1] >= w[2] {
+        1 => { give 0; }
+    }
+    w[3 + w[1]] = byte;
+    w[1] = w[1] + 1;
+    give 1;
+}
+
+unit main() -> I64 {
+    change chk: I64 = 0;
+    change got: I64 = 0;
+    change b: I64 = [0, 0, 2, 0, 0];
+    change s: I64 = [0, 0];
+
+    // Two bytes fit; the third is rejected and changes nothing.
+    got = buffer_write_byte(b, 65);
+    chk = chk + (got != 1);
+    chk = chk + (b[1] != 1);
+    chk = chk + (b[3] != 65);
+    got = buffer_write_byte(b, 66);
+    chk = chk + (got != 1);
+    chk = chk + (b[1] != 2);
+    chk = chk + (b[4] != 66);
+    got = buffer_write_byte(b, 67);
+    chk = chk + (got != 0);
+    chk = chk + (b[1] != 2);
+    chk = chk + (b[4] != 66);
+
+    // A consumed byte does not free space (capacity limits writes).
+    b[0] = 2;
+    got = buffer_write_byte(b, 68);
+    chk = chk + (got != 0);
+
+    // Negative byte values are stored as given.
+    b[0] = 0; b[1] = 0;
+    got = buffer_write_byte(b, -5);
+    chk = chk + (got != 1);
+    chk = chk + (b[3] != -5);
+
+    // Zero capacity is full.
+    b[1] = 0; b[2] = 0;
+    got = buffer_write_byte(b, 1);
+    chk = chk + (got != 0);
+
+    // Fewer than three slots is invalid.
+    got = buffer_write_byte(s, 1);
+    chk = chk + (got != 0);
+
+    give chk;
+}
