@@ -1,0 +1,82 @@
+// SABRE package manager: the publish workflow.
+// Contract: specification/packages.md 6.3-6.5 and 12.3, and
+// specification/tooling.md ("Registry interface"): PUT /packages/<name>/<ver>
+// is an authenticated publish; a version is immutable (republish is E7018).
+// Workspace publish (packages.md 7.6) is OPEN (P13) and not modelled.
+
+unit sabre.packages.publish;
+
+// Lifecycle states: validated, packed, uploading, verifying, yanked, failed.
+expose routine publishStateValidated() -> I64 { give 0; }
+expose routine publishStatePacked() -> I64 { give 1; }
+expose routine publishStateUploading() -> I64 { give 2; }
+expose routine publishStateVerifying() -> I64 { give 3; }
+expose routine publishStateYanked() -> I64 { give 4; }
+expose routine publishStateFailed() -> I64 { give 5; }
+
+// validated -> packed -> uploading -> verifying -> yanked; any active state
+// may fail. yanked and failed are terminal; yank reversal is OPEN (P12).
+// Masks index from: bit to set for 1,5 / 2,5 / 3,5 / 4,5 / none / none.
+expose routine publishTransitionAllowed(from: I64, to: I64) -> I64 {
+    change masks = [34, 36, 40, 48, 0, 0];
+    select from < 0 || from > 5 || to < 0 || to > 5 { 1 => { give 0; } }
+    give (masks[from] >> to) & 1;
+}
+
+// Sync: packages/src/manifest.sabre manifestSchema, manifestNamePresent,
+// manifestEntryPresent. Required fields only; entry is checked separately.
+// No 0.0.0 rule exists; "no uncommitted changes" is OPEN (packages.md P11).
+expose routine publishManifestReady(schema: I64, name: Text, version: Text, entry: Text) -> I64 {
+    give schema == 1 && len(name) > 0 && len(version) > 0 && len(entry) > 0;
+}
+
+// packages.md 3.2: entry ends in ".sabre" (E7001 otherwise). "." is 46 and
+// "sabre" is 115 97 98 114 101; stage0 indexes Text by UTF-8 byte.
+expose routine publishEntryOk(entry: Text) -> I64 {
+    change n: I64 = len(entry);
+    select n < 6 { 1 => { give 0; } }
+    give entry[n - 6] == 46 && entry[n - 5] == 115 && entry[n - 4] == 97 && entry[n - 3] == 98 && entry[n - 2] == 114 && entry[n - 1] == 101;
+}
+
+// E7009: the manifest identity equals the PUT URL components (6.4).
+expose routine publishIdentityMatches(mName: Text, mVersion: Text, uName: Text, uVersion: Text) -> I64 {
+    give mName == uName && mVersion == uVersion;
+}
+
+// sabre.json and integrity are required, the lockfile is optional, and at
+// least one source is present (packages.md 6.3).
+expose routine publishArchiveContentsOk(hasManifest: I64, hasIntegrity: I64, sourceCount: I64) -> I64 {
+    give hasManifest != 0 && hasIntegrity != 0 && sourceCount > 0;
+}
+
+// FNV-1a 32-bit over the low byte of each element: the archive content digest,
+// not the sha256 integrity of packages.md 5.5 (a crypto unit is out of scope).
+// Before the mask the product is below 2^56, so checked multiplication is safe.
+expose routine publishArchiveChecksum(bytes) -> I64 {
+    change hash: I64 = 2166136261;
+    change i: I64 = 0;
+    repeat i < len(bytes) {
+        hash = (hash ^ (bytes[i] & 255)) * 16777619;
+        hash = hash & 4294967295;
+        i = i + 1;
+    }
+    give hash;
+}
+
+// Publish payload: flat [fieldId, value, ...]. The index schema is OPEN
+// (packages.md P10); these are the fields packages.md 6.2 shows.
+expose routine publishFieldName() -> I64 { give 1; }
+expose routine publishFieldVersion() -> I64 { give 2; }
+expose routine publishFieldChecksum() -> I64 { give 3; }
+expose routine publishFieldYanked() -> I64 { give 4; }
+
+// Reason ids: 0 none, 1 manifest, 2 entry, 3 identity, 4 integrity,
+// 5 unavailable (offline), 6 yanked, 7 rejected (immutable/refused).
+// Sync: packages/src/diagnostic.sabre diagManifestInvalid,
+// diagEntryModuleInvalid, diagManifestIdentityMismatch, diagIntegrityMismatch,
+// diagRegistryUnavailable, diagPackageYanked, diagPublishRejected.
+expose routine publishErrorCode(reason: I64) -> I64 {
+    change codes = [0, 7008, 7001, 7009, 7014, 7015, 7016, 7018];
+    select reason < 0 || reason >= len(codes) { 1 => { give 7018; } }
+    give codes[reason];
+}

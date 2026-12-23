@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- package publish unit (packages/src/publish.sabre): state transitions, manifest/archive validation, FNV checksum, payload ids and error mapping, probe-verified.
 - compiler ABI unit (compiler/src/abi.sabre): argument classification, register slots, stack alignment, return registers, record/variant/contract layout, probe-verified.
 - test runner and reporter units (tools/src/test_runner.sabre, test_report.sabre): discovery ordering, selection, case comparison, summary counters, report parts and exit decision, probe-verified.
 - stdlib random domain (stdlib/random/random.sabre): 32-bit LCG over a caller-owned state with next/below/range/roll/bool/shuffle/pick and documented vectors, 8 unit programs.
