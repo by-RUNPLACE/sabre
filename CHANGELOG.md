@@ -6,6 +6,8 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- stage0 explicit generic arguments at use sites: record literals (Box<I64> { ... }), variant construction (Maybe<I64>.Just(1)) and routine calls (id<I64>(5)) are parsed and ignored; a '<' that is not a balanced list followed by '{', '.' or '(' stays a comparison (skip_use_type_args 0xFE44, skip_type_args_then_ws 0xFE17); stage0 674/674.
+- compiler type checker split into typecheck.sabre (context, unification, subtyping, argument checks) and typecheck_rules.sabre (literal typing, fallback, error table with mirrored private helpers) to fit the 8192-byte source buffer; parse suite 156/156.
 - stage0 generic parameter lists on record, variant and routine declarations (record_generic_head 0xFD24, variant_generic_head 0xFD88, routine_generic_head 0xFCB4); parameters are placeholders, explicit use-site arguments are still rejected; stage0 suite 668/668.
 - tests/spec: cases 169-183 for defers, nested unsafe scopes, record chains as arguments, variant payload arrays, select conditions, Text index boundaries and traps, integer casts, short-circuit effects, recursion depth, file overwrite roundtrip, Char/\u escapes, Text ordering, division signs and defer on skip/stop; spec suite 183/183.
 - stranded agent work completed and verified by the main session: assembler memory ALU forms (memory_alu_more), selfhost type checking (typecheck, typecheck_unify), tools disassembly tables and LSP server, package registry, and the stdlib collections domain (bit_set, deque, dynamic_array, list, ordered_map, ordered_map_ops); all parse-checked, parse suite 154/155 (the oversized compiler typecheck is separate).

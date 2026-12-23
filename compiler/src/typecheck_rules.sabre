@@ -1,0 +1,145 @@
+// SABRE compiler - type checking rules: integer literals, fallback and the error table.
+// specification/type-inference.md. Mirrors the helpers it needs from
+// typecheck.sabre (tc_find, tc_lookup, tc_resolve, tc_occurs, tc_occurs_list,
+// tc_bind) because stage0 has no module imports; those copies are private.
+unit sabre.compiler.typecheck_rules;
+
+expose routine tc_lookup(ctx, key) { give tc_find(ctx, key, 0); }
+routine tc_find(ctx, key, i) {
+    select i >= ctx[3] { 1 => { give 0; } }
+    select ctx[1][i] == key { 1 => { give ctx[2][i]; } }
+    give tc_find(ctx, key, i + 1);
+}
+expose routine tc_resolve(ctx, t) {
+    select t == 0 { 1 => { give 0; } }
+    select (t[0] == 29) + (t[0] == 31) {
+        1 => {
+            value b = tc_lookup(ctx, t[1]);
+            select b == 0 { 1 => { give t; } }
+            give tc_resolve(ctx, b);
+        }
+    }
+    give t;
+}
+routine tc_occurs(ctx, t, key) {
+    select t == 0 { 1 => { give 0; } }
+    value r = tc_resolve(ctx, t);
+    select (r[0] == 29) + (r[0] == 31) { 1 => { give r[1] == key; } }
+    value k = r[0];
+    select (k == 22) + (k == 23) + (k == 25) + (k == 26) {
+        1 => { give tc_occurs(ctx, r[1], key); }
+    }
+    select k == 24 {
+        1 => {
+            select tc_occurs_list(ctx, r[1], 0, key) { 1 => { give 1; } }
+            give tc_occurs(ctx, r[2], key);
+        }
+    }
+    select k == 28 { 1 => { give tc_occurs_list(ctx, r[3], 0, key); } }
+    give 0;
+}
+routine tc_occurs_list(ctx, list, i, key) {
+    select list == 0 { 1 => { give 0; } }
+    select i >= len(list) { 1 => { give 0; } }
+    select tc_occurs(ctx, list[i], key) { 1 => { give 1; } }
+    give tc_occurs_list(ctx, list, i + 1, key);
+}
+expose routine tc_bind(ctx, key, t) {
+    select t == 0 { 1 => { give 0; } }
+    select tc_lookup(ctx, key) != 0 { 1 => { give 0; } }
+    select tc_occurs(ctx, t, key) { 1 => { give 0; } }
+    select ctx[3] >= 8 { 1 => { give 0; } }
+    change c = ctx;
+    value i = c[3];
+    c[1][i] = key;
+    c[2][i] = t;
+    c[3] = i + 1;
+    give 1;
+}
+
+// Integer literal typing: an expected integer type accepts a fitting
+// value; no expectation defaults to I32; an unbound parameter gets a
+// literal variable, defaulted by tc_fallback; other expectations E3001.
+expose routine tc_fits(value, kind) {
+    select kind == 2 { 1 => { give (value >= 0 - 128) * (value < 128); } }
+    select kind == 3 { 1 => { give (value >= 0 - 32768) * (value < 32768); } }
+    select kind == 4 { 1 => { give (value >= 0 - 2147483648) * (value < 2147483648); } }
+    select (kind == 5) + (kind == 6) { 1 => { give 1; } }
+    select kind == 7 { 1 => { give (value >= 0) * (value < 256); } }
+    select kind == 8 { 1 => { give (value >= 0) * (value < 65536); } }
+    select kind == 9 { 1 => { give (value >= 0) * (value < 4294967296); } }
+    select (kind == 10) + (kind == 11) { 1 => { give value >= 0; } }
+    give 0;
+}
+
+expose routine tc_int_literal(ctx, value) {
+    value e = ctx[0];
+    select e == 0 { 1 => { give [0, [4]]; } }
+    value r = tc_resolve(ctx, e);
+    value k = r[0];
+    select k == 30 { 1 => { give [0, r]; } }
+    select k == 31 { 1 => { give [0, r]; } }
+    select k == 29 {
+        1 => {
+            value v = [31, 0 - r[1] - 1];
+            select tc_bind(ctx, r[1], v) == 0 { 1 => { give [3001, v]; } }
+            give [0, v];
+        }
+    }
+    select (k >= 2) * (k <= 11) {
+        1 => {
+            select tc_fits(value, k) { 1 => { give [0, r]; } }
+            give [3009, r];
+        }
+    }
+    give [3001, r];
+}
+
+// Statement fallback: unbound literal variables become I32.
+expose routine tc_fallback(ctx) {
+    value i32 = [4];
+    value e = ctx[0];
+    select e != 0 {
+        1 => {
+            value er = tc_resolve(ctx, e);
+            select er[0] == 31 {
+                1 => {
+                    select tc_bind(ctx, er[1], i32) == 0 { 1 => { give 0; } }
+                }
+            }
+        }
+    }
+    give tc_fb_scan(ctx, 0, i32);
+}
+routine tc_fb_scan(ctx, i, i32) {
+    select i >= ctx[3] { 1 => { give 1; } }
+    value key = ctx[1][i];
+    value v = ctx[2][i];
+    value lin = (key < 0) + (v[0] == 31);
+    select lin >= 1 {
+        1 => {
+            value r = tc_resolve(ctx, v);
+            value var = (r[0] == 29) + (r[0] == 31);
+            select var {
+                1 => {
+                    select tc_bind(ctx, r[1], i32) == 0 { 1 => { give 0; } }
+                }
+            }
+        }
+    }
+    give tc_fb_scan(ctx, i + 1, i32);
+}
+
+// Error id table (type-inference.md 12), slot order: E3001 type-mismatch,
+// E3009 literal-out-of-range, E3011 generic-argument-count, E3012
+// generic-argument-invalid, E3013 contract-bound-not-satisfied, E3014
+// generic-argument-ambiguous, E3015 generic-parameter-uninferable, E3019
+// contract-not-object-safe, E3021 associated-type-unresolved, E3022
+// contract-method-conflict, E3023 member-not-found.
+expose routine tc_err_table() {
+    give [3001, 3009, 3011, 3012, 3013, 3014, 3015, 3019, 3021, 3022, 3023];
+}
+expose routine tc_err_code(slot) { give tc_err_table()[slot]; }
+expose routine tc_err_mismatch() { give 3001; }
+expose routine tc_err_range() { give 3009; }
+expose routine tc_err_cannot_infer() { give 3014; }

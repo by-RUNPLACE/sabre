@@ -1279,7 +1279,7 @@ zeros 1
 E8 B1 E7 FF FF                                   ; 0x2B16 call find_var (0x12CC)
 48 83 F8 FF                                      ; 0x2B1B cmp rax,-1
 0F 85 7E 01 00 00                                ; 0x2B1F jne 0x2CA3
-E8 83 E7 FF FF                                   ; 0x2B25 call skip_ws (0x12AD)
+E8 ED D2 00 00                                   ; 0x2B25 call skip_type_args_then_ws (0xFE17): drop f<I64> args
 E9 12 8D 00 00                                   ; 0x2B2A jmp builtin_hook (extended 0xB841): argc()/argv(i), else len_hook
 90 90 90 90                                      ; 0x2B2F nop (layout)
 48 FF C3                                         ; 0x2B33 inc rbx
@@ -4052,8 +4052,7 @@ C3                       ; 0x8EED ret
 49 89 C5                 ; 0x8EEE mov r13,rax
 49 89 D6                 ; 0x8EF1 mov r14,rdx
 E8 B4 83 FF FF           ; 0x8EF4 call skip_ws (0x12AD)
-80 3B 7B                 ; 0x8EF9 cmp byte [rbx],'{'
-75 15                    ; 0x8EFC jne 0x8F13
+E9 46 6F 00 00           ; 0x8EF9 jmp skip_use_type_args (0xFE44): optional <...>, then '{' or '.'
 4C 89 E8                 ; 0x8EFE mov rax,r13
 4C 89 F2                 ; 0x8F01 mov rdx,r14
 E8 F7 F2 FF FF           ; 0x8F04 call record_find (0x8200)
@@ -6317,5 +6316,61 @@ E8 B5 14 FF FF                                   ; 0xFDDD call expect_char (0x12
 E9 98 8F FF FF                                   ; 0xFDE2 jmp 0x8D7F (case loop)
 E9 05 22 FF FF                                   ; 0xFDE7 jmp error_thunk (0x1FF1) (fail)
 
-; ---- 0xFDEC.. code space for later stages ----
-zeros 532
+; 0xFDEC..0xFE16 spare (43)
+zeros 43
+
+; ---- skip_type_args_then_ws @0xFE17: skip_ws, drop <...>, skip_ws ----
+; Hook at 0x2B25 replaces the skip_ws before a routine call's '(':
+; f<I64>(x) parses the explicit generic arguments and ignores them. A '<' that
+; is not a balanced list followed by '(' is left alone (it is a comparison):
+; rbx is restored and parsing continues normally. rdi holds the saved cursor
+; (scan_generic_args and skip_ws do not touch rdi).
+55                                               ; 0xFE17 push rbp
+48 89 E5                                         ; 0xFE18 mov rbp,rsp
+E8 8D 14 FF FF                                   ; 0xFE1B call skip_ws (0x12AD)
+80 3B 3C                                         ; 0xFE20 cmp byte [rbx],'<'
+75 1D                                            ; 0xFE23 jne statt_done (0xFE42)
+48 89 DF                                         ; 0xFE25 mov rdi,rbx (save)
+E8 63 FD FF FF                                   ; 0xFE28 call scan_generic_args (0xFB90)
+83 F8 FF                                         ; 0xFE2D cmp eax,-1
+74 0D                                            ; 0xFE30 je statt_restore (0xFE3F)
+4C 89 C3                                         ; 0xFE32 mov rbx,r8
+E8 73 14 FF FF                                   ; 0xFE35 call skip_ws (0x12AD)
+80 3B 28                                         ; 0xFE3A cmp byte [rbx],'('
+74 03                                            ; 0xFE3D je statt_done (0xFE42)
+48 89 FB                                         ; 0xFE3F mov rbx,rdi (restore: comparison)
+C9                                               ; 0xFE42 leave (done)
+C3                                               ; 0xFE43 ret
+
+; ---- skip_use_type_args @0xFE44: optional <...> before '{' or '.' ----
+; Hook at 0x8EF9 (5 bytes) of record_variant_or_resolve, entered by jmp.
+; Drops an explicit generic argument list; '{' then goes to 0x8EFE (record
+; literal), anything else to 0x8F13 (variant path or plain name). An
+; unbalanced or empty '<...' is not a generic list: the same 0x8F13 resume
+; happens, so a comparison parses normally. Every path leaves the stack as
+; it was at 0x8EF9 (leave, then jmp).
+55                                               ; 0xFE44 push rbp
+48 89 E5                                         ; 0xFE45 mov rbp,rsp
+E8 60 14 FF FF                                   ; 0xFE48 call skip_ws (0x12AD)
+80 3B 3C                                         ; 0xFE4D cmp byte [rbx],'<'
+75 22                                            ; 0xFE50 jne suta_check (0xFE74)
+48 89 DF                                         ; 0xFE52 mov rdi,rbx (save)
+E8 36 FD FF FF                                   ; 0xFE55 call scan_generic_args (0xFB90)
+83 F8 FF                                         ; 0xFE5A cmp eax,-1
+74 12                                            ; 0xFE5D je suta_restore (0xFE71)
+4C 89 C3                                         ; 0xFE5F mov rbx,r8
+E8 46 14 FF FF                                   ; 0xFE62 call skip_ws (0x12AD)
+80 3B 7B                                         ; 0xFE67 cmp byte [rbx],'{'
+74 0D                                            ; 0xFE6A je suta_record (0xFE79)
+80 3B 2E                                         ; 0xFE6C cmp byte [rbx],'.'
+74 0E                                            ; 0xFE6F je suta_nr (0xFE7F)
+48 89 FB                                         ; 0xFE71 mov rbx,rdi (restore: comparison)
+80 3B 7B                                         ; 0xFE74 cmp byte [rbx],'{' (check)
+75 06                                            ; 0xFE77 jne suta_nr (0xFE7F)
+C9                                               ; 0xFE79 leave (record)
+E9 7F 90 FF FF                                   ; 0xFE7A jmp 0x8EFE (record literal path)
+C9                                               ; 0xFE7F leave (nr)
+E9 8E 90 FF FF                                   ; 0xFE80 jmp 0x8F13 (variant path or name)
+
+; ---- 0xFE85.. code space for later stages ----
+zeros 379

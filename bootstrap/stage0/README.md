@@ -94,7 +94,9 @@ Statements and declarations:
 - `variant Name<T, ...>` and `routine name<T, ...>` generic parameter lists
   (up to 4) are parsed and ignored; a generic parameter is a placeholder for
   any type. Explicit generic arguments at use sites (`f<I64>(x)`,
-  `Box<I64> { ... }`) are not accepted yet.
+  `Box<I64> { ... }`, `Option<I64>.Some(1)`) are parsed and ignored too; a
+  `<...>` that is not a balanced list followed by `{`, `.` or `(` stays an
+  ordinary comparison.
 - `use` declarations and `expose`/`private` visibility prefixes are parsed and
   ignored; there is no module resolution or visibility enforcement.
 - `value name[: Type] = expression;`
@@ -244,7 +246,7 @@ Expressions:
 
 Not supported yet: nested routine declarations, record patterns,
 `within`, `parallel`, the `Bool` type,
-explicit generic arguments at use sites, pointers, module resolution (`use` and `expose`/`private`
+pointers, module resolution (`use` and `expose`/`private`
 are parsed and ignored), meta, text concatenation/slicing/mutation, file
 append/delete and directory operations, and 128-bit integers (a stage0 value
 is 64 bits; `as I128`/`as U128` are parse errors).
@@ -635,6 +637,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0xFCB4 | `routine_generic_head` | routine generic parameters, then `(` |
 | 0xFD24 | `record_generic_head` | record generic parameters, then `{` |
 | 0xFD88 | `variant_generic_head` | variant generic parameters, then `{` |
+| 0xFE17 | `skip_type_args_then_ws` | call-site `<...>` arguments before `(`, restored when not a call |
+| 0xFE44 | `skip_use_type_args` | record/variant `<...>` at use sites before `{` or `.` |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

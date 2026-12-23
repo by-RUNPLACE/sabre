@@ -1,0 +1,242 @@
+// SABRE compiler - type checking: context, unification, subtyping, argument checks.
+// specification/types.md, specification/type-inference.md. Literal typing rules
+// live in typecheck_rules.sabre.
+unit sabre.compiler.typecheck;
+
+expose routine tc_bool_type() { give [1]; }
+expose routine tc_unit_type() { give [18]; }
+expose routine tc_never_type() { give [19]; }
+expose routine tc_error() { give [30]; }
+expose routine tc_param(id) { give [29, id]; }
+expose routine tc_is_error(t) {
+    select t == 0 { 1 => { give 0; } }
+    give t[0] == 30;
+}
+
+expose routine tc_ctx(expected) {
+    give [expected, [0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0], 0];
+}
+expose routine tc_expect(ctx, t) { change c = ctx; c[0] = t; give c; }
+expose routine tc_expected(ctx) { give ctx[0]; }
+expose routine tc_sub_count(ctx) { give ctx[3]; }
+expose routine tc_sub_key(ctx, i) { give ctx[1][i]; }
+expose routine tc_sub_type(ctx, i) { give ctx[2][i]; }
+
+expose routine tc_lookup(ctx, key) { give tc_find(ctx, key, 0); }
+routine tc_find(ctx, key, i) {
+    select i >= ctx[3] { 1 => { give 0; } }
+    select ctx[1][i] == key { 1 => { give ctx[2][i]; } }
+    give tc_find(ctx, key, i + 1);
+}
+
+expose routine tc_resolve(ctx, t) {
+    select t == 0 { 1 => { give 0; } }
+    select (t[0] == 29) + (t[0] == 31) {
+        1 => {
+            value b = tc_lookup(ctx, t[1]);
+            select b == 0 { 1 => { give t; } }
+            give tc_resolve(ctx, b);
+        }
+    }
+    give t;
+}
+
+routine tc_occurs(ctx, t, key) {
+    select t == 0 { 1 => { give 0; } }
+    value r = tc_resolve(ctx, t);
+    select (r[0] == 29) + (r[0] == 31) { 1 => { give r[1] == key; } }
+    value k = r[0];
+    select (k == 22) + (k == 23) + (k == 25) + (k == 26) {
+        1 => { give tc_occurs(ctx, r[1], key); }
+    }
+    select k == 24 {
+        1 => {
+            select tc_occurs_list(ctx, r[1], 0, key) { 1 => { give 1; } }
+            give tc_occurs(ctx, r[2], key);
+        }
+    }
+    select k == 28 { 1 => { give tc_occurs_list(ctx, r[3], 0, key); } }
+    give 0;
+}
+routine tc_occurs_list(ctx, list, i, key) {
+    select list == 0 { 1 => { give 0; } }
+    select i >= len(list) { 1 => { give 0; } }
+    select tc_occurs(ctx, list[i], key) { 1 => { give 1; } }
+    give tc_occurs_list(ctx, list, i + 1, key);
+}
+
+expose routine tc_bind(ctx, key, t) {
+    select t == 0 { 1 => { give 0; } }
+    select tc_lookup(ctx, key) != 0 { 1 => { give 0; } }
+    select tc_occurs(ctx, t, key) { 1 => { give 0; } }
+    select ctx[3] >= 8 { 1 => { give 0; } }
+    change c = ctx;
+    value i = c[3];
+    c[1][i] = key;
+    c[2][i] = t;
+    c[3] = i + 1;
+    give 1;
+}
+
+routine tc_err_array(t) {
+    select t == 0 { 1 => { give 0; } }
+    select t[0] != 22 { 1 => { give 0; } }
+    select len(t) < 3 { 1 => { give 0; } }
+    give t[2] == 0 - 1;
+}
+
+routine tc_list_len(x) {
+    select x == 0 { 1 => { give 0; } }
+    give len(x);
+}
+
+expose routine tc_unify_list(ctx, a, b) { give tc_unify_items(ctx, a, b, 0); }
+routine tc_unify_items(ctx, a, b, i) {
+    value na = tc_list_len(a);
+    value nb = tc_list_len(b);
+    select i >= na { 1 => { give i >= nb; } }
+    select i >= nb { 1 => { give 0; } }
+    select tc_unify_step(ctx, a[i], b[i]) == 0 { 1 => { give 0; } }
+    give tc_unify_items(ctx, a, b, i + 1);
+}
+
+routine tc_ret_unify(ctx, a, b) {
+    select (a == 0) * (b == 0) { 1 => { give 1; } }
+    select a == 0 { 1 => { give tc_unify_step(ctx, [18], b); } }
+    select b == 0 { 1 => { give tc_unify_step(ctx, a, [18]); } }
+    give tc_unify_step(ctx, a, b);
+}
+
+routine tc_unify_step(ctx, a, b) {
+    value ra = tc_resolve(ctx, a);
+    value rb = tc_resolve(ctx, b);
+    select ra == 0 { 1 => { give 0; } }
+    select rb == 0 { 1 => { give 0; } }
+    value ka = ra[0];
+    value kb = rb[0];
+    select ka == 30 { 1 => { give 1; } }
+    select kb == 30 { 1 => { give 1; } }
+    select tc_err_array(ra) { 1 => { give 1; } }
+    select tc_err_array(rb) { 1 => { give 1; } }
+    value va = (ka == 29) + (ka == 31);
+    value vb = (kb == 29) + (kb == 31);
+    select va {
+        1 => {
+            select (ka == kb) * (ra[1] == rb[1]) { 1 => { give 1; } }
+            give tc_bind(ctx, ra[1], rb);
+        }
+    }
+    select vb { 1 => { give tc_bind(ctx, rb[1], ra); } }
+    select (ka >= 1) * (ka <= 19) {
+        1 => { give (ka == kb) * (kb >= 1) * (kb <= 19); }
+    }
+    select (kb >= 20) * (kb <= 28) {
+        1 => {
+            select ka != kb { 1 => { give 0; } }
+            select len(ra) != len(rb) { 1 => { give 0; } }
+            select (ka == 20) + (ka == 21) + (ka == 27) {
+                1 => { give ra[1] == rb[1]; }
+            }
+            select ka == 22 {
+                1 => {
+                    select ra[2] != rb[2] { 1 => { give 0; } }
+                    give tc_unify_step(ctx, ra[1], rb[1]);
+                }
+            }
+            select (ka == 23) + (ka == 25) + (ka == 26) {
+                1 => { give tc_unify_step(ctx, ra[1], rb[1]); }
+            }
+            select ka == 24 {
+                1 => {
+                    select tc_unify_items(ctx, ra[1], rb[1], 0) == 0 { 1 => { give 0; } }
+                    give tc_ret_unify(ctx, ra[2], rb[2]);
+                }
+            }
+            select ka == 28 {
+                1 => {
+                    select ra[1] != rb[1] { 1 => { give 0; } }
+                    select ra[2] != rb[2] { 1 => { give 0; } }
+                    give tc_unify_items(ctx, ra[3], rb[3], 0);
+                }
+            }
+            give 0;
+        }
+    }
+    give 0;
+}
+
+expose routine tc_unify(ctx, a, b) {
+    value start = ctx[3];
+    select tc_unify_step(ctx, a, b) { 1 => { give 1; } }
+    change c = ctx;
+    c[3] = start;
+    give 0;
+}
+
+expose routine tc_subtype(ctx, s, t) {
+    value start = ctx[3];
+    select tc_subtype_step(ctx, s, t) { 1 => { give 1; } }
+    change c = ctx;
+    c[3] = start;
+    give 0;
+}
+routine tc_subtype_step(ctx, s, t) {
+    value rs = tc_resolve(ctx, s);
+    value rt = tc_resolve(ctx, t);
+    select rs == 0 { 1 => { give 0; } }
+    select rt == 0 { 1 => { give 0; } }
+    select rs[0] == 30 { 1 => { give 1; } }
+    select rt[0] == 30 { 1 => { give 1; } }
+    select rs[0] == 19 { 1 => { give 1; } }
+    select rt[0] == 19 {
+        1 => {
+            select (rs[0] == 29) + (rs[0] == 31) {
+                1 => { give tc_bind(ctx, rs[1], [19]); }
+            }
+            give 0;
+        }
+    }
+    give tc_unify_step(ctx, rs, rt);
+}
+
+expose routine tc_condition(ctx, t) { give tc_subtype(ctx, t, [1]); }
+expose routine tc_fixed(ctx, t) {
+    value e = ctx[0];
+    select e == 0 { 1 => { give [0, t]; } }
+    select tc_subtype(ctx, t, e) { 1 => { give [0, t]; } }
+    give [3001, t];
+}
+expose routine tc_bool_literal(ctx) { give tc_fixed(ctx, [1]); }
+expose routine tc_unit_literal(ctx) { give tc_fixed(ctx, [18]); }
+expose routine tc_give_unit(ret) {
+    select ret == 0 { 1 => { give 1; } }
+    select ret[0] == 18 { 1 => { give 1; } }
+    select ret[0] == 30 { 1 => { give 1; } }
+    give 0;
+}
+expose routine tc_give_value(ctx, ret, found) {
+    select ret == 0 { 1 => { give tc_subtype(ctx, found, [18]); } }
+    give tc_subtype(ctx, found, ret);
+}
+
+expose routine tc_strip_mode(t) {
+    select t == 0 { 1 => { give 0; } }
+    select (t[0] == 25) + (t[0] == 26) { 1 => { give t[1]; } }
+    give t;
+}
+expose routine tc_args(ctx, params, args) {
+    value start = ctx[3];
+    select tc_args_at(ctx, params, args, 0) { 1 => { give 1; } }
+    change c = ctx;
+    c[3] = start;
+    give 0;
+}
+routine tc_args_at(ctx, params, args, i) {
+    value np = tc_list_len(params);
+    value nx = tc_list_len(args);
+    select np != nx { 1 => { give 0; } }
+    select i >= np { 1 => { give 1; } }
+    value p = tc_strip_mode(tc_resolve(ctx, params[i]));
+    select tc_subtype_step(ctx, args[i], p) == 0 { 1 => { give 0; } }
+    give tc_args_at(ctx, params, args, i + 1);
+}
