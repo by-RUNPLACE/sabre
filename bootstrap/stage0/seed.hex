@@ -2962,10 +2962,7 @@ E8 3C FF FF FF                                   ; 0x7C9F call bounds_check (0x7
 C3                                               ; 0x7CA8 ret
 
 ; ---- add_store @0x7CA9: rcx + rax, trap on overflow, store to [rbp-8] ----
-48 01 C1                                         ; 0x7CA9 add rcx,rax
-0F 80 CB FE FF FF                                ; 0x7CAC jo overflow_error (0x7B7D)
-48 89 4D F8                                      ; 0x7CB2 mov [rbp-8],rcx
-C3                                               ; 0x7CB6 ret
+E9 11 32 00 00 90 90 90 90 90 90 90 90 90                       ; 0x7CA9 jmp add_text_guard (0xAEBF), pad
 
 ; ---- sub_store @0x7CB7: rcx - rax, trap on overflow, store to [rbp-8] ----
 48 29 C1                                         ; 0x7CB7 sub rcx,rax
@@ -5608,7 +5605,14 @@ C3                                               ; 0xAEB6 ret
 E9 A1 89 FF FF                                   ; AEBA jmp handle_unit_ext (0x3860)
 
 ; 0xAEBF..0xB000 filler to the contract tables (321)
-zeros 321
+; ---- add_text_guard @0xAEBF: Text + is a clean error (concat not implemented) ----
+49 89 C8 49 C1 E8 0C 41 81 F8 02 00 14 00 0F 82         ; 0xAEBF
+12 00 00 00 41 81 F8 05 00 14 00 0F 83 05 00 00         ; 0xAECF
+00 E9 0C 71 FF FF 49 89 C0 49 C1 E8 0C 41 81 F8         ; 0xAEDF
+02 00 14 00 0F 82 12 00 00 00 41 81 F8 05 00 14         ; 0xAEEF
+00 0F 83 05 00 00 00 E9 E6 70 FF FF 48 01 C1 0F         ; 0xAEFF
+80 69 CC FF FF 48 89 4D F8 C3                           ; 0xAF0F
+zeros 231
 ; ---- contract/extend tables @0xB000 ----
 ; 0xB000 contract_count
 zeros 8
