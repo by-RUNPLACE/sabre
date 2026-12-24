@@ -37,7 +37,7 @@ expose routine option_id_of(flag: Text) -> I64 {
 
 // 1 when the option is followed by a value argument.
 expose routine option_takes_value(id: I64) -> I64 {
-    give id != opt_none() && id != opt_debug();
+    give (id != opt_none()) * (id != opt_debug());
 }
 
 // Decimal Text to I64. A leading '-' negates; the scan stops at the first

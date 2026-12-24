@@ -77,7 +77,7 @@ expose routine literal_expect(a: I64, t: I64, value: I64) -> I64 {
         }
     }
     select k == 31 { 1 => { give err_none(); } }
-    select k >= 2 && k <= 11 {
+    select (k >= 2) * (k <= 11) {
         1 => {
             select literal_fits(k, value) { 1 => { give err_none(); } }
             give err_literal_range();
