@@ -25,8 +25,23 @@ routine driver_should_continue(code: I64) -> I64 {
     give driver_ok(code);
 }
 
+routine driver_exit_code(ok: I64) -> I64 {
+    select ok == 1 { 1 => { give 0; } }
+    give 1;
+}
+
+routine driver_needs_source(argc: I64) -> I64 {
+    select argc < 1 { 1 => { give 1; } }
+    give 0;
+}
+
 unit main() -> I32 {
     select driver_ok(0) == 1 { 0 => { give 1; } }
     select driver_ok(1) == 0 { 0 => { give 2; } }
+    select driver_should_continue(0) == 1 { 0 => { give 3; } }
+    select driver_exit_code(1) == 0 { 0 => { give 4; } }
+    select driver_exit_code(0) == 1 { 0 => { give 5; } }
+    select driver_needs_source(0) == 1 { 0 => { give 6; } }
+    select driver_needs_source(2) == 0 { 0 => { give 7; } }
     give 0;
 }
