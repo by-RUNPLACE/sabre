@@ -8,7 +8,7 @@
 unit sabre.linker.link_layout_check;
 
 routine byte_at(bytes, size, offset) -> I64 {
-    select (offset < 0 || offset >= size || offset >= len(bytes) * 8) {
+    select ((offset < 0) + (offset >= size) + (offset >= len(bytes) * 8)) > 0 {
         1 => { give 0 - 1; }
     }
     give (bytes[offset / 8] >> ((offset % 8) * 8)) & 255;

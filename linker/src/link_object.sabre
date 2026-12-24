@@ -8,7 +8,7 @@ unit sabre.linker.link_object;
 // File header 20 bytes, section header 40, symbol 18, relocation 10.
 
 routine byte_at(bytes, size, offset) -> I64 {
-    select (offset < 0 || offset >= size || offset >= len(bytes) * 8) {
+    select ((offset < 0) + (offset >= size) + (offset >= len(bytes) * 8)) > 0 {
         1 => { give 0 - 1; }
     }
     give (bytes[offset / 8] >> ((offset % 8) * 8)) & 255;
@@ -17,7 +17,7 @@ routine byte_at(bytes, size, offset) -> I64 {
 routine read_u16(bytes, size, offset) -> I64 {
     change lo = byte_at(bytes, size, offset);
     change hi = byte_at(bytes, size, offset + 1);
-    select (lo < 0 || hi < 0) {
+    select ((lo < 0) + (hi < 0)) > 0 {
         1 => { give 0 - 1; }
     }
     give lo + hi * 256;
@@ -26,7 +26,7 @@ routine read_u16(bytes, size, offset) -> I64 {
 routine read_u32(bytes, size, offset) -> I64 {
     change lo = read_u16(bytes, size, offset);
     change hi = read_u16(bytes, size, offset + 2);
-    select (lo < 0 || hi < 0) {
+    select ((lo < 0) + (hi < 0)) > 0 {
         1 => { give 0 - 1; }
     }
     give lo + hi * 65536;
@@ -47,7 +47,7 @@ routine check_header(obj, size) -> I64 {
     }
     change symbols = read_u32(obj, size, 8);
     change count = read_u32(obj, size, 12);
-    select (count > 0 && (symbols < table_end || symbols + count * 18 > size)) {
+    select ((count > 0) * ((symbols < table_end) + (symbols + count * 18 > size) > 0)) {
         1 => { give 3; }
     }
     give 0;
@@ -58,7 +58,7 @@ routine check_header(obj, size) -> I64 {
 // NumberOfRelocations 32, Characteristics 36.
 routine section_field(obj, size, index, field) -> I64 {
     change count = read_u16(obj, size, 2);
-    select (index < 0 || index >= count) {
+    select ((index < 0) + (index >= count)) > 0 {
         1 => { give 0 - 1; }
     }
     give read_u32(obj, size, 20 + index * 40 + field);
@@ -68,7 +68,7 @@ routine section_field(obj, size, index, field) -> I64 {
 routine read_symbol(obj, size, index, out) -> I64 {
     change table = read_u32(obj, size, 8);
     change count = read_u32(obj, size, 12);
-    select (index < 0 || index >= count || table < 0 || table + count * 18 > size) {
+    select ((index < 0) + (index >= count) + (table < 0) + (table + count * 18 > size)) > 0 {
         1 => { give 4; }
     }
     change base = table + index * 18;
@@ -83,13 +83,13 @@ routine read_symbol(obj, size, index, out) -> I64 {
 
 routine section_relocation_base(obj, size, index) -> I64 {
     change count = read_u16(obj, size, 2);
-    select (index < 0 || index >= count) {
+    select ((index < 0) + (index >= count)) > 0 {
         1 => { give 0 - 1; }
     }
     change base = 20 + index * 40;
     change pointer = read_u32(obj, size, base + 24);
     change count2 = read_u16(obj, size, base + 32);
-    select (count2 > 0 && (pointer < 0 || pointer + count2 * 10 > size)) {
+    select ((count2 > 0) * ((pointer < 0) + (pointer + count2 * 10 > size) > 0)) {
         1 => { give 0 - 1; }
     }
     give pointer;
@@ -107,7 +107,7 @@ routine read_relocation(obj, size, req, out) -> I64 {
         1 => { give 5; }
     }
     count = count & 65535;
-    select (r[1] < 0 || r[1] >= count) {
+    select ((r[1] < 0) + (r[1] >= count)) > 0 {
         1 => { give 4; }
     }
     change offset = base + r[1] * 10;

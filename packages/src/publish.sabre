@@ -19,7 +19,7 @@ expose routine publishStateFailed() -> I64 { give 5; }
 // Masks index from: bit to set for 1,5 / 2,5 / 3,5 / 4,5 / none / none.
 expose routine publishTransitionAllowed(from: I64, to: I64) -> I64 {
     change masks = [34, 36, 40, 48, 0, 0];
-    select from < 0 || from > 5 || to < 0 || to > 5 { 1 => { give 0; } }
+    select (from < 0) + (from > 5) + (to < 0) + (to > 5) > 0 { 1 => { give 0; } }
     give (masks[from] >> to) & 1;
 }
 
@@ -77,6 +77,6 @@ expose routine publishFieldYanked() -> I64 { give 4; }
 // diagRegistryUnavailable, diagPackageYanked, diagPublishRejected.
 expose routine publishErrorCode(reason: I64) -> I64 {
     change codes = [0, 7008, 7001, 7009, 7014, 7015, 7016, 7018];
-    select reason < 0 || reason >= len(codes) { 1 => { give 7018; } }
+    select (reason < 0) + (reason >= len(codes)) > 0 { 1 => { give 7018; } }
     give codes[reason];
 }

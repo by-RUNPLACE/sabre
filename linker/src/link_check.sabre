@@ -6,7 +6,7 @@
 unit sabre.linker.link_check;
 
 routine byte_at(bytes, size, offset) -> I64 {
-    select (offset < 0 || offset >= size || offset >= len(bytes) * 8) {
+    select ((offset < 0) + (offset >= size) + (offset >= len(bytes) * 8)) > 0 {
         1 => { give 0 - 1; }
     }
     give (bytes[offset / 8] >> ((offset % 8) * 8)) & 255;
@@ -15,7 +15,7 @@ routine byte_at(bytes, size, offset) -> I64 {
 routine read_u16(bytes, size, offset) -> I64 {
     change lo = byte_at(bytes, size, offset);
     change hi = byte_at(bytes, size, offset + 1);
-    select (lo < 0 || hi < 0) {
+    select ((lo < 0) + (hi < 0)) > 0 {
         1 => { give 0 - 1; }
     }
     give lo + hi * 256;
@@ -24,7 +24,7 @@ routine read_u16(bytes, size, offset) -> I64 {
 routine read_u32(bytes, size, offset) -> I64 {
     change lo = read_u16(bytes, size, offset);
     change hi = read_u16(bytes, size, offset + 2);
-    select (lo < 0 || hi < 0) {
+    select ((lo < 0) + (hi < 0)) > 0 {
         1 => { give 0 - 1; }
     }
     give lo + hi * 65536;
@@ -44,7 +44,7 @@ routine check_header(obj, size) -> I64 {
     }
     change symbols = read_u32(obj, size, 8);
     change count = read_u32(obj, size, 12);
-    select (count > 0 && (symbols < table_end || symbols + count * 18 > size)) {
+    select ((count > 0) * ((symbols < table_end) + (symbols + count * 18 > size) > 0)) {
         1 => { give 3; }
     }
     give 0;
@@ -76,7 +76,7 @@ routine write_u32(image, offset, value) -> I64 {
 
 // Error ids: 0 ok, 1 bounds, 2 REL32 overflow.
 routine apply_rel32(image, size, offset, value) -> I64 {
-    select (offset < 0 || offset + 4 > size || (offset + 4 + 7) / 8 > len(image)) {
+    select ((offset < 0) + (offset + 4 > size) + ((offset + 4 + 7) / 8 > len(image))) > 0 {
         1 => { give 1; }
     }
     select fits_i32(value) == 0 {

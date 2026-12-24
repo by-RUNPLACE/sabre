@@ -116,7 +116,7 @@ expose routine workspaceBuildOrder(edgeCount: I64, edges, marks, order) -> I64 {
                     change ready: I64 = 1;
                     change e: I64 = 0;
                     repeat e < edgeCount {
-                        select edges[e * 2] == i && placed[edges[e * 2 + 1]] == 0 { 1 => { ready = 0; } }
+                        select (edges[e * 2] == i) * (placed[edges[e * 2 + 1]] == 0) { 1 => { ready = 0; } }
                         e = e + 1;
                     }
                     select ready {
