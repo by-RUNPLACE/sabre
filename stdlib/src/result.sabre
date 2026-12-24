@@ -1,0 +1,62 @@
+// SABRE core result.
+// A result lives in a caller-owned I64 array of length 2:
+// slot 0 is the tag (0 = err, 1 = ok), slot 1 is the payload.
+// Callers initialize slot 0 to 0. Payload meaning depends on tag.
+// Stage0: no generics/enums; array params aliased into change bindings.
+
+unit core.result;
+
+// Make result err with error val. Gives 0.
+expose routine result_err(res, err) -> I64 {
+    change work: I64 = res;
+    work[0] = 0;
+    work[1] = err;
+    give 0;
+}
+
+// Make result ok with val. Gives 1.
+expose routine result_ok(res, val) -> I64 {
+    change work: I64 = res;
+    work[0] = 1;
+    work[1] = val;
+    give 1;
+}
+
+// 1 when result is ok, otherwise 0.
+expose routine result_is_ok(res) -> I64 {
+    change work: I64 = res;
+    give work[0] == 1;
+}
+
+// 1 when result is err, otherwise 0.
+expose routine result_is_err(res) -> I64 {
+    change work: I64 = res;
+    give work[0] == 0;
+}
+
+// Payload when ok, otherwise fallback.
+expose routine result_unwrap_or(res, fallback) -> I64 {
+    change work: I64 = res;
+    select work[0] == 1 {
+        1 => { give work[1]; }
+    }
+    give fallback;
+}
+
+// Payload when ok, otherwise 0. Use result_is_ok to distinguish.
+expose routine result_unwrap(res) -> I64 {
+    change work: I64 = res;
+    select work[0] == 1 {
+        1 => { give work[1]; }
+    }
+    give 0;
+}
+
+// Error/payload when err, otherwise 0.
+expose routine result_unwrap_err(res) -> I64 {
+    change work: I64 = res;
+    select work[0] == 0 {
+        1 => { give work[1]; }
+    }
+    give 0;
+}

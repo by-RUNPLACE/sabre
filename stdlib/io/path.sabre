@@ -27,7 +27,7 @@ expose routine is_separator(byte: I64) -> I64 {
 expose routine basename_start(path: Text) -> I64 {
     change start: I64 = 0;
     change i: I64 = 0;
-    value n: I64 = len(path);
+    val n: I64 = len(path);
     repeat i < n {
         select is_separator(path[i]) {
             1 => { start = i + 1; }
@@ -45,7 +45,7 @@ expose routine extension_start(path: Text) -> I64 {
     change dot: I64 = 0 - 1;
     change start: I64 = basename_start(path);
     change i: I64 = start;
-    value n: I64 = len(path);
+    val n: I64 = len(path);
     repeat i < n {
         select path[i] == '.' {
             1 => {
@@ -86,4 +86,17 @@ expose routine join_size(base: Text, name: Text) -> I64 {
         1 => { give base_len + name_len; }
     }
     give base_len + name_len + 1;
+}
+
+// 1 when path starts with a separator, otherwise 0. Empty path gives 0.
+expose routine is_absolute(path: Text) -> I64 {
+    select len(path) == 0 {
+        1 => { give 0; }
+    }
+    give is_separator(path[0]);
+}
+
+// Byte length of the final component (basename). 0 when path ends with a separator.
+expose routine name_len(path: Text) -> I64 {
+    give len(path) - basename_start(path);
 }

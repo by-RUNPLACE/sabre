@@ -7,20 +7,20 @@
 
 unit core.math;
 
-// 1 when value is 0, otherwise 0.
-expose routine is_zero(value: I64) -> I64 {
-    select value == 0 {
+// 1 when val is 0, otherwise 0.
+expose routine is_zero(val: I64) -> I64 {
+    select val == 0 {
         1 => { give 1; }
     }
     give 0;
 }
 
 // -1 for negative values, 1 for positive values, 0 for zero.
-expose routine sign(value: I64) -> I64 {
-    select value < 0 {
+expose routine sign(val: I64) -> I64 {
+    select val < 0 {
         1 => { give 0 - 1; }
     }
-    select value > 0 {
+    select val > 0 {
         1 => { give 1; }
     }
     give 0;
@@ -140,4 +140,49 @@ expose routine div_floor(left: I64, right: I64) -> I64 {
         }
     }
     give quotient;
+}
+
+// Magnitude of val. Negating the minimum I64 wraps (same as prelude.abs).
+expose routine abs(val: I64) -> I64 {
+    select val < 0 {
+        1 => { give 0 - val; }
+    }
+    give val;
+}
+
+// Smaller of two values.
+expose routine min(left: I64, right: I64) -> I64 {
+    select left < right {
+        1 => { give left; }
+    }
+    give right;
+}
+
+// Larger of two values.
+expose routine max(left: I64, right: I64) -> I64 {
+    select left > right {
+        1 => { give left; }
+    }
+    give right;
+}
+
+// val limited to [lower, upper]. An inverted range gives lower.
+expose routine clamp(val: I64, lower: I64, upper: I64) -> I64 {
+    give min(max(val, lower), upper);
+}
+
+// 1 when val is divisible by 2, otherwise 0.
+expose routine is_even(val: I64) -> I64 {
+    select val % 2 == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// 1 when val is not divisible by 2, otherwise 0.
+expose routine is_odd(val: I64) -> I64 {
+    select val % 2 != 0 {
+        1 => { give 1; }
+    }
+    give 0;
 }

@@ -47,6 +47,30 @@ expose routine buffer_remaining(buffer) -> I64 {
     give buffer[2] - buffer[1];
 }
 
+// 1 when the buffer holds no unread bytes, 0 when it has data, -1 invalid.
+expose routine buffer_is_empty(buffer) -> I64 {
+    change n: I64 = buffer_len(buffer);
+    select n < 0 {
+        1 => { give 0 - 1; }
+    }
+    select n == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
+// 1 when no more bytes can be written, 0 when writable, -1 invalid.
+expose routine buffer_is_full(buffer) -> I64 {
+    change rem: I64 = buffer_remaining(buffer);
+    select rem < 0 {
+        1 => { give 0 - 1; }
+    }
+    select rem == 0 {
+        1 => { give 1; }
+    }
+    give 0;
+}
+
 // Append byte: 1 stored, 0 when full or invalid.
 expose routine buffer_write_byte(buffer, byte: I64) -> I64 {
     change w: I64 = buffer;

@@ -1,10 +1,10 @@
 // SABRE core map.
-// A map lives in one caller-owned I64 array of key/value pairs in insertion
+// A map lives in one caller-owned I64 array of key/val pairs in insertion
 // order: slot 0 holds the pair count; for pair i (0..count-1) the key is at
-// slot 1 + 2*i and the value at slot 2 + 2*i. Capacity is
+// slot 1 + 2*i and the val at slot 2 + 2*i. Capacity is
 // (len(map) - 1) / 2, so an array of length 1 + 2*capacity holds capacity
 // pairs; an array of length 1 is empty with capacity 0. Callers initialize
-// slot 0 to 0 and keep the key/value slots private. A negative count is
+// slot 0 to 0 and keep the key/val slots private. A negative count is
 // treated as empty. Keys are I64 values compared with ==; duplicate keys are
 // rejected on insertion and updated in place by map_put.
 // Stage0 notes: no module imports; array parameters are aliased into change
@@ -12,7 +12,7 @@
 
 unit core.map;
 
-// Number of key/value pairs in the map.
+// Number of key/val pairs in the map.
 expose routine map_size(m) -> I64 {
     change work: I64 = m;
     give work[0];
@@ -59,11 +59,11 @@ expose routine map_get(m, key, fallback) -> I64 {
     give fallback;
 }
 
-// Store value for key. An existing key is updated in place and gives 1; a
+// Store val for key. An existing key is updated in place and gives 1; a
 // new key is appended when there is capacity (count < (len(map)-1)/2) and
 // gives 1. A new key with no capacity, or a negative count, gives 0 and
 // changes nothing.
-expose routine map_put(m, key, value) -> I64 {
+expose routine map_put(m, key, val) -> I64 {
     change work: I64 = m;
     change count: I64 = work[0];
     select count < 0 {
@@ -73,7 +73,7 @@ expose routine map_put(m, key, value) -> I64 {
     repeat index < count {
         select work[1 + index * 2] == key {
             1 => {
-                work[2 + index * 2] = value;
+                work[2 + index * 2] = val;
                 give 1;
             }
         }
@@ -87,7 +87,7 @@ expose routine map_put(m, key, value) -> I64 {
         1 => { give 0; }
     }
     work[1 + count * 2] = key;
-    work[2 + count * 2] = value;
+    work[2 + count * 2] = val;
     work[0] = count + 1;
     give 1;
 }
@@ -129,4 +129,23 @@ expose routine map_key_at(m, index) -> I64 {
         1 => { give 0; }
     }
     give work[1 + index * 2];
+}
+
+// Value of pair index, or 0 when index is outside 0..count-1.
+expose routine map_value_at(m, index) -> I64 {
+    change work: I64 = m;
+    select index < 0 {
+        1 => { give 0; }
+    }
+    select index >= work[0] {
+        1 => { give 0; }
+    }
+    give work[2 + index * 2];
+}
+
+// Drop every pair by resetting count to 0. Gives 0.
+expose routine map_clear(m) -> I64 {
+    change work: I64 = m;
+    work[0] = 0;
+    give 0;
 }

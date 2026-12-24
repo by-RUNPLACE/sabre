@@ -86,10 +86,10 @@ expose routine equals(left: Text, right: Text) -> I64 {
 }
 
 // Index of the first byte equal to target, or -1 when target is absent.
-// target is compared as a byte value; a value above 255 never matches.
+// target is compared as a byte val; a val above 255 never matches.
 expose routine index_of_byte(text: Text, target: I64) -> I64 {
     change i: I64 = 0;
-    value n: I64 = len(text);
+    val n: I64 = len(text);
     repeat i < n {
         select text[i] == target {
             1 => { give i; }
@@ -99,11 +99,11 @@ expose routine index_of_byte(text: Text, target: I64) -> I64 {
     give 0 - 1;
 }
 
-// Number of bytes equal to target. A value above 255 counts 0.
+// Number of bytes equal to target. A val above 255 counts 0.
 expose routine count_byte(text: Text, target: I64) -> I64 {
     change total: I64 = 0;
     change i: I64 = 0;
-    value n: I64 = len(text);
+    val n: I64 = len(text);
     repeat i < n {
         select text[i] == target {
             1 => { total = total + 1; }
@@ -117,7 +117,7 @@ expose routine count_byte(text: Text, target: I64) -> I64 {
 // An empty text is ASCII.
 expose routine is_ascii(text: Text) -> I64 {
     change i: I64 = 0;
-    value n: I64 = len(text);
+    val n: I64 = len(text);
     repeat i < n {
         select text[i] >= 128 {
             1 => { give 0; }
@@ -125,4 +125,61 @@ expose routine is_ascii(text: Text) -> I64 {
         i = i + 1;
     }
     give 1;
+}
+
+// Index of the last byte equal to target, or -1 when target is absent.
+expose routine last_index_of_byte(text: Text, target: I64) -> I64 {
+    change found: I64 = 0 - 1;
+    change i: I64 = 0;
+    val n: I64 = len(text);
+    repeat i < n {
+        select text[i] == target {
+            1 => { found = i; }
+        }
+        i = i + 1;
+    }
+    give found;
+}
+
+// Index of the first byte where needle appears, or -1 when absent.
+// Empty needle matches at 0.
+expose routine index_of(text: Text, needle: Text) -> I64 {
+    change n: I64 = len(text);
+    change m: I64 = len(needle);
+    select m == 0 {
+        1 => { give 0; }
+    }
+    select m > n {
+        1 => { give 0 - 1; }
+    }
+    change i: I64 = 0;
+    change limit: I64 = n - m;
+    repeat i <= limit {
+        change j: I64 = 0;
+        change ok: I64 = 1;
+        repeat j < m {
+            select text[i + j] != needle[j] {
+                1 => {
+                    ok = 0;
+                    j = m;
+                }
+            }
+            select ok == 1 {
+                1 => { j = j + 1; }
+            }
+        }
+        select ok == 1 {
+            1 => { give i; }
+        }
+        i = i + 1;
+    }
+    give 0 - 1;
+}
+
+// 1 when needle appears in text, otherwise 0. Empty needle gives 1.
+expose routine contains(text: Text, needle: Text) -> I64 {
+    select index_of(text, needle) >= 0 {
+        1 => { give 1; }
+    }
+    give 0;
 }

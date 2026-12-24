@@ -1,0 +1,53 @@
+// SABRE core option.
+// An option lives in a caller-owned I64 array of length 2:
+// slot 0 is the tag (0 = none, 1 = some), slot 1 is the payload.
+// Callers initialize slot 0 to 0. Payload slot is undefined when none.
+// Stage0: no generics/enums; array params aliased into change bindings.
+
+unit core.option;
+
+// Make option none. Gives 0.
+expose routine option_none(opt) -> I64 {
+    change work: I64 = opt;
+    work[0] = 0;
+    work[1] = 0;
+    give 0;
+}
+
+// Make option some with val. Gives 1.
+expose routine option_some(opt, val) -> I64 {
+    change work: I64 = opt;
+    work[0] = 1;
+    work[1] = val;
+    give 1;
+}
+
+// 1 when opt is some, otherwise 0.
+expose routine option_is_some(opt) -> I64 {
+    change work: I64 = opt;
+    give work[0] == 1;
+}
+
+// 1 when opt is none, otherwise 0.
+expose routine option_is_none(opt) -> I64 {
+    change work: I64 = opt;
+    give work[0] == 0;
+}
+
+// Payload when some, otherwise fallback.
+expose routine option_unwrap_or(opt, fallback) -> I64 {
+    change work: I64 = opt;
+    select work[0] == 1 {
+        1 => { give work[1]; }
+    }
+    give fallback;
+}
+
+// Payload when some, otherwise 0. Use option_is_some to distinguish.
+expose routine option_unwrap(opt) -> I64 {
+    change work: I64 = opt;
+    select work[0] == 1 {
+        1 => { give work[1]; }
+    }
+    give 0;
+}
