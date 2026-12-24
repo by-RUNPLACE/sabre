@@ -11,7 +11,7 @@ unit collections.bit_set;
 // 1 when bit is set, or 0 when clear, negative, or at or beyond capacity.
 expose routine bit_set_contains(words, bit) -> I64 {
     change work: I64 = words;
-    select bit < 0 || bit >= len(work) * 64 {
+    select (bit < 0) + (bit >= len(work) * 64) > 0 {
         1 => { give 0; }
     }
     give (work[bit / 64] >> (bit % 64)) & 1;
@@ -21,7 +21,7 @@ expose routine bit_set_contains(words, bit) -> I64 {
 // set, negative, or at or beyond capacity; a rejected add changes nothing.
 expose routine bit_set_add(words, bit) -> I64 {
     change work: I64 = words;
-    select bit < 0 || bit >= len(work) * 64 {
+    select (bit < 0) + (bit >= len(work) * 64) > 0 {
         1 => { give 0; }
     }
     change index: I64 = bit / 64;
@@ -37,7 +37,7 @@ expose routine bit_set_add(words, bit) -> I64 {
 // clear, negative, or at or beyond capacity; a rejected remove changes nothing.
 expose routine bit_set_remove(words, bit) -> I64 {
     change work: I64 = words;
-    select bit < 0 || bit >= len(work) * 64 {
+    select (bit < 0) + (bit >= len(work) * 64) > 0 {
         1 => { give 0; }
     }
     change index: I64 = bit / 64;
