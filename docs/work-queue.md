@@ -66,7 +66,7 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 ## Done
 
 - standard README refreshed to the real inventory: 26 modules, 180 exposed routines, 94,361 B total, 157 unit programs; Text byte indexing confirmed and Bool/type-declaration absence probed.
-- compiler units verified by verbatim probes on the stage0 seed (no defects): types (41 checks: ids, predicates, sizes, aligns), keyword (39 checks in 5 batches due to the 56 Text descriptor cap), ast (62 checks: kinds, slot access, constructors, classification), hir (65 checks: kinds, jump kinds, lowering with ast helpers). Each probe passed with exit 0 and a mutated expectation exited 1.
+- all 10 compiler/src units with exposed routines verified by verbatim probes on the stage0 seed, 528 checks total, no defects: types (41), keyword (39, in 5 batches for the 56 Text descriptor cap), ast (58), hir (63), sir (59), diagnostics (44), resolver (48), ownership (67), parser (42), token (67); each unit passed with exit 0 and a mutated expectation exited 1. compiler/src/main.sabre is the in-progress entry point (declares routine main, not runnable on the seed yet).
 - compiler typecheck rules verified by a verbatim probe (27 checks: range limits, literal typing against I8, parameter binding + I32 fallback, error table): no defects.
 
 - compiler typecheck core verified by a verbatim probe (19 checks): fixed tc_expect's array aliasing and an unguarded rb[1] read in tc_unify_step.
