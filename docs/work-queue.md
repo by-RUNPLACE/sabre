@@ -29,6 +29,7 @@ Every area entry: scope, status, evidence (commit / test result).
 - Deep nesting: 2650 nested parentheses parse; 2700 overflow the seed stack
   (0xC00000FD, deterministic). A nesting limit with a clean parse error is
   needed. Input kept: `tests/fuzz/crashes/crash_deep_parens_3000.sabre`.
+- Analysis (2026-12-23): each nesting level recurses ~12 parse frames (~360-400 bytes/level) via parse_primary -> unit_paren_ext (0x86F0); only the jmp at 0x148A (seed.hex line 390) targets it, decrements belong at 0x86F5 (line 3596) and 0x14A1 (line 395); a size-neutral stub is impossible (the check needs >10 bytes at 0x8706, which would shift 545 jump targets).
 
 ## Next areas (in order)
 
