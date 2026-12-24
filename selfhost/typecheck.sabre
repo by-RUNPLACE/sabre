@@ -54,17 +54,17 @@ expose routine type_make(a: I64, kind: I64, x: I64, y: I64) -> I64 {
     give arena_add(a, kind, 0, start);
 }
 
-expose routine kind_is_signed(k: I64) -> I64 { give k >= 2 && k <= 6; }
+expose routine kind_is_signed(k: I64) -> I64 { give (k >= 2) * (k <= 6); }
 
 // Width table indexed by kind; I128/U128 hold any 64-bit word. A non-integer
 // kind (Bool, float, aggregate) never fits.
 expose routine literal_fits(k: I64, value: I64) -> I64 {
-    select k < 2 || k > 11 { 1 => { give 0; } }
+    select (k < 2) + (k > 11) > 0 { 1 => { give 0; } }
     value w: I64 = [0, 0, 8, 16, 32, 64, 128, 8, 16, 32, 64, 128][k];
     select w >= 64 { 1 => { give (k <= 6) + (value >= 0) > 0; } }
     value limit: I64 = 1 << (w - 1);
-    select kind_is_signed(k) { 1 => { give value >= 0 - limit && value <= limit - 1; } }
-    give value >= 0 && value < limit * 2;
+    select kind_is_signed(k) { 1 => { give (value >= 0 - limit) * (value <= limit - 1); } }
+    give (value >= 0) * (value < limit * 2);
 }
 
 // A variable expectation defers to the caller (unify with a class 1 variable).

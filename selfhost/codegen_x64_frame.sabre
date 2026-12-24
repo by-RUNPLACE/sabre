@@ -59,14 +59,14 @@ expose routine pop(buf: I64, pos: I64, reg: I64) -> I64 {
 // sub rsp, N: REX.W 83 EC ib (imm8) or REX.W 81 EC id (imm32).
 expose routine sub_rsp(buf: I64, pos: I64, n: I64) -> I64 {
     value p = put(buf, put(buf, pos, 72), 131);
-    select n >= 0 && n <= 127 { 1 => { give put(buf, put(buf, p, 236), n); } }
+    select (n >= 0) * (n <= 127) { 1 => { give put(buf, put(buf, p, 236), n); } }
     give put32(buf, put(buf, p, 129), n);
 }
 
 // add rsp, N: the same sizes, modrm /0.
 expose routine add_rsp(buf: I64, pos: I64, n: I64) -> I64 {
     value p = put(buf, put(buf, pos, 72), 131);
-    select n >= 0 && n <= 127 { 1 => { give put(buf, put(buf, p, 196), n); } }
+    select (n >= 0) * (n <= 127) { 1 => { give put(buf, put(buf, p, 196), n); } }
     give put32(buf, put(buf, p, 129), n);
 }
 

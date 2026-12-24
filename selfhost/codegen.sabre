@@ -13,7 +13,7 @@ expose routine emit_error() -> I64 { give 0 - 1; }
 
 // Append one byte at pos; the next position, or -1 when it does not fit.
 expose routine emit_byte(buf: I64, pos: I64, b: I64) -> I64 {
-    select pos < 0 || pos >= len(buf) { 1 => { give emit_error(); } }
+    select (pos < 0) + (pos >= len(buf)) > 0 { 1 => { give emit_error(); } }
     change a = buf;
     a[pos] = b & 255;
     give pos + 1;
@@ -39,7 +39,7 @@ expose routine emit_qword(buf: I64, pos: I64, v: I64) -> I64 {
 
 // Overwrite one byte at an emitted position.
 expose routine patch_byte(buf: I64, at: I64, b: I64) -> I64 {
-    select at < 0 || at >= len(buf) { 1 => { give emit_error(); } }
+    select (at < 0) + (at >= len(buf)) > 0 { 1 => { give emit_error(); } }
     change a = buf;
     a[at] = b & 255;
     give at + 1;
@@ -47,7 +47,7 @@ expose routine patch_byte(buf: I64, at: I64, b: I64) -> I64 {
 
 // Overwrite 8 bytes little-endian; the end position or -1.
 expose routine patch_qword(buf: I64, at: I64, v: I64) -> I64 {
-    select at < 0 || at + 8 > len(buf) { 1 => { give emit_error(); } }
+    select (at < 0) + (at + 8 > len(buf)) > 0 { 1 => { give emit_error(); } }
     change a = buf;
     change x: I64 = v;
     change n: I64 = 0;
@@ -76,7 +76,7 @@ expose routine patch_rel32(buf: I64, at: I64, target: I64) {
 
 // 1 when id names an entry of defs.
 expose routine label_valid(defs: I64, id: I64) -> I64 {
-    give id >= 0 && id < len(defs);
+    give (id >= 0) * (id < len(defs));
 }
 
 // Lookup: the position, or -1 when the label is undefined or out of range.
@@ -94,7 +94,7 @@ expose routine label_define(defs: I64, id: I64, at: I64) -> I64 {
 // Record a forward reference: the field at `at` wants label id. Returns the
 // new pending count, or -1 when fix has no room for two more words.
 expose routine label_reference(fix: I64, count: I64, id: I64, at: I64) -> I64 {
-    select count < 0 || count * 2 + 1 >= len(fix) { 1 => { give emit_error(); } }
+    select (count < 0) + (count * 2 + 1 >= len(fix)) > 0 { 1 => { give emit_error(); } }
     change f = fix;
     f[count * 2] = id;
     f[count * 2 + 1] = at;
@@ -111,7 +111,7 @@ expose routine label_resolve(fix: I64, count: I64, defs: I64, buf: I64) -> I64 {
         change id: I64 = f[i * 2];
         change at: I64 = f[i * 2 + 1];
         change target: I64 = label_lookup(defs, id);
-        select target >= 0 && at >= 0 && at + 4 <= len(buf) {
+        select (target >= 0) * (at >= 0) * (at + 4 <= len(buf)) {
             1 => { patch_rel32(buf, at, target); }
             _ => {
                 f[keep * 2] = id;

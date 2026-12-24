@@ -101,7 +101,7 @@ expose routine reloc_at(end: I64, kind: I64, symbol: I64) -> I64 {
 // The XIR form implementing a SIR kind, or 0. div/rem start with the zero
 // divisor test (5.3), branch is jcc after test, trap is a call to the trap.
 expose routine xir_form(sir: I64) -> I64 {
-    select sir < 0 || sir > 28 { 1 => { give 0; } }
+    select (sir < 0) + (sir > 28) > 0 { 1 => { give 0; } }
     give [0, 1, 1, 1, 1, 1, 11, 2, 3, 4, 6, 16, 5, 5, 12, 9, 1, 1, 0, 0, 0, 8, 7, 5, 5, 5, 10, 9, 22][sir];
 }
 
@@ -111,6 +111,6 @@ expose routine xir_form(sir: I64) -> I64 {
 expose routine xir_cc(kind: I64, signed: I64) -> I64 {
     change table: I64 = [4, 5, 2, 6, 7, 3];
     select signed { 1 => { table = [4, 5, 12, 14, 15, 13]; } }
-    select kind < 0 || kind > 5 { 1 => { give 4; } }
+    select (kind < 0) + (kind > 5) > 0 { 1 => { give 4; } }
     give table[kind];
 }

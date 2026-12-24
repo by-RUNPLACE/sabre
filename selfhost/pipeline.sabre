@@ -40,7 +40,7 @@ expose routine stage_count() -> I64 { give 11; }
 
 // 1 when id names a stage, 0 for stage_none or anything out of range.
 expose routine stage_valid(id: I64) -> I64 {
-    give id >= stage_source() && id <= stage_linker();
+    give (id >= stage_source()) * (id <= stage_linker());
 }
 
 // Next stage id; stage_none after the last stage. stage_none maps back to

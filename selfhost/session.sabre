@@ -25,7 +25,7 @@ expose routine session_error_stage() -> I64 { give 100; }
 
 // 1 when id names a stage; mirrors pipeline.sabre stage_valid.
 expose routine stage_valid(id: I64) -> I64 {
-    give id >= stage_source() && id <= stage_linker();
+    give (id >= stage_source()) * (id <= stage_linker());
 }
 
 // Next stage id; stage_none after the last; mirrors pipeline.sabre.
@@ -96,7 +96,7 @@ expose routine session_fail(s: I64, error: I64) -> I64 {
 
 // 1 when the walk is over: an error, or the linker stage reached.
 expose routine session_done(s: I64) -> I64 {
-    give s.error != session_error_none() || s.stage >= stage_linker();
+    give (s.error != session_error_none()) + (s.stage >= stage_linker()) > 0;
 }
 
 // Print the session state as fixed parts (no Text concatenation).

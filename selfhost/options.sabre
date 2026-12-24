@@ -45,11 +45,11 @@ expose routine option_takes_value(id: I64) -> I64 {
 expose routine options_number(text: Text) -> I64 {
     change sign: I64 = 1;
     change i: I64 = 0;
-    select len(text) > 0 && text[0] == '-' { 1 => { sign = 0 - 1; i = 1; } }
+    select len(text) > 0 { 1 => { select text[0] == '-' { 1 => { sign = 0 - 1; i = 1; } } } }
     change result: I64 = 0;
     repeat i < len(text) {
         value byte: I64 = text[i];
-        select byte >= '0' && byte <= '9' {
+        select (byte >= '0') * (byte <= '9') {
             1 => { result = result * 10 + (byte - '0'); }
             _ => { give sign * result; }
         }
@@ -64,7 +64,7 @@ expose routine options_error(args) -> I64 {
     repeat i < len(args) {
         value id: I64 = option_id_of(args[i]);
         select id == opt_none() { 1 => { give 1; } }
-        select option_takes_value(id) && i + 1 >= len(args) {
+        select (option_takes_value(id)) * (i + 1 >= len(args)) {
             1 => { give 2; }
         }
         i = i + option_takes_value(id) + 1;
@@ -99,9 +99,9 @@ expose routine options_parse(args) -> I64 {
 // 0 when every option is in range, else the first offending error id.
 expose routine options_validate(opts: I64) -> I64 {
     select len(opts.output) == 0 { 1 => { give 7; } }
-    select opts.target < 0 || opts.target > 1 { 1 => { give 3; } }
-    select opts.optimize < 0 || opts.optimize > 3 { 1 => { give 4; } }
-    select opts.debug < 0 || opts.debug > 1 { 1 => { give 5; } }
-    select opts.emit < 0 || opts.emit > 2 { 1 => { give 6; } }
+    select (opts.target < 0) + (opts.target > 1) > 0 { 1 => { give 3; } }
+    select (opts.optimize < 0) + (opts.optimize > 3) > 0 { 1 => { give 4; } }
+    select (opts.debug < 0) + (opts.debug > 1) > 0 { 1 => { give 5; } }
+    select (opts.emit < 0) + (opts.emit > 2) > 0 { 1 => { give 6; } }
     give opt_error_none();
 }

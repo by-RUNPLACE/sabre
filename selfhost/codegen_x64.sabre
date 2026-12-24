@@ -69,14 +69,14 @@ expose routine mov_rr(buf: I64, pos: I64, dst: I64, src: I64) -> I64 {
 // non-negative), REX.W C7 /0 imm32 (sign-extends, signed 32-bit), else
 // REX.W B8+rd imm64.
 expose routine mov_ri(buf: I64, pos: I64, reg: I64, imm: I64) -> I64 {
-    select imm >= 0 && imm <= 4294967295 {
+    select (imm >= 0) * (imm <= 4294967295) {
         1 => {
             change p: I64 = pos;
             select reg_high(reg) == 1 { 1 => { p = put(buf, p, 65); } }
             give put32(buf, put(buf, p, 184 + reg_low(reg)), imm);
         }
     }
-    select imm >= 0 - 2147483648 && imm <= 2147483647 {
+    select (imm >= 0 - 2147483648) * (imm <= 2147483647) {
         1 => {
             value p = put(buf, pos, 72);
             value q = put(buf, p, 199);

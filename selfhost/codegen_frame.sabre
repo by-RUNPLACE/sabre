@@ -40,7 +40,7 @@ expose routine frame_align(n: I64, pushed: I64) -> I64 {
 // sub rsp, N is 4 bytes for a signed imm8, 7 for imm32 (8.4); add rsp, N has
 // the same sizes, so one routine serves both.
 expose routine frame_sub_bytes(n: I64) -> I64 {
-    select n >= 0 && n <= 127 { 1 => { give 4; } }
+    select (n >= 0) * (n <= 127) { 1 => { give 4; } }
     give 7;
 }
 
