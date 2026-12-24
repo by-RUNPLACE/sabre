@@ -21,7 +21,7 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Blocked
 
-- none.
+- Blocked by the free subagent model quota (repeated 'Free usage limit reached' on every launch); relaunch when the quota allows. The deep-nesting seed fix is queued behind it.
 
 ## Defect findings
 
