@@ -1,0 +1,6 @@
+unit main() -> I32 {
+    value x : I64 = 40;
+    change y : I64 = 2;
+    y = y + 3;
+    give x + y;
+}

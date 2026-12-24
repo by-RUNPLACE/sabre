@@ -151,8 +151,7 @@ C3                                               ; 0x114C ret
 48 83 EC 10                                      ; 0x1151 sub rsp,16
 4C 89 5D F8                                      ; 0x1155 mov [rbp-8],r11
 E8 82 0E 00 00                                   ; 0x1159 call read_name (0x1159)
-80 3B 3A                                         ; 0x115E cmp byte [rbx],':'
-0F 85 08 00 00 00                                ; 0x1161 jne 0x1161
+E9 C3 ED 00 00 90 90 90 90                       ; 0x115E jmp bind_colon_skip (0xFF26), pad to 0x1167
 48 FF C3                                         ; 0x1167 inc rbx
 E8 8B 00 00 00                                   ; 0x116A call read_word (0x116A)
 B1 3D                                            ; 0x116F mov cl,'='
@@ -6422,4 +6421,13 @@ E9 E8 87 FF FF                                   ; 0xFF0D jmp 0x86FA (leave; ret
 E9 82 15 FF FF                                   ; 0xFF21 jmp 0x14A8 (parse_primary tail)
 
 ; 0xFF26..0xFFFF free; depth cell is the qword at 0xFFF8
-zeros 218
+; ---- bind colon skip @0xFF26: allow space before ":" in bindings ----
+E8 82 13 FF FF                                   ; 0xFF26 call skip_ws (0x12AD)
+80 3B 3A                                         ; 0xFF2B cmp byte [rbx],":"
+75 07                                            ; 0xFF2E jne no_colon (0xFF37)
+E9 32 12 FF FF                                   ; 0xFF30 jmp 0x1167 (inc rbx, consume colon)
+90 90                                            ; 0xFF35 pad
+E9 33 12 FF FF                                   ; 0xFF37 jmp 0x116F (expect "=")
+
+; 0xFF3C..0xFFF7 free; depth cell qword at 0xFFF8
+zeros 196

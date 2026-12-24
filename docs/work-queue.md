@@ -35,8 +35,7 @@ variants, `defer`, `unsafe`, nested comments and long sources are done):
 
 1. stage0 remaining language basics: Text slicing and concatenation
    (`+` on Text parses but is not a defined operation), short-circuit
-   `&&`/`||` inside a `select` condition, space before `:` in type
-   annotations (`value x : I32` is rejected; `value x: I32` works),
+   `&&`/`||` inside a `select` condition,
    `within`, `parallel`, floats, global `value`, function values/closures,
    `meta`, multi-file modules and a larger binding/routine table.
 2. Link a runnable SABRE compiler driver (`sabrec`/selfhost) from the
@@ -57,12 +56,13 @@ variants, `defer`, `unsafe`, nested comments and long sources are done):
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
 - Latest feature commit d0340e8 is pushed to `origin main` (2026-12-24); all suites green.
-- Current suites (2026-12-24): stage0 682, parse 156 units, unit 157, spec 189, e2e 30, compile-fail 37, linker 36, runtime 18, tools 26, packages 30; 11 benchmarks; fuzz crashes/ corpus 29 files, 0 crashes.
+- Current suites (2026-12-24): stage0 685, parse 156 units, unit 157, spec 190, e2e 30, compile-fail 37, linker 36, runtime 18, tools 26, packages 30; 11 benchmarks; fuzz crashes/ corpus 29 files, 0 crashes.
   follow it.
 
 ## Done
 
 - stage0 added a clean 512-level parenthesis nesting guard: detours at 0x148A (entry), 0x86F5 (`()` exit) and 0x14A1 (`(expr)` exit) to `paren_enter`/`paren_exit_*` at 0xFEE0..0xFF25 with a depth cell at 0xFFF8; >512 gives `SABRE: parse error` (exit 1) instead of 0xC00000FD. Stage0 682/682 (3 new cases), spec 189/189 (3 new cases); the 3000-paren crash corpus input is now a clean parse error.
+- stage0 allows optional whitespace before `:` in `value`/`change` binding type annotations (`bind_colon_skip` detour at 0x115E -> 0xFF26 in writable .idata). Stage0 685/685 (3 new cases), spec 190/190 (1 new case).
 
 - stage0 fixed the Char double-quote + line-ending parse defect: strip_comments2 (0x33A0) entered text mode on the `" inside a '"' char literal, leaving the following newline raw; a detour at 0x33E5 -> strip_char_quote (0xFE85) skips '...' char literals with escapes. Stage0 679/679 (5 new cases), spec 186/186 (3 new cases), all other suites green; seed stays 61952 bytes.
 
