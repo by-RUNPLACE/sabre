@@ -21,11 +21,19 @@ expose routine is_valid_alignment(align: U64) -> I64 {
 
 // 1 when size rounded up to align does not overflow, otherwise 0 (§4.4).
 expose routine rounding_fits(size: U64, align: U64) -> I64 {
-    change mask: U64 = align - 1;
-    select size <= 9223372036854775807 - mask {
+    change limit: U64 = 0 - align;
+    select size < 0 {
+        1 => {
+            select limit < 0 {
+                1 => { give size <= limit; }
+            }
+            give 0;
+        }
+    }
+    select limit < 0 {
         1 => { give 1; }
     }
-    give 0;
+    give size <= limit;
 }
 
 // size rounded up to a multiple of align, which must be a valid alignment.
@@ -34,9 +42,21 @@ expose routine rounding_fits(size: U64, align: U64) -> I64 {
 expose routine align_up(size: U64, align: U64) -> U64 {
     change fits: I64 = rounding_fits(size, align);
     select fits {
-        1 => { give (size + (align - 1)) & (0 - align); }
+        0 => { give 0; }
     }
-    give 0;
+    change mask: U64 = align - 1;
+    change rem: U64 = size & mask;
+    select rem == 0 {
+        1 => { give size; }
+    }
+    change down: U64 = size - rem;
+    select down < 0 {
+        1 => { give down + align; }
+    }
+    select down <= 9223372036854775807 - align {
+        1 => { give down + align; }
+    }
+    give (0 - 9223372036854775807 - 1) + (down - (9223372036854775807 - align + 1));
 }
 
 // Bytes preserved by realloc: the first min(old_size, new_size) (§4.3).

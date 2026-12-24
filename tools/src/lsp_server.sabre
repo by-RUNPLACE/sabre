@@ -37,6 +37,8 @@ expose routine contentLength(t: Text) -> I64 {
     select at < 0 { 1 => { give -1; } }
     change s: I64 = at + len("Content-Length");
     repeat s < len(t) && (t[s] == ' ' || t[s] == '\t') { s = s + 1; }
+    select s < len(t) && t[s] == ':' { 1 => { s = s + 1; } }
+    repeat s < len(t) && (t[s] == ' ' || t[s] == '\t') { s = s + 1; }
     change e: I64 = s;
     repeat e < len(t) && digitValue(t[e]) >= 0 { e = e + 1; }
     select e == s || e >= len(t) || (t[e] != '\r' && t[e] != '\n') { 1 => { give -1; } }
