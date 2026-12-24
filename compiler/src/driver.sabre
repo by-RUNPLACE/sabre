@@ -1,0 +1,32 @@
+// SABRE compiler driver (bootstrap, in progress).
+// Pure decision helpers for the compiler pipeline; no file I/O.
+
+unit sabre.compiler.driver;
+
+routine driver_ok(code: I64) -> I64 {
+    select code == 0 { 1 => { give 1; } }
+    give 0;
+}
+
+routine driver_stage_name(stage: I64) -> Text {
+    select stage {
+        0 => { give "lex"; }
+        1 => { give "parse"; }
+        2 => { give "resolve"; }
+        3 => { give "typecheck"; }
+        4 => { give "hir"; }
+        5 => { give "sir"; }
+        6 => { give "codegen"; }
+        _ => { give "unknown"; }
+    }
+}
+
+routine driver_should_continue(code: I64) -> I64 {
+    give driver_ok(code);
+}
+
+unit main() -> I32 {
+    select driver_ok(0) == 1 { 0 => { give 1; } }
+    select driver_ok(1) == 0 { 0 => { give 2; } }
+    give 0;
+}
