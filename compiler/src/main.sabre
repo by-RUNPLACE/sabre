@@ -1,13 +1,57 @@
 // SABRE compiler entry point (self-hosted compiler, in progress).
-// This file is real SABRE source. It will be compiled by the bootstrap
-// chain once the stage0/stage1 bridge is complete.
+// This file is real SABRE source. It can be probed on the stage0 seed as a
+// single-file program (no module imports). Full compilation pipeline wiring is
+// still in progress.
 
 unit sabre.compiler;
 
-use core.prelude;
-
-routine main() -> I32 {
-    console.write("sabrec: SABRE compiler\n");
-    console.write("status: bootstrap compiler in development\n");
+routine print_usage() -> I32 {
+    console.write("sabrec - SABRE compiler (bootstrap)\n");
+    console.write("usage: sabrec <source.sabre>\n");
+    console.write("options:\n");
+    console.write("  -h, --help       show this help\n");
+    console.write("  --version        show version\n");
     give 0;
+}
+
+routine streq(a: Text, b: Text) -> Bool {
+    select a == b {
+        1 => { give true; }
+    }
+    give false;
+}
+
+unit main() -> I32 {
+    change n: I32 = argc();
+    select n < 1 {
+        1 => {
+            print_usage();
+            give 0;
+        }
+    }
+
+    change i: I32 = 0;
+    repeat i < n {
+        value arg: Text = argv(i);
+        select streq(arg, "-h") {
+            1 => { print_usage(); give 0; }
+        }
+        select streq(arg, "--help") {
+            1 => { print_usage(); give 0; }
+        }
+        select streq(arg, "--version") {
+            1 => {
+                console.write("sabrec 0.1.0-bootstrap\n");
+                give 0;
+            }
+        }
+        i = i + 1;
+    }
+
+    value source: Text = argv(0);
+    console.write("sabrec: compiling ");
+    console.write(source);
+    console.write("\n");
+    console.write("sabrec: compiler pipeline not linked yet\n");
+    give 2;
 }
