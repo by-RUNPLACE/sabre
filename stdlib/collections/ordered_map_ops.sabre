@@ -16,7 +16,7 @@ expose routine ordered_map_merge_into(dst, src) -> I64 {
     change source: I64 = src;
     change left_count: I64 = target[0];
     change right_count: I64 = source[0];
-    select left_count < 0 || right_count < 0 {
+    select (left_count < 0) + (right_count < 0) > 0 {
         1 => { give 0 - 1; }
     }
     change capacity: I64 = (len(target) - 1) / 2;

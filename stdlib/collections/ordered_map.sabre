@@ -16,7 +16,7 @@ expose routine ordered_map_insert(m, key, value) -> I64 {
     change work: I64 = m;
     change count: I64 = work[0];
     change capacity: I64 = (len(work) - 1) / 2;
-    select count < 0 || count >= capacity {
+    select (count < 0) + (count >= capacity) > 0 {
         1 => { give 0; }
     }
     change pos: I64 = count;
@@ -74,7 +74,7 @@ expose routine ordered_map_find(m, key) -> I64 {
 // Value of pair index, or 0 when index is outside 0..count-1.
 expose routine ordered_map_value_at(m, index) -> I64 {
     change work: I64 = m;
-    select index < 0 || index >= work[0] {
+    select (index < 0) + (index >= work[0]) > 0 {
         1 => { give 0; }
     }
     give work[2 + index * 2];

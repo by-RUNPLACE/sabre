@@ -15,7 +15,7 @@ expose routine dynamic_array_push(items, value) -> I64 {
     change work: I64 = items;
     change count: I64 = work[0];
     change capacity: I64 = len(work) - 1;
-    select count < 0 || count >= capacity {
+    select (count < 0) + (count >= capacity) > 0 {
         1 => { give 0; }
     }
     work[count + 1] = value;
@@ -75,7 +75,7 @@ expose routine dynamic_array_insert(items, index, value) -> I64 {
 expose routine dynamic_array_remove(items, index) -> I64 {
     change work: I64 = items;
     change count: I64 = work[0];
-    select index < 0 || index >= count {
+    select (index < 0) + (index >= count) > 0 {
         1 => { give 0; }
     }
     change pos: I64 = index;
