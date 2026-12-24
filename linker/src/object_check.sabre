@@ -42,8 +42,11 @@ routine section_alignment(kind: I64) -> I64 {
     give values[kind];
 }
 routine align_bits(alignment: I64) -> I64 {
-    change values = [1048576, 2097152, 3145728, 4194304, 5242880];
-    give values[alignment / 2];
+    select alignment == 1 { 1 => { give 1048576; } }
+    select alignment == 2 { 1 => { give 2097152; } }
+    select alignment == 4 { 1 => { give 3145728; } }
+    select alignment == 8 { 1 => { give 4194304; } }
+    give 5242880;
 }
 routine sym_field(field: I64) -> I64 {
     change values = [0, 8, 12, 14, 16, 17];
@@ -93,6 +96,8 @@ unit main() -> I32 {
     failures = failures + check(section_alignment(3), 4);
     failures = failures + check(align_bits(1), 1048576);
     failures = failures + check(align_bits(4), 3145728);
+    failures = failures + check(align_bits(8), 4194304);
+    failures = failures + check(align_bits(16), 5242880);
 
     // Symbol and relocation records.
     failures = failures + check(sym_field(1), 8);

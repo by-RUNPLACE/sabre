@@ -70,7 +70,7 @@ expose routine encMem0F(opcode2: I64, regField: I64, base: I64, disp: I64) -> I6
 }
 
 // Wrappers: r reg, b base, d disp, e shift ext (4 shl, 5 shr, 7 sar), i imm8.
-expose routine encodeTestRegMem(r: I64, b: I64, d: I64) -> I64 { give encMem(133, r, b, d); }
+expose routine encodeTestMemReg(b: I64, d: I64, r: I64) -> I64 { give encMem(133, r, b, d); }
 expose routine encodeShiftMem1(b: I64, d: I64, e: I64) -> I64 { give encMem(209, e, b, d); }
 expose routine encodeShiftMemCl(b: I64, d: I64, e: I64) -> I64 { give encMem(211, e, b, d); }
 expose routine encodeShiftMemImm8(b: I64, d: I64, e: I64, i: I64) -> I64 { give appendByte8(encMem(193, e, b, d), i); }

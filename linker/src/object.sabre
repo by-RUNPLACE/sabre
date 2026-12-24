@@ -52,10 +52,13 @@ routine section_alignment(kind: I64) -> I64 {
     change values = [16, 8, 8, 4, 4, 1];
     give values[kind];
 }
-// IMAGE_SCN_ALIGN_*: (log2(alignment) + 1) << 20; index alignment / 2.
+// IMAGE_SCN_ALIGN_*: (log2(alignment) + 1) << 20.
 routine align_bits(alignment: I64) -> I64 {
-    change values = [1048576, 2097152, 3145728, 4194304, 5242880];
-    give values[alignment / 2];
+    select alignment == 1 { 1 => { give 1048576; } }
+    select alignment == 2 { 1 => { give 2097152; } }
+    select alignment == 4 { 1 => { give 3145728; } }
+    select alignment == 8 { 1 => { give 4194304; } }
+    give 5242880;
 }
 routine section_chars(kind: I64) -> I64 {
     give section_characteristics(kind) | align_bits(section_alignment(kind));
