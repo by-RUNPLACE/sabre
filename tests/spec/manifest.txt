@@ -194,3 +194,4 @@
 188_depth_513.sabre | REJECT | 513 nested parentheses are rejected with a parse error
 189_depth_3000.sabre | REJECT | 3000 nested parentheses are a clean parse error, not a stack overflow
 190_binding_space_before_colon.sabre | EXIT 45 | type annotation allows whitespace before the colon in value and change bindings
+191_text_dot_len.sabre | EXIT 5 | .len returns the byte length of a Text descriptor

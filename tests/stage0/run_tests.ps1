@@ -876,7 +876,9 @@ $cases = @(
     @{ name = '3000 nested parentheses are a clean parse error'; source = $depth3000; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'binding type annotation with space before colon'; source = 'unit main() -> I32 { value x : I32 = 5; give x; }'; exit = 5 },
     @{ name = 'change binding type annotation with space before colon'; source = 'unit main() -> I32 { change x : I32 = 5; x = x + 1; give x; }'; exit = 6 },
-    @{ name = 'binding typed Text with space before colon'; source = 'unit main() -> I32 { value x : Text = "hi"; console.write(x); give 0; }'; exit = 0; output = 'hi' }
+    @{ name = 'binding typed Text with space before colon'; source = 'unit main() -> I32 { value x : Text = "hi"; console.write(x); give 0; }'; exit = 0; output = 'hi' },
+    @{ name = 'text dot len returns byte length'; source = 'unit main() -> I32 { value a: Text = "hello"; give a.len; }'; exit = 5 },
+    @{ name = 'text dot len on empty literal'; source = 'unit main() -> I32 { value a: Text = ""; give a.len; }'; exit = 0 }
 )
 
 # The patched copy lives outside the repository: a file that has just been

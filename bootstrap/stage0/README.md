@@ -642,6 +642,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0xFE85 | `strip_char_quote` | detour target for `strip_comments2`: skips char literals (with backslash escapes) until the closing quote or end of source |
 | 0xFEE0 | `paren_enter`/`paren_exit_*` | nesting guard: detours at 0x148A, 0x86F5 and 0x14A1; depth cell at 0xFFF8, limit 512, deeper groups jump to `error_thunk` (0x1FF1) |
 | 0xFF26 | `bind_colon_skip` | detour at 0x115E: allows optional whitespace before `:` in `value`/`change` binding type annotations |
+| 0xFF3C | `dot_len_hook` | detour at 0x8582 (postfix_ext): `.len` on Text descriptors returns `[desc+8]`; non-Text falls through to record field lookup |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

@@ -3,6 +3,7 @@
 - Windows PE only; Linux ELF is specified but not implemented.
 - stage0 added a 512-level parenthesis nesting guard: detours at 0x148A, 0x86F5 and 0x14A1 to `paren_enter`/`paren_exit_*` at 0xFEE0..0xFF25, depth cell at 0xFFF8; deeper nesting gives `SABRE: parse error` (exit 1) instead of 0xC00000FD. Seed stays 61952 bytes; stage0 682/682 (3 new cases), spec 189/189 (3 new cases). Removed from Known issues.
 - stage0 allows optional whitespace before `:` in `value`/`change` binding type annotations (`bind_colon_skip` detour at 0x115E -> 0xFF26); stage0 685/685, spec 190/190.
+- stage0 supports `.len` on Text descriptors (`dot_len_hook` detour at 0x8582 -> 0xFF3C in postfix_ext); non-Text values still use normal record field lookup. stage0 687/687, spec 191/191.
 - stage0 fixed the Char double-quote + line-ending parse defect: `strip_comments2` (0x33A0) entered text mode on the double quote inside `'"'`, leaving the following newline raw; `strip_char_quote` (0xFE85) skips char literals with escapes via a detour at 0x33E5. Seed stays 61952 bytes; stage0 679/679 (5 new cases), spec 186/186 (3 new cases).
 - Not self-hosted.
 # Changelog
