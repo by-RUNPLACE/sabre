@@ -1,6 +1,7 @@
 # Changelog
 - Not self-hosted.
 - Windows PE only; Linux ELF is specified but not implemented.
+- stage0 added a 512-level parenthesis nesting guard: detours at 0x148A, 0x86F5 and 0x14A1 to `paren_enter`/`paren_exit_*` at 0xFEE0..0xFF25, depth cell at 0xFFF8; deeper nesting gives `SABRE: parse error` (exit 1) instead of 0xC00000FD. Seed stays 61952 bytes; stage0 682/682 (3 new cases), spec 189/189 (3 new cases). Removed from Known issues.
 - stage0 fixed the Char double-quote + line-ending parse defect: `strip_comments2` (0x33A0) entered text mode on the double quote inside `'"'`, leaving the following newline raw; `strip_char_quote` (0xFE85) skips char literals with escapes via a detour at 0x33E5. Seed stays 61952 bytes; stage0 679/679 (5 new cases), spec 186/186 (3 new cases).
 - Not self-hosted.
 # Changelog
@@ -26,7 +27,6 @@ Changelog; versions follow semantic versioning.
 - fuzz corpus: 30 structured hostile inputs for contracts, use paths, literals, payload/array patterns, Text escapes, deep nesting and generics; replay 30 files, 0 crashes.
 
 ### Known issues
-- seed stack overflow (0xC00000FD) on ~2700 nested parentheses (2650 parses); kept as tests/fuzz/crashes/crash_deep_parens_3000.sabre, needs a nesting limit.
 - stdlib io buffered byte stream (stdlib/io/buffer.sabre): init/len/remaining, byte and slice writes, reads, peek, compact, clear, line scan and equality over a caller-owned array, with 11 unit programs.
 - stdlib math statistics and PRNG modules (stats.sabre, rng.sabre): sum/min/max/range/mean/median/variance/stddev/clamp and xorshift64 + PCG32 over caller state, with 15 unit programs and documented vectors.
 - debug adapter protocol unit (tools/src/dap_protocol.sabre): DAP message kinds, command ids, capabilities, pending request table, breakpoint validation and error summaries, probe-verified.

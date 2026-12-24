@@ -25,10 +25,6 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Defect findings
 
-- Deep nesting: 2650 nested parentheses parse; 2700 overflow the seed stack
-  (0xC00000FD, deterministic). A nesting limit with a clean parse error is
-  needed. Input kept: `tests/fuzz/crashes/crash_deep_parens_3000.sabre`.
-- Analysis (2026-12-23): each nesting level recurses ~12 parse frames (~360-400 bytes/level) via parse_primary -> unit_paren_ext (0x86F0); only the jmp at 0x148A (seed.hex line 390) targets it, decrements belong at 0x86F5 (line 3596) and 0x14A1 (line 395); a size-neutral stub is impossible (the check needs >10 bytes at 0x8706, which would shift 545 jump targets).
 
 ## Next areas (in order)
 
@@ -53,7 +49,7 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 ## Snapshot (2026-12-21, verified after the last merge)
 
 - seed: exit 46; 61952 bytes (image 0x10000).
-- tests: stage0 679, spec 186, e2e 30, unit 157, compile-fail 37 = 1089 cases,
+- tests: stage0 682, spec 189, e2e 30, unit 157, compile-fail 37 = 1095 cases,
   linker 36 checks and 99 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
@@ -63,6 +59,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
   follow it.
 
 ## Done
+
+- stage0 added a clean 512-level parenthesis nesting guard: detours at 0x148A (entry), 0x86F5 (`()` exit) and 0x14A1 (`(expr)` exit) to `paren_enter`/`paren_exit_*` at 0xFEE0..0xFF25 with a depth cell at 0xFFF8; >512 gives `SABRE: parse error` (exit 1) instead of 0xC00000FD. Stage0 682/682 (3 new cases), spec 189/189 (3 new cases); the 3000-paren crash corpus input is now a clean parse error.
 
 - stage0 fixed the Char double-quote + line-ending parse defect: strip_comments2 (0x33A0) entered text mode on the `" inside a '"' char literal, leaving the following newline raw; a detour at 0x33E5 -> strip_char_quote (0xFE85) skips '...' char literals with escapes. Stage0 679/679 (5 new cases), spec 186/186 (3 new cases), all other suites green; seed stays 61952 bytes.
 

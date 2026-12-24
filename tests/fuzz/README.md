@@ -405,7 +405,7 @@ starts at 0x2908, the loop flag documented in `bootstrap/stage0/README.md`.
 A loop with 40 plain (no escape) Text literals exits 0.
 Saved input: `crashes/crash_structured_11_178.sabre`.
 
-## Finding: stack overflow on deeply nested parentheses (open)
+## Finding: stack overflow on deeply nested parentheses (fixed)
 
 The parser recurses once per nesting level, so deeply nested parentheses
 exhaust the 1 MB stack. Measured on the current seed with an initializer of N
@@ -423,5 +423,9 @@ The boundary is between 2650 and 2700 levels, well under the observed source
 capacity, and the overflow is deterministic (3/3 runs at 3000 levels). The
 harness classifies 0xC00000FD as a crash. The reproducer is kept as
 `crashes/crash_deep_parens_3000.sabre`; replaying `crashes/` reports it as the
-one crash-class input. A nesting limit that reports a parse error would turn
-this back into an ordinary rejection.
+one crash-class input.
+
+Fixed in `bootstrap/stage0/seed.hex` with `paren_enter`/`paren_exit_*`
+(0xFEE0..0xFF25), depth cell at 0xFFF8 and detours at 0x148A, 0x86F5 and
+0x14A1: nesting above 512 levels jumps to `error_thunk` (0x1FF1), giving
+`SABRE: parse error` and exit 1. Replaying `crashes/` now reports 0 crashes.

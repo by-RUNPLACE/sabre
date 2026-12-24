@@ -511,7 +511,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3300 | `maybe_read_word` | `read_word` only when the next character starts a word |
 | 0x331C | `runtime_init3` | comments, heap cursor, `true`/`false`, parses |
 | 0x3380 | `parse_compare_save` | `parse_compare` preserving `r13`/`r14` |
-| 0x33A0 | `strip_comments2` | blanks `//` and nested `/* */` comments and line endings; text mode calls `strip_text_handler` (0x37C2) |
+| 0x33A0 | `strip_comments2` | blanks `//` and nested `/* */` comments and line endings; text mode calls `strip_text_handler` (0x37C2); detour at 0x33E5 to `strip_char_quote` (0xFE85) skips char literals so a double quote inside one does not enter text mode |
 | 0x3531 | `console_write_value` | writes a Text descriptor or a signed integer |
 | 0x35EE | `term_op_extend` | handles `%` (modulo); the operand is `parse_cast` |
 | 0x3620 | `load_source_file` | loads a `.sabre` file from argv (quoted or bare) or keeps built-in |
@@ -639,6 +639,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0xFD88 | `variant_generic_head` | variant generic parameters, then `{` |
 | 0xFE17 | `skip_type_args_then_ws` | call-site `<...>` arguments before `(`, restored when not a call |
 | 0xFE44 | `skip_use_type_args` | record/variant `<...>` at use sites before `{` or `.` |
+| 0xFE85 | `strip_char_quote` | detour target for `strip_comments2`: skips char literals (with backslash escapes) until the closing quote or end of source |
+| 0xFEE0 | `paren_enter`/`paren_exit_*` | nesting guard: detours at 0x148A, 0x86F5 and 0x14A1; depth cell at 0xFFF8, limit 512, deeper groups jump to `error_thunk` (0x1FF1) |
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

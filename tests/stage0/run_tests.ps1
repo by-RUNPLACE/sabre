@@ -103,6 +103,10 @@ $routineOverflow += 'unit main() { }'
 $deferFull = 'unit main() { ' + ('defer { } ' * 95) + '}'
 $deferOverflow = 'unit main() { ' + ('defer { } ' * 96) + '}'
 
+$depth512 = 'unit main() { value x = ' + ('(' * 512) + '0' + (')' * 512) + '; }'
+$depth513 = 'unit main() { value x = ' + ('(' * 513) + '0' + (')' * 513) + '; }'
+$depth3000 = 'unit main() { value x = ' + ('(' * 3000) + '0' + (')' * 3000) + '; }'
+
 if (-not (Test-Path $seed)) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File $injector
     if (-not (Test-Path $seed)) { throw 'seed.exe was not generated' }
@@ -866,7 +870,10 @@ $cases = @(
     @{ name = 'Char double quote in assignment followed by newline'; source = 'unit main() -> I32 {' + "`n" + '    change x = 1;' + "`n" + '    x = ''"'';' + "`n" + '    give x; }'; exit = 34 },
     @{ name = 'Char double quote in write followed by newline'; source = 'unit main() -> I32 {' + "`n" + '    console.write(''"'');' + "`n" + '    give 7; }'; exit = 7; output = '34' },
     @{ name = 'Char escaped apostrophe followed by newline'; source = 'unit main() -> I32 {' + "`n" + '    value x = ''\'''';' + "`n" + '    give x; }'; exit = 39 },
-    @{ name = 'Text escaped quote with line comment and newline'; source = 'unit main() -> I32 {' + "`n" + '    value t = "a\"b"; // comment' + "`n" + '    give 9; }'; exit = 9 }
+    @{ name = 'Text escaped quote with line comment and newline'; source = 'unit main() -> I32 {' + "`n" + '    value t = "a\"b"; // comment' + "`n" + '    give 9; }'; exit = 9 },
+    @{ name = '512 nested parentheses parse'; source = $depth512; exit = 0 },
+    @{ name = '513 nested parentheses are a parse error'; source = $depth513; exit = 1; output = 'SABRE: parse error' },
+    @{ name = '3000 nested parentheses are a clean parse error'; source = $depth3000; exit = 1; output = 'SABRE: parse error' }
 )
 
 # The patched copy lives outside the repository: a file that has just been
