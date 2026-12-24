@@ -1062,7 +1062,7 @@ Fact, exactly:
 | Suite | Runner | Cases | Last recorded result | Expectations |
 | --- | --- | --- | --- | --- |
 | `tests/stage0` | `run_tests.ps1` | 592 inline cases | 592 passed, 0 failed (run, 2026-12-21) | exit code, optional exact stdout |
-| `tests/spec` | `run_spec_tests.ps1` | 193 manifest cases | 193 passed, 0 failed, 193 run (README, 2026-12-21) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
+| `tests/spec` | `run_spec_tests.ps1` | 196 manifest cases | 196 passed, 0 failed, 196 run (README, 2026-12-21) | `EXIT`, `EXIT ... OUT`, `PARSE-ONLY`, `REJECT` |
 | `tests/e2e` | `run_e2e_tests.ps1` | 30 programs | 30 passed, 0 failed, 0 known failures (README, 2026-12-21) | `EXIT` + exact `OUT`; `KNOWN-FAIL` |
 | `tests/unit` | `run_unit_tests.ps1` | 115 programs | 115 passed, 0 failed (README, 2026-12-20) | exit 0 means every check passed |
 | `tests/compile_fail` | `run_compile_fail_tests.ps1` | 37 cases | 37 passed, 0 failed (README, 2026-12-21) | non-zero exit + byte-exact expected output |
@@ -1072,7 +1072,7 @@ Fact, exactly:
 | `tests/packages` | `run_packages_tests.ps1` | 30 probes | 30 passed, 0 failed | exit 0 = every check passed (`packages/src`) |
 | `tests/runtime` | `run_runtime_tests.ps1` | 18 probes | 18 passed, 0 failed | exit 0 = every check passed (`runtime/src`) |
 
-  Total: 1106 recorded cases (689 + 193 + 30 + 157 + 37), plus 36 linker checks
+  Total: 1112 recorded cases (692 + 196 + 30 + 157 + 37), plus 36 linker checks
   and 99 parse-checked units, 26 tools probes and 30 package probes.
 - `tests/stage0` has no README. Its 592 cases are an inline `@{ name; source;
   exit; output }` table inside `run_tests.ps1`, which patches a copy of the seed's

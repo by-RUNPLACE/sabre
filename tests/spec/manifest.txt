@@ -197,3 +197,6 @@
 191_text_dot_len.sabre | EXIT 5 | .len returns the byte length of a Text descriptor
 192_text_plus_text_error.sabre | REJECT | Text + Text is a clean error (concatenation not implemented)
 193_text_minus_text_error.sabre | REJECT | Text - Text is a clean error
+194_text_times_text_error.sabre | REJECT | Text * Text is a clean error
+195_text_div_text_error.sabre | REJECT | Text / Text is a clean error
+196_text_mod_text_error.sabre | REJECT | Text % Text is a clean error

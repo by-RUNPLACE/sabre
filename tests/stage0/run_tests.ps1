@@ -880,7 +880,10 @@ $cases = @(
     @{ name = 'text dot len returns byte length'; source = 'unit main() -> I32 { value a: Text = "hello"; give a.len; }'; exit = 5 },
     @{ name = 'text dot len on empty literal'; source = 'unit main() -> I32 { value a: Text = ""; give a.len; }'; exit = 0 },
     @{ name = 'text plus text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; console.write(a + b); give 0; }'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'text minus text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; give a - b; }'; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'text minus text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; give a - b; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'text times text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; give a * b; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'text div text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; give a / b; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'text mod text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; give a % b; }'; exit = 1; output = 'SABRE: parse error' }
 )
 
 # The patched copy lives outside the repository: a file that has just been

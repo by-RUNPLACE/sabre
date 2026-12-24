@@ -1,0 +1,5 @@
+unit main() -> I32 {
+    value a: Text = "a";
+    value b: Text = "b";
+    give a % b;
+}
