@@ -1,0 +1,4 @@
+unit main() -> I32 {
+    console.write('"');
+    give 7;
+}

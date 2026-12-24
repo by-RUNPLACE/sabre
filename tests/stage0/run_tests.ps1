@@ -861,7 +861,12 @@ $cases = @(
     @{ name = 'expose before contract does not leak'; source = 'expose contract C { } routine f() -> I32 { give 11; } use m; unit main() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'expose unit body keeps later routines private'; source = 'expose unit main() { } routine f() -> I32 { give 13; } use m; unit main2() -> I32 { give m.f(); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'exposed header keeps private items visible'; source = 'expose unit a.b; routine f() -> I32 { give 7; } use a.b; unit main() -> I32 { give b.f(); }'; exit = 7 },
-    @{ name = 'explicit private prefix through own alias'; source = 'unit m; use m; private routine f() -> I32 { give 8; } unit main() -> I32 { give m.f(); }'; exit = 8 }
+    @{ name = 'explicit private prefix through own alias'; source = 'unit m; use m; private routine f() -> I32 { give 8; } unit main() -> I32 { give m.f(); }'; exit = 8 },
+    @{ name = 'Char double quote in binding followed by newline'; source = 'unit main() -> I32 {' + "`n" + '    value x = ''"'';' + "`n" + '    give x; }'; exit = 34 },
+    @{ name = 'Char double quote in assignment followed by newline'; source = 'unit main() -> I32 {' + "`n" + '    change x = 1;' + "`n" + '    x = ''"'';' + "`n" + '    give x; }'; exit = 34 },
+    @{ name = 'Char double quote in write followed by newline'; source = 'unit main() -> I32 {' + "`n" + '    console.write(''"'');' + "`n" + '    give 7; }'; exit = 7; output = '34' },
+    @{ name = 'Char escaped apostrophe followed by newline'; source = 'unit main() -> I32 {' + "`n" + '    value x = ''\'''';' + "`n" + '    give x; }'; exit = 39 },
+    @{ name = 'Text escaped quote with line comment and newline'; source = 'unit main() -> I32 {' + "`n" + '    value t = "a\"b"; // comment' + "`n" + '    give 9; }'; exit = 9 }
 )
 
 # The patched copy lives outside the repository: a file that has just been

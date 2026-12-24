@@ -187,3 +187,6 @@
 181_text_ordering_nul_prefix.sabre | EXIT 447 | Text ordering compares by content: a NUL-containing string is not truncated at the NUL
 182_division_truncation_sign.sabre | EXIT 191 | / and % truncate toward zero for every sign combination
 183_defer_loop_skip_stop.sabre | EXIT 93 OUT deddeddsss | defers run on skip and stop as well as on normal loop exit
+184_char_quote_binding_newline.sabre | EXIT 34 | Char literal holding a double quote in a binding is followed by a line ending without breaking source stripping
+185_char_quote_assign_newline.sabre | EXIT 34 | Char literal holding a double quote in an assignment is followed by a line ending
+186_char_quote_write_newline.sabre | EXIT 7 OUT 34 | Char literal holding a double quote in an expression statement is followed by a line ending

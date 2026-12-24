@@ -1,4 +1,9 @@
 # Changelog
+- Not self-hosted.
+- Windows PE only; Linux ELF is specified but not implemented.
+- stage0 fixed the Char double-quote + line-ending parse defect: `strip_comments2` (0x33A0) entered text mode on the double quote inside `'"'`, leaving the following newline raw; `strip_char_quote` (0xFE85) skips char literals with escapes via a detour at 0x33E5. Seed stays 61952 bytes; stage0 679/679 (5 new cases), spec 186/186 (3 new cases).
+- Not self-hosted.
+# Changelog
 
 All notable changes to SABRE are recorded here. The format follows Keep a
 Changelog; versions follow semantic versioning.

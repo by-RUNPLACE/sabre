@@ -25,7 +25,6 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Defect findings
 
-- A Char literal holding a double quote is rejected outside expression statements: `value x = '"';`, `change x = '"';`, `x = '"';` and `value x = ('"');` are parse errors, while `give '"';` works. Every other Char value tested ('a', ' ', ';', '}', '{', '&') works in binding position, so only the double quote is affected. Pre-existing (reproduced on the seed at 32129fa).
 - Deep nesting: 2650 nested parentheses parse; 2700 overflow the seed stack
   (0xC00000FD, deterministic). A nesting limit with a clean parse error is
   needed. Input kept: `tests/fuzz/crashes/crash_deep_parens_3000.sabre`.
@@ -54,7 +53,7 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 ## Snapshot (2026-12-21, verified after the last merge)
 
 - seed: exit 46; 61952 bytes (image 0x10000).
-- tests: stage0 674, spec 183, e2e 30, unit 157, compile-fail 37 = 1081 cases,
+- tests: stage0 679, spec 186, e2e 30, unit 157, compile-fail 37 = 1089 cases,
   linker 36 checks and 99 parse-checked units, all passing; fuzz 440 inputs
   (quoted argv[1]), 0 crashes.
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
@@ -64,6 +63,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
   follow it.
 
 ## Done
+
+- stage0 fixed the Char double-quote + line-ending parse defect: strip_comments2 (0x33A0) entered text mode on the `" inside a '"' char literal, leaving the following newline raw; a detour at 0x33E5 -> strip_char_quote (0xFE85) skips '...' char literals with escapes. Stage0 679/679 (5 new cases), spec 186/186 (3 new cases), all other suites green; seed stays 61952 bytes.
 
 - standard README refreshed to the real inventory: 26 modules, 180 exposed routines, 94,361 B total, 157 unit programs; Text byte indexing confirmed and Bool/type-declaration absence probed.
 - all 10 compiler/src units with exposed routines verified by verbatim probes on the stage0 seed, 528 checks total, no defects: types (41), keyword (39, in 5 batches for the 56 Text descriptor cap), ast (58), hir (63), sir (59), diagnostics (44), resolver (48), ownership (67), parser (42), token (67); each unit passed with exit 0 and a mutated expectation exited 1. compiler/src/main.sabre is the in-progress entry point (declares routine main, not runnable on the seed yet).
