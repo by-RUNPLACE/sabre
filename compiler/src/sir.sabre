@@ -60,12 +60,8 @@ expose routine sir_lower(node) -> I64 {
     select node == 0 - 1 { 1 => { give 0 - 1; } }
     value kind = node[0];
     value sir = sir_kind_of(kind);
-    select (kind == 1 || kind == 3) {
-        1 => {
-            value base = (kind == 1) * node[1];
-            give [sir, [41, base]];
-        }
-    }
+    select kind == 1 { 1 => { give [sir, [41, node[1]]]; } }
+    select kind == 3 { 1 => { give [sir, [41, 0]]; } }
     select kind == 2 { 1 => { give [sir, node[1], node[2]]; } }
     select kind == 4 { 1 => { give [sir, node[1], sir_lower(node[2])]; } }
     select kind == 5 {
@@ -85,7 +81,7 @@ expose routine sir_lower(node) -> I64 {
             give [sir, sir_lower(node[1])];
         }
     }
-    select (kind == 11 || kind == 12) { 1 => { give [sir, kind - 11]; } }
+    select (kind == 11) + (kind == 12) { 1 => { give [sir, kind - 11]; } }
     select kind == 13 { 1 => { give [sir_lower(node[1]), sir_lower(node[2])]; } }
     select kind == 14 {
         1 => { give [sir_lower(node[1]), sir_lower_stmts(node[2])]; }

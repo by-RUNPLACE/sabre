@@ -26,7 +26,7 @@ expose routine hir_stmts() -> I64 { give 14; }
 // A jump (104) maps to 0 here: hir_jump_kind decides stop against skip.
 expose routine hir_kind_of(kind: I64) -> I64 {
     select kind == 1 { 1 => { give hir_path(); } }
-    select (kind == 2 || kind == 3 || kind == 116 || kind == 117) { 1 => { give hir_lit(); } }
+    select (kind == 2) + (kind == 3) + (kind == 116) + (kind == 117) { 1 => { give hir_lit(); } }
     select kind == 131 { 1 => { give hir_self(); } }
     select kind == 20 { 1 => { give hir_binary(); } }
     select kind == 21 { 1 => { give hir_unary(); } }
@@ -55,7 +55,7 @@ expose routine hir_lower(node: I64) -> I64 {
     select node == 0 - 1 { 1 => { give hir_error(); } }
     value kind = ast_kind(node);
     select kind == 1 { 1 => { give [hir_path(), ast_child1(node)]; } }
-    select (kind == 2 || kind == 3 || kind == 116 || kind == 117) {
+    select (kind == 2) + (kind == 3) + (kind == 116) + (kind == 117) {
         1 => { give [hir_lit(), kind, ast_child1(node)]; }
     }
     select kind == 131 { 1 => { give [hir_self()]; } }

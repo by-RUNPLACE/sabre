@@ -13,7 +13,7 @@ expose routine bump(ctx) -> I64 { change c: I64 = ctx; c[0] = c[0] + 1; give c[0
 expose routine parse_primary(ctx) -> I64 {
     value kind = peek(ctx);
     select kind == 136 { 1 => { give group(ctx); } }
-    select (kind >= 1 && kind <= 3 || kind == 116 || kind == 117 || kind == 131) {
+    select ((kind >= 1) * (kind <= 3)) + (kind == 116) + (kind == 117) + (kind == 131) {
         1 => { give atom(ctx, kind); }
     }
     give 0 - 1;
@@ -60,7 +60,7 @@ routine args(ctx, list) -> I64 {
 
 expose routine parse_unary(ctx) -> I64 {
     value kind = peek(ctx);
-    select (kind == 216 || kind == 217 || kind == 240 || kind == 241 || kind == 133) {
+    select (kind == 216) + (kind == 217) + (kind == 240) + (kind == 241) + (kind == 133) {
         1 => { bump(ctx); give [21, kind, parse_unary(ctx)]; }
     }
     give ptail(ctx, parse_primary(ctx));
@@ -83,13 +83,13 @@ routine bin_tail(ctx, min, left) -> I64 {
 }
 
 expose routine stmt_kind(kind: I64) -> I64 {
-    select (kind >= 102 && kind <= 106) {
+    select (kind >= 102) * (kind <= 106) {
         1 => { give kind - 101; }
     }
-    select (kind == 126 || kind == 127) {
+    select (kind == 126) + (kind == 127) {
         1 => { give 10; }
     }
-    select (kind == 114 || kind == 115 || kind == 124 || kind == 125) {
+    select (kind == 114) + (kind == 115) + (kind == 124) + (kind == 125) {
         1 => { give kind - 108; }
     }
     give (kind == 138) * 12;

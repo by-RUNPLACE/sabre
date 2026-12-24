@@ -14,7 +14,7 @@ routine sir_noreturn(k: I64) -> I64 { give k == 27 || k == 28; }
 
 // HIR kind to SIR family (sync: sir.sabre sir_kind_of).
 expose routine hir_sir(h: I64) -> I64 {
-    select h < 0 || h > 14 { 1 => { give 0; } }
+    select (h < 0) + (h > 14) { 1 => { give 0; } }
     give [0, 2, 1, 2, 8, 9, 11, 43, 44, 51, 26, 21, 21, 52, 53][h];
 }
 
@@ -59,7 +59,10 @@ expose routine sir_block(env, close) -> I64 {
     }
     value b = state[2];
     value at = state[0] - 1;
-    select b < 0 || at < blocks[b * 3] || sir_last_term(env) == 0 { 1 => { state[3] = 5002; give 0 - 1; } }
+    change bad = b < 0;
+    select bad { 0 => { bad = at < blocks[b * 3]; } }
+    select bad { 0 => { bad = sir_last_term(env) == 0; } }
+    select bad { 1 => { state[3] = 5002; give 0 - 1; } }
     blocks[b * 3 + 1] = at;
     blocks[b * 3 + 2] = at + 1;
     give at;

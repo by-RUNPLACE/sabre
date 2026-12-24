@@ -112,6 +112,6 @@ routine opt_pass(arena, table, i, changed) {
 }
 
 expose routine opt_driver(arena, keys, s) {
-    select (s[0] == 0 && s[2] > 0) || s[2] >= s[3] { 1 => { give s; } }
+    select ((s[0] == 0) * (s[2] > 0)) + (s[2] >= s[3]) > 0 { 1 => { give s; } }
     give opt_driver(arena, keys, [opt_pass(arena, keys, 1, 0) + opt_dce(arena), s[1] + 1, s[2] + 1, s[3]]);
 }
