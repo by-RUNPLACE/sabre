@@ -6,6 +6,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- compiler units verified by verbatim probes on the stage0 seed (no defects): types (41 checks: ids, predicates, sizes, aligns), keyword (39 checks in 5 batches due to the 56 Text descriptor cap), ast (62 checks: kinds, slot access, constructors, classification), hir (65 checks: kinds, jump kinds, lowering with ast helpers). Each probe passed with exit 0 and a mutated expectation exited 1.
 - standard/README.md refreshed to the real stdlib inventory: 26 modules, 180 exposed routines, 94,361 B total, 157 unit programs; Text byte indexing confirmed and Bool/type-declaration absence probed. STATUS.md summary and Standard library row updated to match.
 - compiler typecheck fixes found by a verbatim probe: tc_expect returns a fresh context instead of mutating its argument, and tc_unify_step reads a parameter payload only after the kind matches (it trapped on [29,n] vs a primitive). Probe: 19 checks, exit 0; a mutated copy exits 1.
 - stage0 explicit generic arguments at use sites: record literals (Box<I64> { ... }), variant construction (Maybe<I64>.Just(1)) and routine calls (id<I64>(5)) are parsed and ignored; a '<' that is not a balanced list followed by '{', '.' or '(' stays a comparison (skip_use_type_args 0xFE44, skip_type_args_then_ws 0xFE17); stage0 674/674.
