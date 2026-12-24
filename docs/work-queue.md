@@ -28,24 +28,25 @@ Every area entry: scope, status, evidence (commit / test result).
 
 ## Next areas (in order)
 
-Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
+Shortest path to stage1, from the 2026-12-24 gap analysis (the 2026-12-21
+list below has been superseded; contracts, generics, hex/binary/octal
+literals, Text byte indexing, argv access, short-circuit operands, records,
+variants, `defer`, `unsafe`, nested comments and long sources are done):
 
-1. stage0 seed P0: Text byte indexing `text[i]`, then slicing and
-   concatenation; argv access; short-circuit `&&`/`||` inside a `select`
-   condition; verify routine calls in `repeat` bodies; a larger source
-   buffer; Text descriptor and heap capacity. These unblock the lexer.
-2. stage0 seed P1: module/`use` resolution, array structural equality,
-   deeper binding table, routine table above 128.
-3. stage0 seed, remaining language: contracts, `within`, `parallel`, floats,
-   Bytes, Char type, hex literals, global values, generics, meta.
-4. HIR and type checking in SABRE (compiler source, then runnable).
-5. Ownership/borrow checking and SIR lowering.
-6. Assembler/linker: driver, object reader, relocation application, then
-   x64 lowering.
-7. Runtime, stdlib completion, driver `sabre`, formatter, LSP, debugger,
-   package manager.
-8. Cross-targets (ELF/Linux, ARM64, WASM, Darwin), incremental compilation,
-   debug info.
+1. stage0 remaining language basics: Text slicing and concatenation
+   (`+` on Text parses but is not a defined operation), short-circuit
+   `&&`/`||` inside a `select` condition, space before `:` in type
+   annotations (`value x : I32` is rejected; `value x: I32` works),
+   `within`, `parallel`, floats, global `value`, function values/closures,
+   `meta`, multi-file modules and a larger binding/routine table.
+2. Link a runnable SABRE compiler driver (`sabrec`/selfhost) from the
+   compiler, assembler, linker and runtime SABRE source units; today only
+   the seed and the `linker/src/emit.sabre` probe executable run.
+3. Complete the stdlib domains that are still planned (networking, data,
+   time, crypto, concurrency, testing) and build them as modules.
+4. Cross-targets (ELF/Linux, ARM64, WASM, Darwin), incremental
+   compilation and debug info.
+
 ## Snapshot (2026-12-21, verified after the last merge)
 
 - seed: exit 46; 61952 bytes (image 0x10000).
@@ -55,7 +56,8 @@ Shortest path to stage1 (lexer-only), from the 2026-12-21 gap analysis:
 - linker emitter output `sabre_min.exe`: 1536 bytes, SHA-256
   `939BB7CADB1A36BCB838ECB2F778BC30E27447443649AF21F85CF4853A546160`;
   stdout `SABRE OK\n`, exit 42; ASLR base observed 0x7FF69B270000.
-- Latest feature commit 0c93434 is pushed to `origin main`; docs updates
+- Latest feature commit d0340e8 is pushed to `origin main` (2026-12-24); all suites green.
+- Current suites (2026-12-24): stage0 682, parse 156 units, unit 157, spec 189, e2e 30, compile-fail 37, linker 36, runtime 18, tools 26, packages 30; 11 benchmarks; fuzz crashes/ corpus 29 files, 0 crashes.
   follow it.
 
 ## Done
