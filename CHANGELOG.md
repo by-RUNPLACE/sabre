@@ -30,6 +30,7 @@ Changelog; versions follow semantic versioning.
 - The SABRE compiler and Mach-O writer build relocatable `_main` objects from I32 entry source on macOS x64 and ARM64. The assembler supports x64 `ud2` and ARM64 `brk` for folded traps. Local tests verify all four result and trap objects, and CI sends them through the macOS object readers.
 - The native Windows ARM64 image now uses the same PE OS and subsystem version fields as the SABRE PE linker. A hosted loader comparison showed that changing only these fields from 6.0 to 10.0 reproduces `0xC000007B`.
 - `sabrec --emit-wasm` compiles the same I32 entry input to a WebAssembly module exporting `main`. The SABRE encoder writes signed LEB128 and uses `unreachable` for a folded arithmetic trap. The entry suite checks five modules with an independent engine.
+
 - Stage0 maps space for 512 routines and their visibility and generic metadata after the source buffer. The 513th declaration still produces a parse error. The checked-in machine-code seed keeps its original file length.
 - `sabrec --emit-entry` compiles a pure I32 entry unit and its immutable bindings through the SABRE lexer, parser, constant folder and assembler. The resulting code links with the SABRE ELF or PE writer on x64 and AArch64. Checked arithmetic preserves native trap exit statuses. Local tests cover all four output layouts and execute the four Windows x64 cases.
 - The hand-encoded ARM64 Windows emitter writes a PE checksum and the linker version used by the SABRE PE linker. The native tests recompute the checksum over the finished executable.
@@ -63,6 +64,9 @@ Changelog; versions follow semantic versioning.
 - compiler optimizer unit (compiler/src/optimizer.sabre): checked constant folding, CSE value numbering, use counts, strength reduction, branch folding, DCE and the pass driver, probe-verified.
 - compiler incremental dependency unit (compiler/src/incremental.sabre): CRC-64 fingerprints, dep-graph records, dirty propagation, query result cache and invalidation, probe-verified.
 - fuzz corpus: 30 structured hostile inputs for contracts, use paths, literals, payload/array patterns, Text escapes, deep nesting and generics; replay 30 files, 0 crashes.
+
+### Fixed
+- The stage0 interpreter and the hand-encoded native emitter return zero for signed minimum modulo minus one, in agreement with the SABRE compiler and specification. The zero-divisor and quotient-overflow traps remain separate.
 
 ### Known issues
 - stdlib io buffered byte stream (stdlib/io/buffer.sabre): init/len/remaining, byte and slice writes, reads, peek, compact, clear, line scan and equality over a caller-owned array, with 11 unit programs.

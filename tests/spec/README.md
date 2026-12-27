@@ -73,7 +73,7 @@ is reported as a failure, so the manifest cannot silently go stale.
 | repeat: forever, condition, until, item in, skip, nested stop | 18-23, 61-64 |
 | arrays: literal, index, sum, element assignment, nested, empty, Text elements | 24-30 |
 | array bounds: index equal to length, negative, huge, last valid element | 77-80 |
-| integer traps: division and remainder by zero, overflow of `+ - * / %` and negation | 81-87 |
+| integer traps: division and remainder by zero, overflow of `+ - * /` and negation | 81-87 |
 | select with stop/skip: unwinds the loop body at once | 88-89 |
 | file.save / file.read: round trip, missing file | 56-57 |
 | Text: literal, binding copy, empty, comment markers, equality | 30-36, 67 |

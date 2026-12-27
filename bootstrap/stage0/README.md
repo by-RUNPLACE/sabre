@@ -369,9 +369,9 @@ is 64 bits; `as I128`/`as U128` are parse errors).
 Integer semantics are 64-bit machine arithmetic with checked `+ - *` and
 unary minus: an overflow prints `SABRE: integer overflow` and exits with code
 5, matching `specification/types.md` (overflow traps by default). Division and
-remainder by zero, and `MIN / -1` / `MIN % -1`, print
-`SABRE: division by zero` or `SABRE: integer overflow` and exit 4 or 5
-instead of faulting in the CPU. Type annotations are parsed and ignored:
+remainder by zero print `SABRE: division by zero` and exit 4.
+`MIN / -1` prints `SABRE: integer overflow` and exits 5. Remainder by `-1`
+returns zero, including `MIN % -1`. Type annotations are parsed and ignored:
 every value is a 64-bit integer. Up to 128 bindings live at once in one flat
 table; lookup scans newest first, so parameters and later bindings shadow
 earlier ones. Every block saves the binding count on entry and restores it on
@@ -456,8 +456,8 @@ after a 5000-byte `file.read` filled the heap, and that a 511-element literal
 (4096 bytes exactly) still runs. The division cases assert exit 4 for `/ 0`, `% 0` and a zero divisor
 from a binding, plus truncation toward zero and the dividend sign of `%`. The
 overflow cases assert exit 5 for `MAX + 1`, `0 - MIN`, a big product,
-`MIN / -1`, `MIN % -1`, `MIN * -1` and `-MIN`, and that non-overflowing
-operations still run. The literal cases assert that I64::MAX is accepted and
+`MIN / -1`, `MIN * -1` and `-MIN`, and that non-overflowing operations
+still run, including `MIN % -1`. The literal cases assert that I64::MAX is accepted and
 that one above it, a 30-digit literal and the 2^64 literal (which used to wrap
 to 0) are parse errors, in an expression and as an array element. The loop-flag cases assert that `stop`/`skip` in a
 `select` arm (including nested selects and `repeat item in array`) skip the
@@ -539,6 +539,7 @@ addresses are the ones the generated code actually references:
 | 0xBA08 | 760 | defer block pointers (95 x 8; a 96th is a parse error) |
 | 0xC000 | 8192 | array heap (bump allocator, grows upward) |
 | 0x6000 | 8 | routine count (capacity 512) |
+| 0x6008 | 102 | native x64 and ARM64 remainder emitters and quotient detours |
 | 0x55000 | 4096 | routine name pointers (512 x 8) |
 | 0x56000 | 4096 | routine name lengths (512 x 8) |
 | 0x57000 | 4096 | routine body pointers (512 x 8) |
@@ -687,7 +688,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x7CB7 | `sub_store` | checked `-`, trap on overflow |
 | 0x7CC5 | `mul_store` | checked `*`, trap on overflow |
 | 0x7CD4 | `div_store` | checked `/`: zero divisor and `MIN / -1` |
-| 0x7D0B | `mod_store` | checked `%`: zero divisor and `MIN % -1` |
+| 0x7D0B | `mod_store` | checked `%`: reject a zero divisor and return zero for `-1` |
 | 0x7D42 | `neg_check` | checked unary minus |
 | 0x7D4C | `unwind_check` | after each statement: skip the block if stop/skip is pending |
 | 0x7D7D | `heap_prepare` | array literal allocation: trap unless it fits the heap |

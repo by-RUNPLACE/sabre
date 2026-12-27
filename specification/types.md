@@ -129,7 +129,8 @@ Integers are two's complement.
   A build profile may select wrapping (`overflow = "wrap"`), and the standard
   library provides explicit wrapping and saturating routines.
 - Division by zero traps. `MIN / -1` traps on overflow.
-- `/` truncates toward zero; `%` takes the sign of the dividend.
+- `/` truncates toward zero. A nonzero remainder has the sign of the
+  dividend. `MIN % -1` gives zero without overflow.
 - Shifts mask the shift amount to the bit width and are defined for all
   amounts; right shift of a signed value is arithmetic.
 

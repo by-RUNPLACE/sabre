@@ -2366,7 +2366,32 @@ zeros 489 ; pad to routine and parameter tables
 ; ---- routine count and retired table storage ----
 ; 0x6000 routine_count (8)
 zeros 8
-zeros 5120 ; retired table storage; live data starts at RVA 0x55000
+; ---- nativeX64RemainderGate @0x6008 ----
+80 7D FC 25                                      ; 0x6008 cmp byte [rbp-4],'%'
+0F 85 3E 00 00 00                                ; 0x600C jne nativeX64QuotientCheck
+B8 48 63 C0 4D                                   ; 0x6012 mov eax, packed MOVSXD RAX,EAX; first byte of MOVSXD R8,R8D
+B9 04 00 00 00                                   ; 0x6017 mov ecx,4
+E8 A7 AC 00 00                                   ; 0x601C call nativeEmit
+B8 63 C0 48 99                                   ; 0x6021 mov eax, packed finish MOVSXD R8,R8D; CQO
+B9 04 00 00 00                                   ; 0x6026 mov ecx,4
+E8 98 AC 00 00                                   ; 0x602B call nativeEmit
+B8 49 F7 F8 89                                   ; 0x6030 mov eax, packed IDIV R8; first byte of MOV EAX,EDX
+B9 04 00 00 00                                   ; 0x6035 mov ecx,4
+E8 89 AC 00 00                                   ; 0x603A call nativeEmit
+B8 D0 00 00 00                                   ; 0x603F mov eax, packed finish MOV EAX,EDX
+B9 01 00 00 00                                   ; 0x6044 mov ecx,1
+E8 7A AC 00 00                                   ; 0x6049 call nativeEmit
+C9                                               ; 0x604E leave
+C3                                               ; 0x604F ret
+; ---- nativeX64QuotientCheck @0x6050 ----
+B8 41 83 F8 FF                                   ; 0x6050 mov eax,0xFFF88341 (CMP R8D,-1)
+E9 BA AB 00 00                                   ; 0x6055 jmp xDivQuotient
+; ---- nativeArmRemainderGate @0x605A ----
+80 7D FC 25                                      ; 0x605A cmp byte [rbp-4],'%'
+0F 84 A3 B3 00 00                                ; 0x605E je nativeArmEmitSignedDivision (SDIV / MSUB handle I32 minimum)
+B8 02 00 80 12                                   ; 0x6064 mov eax,0x12800002 (MOVN W2,#0)
+E9 62 B3 00 00                                   ; 0x6069 jmp armDivQuotient
+zeros 5018 ; retired table storage to 0x7408
 ; 0x7408..0x8000 spare (3064)
 ; 0x7408 path scratch (260, NUL-terminated file path)
 zeros 260
@@ -3044,11 +3069,11 @@ C3                                               ; 0x7D0A ret
 E9 4B 32 00 00 90 90                             ; 0x7D0B jmp mod_guard (0xAF5B), pad
 48 85 C9                                         ; 0x7D12 test rcx,rcx
 0F 84 4A FE FF FF                                ; 0x7D15 jz div_zero_error (0x7B65)
-48 BA 00 00 00 00 00 00 00 80                    ; 0x7D1B mov rdx,0x8000000000000000 (MIN)
-48 39 D0                                         ; 0x7D25 cmp rax,rdx
-0F 85 0A 00 00 00                                ; 0x7D28 jne safe (0x7D38)
-48 83 F9 FF                                      ; 0x7D2E cmp rcx,-1
-0F 84 45 FE FF FF                                ; 0x7D32 je overflow_error (0x7B7D)
+48 83 F9 FF                                      ; 0x7D1B cmp rcx,-1
+75 17                                            ; 0x7D1F jne modDivSafe (0x7D38)
+48 C7 45 F8 00 00 00 00                          ; 0x7D21 mov qword [rbp-8],0 (remainder by -1)
+C3                                               ; 0x7D29 ret
+zeros 14 ; 0x7D2A pad to modDivSafe
 48 99                                            ; 0x7D38 cqo
 48 F7 F9                                         ; 0x7D3A idiv rcx
 48 89 55 F8                                      ; 0x7D3D mov [rbp-8],rdx
@@ -7072,7 +7097,8 @@ B9 02 00 00 00                                   ; 0x10BF9 mov ecx,2
 E8 C5 00 00 00                                   ; 0x10BFE call nativeEmit
 48 8D 05 D6 35 00 00                             ; 0x10C03 lea rax,[rip+zeroTrap]
 E8 A8 00 00 00                                   ; 0x10C0A call nativeRel
-B8 41 83 F8 FF                                   ; 0x10C0F mov eax,41 83 f8 ff (instruction bytes)
+E9 F4 53 FF FF                                   ; 0x10C0F jmp nativeX64RemainderGate
+; ---- xDivQuotient @0x10C14 ----
 B9 04 00 00 00                                   ; 0x10C14 mov ecx,4
 E8 AA 00 00 00                                   ; 0x10C19 call nativeEmit
 B8 75 0B 3D 00                                   ; 0x10C1E mov eax,75 0b 3d 00 (instruction bytes)
@@ -7089,14 +7115,9 @@ E8 60 00 00 00                                   ; 0x10C52 call nativeRel
 B8 99 41 F7 F8                                   ; 0x10C57 mov eax,99 41 f7 f8 (instruction bytes)
 B9 04 00 00 00                                   ; 0x10C5C mov ecx,4
 E8 62 00 00 00                                   ; 0x10C61 call nativeEmit
-80 7D FC 25                                      ; 0x10C66 cmp byte [rbp-4],'%'
-0F 85 0F 00 00 00                                ; 0x10C6A jne nativeDivDone
-B8 89 D0 00 00                                   ; 0x10C70 mov eax,89 d0 (instruction bytes)
-B9 02 00 00 00                                   ; 0x10C75 mov ecx,2
-E8 49 00 00 00                                   ; 0x10C7A call nativeEmit
-; ---- nativeDivDone @0x10C7F ----
-C9                                               ; 0x10C7F leave
-C3                                               ; 0x10C80 ret
+C9                                               ; 0x10C66 leave
+C3                                               ; 0x10C67 ret
+zeros 25 ; 0x10C68 pad to nativeSlot
 ; ---- nativeSlot @0x10C81 ----
 E9 E1 05 00 00                                   ; 0x10C81 jmp nativeSlotTarget
 90 90                                            ; 0x10C86 pad
@@ -7474,7 +7495,8 @@ E9 1C F8 FF FF                                   ; 0x113B2 jmp xDiv
 48 8D 05 1F 2E 00 00                             ; 0x113BA lea rax,[rip+division-zero stub]
 BA 00 00 00 34                                   ; 0x113C1 mov edx,0x34000000 (CBZ W0)
 E8 6F 00 00 00                                   ; 0x113C6 call armBranch
-B8 02 00 80 12                                   ; 0x113CB mov eax,0x12800002 (MOVN W2,#0 (-1))
+E9 8A 4C FF FF                                   ; 0x113CB jmp nativeArmRemainderGate
+; ---- armDivQuotient @0x113D0 ----
 E8 6D 00 00 00                                   ; 0x113D0 call nativeArmEmit
 B8 1F 00 02 6B                                   ; 0x113D5 mov eax,0x6B02001F (CMP W0,W2)
 E8 63 00 00 00                                   ; 0x113DA call nativeArmEmit
@@ -7486,6 +7508,7 @@ B8 3F 00 02 6B                                   ; 0x113F3 mov eax,0x6B02003F (C
 E8 45 00 00 00                                   ; 0x113F8 call nativeArmEmit
 BA 00 00 00 54                                   ; 0x113FD mov edx,0x54000000 (B.EQ)
 E8 2C 00 00 00                                   ; 0x11402 call armOverflow
+; ---- nativeArmEmitSignedDivision @0x11407 ----
 B8 22 0C C0 1A                                   ; 0x11407 mov eax,0x1AC00C22 (SDIV W2,W1,W0)
 E8 31 00 00 00                                   ; 0x1140C call nativeArmEmit
 80 7D FC 25                                      ; 0x11411 cmp byte [rbp-4],'%'

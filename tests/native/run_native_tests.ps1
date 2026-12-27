@@ -147,6 +147,7 @@ try {
     Compile-Case 'overflow-div' 'unit main() -> I32 { give -2147483648 / -1; }' 5 ''
     Compile-Case 'divide-zero' 'unit main() -> I32 { give 3 / 0; }' 4 ''
     Compile-Case 'remainder-zero' 'unit main() -> I32 { give 3 % 0; }' 4 ''
+    Compile-Case 'remainder-minimum' 'unit main() -> I32 { give -2147483648 % -1; }' 0 ''
     Compile-Case 'unknown-local' 'unit main() -> I32 { give missing; }' 0 'E2001:'
     Compile-Case 'immutable-local' 'unit main() -> I32 { value a = 1; a = 2; give a; }' 0 'E4004:'
     Compile-Case 'duplicate-local' 'unit main() -> I32 { value a = 1; value a = 2; give a; }' 0 'E2015:'

@@ -375,7 +375,7 @@ $cases = @(
     @{ name = 'subtract overflow'; source = 'unit main() -> I32 { give (0 - 9223372036854775807) - 2; }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'multiply overflow'; source = 'unit main() -> I32 { give 4000000000 * 4000000000; }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'divide overflow'; source = 'unit main() -> I32 { give (0 - 9223372036854775807 - 1) / -1; }'; exit = 5; output = 'SABRE: integer overflow' },
-    @{ name = 'modulo overflow'; source = 'unit main() -> I32 { give (0 - 9223372036854775807 - 1) % -1; }'; exit = 5; output = 'SABRE: integer overflow' },
+    @{ name = 'minimum integer remainder by minus one is zero'; source = 'unit main() -> I32 { give (0 - 9223372036854775807 - 1) % -1; }'; exit = 0 },
     @{ name = 'multiply by minus one overflow'; source = 'unit main() -> I32 { give (0 - 9223372036854775807 - 1) * -1; }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'unary minus overflow'; source = 'unit main() -> I32 { give -(0 - 9223372036854775807 - 1); }'; exit = 5; output = 'SABRE: integer overflow' },
     @{ name = 'max plus zero does not overflow'; source = 'unit main() -> I32 { give 9223372036854775807 + 0 == 9223372036854775807; }'; exit = 1 },
