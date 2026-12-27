@@ -1,7 +1,9 @@
 # ARM64 target
 
-Status: planned. No ARM64 backend exists; this directory records the target
-description (`STATUS.md`). `target.sabre` is the bootstrap-readable mirror.
+Status: `seed.exe --native` lowers an I32 subset to AArch64 instructions and
+writes Linux ELF64. Headers, arithmetic and branch fixups have byte-level
+tests. Target execution and the Windows and macOS image paths remain pending
+(`STATUS.md`). `target.sabre` mirrors the target facts for stage0.
 
 ## Identity
 

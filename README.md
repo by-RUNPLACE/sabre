@@ -64,11 +64,13 @@ hand-encoded Windows PE32+ interpreter for a growing subset of SABRE: integer
 and Text/Char values, bindings with block scoping, assignment, control flow
 (`repeat`, `select` with literal, binding, array and variant patterns),
 routines and recursion, records, variants with payload fields, `defer`,
-`unsafe`, arrays with bounds checks, file I/O and comments. The compiler front
-end, runtime, assembler, linker, CLI and package manager exist as SABRE source
-in their directories but cannot be built yet; the standard library is eleven
-core modules exercised by the stage0 seed through unit-test programs. SABRE is
-not self-hosted yet.
+`unsafe`, arrays with bounds checks, Text concatenation, file I/O and
+comments. The seed's `--native` mode compiles a subset of I32 programs with
+recursive routines and definite initialization into Windows x64 PE32+ or
+Linux x64/AArch64 ELF64 images. SABRE source units also
+exercise image emission and WebAssembly. The full compiler, native runtime,
+CLI and package manager remain under development. A self-hosted rebuild
+is pending.
 
 See [STATUS.md](STATUS.md) for the subsystem-by-subsystem state.
 

@@ -1,4 +1,4 @@
-// text_and_files.sabre - Text equality and len(), then a file round trip.
+// text_and_files.sabre - Text equality, concatenation and a file round trip.
 // file.save creates sabre_roundtrip.txt in the working directory.
 
 unit main() -> I32 {
@@ -14,7 +14,7 @@ unit main() -> I32 {
     console.write(" ");
 
     value path = "sabre_roundtrip.txt";
-    value text = "stage0 file round trip";
+    value text = "stage0 " + "file round trip";
     file.save(path, text);
     value back = file.read(path);
     console.write(back);

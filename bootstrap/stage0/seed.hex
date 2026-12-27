@@ -20,10 +20,10 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
 
 ; ---- Optional header, PE32+ fixed fields (112 bytes) ----
-0B 02 00 00 00 10 00 00 00 E0 00 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0xE000
+0B 02 00 00 00 10 00 00 00 30 01 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0x13000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
-06 00 00 00 00 00 00 00 00 00 01 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x10000, headers 0x200
+06 00 00 00 00 00 00 00 00 50 01 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x15000, headers 0x200
 00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
 00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
 00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
@@ -42,7 +42,7 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 2E 74 65 78 74 00 00 00 00 10 00 00 00 10 00 00  ; 0x148 .text vsize 0x1000 RVA 0x1000
 00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x1000 at file 0x200
 00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
-00 E0 00 00 00 20 00 00 00 E0 00 00 00 12 00 00  ; 0x178 vsize 0xE000 RVA 0x2000 raw 0xE000 at 0x1200
+00 30 01 00 00 20 00 00 00 30 01 00 00 12 00 00  ; 0x178 vsize 0x13000 RVA 0x2000 raw 0x13000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
 ; ---- Header padding to 0x200 ----
@@ -1953,7 +1953,7 @@ C3 80 3B 00 0F 84 11 00 00 00 80 3B 22 0F 84 08  ; 0x3640
 09 0F 84 08 00 00 00 48 FF C3 E9 DD FF FF FF 80  ; 0x3680
 3B 20 0F 84 0E 00 00 00 80 3B 09 0F 84 05 00 00  ; 0x3690
 00 E9 08 00 00 00 48 FF C3 E9 E1 FF FF FF 80 3B  ; 0x36A0
-00 0F 84 9B 00 00 00 E9 14 80 00 00 90 90 90 90  ; 0x36B0 ... 0x36B7 jmp argv_stub (0xB6D0): capture arguments, then quoted_path_copy; nop x4
+00 0F 84 9B 00 00 00 E9 44 CE 00 00 90 90 90 90  ; 0x36B0 ... 0x36B7 jmp native_mode (0x10500), otherwise argv_stub
 90 90 90 48 83 EC 40 48 89 D9 BA 00 00 00 80 41  ; 0x36C0 nop x3 (patch tail); 0x36C3 sub rsp,0x40
 B8 01 00 00 00 45 31 C9 C7 44 24 20 03 00 00 00  ; 0x36D0
 C7 44 24 28 80 00 00 00 48 C7 44 24 30 00 00 00  ; 0x36E0
@@ -2098,12 +2098,8 @@ zeros 4
 E8 B1 FF FF FF                                   ; 0x395A call file_path_copy (0x3910)
 4C 89 F8                                         ; 0x395F mov rax,r15
 48 8B 40 08                                      ; 0x3962 mov rax,[rax+8] (content)
-48 89 C1                                         ; 0x3966 mov rcx,rax
-48 C1 E9 0C                                      ; 0x3969 shr rcx,12
-81 F9 02 00 14 00                                ; 0x396D cmp ecx,0x140002 (descriptor range)
-0F 82 78 E6 FF FF                                ; 0x3973 jb error_thunk (0x1FF1)
-81 F9 05 00 14 00                                ; 0x3979 cmp ecx,0x140005
-0F 83 6C E6 FF FF                                ; 0x397F jae error_thunk (0x1FF1)
+E9 95 C6 00 00                                   ; 0x3966 jmp file_save_content (0x10000)
+zeros 26 ; 0x396B..0x3984
 48 8B 10                                         ; 0x3985 mov rdx,[rax] (content data)
 48 8B 40 08                                      ; 0x3988 mov rax,[rax+8] (content length)
 48 89 54 24 48                                   ; 0x398C mov [rsp+0x48],rdx
@@ -2962,7 +2958,7 @@ E8 3C FF FF FF                                   ; 0x7C9F call bounds_check (0x7
 C3                                               ; 0x7CA8 ret
 
 ; ---- add_store @0x7CA9: rcx + rax, trap on overflow, store to [rbp-8] ----
-E9 5E 32 00 00 90 90 90 90 90 90 90 90 90                       ; 0x7CA9 jmp add_guard (0xAF0C), pad
+E9 5E 32 00 00 90 90 90 90 90 90 90 90 90                       ; 0x7CA9 jmp to the add_dispatch detour (0xAF0C), pad
 
 ; ---- sub_store @0x7CB7: rcx - rax, trap on overflow, store to [rbp-8] ----
 E9 63 32 00 00 90 90 90 90 90 90 90 90 90                       ; 0x7CB7 jmp sub_guard (0xAF1F), pad
@@ -5596,21 +5592,68 @@ C3                                               ; 0xAEB6 ret
 49 89 C5                                         ; 0xAEB7 mov r13,rax
 E9 A1 89 FF FF                                   ; AEBA jmp handle_unit_ext (0x3860)
 
-; 0xAEBF..0xB000 filler to the contract tables (321)
-; ---- text_op_guards @0xAEBF: reject Text operands for + - * / % ----
+; ---- text_op_guards @0xAEBF: reject Text operands for - * / % ----
 49 89 C8 49 C1 E8 0C 41 81 F8 02 00 14 00 0F 82         ; 0xAEBF
 12 00 00 00 41 81 F8 05 00 14 00 0F 83 05 00 00         ; 0xAECF
 00 E9 0C 71 FF FF 49 89 C0 49 C1 E8 0C 41 81 F8         ; 0xAEDF
 02 00 14 00 0F 82 12 00 00 00 41 81 F8 05 00 14         ; 0xAEEF
-00 0F 83 05 00 00 00 E9 E6 70 FF FF C3 E8 AE FF         ; 0xAEFF
-FF FF 48 01 C1 0F 80 63 CC FF FF 48 89 4D F8 C3         ; 0xAF0F
+00 0F 83 05 00 00 00 E9 E6 70 FF FF C3                  ; 0xAEFF
+E9 9E 50 00 00                                   ; 0xAF0C jmp add_dispatch
+48 01 C1                                         ; 0xAF11 add_integer: add rcx,rax
+0F 80 63 CC FF FF                                ; 0xAF14 jo overflow_error (0x7B7D)
+48 89 4D F8                                      ; 0xAF1A mov [rbp-8],rcx
+C3                                               ; 0xAF1E ret
 E8 9B FF FF FF 48 29 C1 0F 80 50 CC FF FF 48 89         ; 0xAF1F
 4D F8 C3 E8 88 FF FF FF 48 0F AF C8 0F 80 3C CC         ; 0xAF2F
 FF FF 48 89 4D F8 C3 48 8B 4D F8 E8 70 FF FF FF         ; 0xAF3F
 48 89 C1 48 8B 45 F8 E9 80 CD FF FF 48 8B 4D F8         ; 0xAF4F
 E8 5B FF FF FF 48 89 C1 48 8B 45 F8 E9 A2 CD FF         ; 0xAF5F
 FF                                                      ; 0xAF6F
-zeros 144
+
+; ---- text_concat @0xAF70 ----
+; rcx/rax = left/right descriptor, r8 = table base, r9 = active size.
+; Inputs are already checked. Keep the parser's frame, rbx and saved regs.
+4B 8D 14 08                                      ; 0xAF70 lea rdx,[r8+r9] (next Text descriptor)
+4C 8D 0D BD 7A FF FF                             ; 0xAF74 lea r9,[rip+text_descs_end] (0x2A38)
+4C 39 CA                                         ; 0xAF7B cmp rdx,r9
+0F 83 6D 70 FF FF                                ; 0xAF7E jae error_thunk (descriptor table full)
+4C 8B 05 75 0D 00 00                             ; 0xAF84 mov r8,[rip+heap_ptr] (destination)
+4C 8B 51 08                                      ; 0xAF8B mov r10,[rcx+8] (left length)
+4C 03 50 08                                      ; 0xAF8F add r10,[rax+8] (total length)
+4F 8D 1C 10                                      ; 0xAF93 lea r11,[r8+r10] (new heap cursor)
+4C 8D 0D 62 30 00 00                             ; 0xAF97 lea r9,[rip+heap_end] (0xE000)
+4D 39 CB                                         ; 0xAF9E cmp r11,r9
+0F 87 00 CE FF FF                                ; 0xAFA1 ja heap_error (exact fit is allowed)
+57                                               ; 0xAFA7 push rdi
+56                                               ; 0xAFA8 push rsi
+4C 89 C7                                         ; 0xAFA9 mov rdi,r8
+48 8B 31                                         ; 0xAFAC mov rsi,[rcx] (left bytes)
+48 8B 49 08                                      ; 0xAFAF mov rcx,[rcx+8]
+FC                                               ; 0xAFB3 cld
+F3 A4                                            ; 0xAFB4 rep movsb
+48 8B 30                                         ; 0xAFB6 mov rsi,[rax] (right bytes)
+48 8B 48 08                                      ; 0xAFB9 mov rcx,[rax+8]
+F3 A4                                            ; 0xAFBD rep movsb
+4C 89 1D 3A 0D 00 00                             ; 0xAFBF mov [rip+heap_ptr],r11
+4C 89 02                                         ; 0xAFC6 mov [rdx],r8
+4C 89 52 08                                      ; 0xAFC9 mov [rdx+8],r10
+48 FF 05 DC 76 FF FF                             ; 0xAFCD inc qword [rip+text_count]
+48 89 55 F8                                      ; 0xAFD4 mov [rbp-8],rdx (additive accumulator)
+48 89 D0                                         ; 0xAFD8 mov rax,rdx
+5E                                               ; 0xAFDB pop rsi
+5F                                               ; 0xAFDC pop rdi
+C3                                               ; 0xAFDD ret
+
+; ---- is_active_text @0xAFDE ----
+; CF is set only for a registered, aligned descriptor. Clobbers rdx/flags.
+4C 29 C2                                         ; 0xAFDE sub rdx,r8
+F6 C2 0F                                         ; 0xAFE1 test dl,15 (descriptor stride)
+75 04                                            ; 0xAFE4 jnz .not_descriptor
+4C 39 CA                                         ; 0xAFE6 cmp rdx,r9 (CF when in active descriptor table)
+C3                                               ; 0xAFE9 ret
+F8                                               ; 0xAFEA clc (.not_descriptor)
+C3                                               ; 0xAFEB ret
+zeros 20 ; 0xAFEC..0xAFFF
 ; ---- contract/extend tables @0xB000 ----
 ; 0xB000 contract_count
 zeros 8
@@ -6429,7 +6472,6 @@ E9 32 12 FF FF                                   ; 0xFF30 jmp 0x1167 (inc rbx, c
 90 90                                            ; 0xFF35 pad
 E9 33 12 FF FF                                   ; 0xFF37 jmp 0x116F (expect "=")
 
-; 0xFFAF..0xFFF7 free; depth cell qword at 0xFFF8
 ; ---- dot_len_hook @0xFF3C: .len for Text descriptors ----
 48 8B 45 F8 49 83 FD 03 0F 85 48 00 00 00 41 80         ; 0xFF3C
 3B 6C 0F 85 3E 00 00 00 41 80 7B 01 65 0F 85 33         ; 0xFF4C
@@ -6439,4 +6481,2321 @@ C2 48 C1 EA 0C 81 FA 02 00 14 00 0F 82 15 00 00         ; 0xFF6C
 08 E9 10 00 00 00 48 8B 45 F8 31 C9 E8 43 7C FF         ; 0xFF8C
 FF E9 EB 85 FF FF 48 89 45 F8 41 5E 41 5D E9 BD         ; 0xFF9C
 B6 FF FF                                                ; 0xFFAC
-zeros 81
+
+; ---- add_dispatch @0xFFAF ----
+; Parser additive operands in rcx/rax. No integer-to-Text coercion.
+48 83 EC 28                                      ; 0xFFAF sub rsp,0x28 (align and reserve shadow space)
+4C 8D 05 FE 26 FF FF                             ; 0xFFB3 lea r8,[rip+text_descs]
+4C 8B 0D EF 26 FF FF                             ; 0xFFBA mov r9,[rip+text_count]
+49 C1 E1 04                                      ; 0xFFC1 shl r9,4 (active descriptor extent in bytes)
+48 89 CA                                         ; 0xFFC5 mov rdx,rcx (left operand)
+E8 11 B0 FF FF                                   ; 0xFFC8 call is_active_text
+41 0F 92 C2                                      ; 0xFFCD setb r10b
+48 89 C2                                         ; 0xFFD1 mov rdx,rax (right operand)
+E8 05 B0 FF FF                                   ; 0xFFD4 call is_active_text
+41 80 D2 00                                      ; 0xFFD9 adc r10b,0 (count Text operands)
+48 83 C4 28                                      ; 0xFFDD add rsp,0x28
+41 FE CA                                         ; 0xFFE1 dec r10b (negative: no Text; zero: mixed)
+0F 88 27 AF FF FF                                ; 0xFFE4 js add_integer
+0F 84 01 20 FF FF                                ; 0xFFEA jz error_thunk (mixed Text and integer)
+E9 7B AF FF FF                                   ; 0xFFF0 jmp text_concat
+zeros 3 ; 0xFFF5..0xFFF7
+zeros 8 ; 0xFFF8 parenthesis depth cell
+
+; ---- file_save_content @0x10000 ----
+; Enter with the file_save stack frame, rax = content. Keep the Text path
+; at 0x3985. Pack a checked octet array into scratch before opening the file.
+4C 8D 05 B1 26 FF FF                             ; 0x10000 lea r8,[rip+text_descs]
+4C 8B 0D A2 26 FF FF                             ; 0x10007 mov r9,[rip+text_count]
+49 C1 E1 04                                      ; 0x1000E shl r9,4
+48 89 C2                                         ; 0x10012 mov rdx,rax
+E8 C4 AF FF FF                                   ; 0x10015 call is_active_text (shadow space in file_save frame)
+0F 82 65 39 FF FF                                ; 0x1001A jc save_text (existing descriptor path)
+4C 8D 05 E1 BF FF FF                             ; 0x10020 lea r8,[rip+first_array_element] (0xC008)
+4C 39 C0                                         ; 0x10027 cmp rax,r8
+0F 82 C1 1F FF FF                                ; 0x1002A jb error_thunk (outside array heap)
+4C 8B 1D C9 BC FF FF                             ; 0x10030 mov r11,[rip+heap_ptr]
+4C 39 D8                                         ; 0x10037 cmp rax,r11
+0F 87 B1 1F FF FF                                ; 0x1003A ja error_thunk (past allocated heap)
+4C 8B 48 F8                                      ; 0x10040 mov r9,[rax-8] (array length)
+49 81 F9 FF 03 00 00                             ; 0x10044 cmp r9,1023 (maximum number of array elements)
+0F 87 A0 1F FF FF                                ; 0x1004B ja error_thunk
+4E 8D 14 C8                                      ; 0x10051 lea r10,[rax+r9*8] (array end)
+4D 39 DA                                         ; 0x10055 cmp r10,r11
+0F 87 93 1F FF FF                                ; 0x10058 ja error_thunk (array end past allocated heap)
+48 89 C1                                         ; 0x1005E mov rcx,rax (array data)
+48 8D 15 98 00 00 00                             ; 0x10061 lea rdx,[rip+save_bytes_scratch]
+31 C0                                            ; 0x10068 xor eax,eax (element index)
+4D 85 C9                                         ; 0x1006A test r9,r9
+74 1D                                            ; 0x1006D jz .done
+4C 8B 04 C1                                      ; 0x1006F mov r8,[rcx+rax*8]
+49 81 F8 FF 00 00 00                             ; 0x10073 cmp r8,255
+0F 87 71 1F FF FF                                ; 0x1007A ja error_thunk (value outside U8)
+44 88 04 02                                      ; 0x10080 mov [rdx+rax],r8b
+48 FF C0                                         ; 0x10084 inc rax
+4C 39 C8                                         ; 0x10087 cmp rax,r9
+72 E3                                            ; 0x1008A jb .copy
+E9 FB 38 FF FF                                   ; 0x1008C jmp save_buffer (rdx = bytes, rax = length)
+zeros 111 ; 0x10091..0x100FF
+zeros 1024 ; 0x10100..0x104FF save_bytes_scratch
+
+; =====================================================================
+; Native bootstrap compiler. The ordinary interpreter path is unchanged.
+; rbx is the source cursor. r13 is the target code cursor. r14d/r15d track
+; parse recursion and live spill slots. The PE buffer is local to the seed
+; process. It is opened on disk only after successful compilation.
+; =====================================================================
+; ---- native_mode @0x10500 ----
+80 3B 2D                                         ; 0x10500 cmp byte [rbx],'-'
+0F 85 C7 B1 FF FF                                ; 0x10503 jne argvStub
+48 B8 2D 2D 6E 61 74 69 76 65                    ; 0x10509 mov rax,0x65766974616E2D2D ("--native")
+48 39 03                                         ; 0x10513 cmp [rbx],rax
+0F 85 B4 B1 FF FF                                ; 0x10516 jne argvStub
+8A 43 08                                         ; 0x1051C mov al,[rbx+8] (option boundary)
+84 C0                                            ; 0x1051F test al,al
+0F 84 10 00 00 00                                ; 0x10521 je native_cli
+3C 20                                            ; 0x10527 cmp al,32
+0F 84 08 00 00 00                                ; 0x10529 je native_cli
+3C 09                                            ; 0x1052F cmp al,9
+0F 85 99 B1 FF FF                                ; 0x10531 jne argvStub
+; ---- native_cli @0x10537 ----
+E8 9E B1 FF FF                                   ; 0x10537 call argvCapture
+E9 BF 0A 00 00                                   ; 0x1053C jmp nativeTargetArgs
+zeros 12 ; 0x10541..0x1054C superseded argument check
+48 83 EC 60                                      ; 0x1054D sub rsp,0x60 (Win64 calls, arguments, read count and handle)
+48 8B 05 C8 1F FF FF                             ; 0x10551 mov rax,[rip+argv] (source descriptor)
+E8 B3 33 FF FF                                   ; 0x10558 call pathCopy
+48 8D 0D A4 6E FF FF                             ; 0x1055D lea rcx,[rip+path]
+BA 00 00 00 80                                   ; 0x10564 mov edx,GENERIC_READ
+41 B8 01 00 00 00                                ; 0x10569 mov r8d,FILE_SHARE_READ
+45 31 C9                                         ; 0x1056F xor r9d,r9d
+48 C7 44 24 20 03 00 00 00                       ; 0x10572 mov qword [rsp+0x20],OPEN_EXISTING
+48 C7 44 24 28 80 00 00 00                       ; 0x1057B mov qword [rsp+0x28],FILE_ATTRIBUTE_NORMAL
+48 C7 44 24 30 00 00 00 00                       ; 0x10584 mov qword [rsp+0x30],0
+FF 15 CD 36 FF FF                                ; 0x1058D call [CreateFileA]
+48 83 F8 FF                                      ; 0x10593 cmp rax,-1
+0F 84 E3 35 FF FF                                ; 0x10597 je ioError
+48 89 44 24 40                                   ; 0x1059D mov [rsp+0x40],rax (source handle)
+48 89 C1                                         ; 0x105A2 mov rcx,rax
+48 8D 15 54 37 FF FF                             ; 0x105A5 lea rdx,[rip+source]
+41 B8 00 20 00 00                                ; 0x105AC mov r8d,8192
+4C 8D 4C 24 50                                   ; 0x105B2 lea r9,[rsp+0x50] (bytes read)
+48 C7 44 24 20 00 00 00 00                       ; 0x105B7 mov qword [rsp+0x20],0 (synchronous read)
+FF 15 A2 36 FF FF                                ; 0x105C0 call [ReadFile]
+89 44 24 48                                      ; 0x105C6 mov [rsp+0x48],eax
+48 8B 4C 24 40                                   ; 0x105CA mov rcx,[rsp+0x40]
+FF 15 9B 36 FF FF                                ; 0x105CF call [CloseHandle]
+83 7C 24 48 00                                   ; 0x105D5 cmp dword [rsp+0x48],0
+0F 84 A0 35 FF FF                                ; 0x105DA je ioError
+8B 4C 24 50                                      ; 0x105E0 mov ecx,[rsp+0x50]
+81 F9 00 20 00 00                                ; 0x105E4 cmp ecx,8192
+0F 83 D6 07 00 00                                ; 0x105EA jae nativeLimit
+85 C9                                            ; 0x105F0 test ecx,ecx
+0F 84 5E 07 00 00                                ; 0x105F2 je nativeSyntax
+48 8D 1D 01 37 FF FF                             ; 0x105F8 lea rbx,[rip+source]
+48 89 DF                                         ; 0x105FF mov rdi,rbx
+31 C0                                            ; 0x10602 xor eax,eax
+88 04 0B                                         ; 0x10604 mov [rbx+rcx],al (terminator)
+FC                                               ; 0x10607 cld
+F2 AE                                            ; 0x10608 repne scasb (reject embedded NUL)
+0F 84 46 07 00 00                                ; 0x1060A je nativeSyntax
+E8 66 20 00 00                                   ; 0x10610 call nativeCompileAll
+E8 63 0A 00 00                                   ; 0x10615 call nativeTargetImage
+90 90                                            ; 0x1061A pad
+E8 EF 32 FF FF                                   ; 0x1061C call pathCopy
+48 8D 0D E0 6D FF FF                             ; 0x10621 lea rcx,[rip+path]
+BA 00 00 00 40                                   ; 0x10628 mov edx,GENERIC_WRITE
+45 31 C0                                         ; 0x1062D xor r8d,r8d (no sharing)
+45 31 C9                                         ; 0x10630 xor r9d,r9d
+48 C7 44 24 20 01 00 00 00                       ; 0x10633 mov qword [rsp+0x20],CREATE_NEW
+48 C7 44 24 28 80 00 00 00                       ; 0x1063C mov qword [rsp+0x28],FILE_ATTRIBUTE_NORMAL
+48 C7 44 24 30 00 00 00 00                       ; 0x10645 mov qword [rsp+0x30],0
+FF 15 0C 36 FF FF                                ; 0x1064E call [CreateFileA]
+48 83 F8 FF                                      ; 0x10654 cmp rax,-1
+0F 84 22 35 FF FF                                ; 0x10658 je ioError
+48 89 44 24 40                                   ; 0x1065E mov [rsp+0x40],rax (output handle)
+48 89 C1                                         ; 0x10663 mov rcx,rax
+48 8D 15 93 29 00 00                             ; 0x10666 lea rdx,[rip+image]
+E8 A3 0A 00 00                                   ; 0x1066D call nativeOutputSize
+90                                               ; 0x10672 pad
+4C 8D 4C 24 50                                   ; 0x10673 lea r9,[rsp+0x50] (bytes written)
+48 C7 44 24 20 00 00 00 00                       ; 0x10678 mov qword [rsp+0x20],0
+FF 15 C1 35 FF FF                                ; 0x10681 call [WriteFile]
+89 44 24 48                                      ; 0x10687 mov [rsp+0x48],eax
+48 8B 4C 24 40                                   ; 0x1068B mov rcx,[rsp+0x40]
+FF 15 DA 35 FF FF                                ; 0x10690 call [CloseHandle]
+83 7C 24 48 00                                   ; 0x10696 cmp dword [rsp+0x48],0
+0F 84 DF 34 FF FF                                ; 0x1069B je ioError
+E9 8C 0A 00 00                                   ; 0x106A1 jmp nativeCheckWritten
+zeros 9 ; 0x106A6..0x106AE
+31 C9                                            ; 0x106AF xor ecx,ecx
+FF 15 99 35 FF FF                                ; 0x106B1 call [ExitProcess]
+CC                                               ; 0x106B7 int3
+; ---- nativeSkip @0x106B8 ----
+0F B6 03                                         ; 0x106B8 movzx eax,byte [rbx]
+3C 20                                            ; 0x106BB cmp al,' '
+0F 84 15 00 00 00                                ; 0x106BD je nativeSkipOne
+8D 50 F7                                         ; 0x106C3 lea edx,[rax-9] (ASCII whitespace 9..13)
+83 FA 04                                         ; 0x106C6 cmp edx,4
+0F 86 09 00 00 00                                ; 0x106C9 jbe nativeSkipOne
+3C 2F                                            ; 0x106CF cmp al,'/'
+0F 84 09 00 00 00                                ; 0x106D1 je nativeComment
+C3                                               ; 0x106D7 ret
+; ---- nativeSkipOne @0x106D8 ----
+48 FF C3                                         ; 0x106D8 inc rbx
+E9 D8 FF FF FF                                   ; 0x106DB jmp nativeSkip
+; ---- nativeComment @0x106E0 ----
+80 7B 01 2F                                      ; 0x106E0 cmp byte [rbx+1],'/'
+0F 84 0B 00 00 00                                ; 0x106E4 je nativeLineStart
+80 7B 01 2A                                      ; 0x106EA cmp byte [rbx+1],'*'
+0F 84 27 00 00 00                                ; 0x106EE je nativeBlockStart
+C3                                               ; 0x106F4 ret
+; ---- nativeLineStart @0x106F5 ----
+48 83 C3 02                                      ; 0x106F5 add rbx,2
+; ---- nativeLine @0x106F9 ----
+8A 03                                            ; 0x106F9 mov al,[rbx]
+84 C0                                            ; 0x106FB test al,al
+0F 84 B5 FF FF FF                                ; 0x106FD je nativeSkip
+3C 0A                                            ; 0x10703 cmp al,10
+0F 84 CD FF FF FF                                ; 0x10705 je nativeSkipOne
+3C 0D                                            ; 0x1070B cmp al,13
+0F 84 C5 FF FF FF                                ; 0x1070D je nativeSkipOne
+48 FF C3                                         ; 0x10713 inc rbx
+E9 DE FF FF FF                                   ; 0x10716 jmp nativeLine
+; ---- nativeBlockStart @0x1071B ----
+41 B9 01 00 00 00                                ; 0x1071B mov r9d,1 (comment nesting)
+48 83 C3 02                                      ; 0x10721 add rbx,2
+; ---- nativeBlock @0x10725 ----
+8A 03                                            ; 0x10725 mov al,[rbx]
+84 C0                                            ; 0x10727 test al,al
+0F 84 27 06 00 00                                ; 0x10729 je nativeSyntax
+66 81 3B 2F 2A                                   ; 0x1072F cmp word [rbx],'/*'
+0F 84 13 00 00 00                                ; 0x10734 je nativeNestedOpen
+66 81 3B 2A 2F                                   ; 0x1073A cmp word [rbx],'*/'
+0F 84 14 00 00 00                                ; 0x1073F je nativeNestedClose
+48 FF C3                                         ; 0x10745 inc rbx
+E9 D8 FF FF FF                                   ; 0x10748 jmp nativeBlock
+; ---- nativeNestedOpen @0x1074D ----
+41 FF C1                                         ; 0x1074D inc r9d
+48 83 C3 02                                      ; 0x10750 add rbx,2
+E9 CC FF FF FF                                   ; 0x10754 jmp nativeBlock
+; ---- nativeNestedClose @0x10759 ----
+48 83 C3 02                                      ; 0x10759 add rbx,2
+41 FF C9                                         ; 0x1075D dec r9d
+0F 85 BF FF FF FF                                ; 0x10760 jne nativeBlock
+E9 4D FF FF FF                                   ; 0x10766 jmp nativeSkip
+; ---- nativeWord @0x1076B ----
+55                                               ; 0x1076B push rbp
+48 89 E5                                         ; 0x1076C mov rbp,rsp
+48 83 EC 30                                      ; 0x1076F sub rsp,0x30 (locals and shadow space)
+48 89 75 F8                                      ; 0x10773 mov [rbp-8],rsi
+48 89 4D F0                                      ; 0x10777 mov [rbp-16],rcx
+E8 38 FF FF FF                                   ; 0x1077B call nativeSkip
+E8 75 0A FF FF                                   ; 0x10780 call readWord
+48 8B 75 F8                                      ; 0x10785 mov rsi,[rbp-8]
+48 8B 4D F0                                      ; 0x10789 mov rcx,[rbp-16]
+E8 CC 0A FF FF                                   ; 0x1078D call wordEq
+85 C0                                            ; 0x10792 test eax,eax
+0F 84 BC 05 00 00                                ; 0x10794 je nativeSyntax
+C9                                               ; 0x1079A leave
+C3                                               ; 0x1079B ret
+; ---- nativeChar @0x1079C ----
+55                                               ; 0x1079C push rbp
+48 89 E5                                         ; 0x1079D mov rbp,rsp
+48 83 EC 30                                      ; 0x107A0 sub rsp,0x30 (locals and shadow space)
+89 4D FC                                         ; 0x107A4 mov [rbp-4],ecx
+E8 0C FF FF FF                                   ; 0x107A7 call nativeSkip
+3A 45 FC                                         ; 0x107AC cmp al,[rbp-4]
+0F 85 A1 05 00 00                                ; 0x107AF jne nativeSyntax
+48 FF C3                                         ; 0x107B5 inc rbx
+C9                                               ; 0x107B8 leave
+C3                                               ; 0x107B9 ret
+; ---- nativeProgram @0x107BA ----
+55                                               ; 0x107BA push rbp
+48 89 E5                                         ; 0x107BB mov rbp,rsp
+48 83 EC 40                                      ; 0x107BE sub rsp,0x40 (root scope, locals and shadow space)
+48 8D 35 19 06 00 00                             ; 0x107C2 lea rsi,[rip+native_unit]
+B9 04 00 00 00                                   ; 0x107C9 mov ecx,4
+E8 98 FF FF FF                                   ; 0x107CE call nativeWord
+48 8D 35 0C 06 00 00                             ; 0x107D3 lea rsi,[rip+native_main]
+B9 04 00 00 00                                   ; 0x107DA mov ecx,4
+E8 87 FF FF FF                                   ; 0x107DF call nativeWord
+B1 28                                            ; 0x107E4 mov cl,'('
+E8 B1 FF FF FF                                   ; 0x107E6 call nativeChar
+B1 29                                            ; 0x107EB mov cl,')'
+E8 AA FF FF FF                                   ; 0x107ED call nativeChar
+E8 88 0D 00 00                                   ; 0x107F2 call nativeArrow
+90 90 90 90 90 90 90 90 90                       ; 0x107F7 pad
+48 8D 35 E3 05 00 00                             ; 0x10800 lea rsi,[rip+native_i32]
+B9 03 00 00 00                                   ; 0x10807 mov ecx,3
+E8 5A FF FF FF                                   ; 0x1080C call nativeWord
+B1 7B                                            ; 0x10811 mov cl,'{'
+E8 84 FF FF FF                                   ; 0x10813 call nativeChar
+E8 A4 18 00 00                                   ; 0x10818 call nativeRootScope
+90 90                                            ; 0x1081D pad
+49 83 C5 07                                      ; 0x1081F add r13,7 (leave PE entry prologue intact)
+45 31 F6                                         ; 0x10823 xor r14d,r14d (parser recursion)
+45 31 FF                                         ; 0x10826 xor r15d,r15d (expression spill depth)
+; ---- nativeStatement @0x10829 ----
+E9 D2 17 00 00                                   ; 0x10829 jmp nativeStatements
+zeros 5 ; 0x1082E..0x10832
+83 FA 04                                         ; 0x10833 cmp edx,4
+0F 85 0C 00 00 00                                ; 0x10836 jne nativeCheckValue
+81 38 67 69 76 65                                ; 0x1083C cmp dword [rax],"give"
+0F 84 05 01 00 00                                ; 0x10842 je nativeGive
+; ---- nativeCheckValue @0x10848 ----
+83 FA 05                                         ; 0x10848 cmp edx,5
+0F 85 22 00 00 00                                ; 0x1084B jne nativeCheckChange
+81 38 76 61 6C 75                                ; 0x10851 cmp dword [rax],"valu"
+0F 85 AC 00 00 00                                ; 0x10857 jne nativeAssign
+80 78 04 65                                      ; 0x1085D cmp byte [rax+4],'e'
+0F 85 A2 00 00 00                                ; 0x10861 jne nativeAssign
+C7 45 EC 00 00 00 00                             ; 0x10867 mov dword [rbp-20],0 (immutable)
+E9 28 00 00 00                                   ; 0x1086E jmp nativeBinding
+; ---- nativeCheckChange @0x10873 ----
+83 FA 06                                         ; 0x10873 cmp edx,6
+0F 85 8D 00 00 00                                ; 0x10876 jne nativeAssign
+81 38 63 68 61 6E                                ; 0x1087C cmp dword [rax],"chan"
+0F 85 81 00 00 00                                ; 0x10882 jne nativeAssign
+66 81 78 04 67 65                                ; 0x10888 cmp word [rax+4],"ge"
+0F 85 75 00 00 00                                ; 0x1088E jne nativeAssign
+C7 45 EC 01 00 00 00                             ; 0x10894 mov dword [rbp-20],1 (mutable)
+; ---- nativeBinding @0x1089B ----
+E8 18 FE FF FF                                   ; 0x1089B call nativeSkip
+E8 55 09 FF FF                                   ; 0x108A0 call readWord
+48 89 45 F8                                      ; 0x108A5 mov [rbp-8],rax (binding name)
+48 89 55 F0                                      ; 0x108A9 mov [rbp-16],rdx (name length)
+E8 3F 04 00 00                                   ; 0x108AD call nativeCheckName
+48 8B 0D 53 18 FF FF                             ; 0x108B2 mov rcx,[rip+var_count]
+48 83 F9 10                                      ; 0x108B9 cmp rcx,16
+0F 83 03 05 00 00                                ; 0x108BD jae nativeLimit
+E8 F0 FD FF FF                                   ; 0x108C3 call nativeSkip
+3C 3A                                            ; 0x108C8 cmp al,':'
+0F 85 14 00 00 00                                ; 0x108CA jne nativeBindInit
+E9 8D 3E 00 00                                   ; 0x108D0 jmp nativeTypedBinding
+zeros 5 ; 0x108D5 detour padding
+B9 03 00 00 00                                   ; 0x108DA mov ecx,3
+E8 87 FE FF FF                                   ; 0x108DF call nativeWord
+; ---- nativeBindInit @0x108E4 ----
+E8 8C 3E 00 00                                   ; 0x108E4 call nativeDeclarator
+48 8B 45 F8                                      ; 0x108E9 mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x108ED mov rdx,[rbp-16]
+E8 41 0A FF FF                                   ; 0x108F1 call addVar
+48 8D 0D 03 DF FF FF                             ; 0x108F6 lea rcx,[rip+var_mut]
+E9 A9 3E 00 00                                   ; 0x108FD jmp nativeRecordBinding
+zeros 7 ; 0x10902 detour padding
+; ---- nativeAssign @0x10909 ----
+E8 BE 09 FF FF                                   ; 0x10909 call findVar
+48 83 F8 FF                                      ; 0x1090E cmp rax,-1
+0F 84 5A 04 00 00                                ; 0x10912 je nativeUnknown
+48 8D 0D E1 DE FF FF                             ; 0x10918 lea rcx,[rip+var_mut]
+48 83 3C C1 00                                   ; 0x1091F cmp qword [rcx+rax*8],0
+0F 84 80 04 00 00                                ; 0x10924 je nativeImmutable
+48 89 45 F8                                      ; 0x1092A mov [rbp-8],rax (local slot)
+E8 64 00 00 00                                   ; 0x1092E call nativeInit
+48 8B 45 F8                                      ; 0x10933 mov rax,[rbp-8]
+; ---- nativeStoreLocal @0x10937 ----
+E8 90 3E 00 00                                   ; 0x10937 call nativeLocalDestination
+90 90                                            ; 0x1093C pad
+B8 89 84 24 00                                   ; 0x1093E mov eax,0x248489 (mov [rsp+disp32],eax)
+E8 39 03 00 00                                   ; 0x10943 call nativeSlot
+E9 DC FE FF FF                                   ; 0x10948 jmp nativeStatement
+; ---- nativeGive @0x1094D ----
+E9 84 17 00 00                                   ; 0x1094D jmp nativeGiveScope
+E8 62 00 00 00                                   ; 0x10952 call nativeExpr
+B1 3B                                            ; 0x10957 mov cl,';'
+E8 3E FE FF FF                                   ; 0x10959 call nativeChar
+E9 EB 40 00 00                                   ; 0x1095E jmp nativeRootGiveResult
+zeros 7 ; 0x10963..0x10969
+zeros 8 ; 0x1096A..0x10971 (item scan checks trailing input)
+E9 D5 0A 00 00                                   ; 0x10972 jmp nativeGiveTarget
+B9 04 00 00 00                                   ; 0x10977 mov ecx,4
+E8 47 03 00 00                                   ; 0x1097C call nativeEmit
+48 8D 05 AC 38 00 00                             ; 0x10981 lea rax,[rip+code+0x1034] (IAT RVA relative to code, minus 4)
+4C 29 E8                                         ; 0x10988 sub rax,r13
+B9 04 00 00 00                                   ; 0x1098B mov ecx,4
+E8 33 03 00 00                                   ; 0x10990 call nativeEmit
+C9                                               ; 0x10995 leave
+C3                                               ; 0x10996 ret
+; ---- nativeInit @0x10997 ----
+55                                               ; 0x10997 push rbp
+48 89 E5                                         ; 0x10998 mov rbp,rsp
+48 83 EC 30                                      ; 0x1099B sub rsp,0x30 (locals and shadow space)
+B1 3D                                            ; 0x1099F mov cl,'='
+E8 F6 FD FF FF                                   ; 0x109A1 call nativeChar
+B9 01 00 00 00                                   ; 0x109A6 mov ecx,1
+E8 09 00 00 00                                   ; 0x109AB call nativeExpr
+B1 3B                                            ; 0x109B0 mov cl,';'
+E8 E5 FD FF FF                                   ; 0x109B2 call nativeChar
+C9                                               ; 0x109B7 leave
+C3                                               ; 0x109B8 ret
+; ---- nativeExpr @0x109B9 ----
+55                                               ; 0x109B9 push rbp
+48 89 E5                                         ; 0x109BA mov rbp,rsp
+48 83 EC 30                                      ; 0x109BD sub rsp,0x30 (locals and shadow space)
+89 4D FC                                         ; 0x109C1 mov [rbp-4],ecx (min precedence)
+41 FF C6                                         ; 0x109C4 inc r14d
+41 83 FE 40                                      ; 0x109C7 cmp r14d,64
+0F 87 F5 03 00 00                                ; 0x109CB ja nativeLimit
+E8 F8 00 00 00                                   ; 0x109D1 call nativePrimary
+; ---- nativeBinary @0x109D6 ----
+E8 DD FC FF FF                                   ; 0x109D6 call nativeSkip
+41 B8 01 00 00 00                                ; 0x109DB mov r8d,1 (additive)
+3C 2B                                            ; 0x109E1 cmp al,'+'
+0F 84 28 00 00 00                                ; 0x109E3 je nativeHaveOp
+3C 2D                                            ; 0x109E9 cmp al,'-'
+0F 84 20 00 00 00                                ; 0x109EB je nativeHaveOp
+41 FF C0                                         ; 0x109F1 inc r8d (multiplicative)
+3C 2A                                            ; 0x109F4 cmp al,'*'
+0F 84 15 00 00 00                                ; 0x109F6 je nativeHaveOp
+3C 2F                                            ; 0x109FC cmp al,'/'
+0F 84 0D 00 00 00                                ; 0x109FE je nativeHaveOp
+3C 25                                            ; 0x10A04 cmp al,'%'
+0F 84 05 00 00 00                                ; 0x10A06 je nativeHaveOp
+E9 B8 00 00 00                                   ; 0x10A0C jmp nativeExprDone
+; ---- nativeHaveOp @0x10A11 ----
+44 3B 45 FC                                      ; 0x10A11 cmp r8d,[rbp-4]
+0F 82 AE 00 00 00                                ; 0x10A15 jb nativeExprDone
+88 45 F8                                         ; 0x10A1B mov [rbp-8],al (operator)
+44 89 45 F4                                      ; 0x10A1E mov [rbp-12],r8d (precedence)
+48 FF C3                                         ; 0x10A22 inc rbx
+41 83 FF 10                                      ; 0x10A25 cmp r15d,16
+0F 83 97 03 00 00                                ; 0x10A29 jae nativeLimit
+42 8D 14 BD 60 00 00 00                          ; 0x10A2F lea edx,[r15*4+96] (spill offset)
+B8 89 84 24 00                                   ; 0x10A37 mov eax,0x248489 (mov [rsp+disp32],eax)
+E8 40 02 00 00                                   ; 0x10A3C call nativeSlot
+41 FF C7                                         ; 0x10A41 inc r15d
+8B 4D F4                                         ; 0x10A44 mov ecx,[rbp-12]
+FF C1                                            ; 0x10A47 inc ecx
+E8 6B FF FF FF                                   ; 0x10A49 call nativeExpr
+41 FF CF                                         ; 0x10A4E dec r15d
+42 8D 14 BD 60 00 00 00                          ; 0x10A51 lea edx,[r15*4+96]
+B8 8B 8C 24 00                                   ; 0x10A59 mov eax,0x248C8B (mov ecx,[rsp+disp32])
+E8 1E 02 00 00                                   ; 0x10A5E call nativeSlot
+8A 45 F8                                         ; 0x10A63 mov al,[rbp-8]
+3C 2B                                            ; 0x10A66 cmp al,'+'
+0F 84 1A 00 00 00                                ; 0x10A68 je nativeAdd
+3C 2D                                            ; 0x10A6E cmp al,'-'
+0F 84 26 00 00 00                                ; 0x10A70 je nativeSub
+3C 2A                                            ; 0x10A76 cmp al,'*'
+0F 84 32 00 00 00                                ; 0x10A78 je nativeMul
+E8 48 01 00 00                                   ; 0x10A7E call nativeDiv
+E9 4E FF FF FF                                   ; 0x10A83 jmp nativeBinary
+; ---- nativeAdd @0x10A88 ----
+E9 2B 08 00 00                                   ; 0x10A88 jmp targetNativeAdd
+B9 02 00 00 00                                   ; 0x10A8D mov ecx,2
+E8 31 02 00 00                                   ; 0x10A92 call nativeEmit
+E9 23 00 00 00                                   ; 0x10A97 jmp nativeChecked
+; ---- nativeSub @0x10A9C ----
+E9 4B 08 00 00                                   ; 0x10A9C jmp targetNativeSub
+B9 04 00 00 00                                   ; 0x10AA1 mov ecx,4
+E8 1D 02 00 00                                   ; 0x10AA6 call nativeEmit
+E9 0F 00 00 00                                   ; 0x10AAB jmp nativeChecked
+; ---- nativeMul @0x10AB0 ----
+E9 9C 08 00 00                                   ; 0x10AB0 jmp nativeMulTarget
+B9 03 00 00 00                                   ; 0x10AB5 mov ecx,3
+E8 09 02 00 00                                   ; 0x10ABA call nativeEmit
+; ---- nativeChecked @0x10ABF ----
+E8 CE 01 00 00                                   ; 0x10ABF call nativeOverflowBranch
+E9 0D FF FF FF                                   ; 0x10AC4 jmp nativeBinary
+; ---- nativeExprDone @0x10AC9 ----
+41 FF CE                                         ; 0x10AC9 dec r14d
+C9                                               ; 0x10ACC leave
+C3                                               ; 0x10ACD ret
+; ---- nativePrimary @0x10ACE ----
+55                                               ; 0x10ACE push rbp
+48 89 E5                                         ; 0x10ACF mov rbp,rsp
+48 83 EC 50                                      ; 0x10AD2 sub rsp,0x50 (primary and argument locals, shadow space)
+E8 DD FB FF FF                                   ; 0x10AD6 call nativeSkip
+3C 28                                            ; 0x10ADB cmp al,'('
+0F 84 43 00 00 00                                ; 0x10ADD je nativeGroup
+3C 2B                                            ; 0x10AE3 cmp al,'+'
+0F 84 51 00 00 00                                ; 0x10AE5 je nativeUnaryPlus
+3C 2D                                            ; 0x10AEB cmp al,'-'
+0F 84 58 00 00 00                                ; 0x10AED je nativeNeg
+8D 50 D0                                         ; 0x10AF3 lea edx,[rax-48]
+83 FA 09                                         ; 0x10AF6 cmp edx,9
+0F 86 9A 00 00 00                                ; 0x10AF9 jbe nativeNumber
+E8 F6 06 FF FF                                   ; 0x10AFF call readWord
+E9 C1 1E 00 00                                   ; 0x10B04 jmp nativeIdentifier
+48 83 F8 FF                                      ; 0x10B09 cmp rax,-1
+0F 84 5F 02 00 00                                ; 0x10B0D je nativeUnknown
+E8 C4 3C 00 00                                   ; 0x10B13 call nativeLocalSource
+90 90                                            ; 0x10B18 pad
+B8 8B 84 24 00                                   ; 0x10B1A mov eax,0x24848B (mov eax,[rsp+disp32])
+E8 5D 01 00 00                                   ; 0x10B1F call nativeSlot
+C9                                               ; 0x10B24 leave
+C3                                               ; 0x10B25 ret
+; ---- nativeGroup @0x10B26 ----
+48 FF C3                                         ; 0x10B26 inc rbx
+B9 01 00 00 00                                   ; 0x10B29 mov ecx,1
+E8 86 FE FF FF                                   ; 0x10B2E call nativeExpr
+B1 29                                            ; 0x10B33 mov cl,')'
+E8 62 FC FF FF                                   ; 0x10B35 call nativeChar
+C9                                               ; 0x10B3A leave
+C3                                               ; 0x10B3B ret
+; ---- nativeUnaryPlus @0x10B3C ----
+48 FF C3                                         ; 0x10B3C inc rbx
+B9 03 00 00 00                                   ; 0x10B3F mov ecx,3
+E8 70 FE FF FF                                   ; 0x10B44 call nativeExpr
+C9                                               ; 0x10B49 leave
+C3                                               ; 0x10B4A ret
+; ---- nativeNeg @0x10B4B ----
+48 FF C3                                         ; 0x10B4B inc rbx
+E8 65 FB FF FF                                   ; 0x10B4E call nativeSkip
+8D 50 D0                                         ; 0x10B53 lea edx,[rax-48]
+83 FA 09                                         ; 0x10B56 cmp edx,9
+0F 87 1A 00 00 00                                ; 0x10B59 ja nativeNegExpr
+E8 1C E7 FF FF                                   ; 0x10B5F call parseNum
+BA 00 00 00 80                                   ; 0x10B64 mov edx,2147483648
+48 39 D0                                         ; 0x10B69 cmp rax,rdx
+0F 87 1C 02 00 00                                ; 0x10B6C ja nativeType
+F7 D8                                            ; 0x10B72 neg eax (negative literal including I32.min)
+E9 31 00 00 00                                   ; 0x10B74 jmp nativeLiteral
+; ---- nativeNegExpr @0x10B79 ----
+B9 03 00 00 00                                   ; 0x10B79 mov ecx,3
+E8 36 FE FF FF                                   ; 0x10B7E call nativeExpr
+E9 98 07 00 00                                   ; 0x10B83 jmp targetNativeNeg
+B9 02 00 00 00                                   ; 0x10B88 mov ecx,2
+E8 36 01 00 00                                   ; 0x10B8D call nativeEmit
+E8 FB 00 00 00                                   ; 0x10B92 call nativeOverflowBranch
+C9                                               ; 0x10B97 leave
+C3                                               ; 0x10B98 ret
+; ---- nativeNumber @0x10B99 ----
+E8 E2 E6 FF FF                                   ; 0x10B99 call parseNum
+48 3D FF FF FF 7F                                ; 0x10B9E cmp rax,2147483647
+0F 87 E4 01 00 00                                ; 0x10BA4 ja nativeType
+; ---- nativeLiteral @0x10BAA ----
+E9 70 06 00 00                                   ; 0x10BAA jmp nativeLitTarget
+90 90 90                                         ; 0x10BAF pad
+B9 01 00 00 00                                   ; 0x10BB2 mov ecx,1
+E8 0C 01 00 00                                   ; 0x10BB7 call nativeEmit
+8B 45 FC                                         ; 0x10BBC mov eax,[rbp-4]
+B9 04 00 00 00                                   ; 0x10BBF mov ecx,4
+E8 FF 00 00 00                                   ; 0x10BC4 call nativeEmit
+C9                                               ; 0x10BC9 leave
+C3                                               ; 0x10BCA ret
+; ---- nativeDiv @0x10BCB ----
+E9 C9 07 00 00                                   ; 0x10BCB jmp nativeDivTarget
+90 90 90                                         ; 0x10BD0 pad
+88 45 FC                                         ; 0x10BD3 mov [rbp-4],al ('/' or '%')
+B8 41 89 C0 89                                   ; 0x10BD6 mov eax,41 89 c0 89 (instruction bytes)
+B9 04 00 00 00                                   ; 0x10BDB mov ecx,4
+E8 E3 00 00 00                                   ; 0x10BE0 call nativeEmit
+B8 C8 45 85 C0                                   ; 0x10BE5 mov eax,c8 45 85 c0 (instruction bytes)
+B9 04 00 00 00                                   ; 0x10BEA mov ecx,4
+E8 D4 00 00 00                                   ; 0x10BEF call nativeEmit
+B8 0F 84 00 00                                   ; 0x10BF4 mov eax,0f 84 (instruction bytes)
+B9 02 00 00 00                                   ; 0x10BF9 mov ecx,2
+E8 C5 00 00 00                                   ; 0x10BFE call nativeEmit
+48 8D 05 D6 35 00 00                             ; 0x10C03 lea rax,[rip+zeroTrap]
+E8 A8 00 00 00                                   ; 0x10C0A call nativeRel
+B8 41 83 F8 FF                                   ; 0x10C0F mov eax,41 83 f8 ff (instruction bytes)
+B9 04 00 00 00                                   ; 0x10C14 mov ecx,4
+E8 AA 00 00 00                                   ; 0x10C19 call nativeEmit
+B8 75 0B 3D 00                                   ; 0x10C1E mov eax,75 0b 3d 00 (instruction bytes)
+B9 04 00 00 00                                   ; 0x10C23 mov ecx,4
+E8 9B 00 00 00                                   ; 0x10C28 call nativeEmit
+B8 00 00 80 0F                                   ; 0x10C2D mov eax,00 00 80 0f (instruction bytes)
+B9 04 00 00 00                                   ; 0x10C32 mov ecx,4
+E8 8C 00 00 00                                   ; 0x10C37 call nativeEmit
+B8 84 00 00 00                                   ; 0x10C3C mov eax,84 (instruction bytes)
+B9 01 00 00 00                                   ; 0x10C41 mov ecx,1
+E8 7D 00 00 00                                   ; 0x10C46 call nativeEmit
+48 8D 05 7E 35 00 00                             ; 0x10C4B lea rax,[rip+overTrap]
+E8 60 00 00 00                                   ; 0x10C52 call nativeRel
+B8 99 41 F7 F8                                   ; 0x10C57 mov eax,99 41 f7 f8 (instruction bytes)
+B9 04 00 00 00                                   ; 0x10C5C mov ecx,4
+E8 62 00 00 00                                   ; 0x10C61 call nativeEmit
+80 7D FC 25                                      ; 0x10C66 cmp byte [rbp-4],'%'
+0F 85 0F 00 00 00                                ; 0x10C6A jne nativeDivDone
+B8 89 D0 00 00                                   ; 0x10C70 mov eax,89 d0 (instruction bytes)
+B9 02 00 00 00                                   ; 0x10C75 mov ecx,2
+E8 49 00 00 00                                   ; 0x10C7A call nativeEmit
+; ---- nativeDivDone @0x10C7F ----
+C9                                               ; 0x10C7F leave
+C3                                               ; 0x10C80 ret
+; ---- nativeSlot @0x10C81 ----
+E9 E1 05 00 00                                   ; 0x10C81 jmp nativeSlotTarget
+90 90                                            ; 0x10C86 pad
+B9 07 00 00 00                                   ; 0x10C88 mov ecx,7
+E9 36 00 00 00                                   ; 0x10C8D jmp nativeEmit
+; ---- nativeOverflowBranch @0x10C92 ----
+55                                               ; 0x10C92 push rbp
+48 89 E5                                         ; 0x10C93 mov rbp,rsp
+48 83 EC 30                                      ; 0x10C96 sub rsp,0x30 (locals and shadow space)
+B8 0F 80 00 00                                   ; 0x10C9A mov eax,0f 80 (instruction bytes)
+B9 02 00 00 00                                   ; 0x10C9F mov ecx,2
+E8 1F 00 00 00                                   ; 0x10CA4 call nativeEmit
+48 8D 05 20 35 00 00                             ; 0x10CA9 lea rax,[rip+overTrap]
+E8 02 00 00 00                                   ; 0x10CB0 call nativeRel
+C9                                               ; 0x10CB5 leave
+C3                                               ; 0x10CB6 ret
+; ---- nativeRel @0x10CB7 ----
+4C 29 E8                                         ; 0x10CB7 sub rax,r13
+48 83 E8 04                                      ; 0x10CBA sub rax,4
+B9 04 00 00 00                                   ; 0x10CBE mov ecx,4
+E9 00 00 00 00                                   ; 0x10CC3 jmp nativeEmit
+; ---- nativeEmit @0x10CC8 ----
+48 8D 15 01 35 00 00                             ; 0x10CC8 lea rdx,[rip+overTrap] (end of user code)
+4D 8D 44 0D 00                                   ; 0x10CCF lea r8,[r13+rcx]
+49 39 D0                                         ; 0x10CD4 cmp r8,rdx
+0F 87 E9 00 00 00                                ; 0x10CD7 ja nativeLimit
+; ---- nativeEmitLoop @0x10CDD ----
+41 88 45 00                                      ; 0x10CDD mov [r13],al
+48 C1 E8 08                                      ; 0x10CE1 shr rax,8
+49 FF C5                                         ; 0x10CE5 inc r13
+FF C9                                            ; 0x10CE8 dec ecx
+0F 85 ED FF FF FF                                ; 0x10CEA jne nativeEmitLoop
+C3                                               ; 0x10CF0 ret
+; ---- nativeCheckName @0x10CF1 ----
+48 8D 35 F5 00 00 00                             ; 0x10CF1 lea rsi,[rip+native_keywords]
+; ---- nativeEachWord @0x10CF8 ----
+0F B6 0E                                         ; 0x10CF8 movzx ecx,byte [rsi] (keyword length)
+48 FF C6                                         ; 0x10CFB inc rsi
+85 C9                                            ; 0x10CFE test ecx,ecx
+0F 84 33 00 00 00                                ; 0x10D00 je nativeNameOk
+48 39 CA                                         ; 0x10D06 cmp rdx,rcx
+0F 85 22 00 00 00                                ; 0x10D09 jne nativeNextWord
+45 31 C0                                         ; 0x10D0F xor r8d,r8d (byte index)
+; ---- nativeNameByte @0x10D12 ----
+46 8A 0C 00                                      ; 0x10D12 mov r9b,[rax+r8]
+46 3A 0C 06                                      ; 0x10D16 cmp r9b,[rsi+r8]
+0F 85 11 00 00 00                                ; 0x10D1A jne nativeNextWord
+49 FF C0                                         ; 0x10D20 inc r8
+49 39 C8                                         ; 0x10D23 cmp r8,rcx
+0F 82 E6 FF FF FF                                ; 0x10D26 jb nativeNameByte
+E9 25 00 00 00                                   ; 0x10D2C jmp nativeSyntax
+; ---- nativeNextWord @0x10D31 ----
+48 01 CE                                         ; 0x10D31 add rsi,rcx
+E9 BF FF FF FF                                   ; 0x10D34 jmp nativeEachWord
+; ---- nativeNameOk @0x10D39 ----
+E9 5E 08 00 00                                   ; 0x10D39 jmp nativeSameScope
+zeros 24 ; 0x10D3E..0x10D55
+; ---- nativeSyntax @0x10D56 ----
+48 8D 15 AB 01 00 00                             ; 0x10D56 lea rdx,[rip+nativeSyntax_text]
+41 B8 40 00 00 00                                ; 0x10D5D mov r8d,64
+41 BF 01 00 00 00                                ; 0x10D63 mov r15d,1
+48 83 E4 F0                                      ; 0x10D69 and rsp,-16
+E9 B4 6D FF FF                                   ; 0x10D6D jmp errorWrite
+; ---- nativeUnknown @0x10D72 ----
+48 8D 15 CF 01 00 00                             ; 0x10D72 lea rdx,[rip+nativeUnknown_text]
+41 B8 19 00 00 00                                ; 0x10D79 mov r8d,25
+41 BF 01 00 00 00                                ; 0x10D7F mov r15d,1
+48 83 E4 F0                                      ; 0x10D85 and rsp,-16
+E9 98 6D FF FF                                   ; 0x10D89 jmp errorWrite
+; ---- nativeType @0x10D8E ----
+48 8D 15 CC 01 00 00                             ; 0x10D8E lea rdx,[rip+nativeType_text]
+41 B8 20 00 00 00                                ; 0x10D95 mov r8d,32
+41 BF 01 00 00 00                                ; 0x10D9B mov r15d,1
+48 83 E4 F0                                      ; 0x10DA1 and rsp,-16
+E9 7C 6D FF FF                                   ; 0x10DA5 jmp errorWrite
+; ---- nativeImmutable @0x10DAA ----
+48 8D 15 D0 01 00 00                             ; 0x10DAA lea rdx,[rip+nativeImmutable_text]
+41 B8 2A 00 00 00                                ; 0x10DB1 mov r8d,42
+41 BF 01 00 00 00                                ; 0x10DB7 mov r15d,1
+48 83 E4 F0                                      ; 0x10DBD and rsp,-16
+E9 60 6D FF FF                                   ; 0x10DC1 jmp errorWrite
+; ---- nativeLimit @0x10DC6 ----
+48 8D 15 DE 01 00 00                             ; 0x10DC6 lea rdx,[rip+nativeLimit_text]
+41 B8 2A 00 00 00                                ; 0x10DCD mov r8d,42
+41 BF 01 00 00 00                                ; 0x10DD3 mov r15d,1
+48 83 E4 F0                                      ; 0x10DD9 and rsp,-16
+E9 44 6D FF FF                                   ; 0x10DDD jmp errorWrite
+; ---- native_unit @0x10DE2 ----
+75 6E 69 74                                      ; 0x10DE2 "unit"
+; ---- native_main @0x10DE6 ----
+6D 61 69 6E                                      ; 0x10DE6 "main"
+; ---- native_i32 @0x10DEA ----
+49 33 32                                         ; 0x10DEA "I32"
+; ---- native_keywords @0x10DED ----
+01 5F                                            ; 0x10DED reserved word '_'
+04 75 6E 69 74                                   ; 0x10DEF reserved word 'unit'
+07 72 6F 75 74 69 6E 65                          ; 0x10DF4 reserved word 'routine'
+05 76 61 6C 75 65                                ; 0x10DFC reserved word 'value'
+06 63 68 61 6E 67 65                             ; 0x10E02 reserved word 'change'
+06 72 65 63 6F 72 64                             ; 0x10E09 reserved word 'record'
+07 76 61 72 69 61 6E 74                          ; 0x10E10 reserved word 'variant'
+08 63 6F 6E 74 72 61 63 74                       ; 0x10E18 reserved word 'contract'
+06 65 78 74 65 6E 64                             ; 0x10E21 reserved word 'extend'
+08 63 6F 6E 66 6F 72 6D 73                       ; 0x10E28 reserved word 'conforms'
+05 61 6C 69 61 73                                ; 0x10E31 reserved word 'alias'
+03 75 73 65                                      ; 0x10E37 reserved word 'use'
+06 65 78 70 6F 73 65                             ; 0x10E3B reserved word 'expose'
+07 70 72 69 76 61 74 65                          ; 0x10E42 reserved word 'private'
+07 66 6F 72 65 69 67 6E                          ; 0x10E4A reserved word 'foreign'
+05 63 68 65 63 6B                                ; 0x10E52 reserved word 'check'
+04 6D 65 74 61                                   ; 0x10E58 reserved word 'meta'
+04 67 69 76 65                                   ; 0x10E5D reserved word 'give'
+06 73 65 6C 65 63 74                             ; 0x10E62 reserved word 'select'
+06 72 65 70 65 61 74                             ; 0x10E69 reserved word 'repeat'
+05 75 6E 74 69 6C                                ; 0x10E70 reserved word 'until'
+05 64 65 66 65 72                                ; 0x10E76 reserved word 'defer'
+06 77 69 74 68 69 6E                             ; 0x10E7C reserved word 'within'
+06 75 6E 73 61 66 65                             ; 0x10E83 reserved word 'unsafe'
+08 70 61 72 61 6C 6C 65 6C                       ; 0x10E8A reserved word 'parallel'
+04 73 74 6F 70                                   ; 0x10E93 reserved word 'stop'
+04 73 6B 69 70                                   ; 0x10E98 reserved word 'skip'
+06 62 6F 72 72 6F 77                             ; 0x10E9D reserved word 'borrow'
+06 6D 75 74 61 74 65                             ; 0x10EA4 reserved word 'mutate'
+04 74 61 6B 65                                   ; 0x10EAB reserved word 'take'
+04 73 65 6C 66                                   ; 0x10EB0 reserved word 'self'
+02 61 73                                         ; 0x10EB5 reserved word 'as'
+07 61 74 74 65 6D 70 74                          ; 0x10EB8 reserved word 'attempt'
+02 69 6E                                         ; 0x10EC0 reserved word 'in'
+04 74 72 75 65                                   ; 0x10EC3 reserved word 'true'
+05 66 61 6C 73 65                                ; 0x10EC8 reserved word 'false'
+00                                               ; 0x10ECE keyword table terminator
+zeros 57 ; 0x10ECF..0x10F07, spare
+; ---- nativeSyntax_text @0x10F08 ----
+45 31 30 30 31 3A 20 69 6E 76 61 6C 69 64 20 6F 72 20 75 6E 73 75 70 70 6F 72 74 65 64 20 73 79 6E 74 61 78 20 69 6E 20 6E 61 74 69 76 65 20 62 6F 6F 74 73 74 72 61 70 20 73 75 62 73 65 74 0A ; 0x10F08 "E1001: invalid or unsupported syntax in native bootstrap subset\n"
+; ---- nativeUnknown_text @0x10F48 ----
+45 32 30 30 31 3A 20 75 6E 6B 6E 6F 77 6E 20 49 33 32 20 6C 6F 63 61 6C 0A ; 0x10F48 "E2001: unknown I32 local\n"
+; ---- nativeType_text @0x10F61 ----
+45 33 30 30 31 3A 20 6C 69 74 65 72 61 6C 20 64 6F 65 73 20 6E 6F 74 20 66 69 74 20 49 33 32 0A ; 0x10F61 "E3001: literal does not fit I32\n"
+; ---- nativeImmutable_text @0x10F81 ----
+45 34 30 30 34 3A 20 63 61 6E 6E 6F 74 20 61 73 73 69 67 6E 20 74 6F 20 69 6D 6D 75 74 61 62 6C 65 20 62 69 6E 64 69 6E 67 0A ; 0x10F81 "E4004: cannot assign to immutable binding\n"
+; ---- nativeLimit_text @0x10FAB ----
+45 35 30 30 39 3A 20 6E 61 74 69 76 65 20 62 6F 6F 74 73 74 72 61 70 20 63 61 70 61 63 69 74 79 20 65 78 63 65 65 64 65 64 0A ; 0x10FAB "E5009: native bootstrap capacity exceeded\n"
+zeros 35 ; 0x10FD5..0x10FF7
+zeros 8 ; 0x10FF8 target selector (0 Windows x64, 1 Linux x64, 2 Linux AArch64)
+
+; ---- nativeTargetArgs @0x11000 ----
+48 8B 05 11 15 FF FF                             ; 0x11000 mov rax,[rip+argc]
+48 83 F8 02                                      ; 0x11007 cmp rax,2
+0F 84 3C F5 FF FF                                ; 0x1100B je argsDone
+48 83 F8 03                                      ; 0x11011 cmp rax,3
+0F 85 2C 01 00 00                                ; 0x11015 jne nativeUsageTargets
+48 8B 05 0E 15 FF FF                             ; 0x1101B mov rax,[rip+argv+16]
+48 8B 50 08                                      ; 0x11022 mov rdx,[rax+8]
+48 8B 00                                         ; 0x11026 mov rax,[rax]
+48 8D 35 2F 01 00 00                             ; 0x11029 lea rsi,[rip+linuxName]
+B9 0C 00 00 00                                   ; 0x11030 mov ecx,12
+E8 24 02 FF FF                                   ; 0x11035 call wordEq
+85 C0                                            ; 0x1103A test eax,eax
+0F 85 2C 00 00 00                                ; 0x1103C jne nativeSelectLinux
+48 8B 05 E7 14 FF FF                             ; 0x11042 mov rax,[rip+argv+16]
+48 8B 50 08                                      ; 0x11049 mov rdx,[rax+8]
+48 8B 00                                         ; 0x1104D mov rax,[rax]
+48 8D 35 14 01 00 00                             ; 0x11050 lea rsi,[rip+windowsName]
+B9 0E 00 00 00                                   ; 0x11057 mov ecx,14
+E8 FD 01 FF FF                                   ; 0x1105C call wordEq
+85 C0                                            ; 0x11061 test eax,eax
+0F 84 63 01 00 00                                ; 0x11063 je nativeArmArgs
+E9 DF F4 FF FF                                   ; 0x11069 jmp argsDone
+; ---- nativeSelectLinux @0x1106E ----
+48 8D 05 83 FF FF FF                             ; 0x1106E lea rax,[rip+native_target]
+C6 00 01                                         ; 0x11075 mov byte [rax],1
+E9 D0 F4 FF FF                                   ; 0x11078 jmp argsDone
+; ---- nativeTargetImage @0x1107D ----
+E9 05 04 00 00                                   ; 0x1107D jmp nativeArmImageTarget
+90 90                                            ; 0x11082 pad
+80 38 00                                         ; 0x11084 cmp byte [rax],0
+0F 84 80 00 00 00                                ; 0x11087 je nativeOutputPath
+48 8D 05 3C 31 00 00                             ; 0x1108D lea rax,[rip+overflow stub]
+49 39 C5                                         ; 0x11094 cmp r13,rax
+0F 83 29 FD FF FF                                ; 0x11097 jae nativeLimit
+48 B8 89 C7 B8 3C 00 00 00 0F                    ; 0x1109D mov rax,0x0F0000003CB8C789 (mov edi,eax; mov eax,60; syscall prefix)
+49 89 45 F8                                      ; 0x110A7 mov [r13-8],rax (replace Windows process exit)
+41 C6 45 00 05                                   ; 0x110AB mov byte [r13],5 (syscall opcode tail)
+48 8D 05 4C 21 00 00                             ; 0x110B0 lea rax,[rip+code+3]
+C6 00 A0                                         ; 0x110B7 mov byte [rax],0xA0 (Linux stack alignment)
+48 8D 0D 0F 31 00 00                             ; 0x110BA lea rcx,[rip+overflow stub]
+48 B8 BF 05 00 00 00 B8 3C 00                    ; 0x110C1 mov rax,0x003CB800000005BF (mov edi,5; mov eax,60)
+48 89 01                                         ; 0x110CB mov [rcx],rax
+C7 41 08 00 00 0F 05                             ; 0x110CE mov dword [rcx+8],0x050F0000 (syscall)
+C6 41 0C CC                                      ; 0x110D5 mov byte [rcx+12],0xCC
+48 8D 0D 00 31 00 00                             ; 0x110D9 lea rcx,[rip+division-zero stub]
+B0 BF                                            ; 0x110E0 mov al,0xBF
+B4 04                                            ; 0x110E2 mov ah,4 (divisor was zero)
+48 89 01                                         ; 0x110E4 mov [rcx],rax
+C7 41 08 00 00 0F 05                             ; 0x110E7 mov dword [rcx+8],0x050F0000 (syscall)
+C6 41 0C CC                                      ; 0x110EE mov byte [rcx+12],0xCC
+56                                               ; 0x110F2 push rsi
+57                                               ; 0x110F3 push rdi
+48 8D 35 05 0D 00 00                             ; 0x110F4 lea rsi,[rip+ELF header template]
+48 8D 3D FE 1E 00 00                             ; 0x110FB lea rdi,[rip+image]
+B9 40 00 00 00                                   ; 0x11102 mov ecx,64 (512-byte header)
+FC                                               ; 0x11107 cld
+F3 48 A5                                         ; 0x11108 rep movsq (replace PE header with ELF header)
+5F                                               ; 0x1110B pop rdi
+5E                                               ; 0x1110C pop rsi
+; ---- nativeOutputPath @0x1110D ----
+48 8B 05 14 14 FF FF                             ; 0x1110D mov rax,[rip+argv+8]
+C3                                               ; 0x11114 ret
+; ---- nativeOutputSize @0x11115 ----
+41 B8 00 14 00 00                                ; 0x11115 mov r8d,5120 (PE)
+48 8D 05 D6 FE FF FF                             ; 0x1111B lea rax,[rip+native_target]
+80 38 00                                         ; 0x11122 cmp byte [rax],0
+0F 84 06 00 00 00                                ; 0x11125 je nativeOutputSizeDone
+41 B8 00 12 00 00                                ; 0x1112B mov r8d,4608 (ELF)
+; ---- nativeOutputSizeDone @0x11131 ----
+C3                                               ; 0x11131 ret
+; ---- nativeCheckWritten @0x11132 ----
+E8 DE FF FF FF                                   ; 0x11132 call nativeOutputSize
+44 39 44 24 50                                   ; 0x11137 cmp [rsp+0x50],r8d
+0F 85 3E 2A FF FF                                ; 0x1113C jne ioError
+E9 68 F5 FF FF                                   ; 0x11142 jmp afterWrite
+; ---- nativeUsageTargets @0x11147 ----
+48 8D 15 D0 03 00 00                             ; 0x11147 lea rdx,[rip+usage] at usageArm
+41 B8 61 00 00 00                                ; 0x1114E mov r8d,97
+41 BF 01 00 00 00                                ; 0x11154 mov r15d,1
+E9 C7 69 FF FF                                   ; 0x1115A jmp errorWrite
+; ---- linuxName @0x1115F ----
+78 38 36 5F 36 34 2D 6C 69 6E 75 78              ; 0x1115F "x86_64-linux"
+; ---- windowsName @0x1116B ----
+78 38 36 5F 36 34 2D 77 69 6E 64 6F 77 73        ; 0x1116B "x86_64-windows"
+zeros 83 ; 0x11179..0x111CB, spare
+
+; ---- nativeArmArgs @0x111CC ----
+48 8B 05 5D 13 FF FF                             ; 0x111CC mov rax,[rip+argv+16]
+48 8B 50 08                                      ; 0x111D3 mov rdx,[rax+8]
+48 8B 00                                         ; 0x111D7 mov rax,[rax]
+48 8D 35 30 03 00 00                             ; 0x111DA lea rsi,[rip+armLinuxName]
+B9 0D 00 00 00                                   ; 0x111E1 mov ecx,13
+E8 73 00 FF FF                                   ; 0x111E6 call wordEq
+85 C0                                            ; 0x111EB test eax,eax
+0F 84 54 FF FF FF                                ; 0x111ED je nativeUsageTargets
+48 8D 05 FE FD FF FF                             ; 0x111F3 lea rax,[rip+native_target]
+C6 00 02                                         ; 0x111FA mov byte [rax],2
+E9 4B F3 FF FF                                   ; 0x111FD jmp argsDone
+; ---- nativeCodeStart @0x11202 ----
+4C 8D 2D F7 1F 00 00                             ; 0x11202 lea r13,[rip+code]
+4C 8D 1D E8 FD FF FF                             ; 0x11209 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x11210 cmp byte [r11],2
+0F 84 01 00 00 00                                ; 0x11214 je nativeAlignStart
+C3                                               ; 0x1121A ret
+; ---- nativeAlignStart @0x1121B ----
+49 FF C5                                         ; 0x1121B inc r13 (plus the caller's 7, for two ARM words)
+C3                                               ; 0x1121E ret
+; ---- nativeLitTarget @0x1121F ----
+4C 8D 1D D2 FD FF FF                             ; 0x1121F lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x11226 cmp byte [r11],2
+0F 84 0D 00 00 00                                ; 0x1122A je armLit
+89 45 FC                                         ; 0x11230 mov [rbp-4],eax
+B8 B8 00 00 00                                   ; 0x11233 mov eax,0xB8
+E9 75 F9 FF FF                                   ; 0x11238 jmp xLit
+; ---- armLit @0x1123D ----
+41 89 C2                                         ; 0x1123D mov r10d,eax
+25 FF FF 00 00                                   ; 0x11240 and eax,0xFFFF
+C1 E0 05                                         ; 0x11245 shl eax,5
+0D 00 00 80 52                                   ; 0x11248 or eax,0x52800000 (MOVZ W0, low16)
+E8 F0 01 00 00                                   ; 0x1124D call nativeArmEmit
+44 89 D0                                         ; 0x11252 mov eax,r10d
+C1 E8 10                                         ; 0x11255 shr eax,16
+C1 E0 05                                         ; 0x11258 shl eax,5
+0D 00 00 A0 72                                   ; 0x1125B or eax,0x72A00000 (MOVK W0, high16, LSL 16)
+E8 DD 01 00 00                                   ; 0x11260 call nativeArmEmit
+C9                                               ; 0x11265 leave
+C3                                               ; 0x11266 ret
+; ---- nativeSlotTarget @0x11267 ----
+4C 8D 1D 8A FD FF FF                             ; 0x11267 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x1126E cmp byte [r11],2
+0F 84 0C 00 00 00                                ; 0x11272 je armSlot
+48 C1 E2 18                                      ; 0x11278 shl rdx,24
+48 09 D0                                         ; 0x1127C or rax,rdx
+E9 04 FA FF FF                                   ; 0x1127F jmp xSlot
+; ---- armSlot @0x11284 ----
+C1 E2 08                                         ; 0x11284 shl edx,8 (disp32 / 4, then imm12 shift)
+3C 89                                            ; 0x11287 cmp al,0x89 (store)
+0F 84 13 00 00 00                                ; 0x11289 je armStore
+80 FC 8C                                         ; 0x1128F cmp ah,0x8C (left operand)
+0F 84 14 00 00 00                                ; 0x11292 je armLoadLeft
+B8 E0 03 40 B9                                   ; 0x11298 mov eax,0xB94003E0 (LDR W0,[SP,#disp])
+E9 0F 00 00 00                                   ; 0x1129D jmp armSlotEmit
+; ---- armStore @0x112A2 ----
+B8 E0 03 00 B9                                   ; 0x112A2 mov eax,0xB90003E0 (STR W0,[SP,#disp])
+E9 05 00 00 00                                   ; 0x112A7 jmp armSlotEmit
+; ---- armLoadLeft @0x112AC ----
+B8 E1 03 40 B9                                   ; 0x112AC mov eax,0xB94003E1 (LDR W1,[SP,#disp])
+; ---- armSlotEmit @0x112B1 ----
+09 D0                                            ; 0x112B1 or eax,edx
+E9 8A 01 00 00                                   ; 0x112B3 jmp nativeArmEmit
+; ---- targetNativeAdd @0x112B8 ----
+4C 8D 1D 39 FD FF FF                             ; 0x112B8 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x112BF cmp byte [r11],2
+0F 84 0A 00 00 00                                ; 0x112C3 je armNativeAdd
+B8 01 C8 00 00                                   ; 0x112C9 mov eax,0x0000C801 (x64)
+E9 BA F7 FF FF                                   ; 0x112CE jmp xAdd
+; ---- armNativeAdd @0x112D3 ----
+B8 00 00 01 2B                                   ; 0x112D3 mov eax,0x2B010000 (ADDS W0,W0,W1)
+E8 65 01 00 00                                   ; 0x112D8 call nativeArmEmit
+BA 06 00 00 54                                   ; 0x112DD mov edx,0x54000006 (B.VS)
+E8 4C 01 00 00                                   ; 0x112E2 call armOverflow
+E9 EA F6 FF FF                                   ; 0x112E7 jmp nativeBinary
+; ---- targetNativeSub @0x112EC ----
+4C 8D 1D 05 FD FF FF                             ; 0x112EC lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x112F3 cmp byte [r11],2
+0F 84 0A 00 00 00                                ; 0x112F7 je armNativeSub
+B8 29 C1 89 C8                                   ; 0x112FD mov eax,0xC889C129 (x64)
+E9 9A F7 FF FF                                   ; 0x11302 jmp xSub
+; ---- armNativeSub @0x11307 ----
+B8 20 00 00 6B                                   ; 0x11307 mov eax,0x6B000020 (SUBS W0,W1,W0)
+E8 31 01 00 00                                   ; 0x1130C call nativeArmEmit
+BA 06 00 00 54                                   ; 0x11311 mov edx,0x54000006 (B.VS)
+E8 18 01 00 00                                   ; 0x11316 call armOverflow
+E9 B6 F6 FF FF                                   ; 0x1131B jmp nativeBinary
+; ---- targetNativeNeg @0x11320 ----
+4C 8D 1D D1 FC FF FF                             ; 0x11320 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x11327 cmp byte [r11],2
+0F 84 0A 00 00 00                                ; 0x1132B je armNativeNeg
+B8 F7 D8 00 00                                   ; 0x11331 mov eax,0x0000D8F7 (x64)
+E9 4D F8 FF FF                                   ; 0x11336 jmp xNeg
+; ---- armNativeNeg @0x1133B ----
+B8 E0 03 00 6B                                   ; 0x1133B mov eax,0x6B0003E0 (SUBS W0,WZR,W0)
+E8 FD 00 00 00                                   ; 0x11340 call nativeArmEmit
+BA 06 00 00 54                                   ; 0x11345 mov edx,0x54000006 (B.VS)
+E8 E4 00 00 00                                   ; 0x1134A call armOverflow
+C9                                               ; 0x1134F leave
+C3                                               ; 0x11350 ret
+; ---- nativeMulTarget @0x11351 ----
+4C 8D 1D A0 FC FF FF                             ; 0x11351 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x11358 cmp byte [r11],2
+0F 84 0A 00 00 00                                ; 0x1135C je armMul
+B8 0F AF C1 00                                   ; 0x11362 mov eax,0x00C1AF0F (x64 IMUL)
+E9 49 F7 FF FF                                   ; 0x11367 jmp xMul
+; ---- armMul @0x1136C ----
+B8 22 7C 20 9B                                   ; 0x1136C mov eax,0x9B207C22 (SMULL X2,W1,W0)
+E8 CC 00 00 00                                   ; 0x11371 call nativeArmEmit
+B8 E0 03 02 2A                                   ; 0x11376 mov eax,0x2A0203E0 (MOV W0,W2)
+E8 C2 00 00 00                                   ; 0x1137B call nativeArmEmit
+B8 5F C0 20 EB                                   ; 0x11380 mov eax,0xEB20C05F (CMP X2,W0,SXTW)
+E8 B8 00 00 00                                   ; 0x11385 call nativeArmEmit
+BA 01 00 00 54                                   ; 0x1138A mov edx,0x54000001 (B.NE)
+E8 9F 00 00 00                                   ; 0x1138F call armOverflow
+E9 3D F6 FF FF                                   ; 0x11394 jmp nativeBinary
+; ---- nativeDivTarget @0x11399 ----
+55                                               ; 0x11399 push rbp
+48 89 E5                                         ; 0x1139A mov rbp,rsp
+48 83 EC 30                                      ; 0x1139D sub rsp,0x30
+4C 8D 1D 50 FC FF FF                             ; 0x113A1 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x113A8 cmp byte [r11],2
+0F 84 05 00 00 00                                ; 0x113AC je armDiv
+E9 1C F8 FF FF                                   ; 0x113B2 jmp xDiv
+; ---- armDiv @0x113B7 ----
+88 45 FC                                         ; 0x113B7 mov [rbp-4],al (% or /)
+48 8D 05 1F 2E 00 00                             ; 0x113BA lea rax,[rip+division-zero stub]
+BA 00 00 00 34                                   ; 0x113C1 mov edx,0x34000000 (CBZ W0)
+E8 6F 00 00 00                                   ; 0x113C6 call armBranch
+B8 02 00 80 12                                   ; 0x113CB mov eax,0x12800002 (MOVN W2,#0 (-1))
+E8 6D 00 00 00                                   ; 0x113D0 call nativeArmEmit
+B8 1F 00 02 6B                                   ; 0x113D5 mov eax,0x6B02001F (CMP W0,W2)
+E8 63 00 00 00                                   ; 0x113DA call nativeArmEmit
+B8 81 00 00 54                                   ; 0x113DF mov eax,0x54000081 (B.NE +16 (skip minimum-value check))
+E8 59 00 00 00                                   ; 0x113E4 call nativeArmEmit
+B8 02 00 B0 52                                   ; 0x113E9 mov eax,0x52B00002 (MOVZ W2,#32768,LSL 16)
+E8 4F 00 00 00                                   ; 0x113EE call nativeArmEmit
+B8 3F 00 02 6B                                   ; 0x113F3 mov eax,0x6B02003F (CMP W1,W2)
+E8 45 00 00 00                                   ; 0x113F8 call nativeArmEmit
+BA 00 00 00 54                                   ; 0x113FD mov edx,0x54000000 (B.EQ)
+E8 2C 00 00 00                                   ; 0x11402 call armOverflow
+B8 22 0C C0 1A                                   ; 0x11407 mov eax,0x1AC00C22 (SDIV W2,W1,W0)
+E8 31 00 00 00                                   ; 0x1140C call nativeArmEmit
+80 7D FC 25                                      ; 0x11411 cmp byte [rbp-4],'%'
+0F 84 0C 00 00 00                                ; 0x11415 je armRemainder
+B8 E0 03 02 2A                                   ; 0x1141B mov eax,0x2A0203E0 (MOV W0,W2)
+E8 1D 00 00 00                                   ; 0x11420 call nativeArmEmit
+C9                                               ; 0x11425 leave
+C3                                               ; 0x11426 ret
+; ---- armRemainder @0x11427 ----
+B8 40 84 00 1B                                   ; 0x11427 mov eax,0x1B008440 (MSUB W0,W2,W0,W1)
+E8 11 00 00 00                                   ; 0x1142C call nativeArmEmit
+C9                                               ; 0x11431 leave
+C3                                               ; 0x11432 ret
+; ---- armOverflow @0x11433 ----
+48 8D 05 96 2D 00 00                             ; 0x11433 lea rax,[rip+overflow stub]
+; ---- armBranch @0x1143A ----
+4C 29 E8                                         ; 0x1143A sub rax,r13
+C1 E0 03                                         ; 0x1143D shl eax,3 (byte offset / 4 << 5)
+09 D0                                            ; 0x11440 or eax,edx
+; ---- nativeArmEmit @0x11442 ----
+B9 04 00 00 00                                   ; 0x11442 mov ecx,4
+E9 7C F8 FF FF                                   ; 0x11447 jmp nativeEmit
+; ---- nativeGiveTarget @0x1144C ----
+4C 8D 1D A5 FB FF FF                             ; 0x1144C lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x11453 cmp byte [r11],2
+0F 84 0A 00 00 00                                ; 0x11457 je armGive
+B8 89 C1 FF 15                                   ; 0x1145D mov eax,0x15FFC189 (x64 return prefix)
+E9 10 F5 FF FF                                   ; 0x11462 jmp xGive
+; ---- armGive @0x11467 ----
+B8 A8 0B 80 D2                                   ; 0x11467 mov eax,0xD2800BA8 (MOVZ X8,#93 (Linux SYS_exit))
+E8 D1 FF FF FF                                   ; 0x1146C call nativeArmEmit
+B8 01 00 00 D4                                   ; 0x11471 mov eax,0xD4000001 (SVC #0)
+E8 C7 FF FF FF                                   ; 0x11476 call nativeArmEmit
+B8 00 00 20 D4                                   ; 0x1147B mov eax,0xD4200000 (BRK #0)
+E8 BD FF FF FF                                   ; 0x11480 call nativeArmEmit
+C9                                               ; 0x11485 leave
+C3                                               ; 0x11486 ret
+; ---- nativeArmImageTarget @0x11487 ----
+4C 8D 1D 6A FB FF FF                             ; 0x11487 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x1148E cmp byte [r11],2
+0F 84 0C 00 00 00                                ; 0x11492 je nativeArmImage
+48 8D 05 59 FB FF FF                             ; 0x11498 lea rax,[rip+native_target]
+E9 E0 FB FF FF                                   ; 0x1149F jmp xImage
+; ---- nativeArmImage @0x114A4 ----
+48 83 EC 28                                      ; 0x114A4 sub rsp,0x28 (shadow space)
+48 8D 0D 51 1D 00 00                             ; 0x114A8 lea rcx,[rip+code]
+48 B8 FF 83 02 D1 1F 20 03 D5                    ; 0x114AF mov rax,0xD503201FD10283FF (SUB SP,SP,#160; NOP)
+48 89 01                                         ; 0x114B9 mov [rcx],rax
+48 8D 0D 0D 2D 00 00                             ; 0x114BC lea rcx,[rip+overflow stub]
+48 B8 A0 00 80 52 A8 0B 80 D2                    ; 0x114C3 mov rax,0xD2800BA8528000A0 (MOVZ W0,#5; MOVZ X8,#93)
+48 89 01                                         ; 0x114CD mov [rcx],rax
+48 BA 01 00 00 D4 00 00 20 D4                    ; 0x114D0 mov rdx,0xD4200000D4000001 (SVC #0; BRK #0)
+48 89 51 08                                      ; 0x114DA mov [rcx+8],rdx
+48 8D 0D FB 2C 00 00                             ; 0x114DE lea rcx,[rip+division-zero stub]
+B0 80                                            ; 0x114E5 mov al,0x80 (MOVZ W0,#4)
+48 89 01                                         ; 0x114E7 mov [rcx],rax
+48 89 51 08                                      ; 0x114EA mov [rcx+8],rdx
+E8 FF FB FF FF                                   ; 0x114EE call elfCopy
+48 8D 15 18 1B 00 00                             ; 0x114F3 lea rdx,[rip+ELF e_machine]
+66 C7 02 B7 00                                   ; 0x114FA mov word [rdx],183 (EM_AARCH64)
+48 8D 15 6A 1B 00 00                             ; 0x114FF lea rdx,[rip+ELF p_align]
+C7 02 00 00 01 00                                ; 0x11506 mov dword [rdx],65536
+48 83 C4 28                                      ; 0x1150C add rsp,0x28
+C3                                               ; 0x11510 ret
+; ---- armLinuxName @0x11511 ----
+61 61 72 63 68 36 34 2D 6C 69 6E 75 78           ; 0x11511 "aarch64-linux"
+; ---- usageArm @0x1151E ----
+75 73 61 67 65 3A 20 73 65 65 64 2E 65 78 65 20 2D 2D 6E 61 74 69 76 65 20 3C 73 6F 75 72 63 65 2E 73 61 62 72 65 3E 20 3C 6E 65 77 2D 6F 75 74 70 75 74 3E 20 5B 78 38 36 5F 36 34 2D 77 69 6E 64 6F 77 73 7C 78 38 36 5F 36 34 2D 6C 69 6E 75 78 7C 61 61 72 63 68 36 34 2D 6C 69 6E 75 78 5D 0A ; 0x1151E "usage: seed.exe --native <source.sabre> <new-output> [x86_64-windows|x86_64-linux|aarch64-linux]\n"
+; ---- nativeArrow @0x1157F ----
+48 83 EC 28                                      ; 0x1157F sub rsp,0x28
+E8 30 F1 FF FF                                   ; 0x11583 call nativeSkip
+48 83 C4 28                                      ; 0x11588 add rsp,0x28
+66 81 3B 2D 3E                                   ; 0x1158C cmp word [rbx],'->'
+0F 85 BF F7 FF FF                                ; 0x11591 jne nativeSyntax
+48 83 C3 02                                      ; 0x11597 add rbx,2
+C3                                               ; 0x1159B ret
+; ---- nativeSameScope @0x1159C ----
+48 83 EC 28                                      ; 0x1159C sub rsp,0x28
+E8 27 FD FE FF                                   ; 0x115A0 call findVar
+48 83 C4 28                                      ; 0x115A5 add rsp,0x28
+48 83 F8 FF                                      ; 0x115A9 cmp rax,-1
+0F 85 38 0B 00 00                                ; 0x115AD jne nativeCheckScope
+C3                                               ; 0x115B3 ret
+; ---- nativeDuplicate @0x115B4 ----
+48 8D 15 11 00 00 00                             ; 0x115B4 lea rdx,[rip+nativeDuplicateText]
+41 B8 1B 00 00 00                                ; 0x115BB mov r8d,27
+41 BF 01 00 00 00                                ; 0x115C1 mov r15d,1
+E9 5A 65 FF FF                                   ; 0x115C7 jmp errorWrite
+; ---- nativeDuplicateText @0x115CC ----
+45 32 30 31 35 3A 20 64 75 70 6C 69 63 61 74 65 20 49 33 32 20 6C 6F 63 61 6C 0A ; 0x115CC "E2015: duplicate I32 local\n"
+zeros 521 ; pad to native loop state
+zeros 8 ; 0x117F0 active compiler loop frame (0 at root)
+zeros 8 ; 0x117F8 compiler loop nesting depth
+
+zeros 8 ; 0x11800 source pointer of the entry declaration
+zeros 8 ; 0x11808 end of the entry's x64 return shim
+zeros 8 ; 0x11810 native call patch count
+zeros 8 ; 0x11818 inside native procedure (byte flag)
+zeros 1024 ; 0x11820 native call patches: 64 pairs (output position, routine id)
+zeros 128 ; 0x11C20 native routine entry positions
+zeros 8 ; 0x11CA0 initialized local mask
+zeros 8 ; 0x11CA8 reachable control-flow state
+zeros 4 ; 0x11CB0 native entry return fixup head, relative to output entry
+zeros 332 ; 0x11CB4..0x11DFF
+; ---- static ELF64 header template @0x11E00 ----
+; One RX PT_LOAD, non-executable stack, entry 0x400200. The machine code
+; is the same x64 body as the PE output, with Linux entry/exit shims.
+7F 45 4C 46 02 01 01 00 00 00 00 00 00 00 00 00 ; 0x11E00 ELF data
+02 00 3E 00 01 00 00 00 00 02 40 00 00 00 00 00 ; 0x11E10 ELF data
+40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; 0x11E20 ELF data
+00 00 00 00 40 00 38 00 02 00 00 00 00 00 00 00 ; 0x11E30 ELF data
+01 00 00 00 05 00 00 00 00 00 00 00 00 00 00 00 ; 0x11E40 ELF data
+00 00 40 00 00 00 00 00 00 00 40 00 00 00 00 00 ; 0x11E50 ELF data
+00 12 00 00 00 00 00 00 00 12 00 00 00 00 00 00 ; 0x11E60 file and memory size (4608-byte image)
+00 10 00 00 00 00 00 00 51 E5 74 64 06 00 00 00 ; 0x11E70 ELF data
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; 0x11E80 ELF data
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; 0x11E90 ELF data
+00 00 00 00 00 00 00 00 10 00 00 00 00 00 00 00 ; 0x11EA0 ELF data
+zeros 336 ; pad header to 512 bytes
+
+; =====================================================================
+; Native compiler loops, block scopes and branch fixups.
+; The active compiler frame tracks emitted positions for conditional,
+; stop and skip branches. Positions are in the native image buffer.
+; =====================================================================
+; ---- nativeStatements @0x12000 ----
+E8 B3 E6 FF FF                                   ; 0x12000 call nativeSkip
+3C 7D                                            ; 0x12005 cmp al,'}'
+0F 84 0D 01 00 00                                ; 0x12007 je nativeBlockEnd
+E8 E8 F1 FE FF                                   ; 0x1200D call readWord
+83 FA 06                                         ; 0x12012 cmp edx,6
+0F 85 22 00 00 00                                ; 0x12015 jne nativeJumps
+81 38 72 65 70 65                                ; 0x1201B cmp dword [rax],"repe"
+0F 85 9F 03 00 00                                ; 0x12021 jne nativeSelectKeyword
+66 81 78 04 61 74                                ; 0x12027 cmp word [rax+4],"at"
+0F 85 00 E8 FF FF                                ; 0x1202D jne bodyAfterWord
+E8 FD 00 00 00                                   ; 0x12033 call nativeRepeat
+E9 EC E7 FF FF                                   ; 0x12038 jmp nativeStatement
+; ---- nativeJumps @0x1203D ----
+83 FA 04                                         ; 0x1203D cmp edx,4
+0F 85 ED E7 FF FF                                ; 0x12040 jne bodyAfterWord
+81 38 73 74 6F 70                                ; 0x12046 cmp dword [rax],"stop"
+0F 84 26 00 00 00                                ; 0x1204C je nativeStop
+81 38 73 6B 69 70                                ; 0x12052 cmp dword [rax],"skip"
+0F 85 D5 E7 FF FF                                ; 0x12058 jne bodyAfterWord
+B1 3B                                            ; 0x1205E mov cl,';'
+E8 37 E7 FF FF                                   ; 0x12060 call nativeChar
+E8 39 00 00 00                                   ; 0x12065 call nativeLoopJump
+E9 13 05 00 00                                   ; 0x1206A jmp nativeSaveSkip
+zeros 9 ; 0x1206F..0x12077
+; ---- nativeStop @0x12078 ----
+B1 3B                                            ; 0x12078 mov cl,';'
+E8 1D E7 FF FF                                   ; 0x1207A call nativeChar
+E8 1F 00 00 00                                   ; 0x1207F call nativeLoopJump
+49 8B 4B E0                                      ; 0x12084 mov rcx,[r11-32] (stop fixup count)
+48 83 F9 0C                                      ; 0x12088 cmp rcx,12
+0F 83 34 ED FF FF                                ; 0x1208C jae nativeLimit
+49 89 94 CB 70 FF FF FF                          ; 0x12092 mov [r11+rcx*8-0x90],rdx
+49 FF 43 E0                                      ; 0x1209A inc qword [r11-32]
+E9 45 28 00 00                                   ; 0x1209E jmp nativeStopFlow
+; ---- nativeLoopJump @0x120A3 ----
+48 83 EC 28                                      ; 0x120A3 sub rsp,0x28 (Win64 shadow space)
+E8 8B 02 00 00                                   ; 0x120A7 call nativeUnconditional
+48 83 C4 28                                      ; 0x120AC add rsp,0x28
+4C 8B 1D 39 F7 FF FF                             ; 0x120B0 mov r11,[rip+loopFrame]
+4D 85 DB                                         ; 0x120B7 test r11,r11
+0F 84 96 EC FF FF                                ; 0x120BA je nativeSyntax
+C3                                               ; 0x120C0 ret
+; ---- nativeRootScope @0x120C1 ----
+E9 59 26 00 00                                   ; 0x120C1 jmp nativeInitRoot
+zeros 3 ; 0x120C6 detour padding
+48 C7 45 E0 00 00 00 00                          ; 0x120C9 mov qword [rbp-32],0 (root)
+E9 2C F1 FF FF                                   ; 0x120D1 jmp nativeCodeStart
+; ---- nativeGiveScope @0x120D6 ----
+E9 4F 08 00 00                                   ; 0x120D6 jmp nativeRoutineGiveScope
+zeros 16 ; 0x120DB..0x120EA
+; ---- nativeCheckScope @0x120EB ----
+3B 45 E8                                         ; 0x120EB cmp eax,[rbp-24] (frontier below the declaration flags)
+90                                               ; 0x120EE pad
+0F 83 BF F4 FF FF                                ; 0x120EF jae nativeDuplicate
+E9 B9 F4 FF FF                                   ; 0x120F5 jmp nativeNoDuplicate
+; ---- nativeLoopBlock @0x120FA ----
+55                                               ; 0x120FA push rbp
+48 89 E5                                         ; 0x120FB mov rbp,rsp
+48 83 EC 40                                      ; 0x120FE sub rsp,0x40 (scope, locals and shadow space)
+48 8B 05 03 00 FF FF                             ; 0x12102 mov rax,[rip+var_count]
+48 89 45 E8                                      ; 0x12109 mov [rbp-24],rax (scope frontier)
+48 C7 45 E0 01 00 00 00                          ; 0x1210D mov qword [rbp-32],1 (nested block)
+E9 0F E7 FF FF                                   ; 0x12115 jmp nativeStatement
+; ---- nativeBlockEnd @0x1211A ----
+E9 85 29 00 00                                   ; 0x1211A jmp nativeCloseScope
+zeros 6 ; 0x1211F..0x12124
+8B 45 E8                                         ; 0x12125 mov eax,[rbp-24] (zero-extend frontier, excluding declaration flags)
+90                                               ; 0x12128 pad
+E8 EA 26 00 00                                   ; 0x12129 call nativeScopeDrop
+90 90                                            ; 0x1212E pad
+48 FF C3                                         ; 0x12130 inc rbx (consume brace)
+C9                                               ; 0x12133 leave
+C3                                               ; 0x12134 ret
+; ---- nativeRepeat @0x12135 ----
+55                                               ; 0x12135 push rbp
+48 89 E5                                         ; 0x12136 mov rbp,rsp
+48 81 EC 70 01 00 00                             ; 0x12139 sub rsp,0x170 (loop fixups, flow states and shadow space)
+48 8D 05 B1 F6 FF FF                             ; 0x12140 lea rax,[rip+loopDepth]
+48 83 38 10                                      ; 0x12147 cmp qword [rax],16
+0F 83 75 EC FF FF                                ; 0x1214B jae nativeLimit
+48 FF 00                                         ; 0x12151 inc qword [rax]
+4C 89 6D F0                                      ; 0x12154 mov [rbp-16],r13 (entry/test)
+48 C7 45 F8 00 00 00 00                          ; 0x12158 mov qword [rbp-8],0 (optional false branch)
+48 C7 45 E0 00 00 00 00                          ; 0x12160 mov qword [rbp-32],0 (stop count)
+48 8B 05 81 F6 FF FF                             ; 0x12168 mov rax,[rip+loopFrame]
+48 89 45 E8                                      ; 0x1216F mov [rbp-24],rax (parent loop)
+48 89 2D 76 F6 FF FF                             ; 0x12173 mov [rip+loopFrame],rbp
+E8 28 04 00 00                                   ; 0x1217A call nativeRepeatStart
+3C 7B                                            ; 0x1217F cmp al,'{'
+0F 84 05 00 00 00                                ; 0x12181 je nativeRepeatBlock
+E8 75 00 00 00                                   ; 0x12187 call nativeRepeatCondition
+; ---- nativeRepeatBlock @0x1218C ----
+B1 7B                                            ; 0x1218C mov cl,'{'
+E8 09 E6 FF FF                                   ; 0x1218E call nativeChar
+E8 62 FF FF FF                                   ; 0x12193 call nativeLoopBlock
+E9 1A 04 00 00                                   ; 0x12198 jmp nativeRepeatFinish
+48 8B 45 F0                                      ; 0x1219D mov rax,[rbp-16] (backedge)
+E8 DE 01 00 00                                   ; 0x121A1 call nativePatchJump
+48 8B 55 F8                                      ; 0x121A6 mov rdx,[rbp-8]
+48 85 D2                                         ; 0x121AA test rdx,rdx
+0F 84 08 00 00 00                                ; 0x121AD je nativeRepeatStops
+4C 89 E8                                         ; 0x121B3 mov rax,r13 (end position)
+E8 C9 01 00 00                                   ; 0x121B6 call nativePatchJump
+; ---- nativeRepeatStops @0x121BB ----
+48 C7 45 D0 00 00 00 00                          ; 0x121BB mov qword [rbp-48],0
+; ---- nativeRepeatStopNext @0x121C3 ----
+48 8B 4D D0                                      ; 0x121C3 mov rcx,[rbp-48]
+48 3B 4D E0                                      ; 0x121C7 cmp rcx,[rbp-32]
+0F 83 19 00 00 00                                ; 0x121CB jae nativeRepeatDone
+48 8B 94 CD 70 FF FF FF                          ; 0x121D1 mov rdx,[rbp+rcx*8-0x90] (stop branch)
+4C 89 E8                                         ; 0x121D9 mov rax,r13
+E8 A3 01 00 00                                   ; 0x121DC call nativePatchJump
+48 FF 45 D0                                      ; 0x121E1 inc qword [rbp-48]
+E9 D9 FF FF FF                                   ; 0x121E5 jmp nativeRepeatStopNext
+; ---- nativeRepeatDone @0x121EA ----
+E9 0F 28 00 00                                   ; 0x121EA jmp nativeLoopFinishDetour
+zeros 6 ; 0x121EF detour padding
+48 8D 05 FC F5 FF FF                             ; 0x121F5 lea rax,[rip+loopDepth]
+48 FF 08                                         ; 0x121FC dec qword [rax]
+C9                                               ; 0x121FF leave
+C3                                               ; 0x12200 ret
+; ---- nativeRepeatCondition @0x12201 ----
+48 83 EC 28                                      ; 0x12201 sub rsp,0x28 (loop frame remains in rbp)
+B9 01 00 00 00                                   ; 0x12205 mov ecx,1
+E8 AA E7 FF FF                                   ; 0x1220A call nativeExpr
+E8 9A 00 00 00                                   ; 0x1220F call nativeCompareToken
+89 55 D8                                         ; 0x12214 mov [rbp-40],edx (packed x64 and ARM64 inverse condition)
+E8 CC 01 00 00                                   ; 0x12217 call nativeSpillOffset
+B8 89 84 24 00                                   ; 0x1221C mov eax,0x248489 (left operand store)
+E8 5B EA FF FF                                   ; 0x12221 call nativeSlot
+41 FF C7                                         ; 0x12226 inc r15d (reserve left operand's spill)
+B9 01 00 00 00                                   ; 0x12229 mov ecx,1
+E8 86 E7 FF FF                                   ; 0x1222E call nativeExpr
+41 FF CF                                         ; 0x12233 dec r15d
+E8 AD 01 00 00                                   ; 0x12236 call nativeSpillOffset
+B8 8B 8C 24 00                                   ; 0x1223B mov eax,0x248C8B (left operand load)
+E8 3C EA FF FF                                   ; 0x12240 call nativeSlot
+4C 8D 1D AC ED FF FF                             ; 0x12245 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x1224C cmp byte [r11],2
+0F 84 37 00 00 00                                ; 0x12250 je armCondition
+B8 39 C1 00 00                                   ; 0x12256 mov eax,0xC139 (CMP ECX,EAX)
+B9 02 00 00 00                                   ; 0x1225B mov ecx,2
+E8 63 EA FF FF                                   ; 0x12260 call nativeEmit
+0F B6 45 D8                                      ; 0x12265 movzx eax,byte [rbp-40] (inverse condition)
+C1 E0 08                                         ; 0x12269 shl eax,8
+0C 0F                                            ; 0x1226C or al,0x0F (escape byte)
+B9 02 00 00 00                                   ; 0x1226E mov ecx,2
+E8 50 EA FF FF                                   ; 0x12273 call nativeEmit
+4C 89 6D F8                                      ; 0x12278 mov [rbp-8],r13 (rel32 to patch)
+31 C0                                            ; 0x1227C xor eax,eax
+B9 04 00 00 00                                   ; 0x1227E mov ecx,4
+E8 40 EA FF FF                                   ; 0x12283 call nativeEmit
+E9 1C 00 00 00                                   ; 0x12288 jmp nativeConditionEnd
+; ---- armCondition @0x1228D ----
+B8 3F 00 00 6B                                   ; 0x1228D mov eax,0x6B00003F (CMP W1,W0)
+E8 AB F1 FF FF                                   ; 0x12292 call nativeArmEmit
+0F B6 45 D9                                      ; 0x12297 movzx eax,byte [rbp-39] (inverse condition)
+0D 00 00 00 54                                   ; 0x1229B or eax,0x54000000 (B.cond)
+4C 89 6D F8                                      ; 0x122A0 mov [rbp-8],r13 (branch word to patch)
+E8 99 F1 FF FF                                   ; 0x122A4 call nativeArmEmit
+; ---- nativeConditionEnd @0x122A9 ----
+48 83 C4 28                                      ; 0x122A9 add rsp,0x28
+C3                                               ; 0x122AD ret
+; ---- nativeCompareToken @0x122AE ----
+48 83 EC 28                                      ; 0x122AE sub rsp,0x28
+E8 01 E4 FF FF                                   ; 0x122B2 call nativeSkip
+48 83 C4 28                                      ; 0x122B7 add rsp,0x28
+0F B7 03                                         ; 0x122BB movzx eax,word [rbx]
+66 3D 3D 3D                                      ; 0x122BE cmp ax,'=='
+0F 84 33 00 00 00                                ; 0x122C2 je nativeCmpEq
+66 3D 21 3D                                      ; 0x122C8 cmp ax,'!='
+0F 84 33 00 00 00                                ; 0x122CC je nativeCmpNe
+66 3D 3C 3D                                      ; 0x122D2 cmp ax,'<='
+0F 84 33 00 00 00                                ; 0x122D6 je nativeCmpLe
+66 3D 3E 3D                                      ; 0x122DC cmp ax,'>='
+0F 84 33 00 00 00                                ; 0x122E0 je nativeCmpGe
+3C 3C                                            ; 0x122E6 cmp al,'<'
+0F 84 35 00 00 00                                ; 0x122E8 je nativeCmpLt
+3C 3E                                            ; 0x122EE cmp al,'>'
+0F 84 37 00 00 00                                ; 0x122F0 je nativeCmpGt
+E9 5B EA FF FF                                   ; 0x122F6 jmp nativeSyntax
+; ---- nativeCmpEq @0x122FB ----
+48 83 C3 02                                      ; 0x122FB add rbx,2
+BA 85 01 00 00                                   ; 0x122FF mov edx,0x0185 (JNE / B.NE)
+C3                                               ; 0x12304 ret
+; ---- nativeCmpNe @0x12305 ----
+48 83 C3 02                                      ; 0x12305 add rbx,2
+BA 84 00 00 00                                   ; 0x12309 mov edx,0x0084 (JE / B.EQ)
+C3                                               ; 0x1230E ret
+; ---- nativeCmpLe @0x1230F ----
+48 83 C3 02                                      ; 0x1230F add rbx,2
+BA 8F 0C 00 00                                   ; 0x12313 mov edx,0x0C8F (JG / B.GT)
+C3                                               ; 0x12318 ret
+; ---- nativeCmpGe @0x12319 ----
+48 83 C3 02                                      ; 0x12319 add rbx,2
+BA 8C 0B 00 00                                   ; 0x1231D mov edx,0x0B8C (JL / B.LT)
+C3                                               ; 0x12322 ret
+; ---- nativeCmpLt @0x12323 ----
+48 83 C3 01                                      ; 0x12323 add rbx,1
+BA 8D 0A 00 00                                   ; 0x12327 mov edx,0x0A8D (JGE / B.GE)
+C3                                               ; 0x1232C ret
+; ---- nativeCmpGt @0x1232D ----
+48 83 C3 01                                      ; 0x1232D add rbx,1
+BA 8E 0D 00 00                                   ; 0x12331 mov edx,0x0D8E (JLE / B.LE)
+C3                                               ; 0x12336 ret
+; ---- nativeUnconditional @0x12337 ----
+48 83 EC 28                                      ; 0x12337 sub rsp,0x28
+4C 8D 1D B6 EC FF FF                             ; 0x1233B lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x12342 cmp byte [r11],2
+0F 84 23 00 00 00                                ; 0x12346 je nativeArmUnconditional
+B8 E9 00 00 00                                   ; 0x1234C mov eax,0xE9 (JMP rel32)
+B9 01 00 00 00                                   ; 0x12351 mov ecx,1
+E8 6D E9 FF FF                                   ; 0x12356 call nativeEmit
+4D 89 EA                                         ; 0x1235B mov r10,r13 (displacement slot)
+31 C0                                            ; 0x1235E xor eax,eax
+B9 04 00 00 00                                   ; 0x12360 mov ecx,4
+E8 5E E9 FF FF                                   ; 0x12365 call nativeEmit
+E9 0D 00 00 00                                   ; 0x1236A jmp nativeUnconditionalDone
+; ---- nativeArmUnconditional @0x1236F ----
+4D 89 EA                                         ; 0x1236F mov r10,r13 (branch instruction)
+B8 00 00 00 14                                   ; 0x12372 mov eax,0x14000000 (B)
+E8 C6 F0 FF FF                                   ; 0x12377 call nativeArmEmit
+; ---- nativeUnconditionalDone @0x1237C ----
+4C 89 D2                                         ; 0x1237C mov rdx,r10
+48 83 C4 28                                      ; 0x1237F add rsp,0x28
+C3                                               ; 0x12383 ret
+; ---- nativePatchJump @0x12384 ----
+48 29 D0                                         ; 0x12384 sub rax,rdx (target minus patch position)
+4C 8D 1D 6A EC FF FF                             ; 0x12387 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x1238E cmp byte [r11],2
+0F 84 06 00 00 00                                ; 0x12392 je nativeArmPatchJump
+83 E8 04                                         ; 0x12398 sub eax,4 (x64 end of rel32)
+89 02                                            ; 0x1239B mov [rdx],eax
+C3                                               ; 0x1239D ret
+; ---- nativeArmPatchJump @0x1239E ----
+E9 3E 07 00 00                                   ; 0x1239E jmp nativeBranchOrCall
+zeros 9 ; 0x123A3..0x123AB
+C1 E0 03                                         ; 0x123AC shl eax,3
+25 E0 FF FF 00                                   ; 0x123AF and eax,0x00FFFFE0 (imm19)
+E9 08 00 00 00                                   ; 0x123B4 jmp nativeArmPatchStore
+; ---- nativeArmPatchB @0x123B9 ----
+C1 F8 02                                         ; 0x123B9 sar eax,2
+25 FF FF FF 03                                   ; 0x123BC and eax,0x03FFFFFF (imm26)
+; ---- nativeArmPatchStore @0x123C1 ----
+09 C8                                            ; 0x123C1 or eax,ecx
+89 02                                            ; 0x123C3 mov [rdx],eax
+C3                                               ; 0x123C5 ret
+
+; Native select evaluates the scrutinee into a reserved spill, then emits
+; one compare/next-arm branch per literal and a shared matched-arm exit.
+; ---- nativeSelectKeyword @0x123C6 ----
+81 38 73 65 6C 65                                ; 0x123C6 cmp dword [rax],"sele"
+0F 85 61 E4 FF FF                                ; 0x123CC jne bodyAfterWord
+66 81 78 04 63 74                                ; 0x123D2 cmp word [rax+4],"ct"
+0F 85 55 E4 FF FF                                ; 0x123D8 jne bodyAfterWord
+E8 18 00 00 00                                   ; 0x123DE call nativeSelect
+E9 41 E4 FF FF                                   ; 0x123E3 jmp nativeStatement
+; ---- nativeSpillOffset @0x123E8 ----
+41 83 FF 10                                      ; 0x123E8 cmp r15d,16
+0F 83 D4 E9 FF FF                                ; 0x123EC jae nativeLimit
+42 8D 14 BD 60 00 00 00                          ; 0x123F2 lea edx,[r15*4+96]
+C3                                               ; 0x123FA ret
+; ---- nativeSelect @0x123FB ----
+55                                               ; 0x123FB push rbp
+48 89 E5                                         ; 0x123FC mov rbp,rsp
+48 81 EC 20 01 00 00                             ; 0x123FF sub rsp,0x120 (arm fixups, flow, pattern keys and shadow space)
+B9 01 00 00 00                                   ; 0x12406 mov ecx,1 (scrutinee)
+E8 A9 E5 FF FF                                   ; 0x1240B call nativeExpr
+E8 D3 FF FF FF                                   ; 0x12410 call nativeSpillOffset
+89 55 F0                                         ; 0x12415 mov [rbp-16],edx (scrutinee spill)
+B8 89 84 24 00                                   ; 0x12418 mov eax,0x248489 (store in native stack)
+E8 5F E8 FF FF                                   ; 0x1241D call nativeSlot
+41 FF C7                                         ; 0x12422 inc r15d (keep scrutinee live through arms)
+B1 7B                                            ; 0x12425 mov cl,'{'
+E8 70 E3 FF FF                                   ; 0x12427 call nativeChar
+E8 D5 26 00 00                                   ; 0x1242C call nativeSelectBegin
+90 90 90                                         ; 0x12431 pad
+; ---- nativeSelectArm @0x12434 ----
+E8 74 25 00 00                                   ; 0x12434 call nativeSelectFlowArm
+E9 D4 26 00 00                                   ; 0x12439 jmp nativeSelectDispatch
+zeros 23 ; 0x1243E..0x12454
+; ---- nativeSelectLiteral @0x12455 ----
+48 83 7D E0 0C                                   ; 0x12455 cmp qword [rbp-32],12
+0F 83 66 E9 FF FF                                ; 0x1245A jae nativeLimit
+E8 1B CE FF FF                                   ; 0x12460 call parseNum
+48 3D FF FF FF 7F                                ; 0x12465 cmp rax,2147483647
+0F 87 1D E9 FF FF                                ; 0x1246B ja nativeType
+E8 74 27 00 00                                   ; 0x12471 call nativeRememberLiteral
+8B 55 F0                                         ; 0x12476 mov edx,[rbp-16]
+B8 8B 8C 24 00                                   ; 0x12479 mov eax,0x248C8B (load scrutinee into left operand)
+E8 FE E7 FF FF                                   ; 0x1247E call nativeSlot
+E8 97 00 00 00                                   ; 0x12483 call nativePatternBranch
+E8 A2 00 00 00                                   ; 0x12488 call nativeSelectBlock
+; ---- nativeSelectSaveExit @0x1248D ----
+E8 34 25 00 00                                   ; 0x1248D call nativeSelectFlowExit
+48 8B 4D E0                                      ; 0x12492 mov rcx,[rbp-32] (arm count)
+48 89 94 CD 70 FF FF FF                          ; 0x12496 mov [rbp+rcx*8-0x90],rdx (matched arm exit)
+48 FF 45 E0                                      ; 0x1249E inc qword [rbp-32]
+E9 29 27 00 00                                   ; 0x124A2 jmp nativeNextPattern
+zeros 27 ; 0x124A7..0x124C1
+; ---- nativeSelectEndNext @0x124C2 ----
+48 83 7D E0 00                                   ; 0x124C2 cmp qword [rbp-32],0
+0F 84 1D 00 00 00                                ; 0x124C7 je nativeSelectEnd
+48 FF 4D E0                                      ; 0x124CD dec qword [rbp-32]
+48 8B 4D E0                                      ; 0x124D1 mov rcx,[rbp-32]
+48 8B 94 CD 70 FF FF FF                          ; 0x124D5 mov rdx,[rbp+rcx*8-0x90] (matched arm exit)
+4C 89 E8                                         ; 0x124DD mov rax,r13
+E8 9F FE FF FF                                   ; 0x124E0 call nativePatchJump
+E9 D8 FF FF FF                                   ; 0x124E5 jmp nativeSelectEndNext
+; ---- nativeSelectEnd @0x124EA ----
+41 FF CF                                         ; 0x124EA dec r15d (release scrutinee spill)
+C9                                               ; 0x124ED leave
+C3                                               ; 0x124EE ret
+; ---- nativeSelectNoDefault @0x124EF ----
+48 83 7D E0 00                                   ; 0x124EF cmp qword [rbp-32],0
+0F 84 5C E8 FF FF                                ; 0x124F4 je nativeSyntax (empty select)
+48 8D 15 56 00 00 00                             ; 0x124FA lea rdx,[rip+nativeNonExhaustiveText]
+41 B8 28 00 00 00                                ; 0x12501 mov r8d,40
+41 BF 01 00 00 00                                ; 0x12507 mov r15d,1
+E9 14 56 FF FF                                   ; 0x1250D jmp errorWrite
+; ---- nativePatternLiteral @0x12512 ----
+55                                               ; 0x12512 push rbp
+48 89 E5                                         ; 0x12513 mov rbp,rsp
+48 83 EC 30                                      ; 0x12516 sub rsp,0x30
+E9 8B E6 FF FF                                   ; 0x1251A jmp nativeLiteral
+; ---- nativePatternBranch @0x1251F ----
+48 83 EC 28                                      ; 0x1251F sub rsp,0x28 (select frame remains in rbp)
+C7 45 D8 85 01 00 00                             ; 0x12523 mov dword [rbp-40],0x0185 (JNE / B.NE)
+E9 16 FD FF FF                                   ; 0x1252A jmp nativeConditionEmit
+; ---- nativeSelectBlock @0x1252F ----
+48 83 EC 28                                      ; 0x1252F sub rsp,0x28
+E8 F3 26 00 00                                   ; 0x12533 call nativeSelectArrow
+48 83 C4 28                                      ; 0x12538 add rsp,0x28
+E9 B9 FB FF FF                                   ; 0x1253C jmp nativeLoopBlock
+zeros 22 ; 0x12541..0x12556
+; ---- nativeNonExhaustiveText @0x12557 ----
+45 33 30 30 33 3A 20 69 6E 74 65 67 65 72 20 73 65 6C 65 63 74 20 69 73 20 6E 6F 74 20 65 78 68 61 75 73 74 69 76 65 0A ; 0x12557 E3003 message
+zeros 3 ; pad to 0x12582
+
+; Posttest loops bind skip to the condition and emit a conditional
+; backedge. A pretest or infinite loop continues at its entry.
+; ---- nativeSaveSkip @0x12582 ----
+49 8B 8B 68 FF FF FF                             ; 0x12582 mov rcx,[r11-0x98] (skip count)
+48 83 F9 0C                                      ; 0x12589 cmp rcx,12
+0F 83 33 E8 FF FF                                ; 0x1258D jae nativeLimit
+49 89 94 CB 08 FF FF FF                          ; 0x12593 mov [r11+rcx*8-0xF8],rdx (skip fixup)
+49 FF 83 68 FF FF FF                             ; 0x1259B inc qword [r11-0x98]
+E9 57 23 00 00                                   ; 0x125A2 jmp nativeSkipFlow
+; ---- nativeRepeatStart @0x125A7 ----
+48 C7 85 68 FF FF FF 00 00 00 00                 ; 0x125A7 mov qword [rbp-0x98],0 (skip count)
+E9 02 23 00 00                                   ; 0x125B2 jmp nativeLoopFlowBegin
+; ---- nativeRepeatFinish @0x125B7 ----
+48 8B 45 F0                                      ; 0x125B7 mov rax,[rbp-16] (default continue target)
+48 89 85 00 FF FF FF                             ; 0x125BB mov [rbp-0x100],rax
+48 83 7D F8 00                                   ; 0x125C2 cmp qword [rbp-8],0 (pretest loop)
+0F 85 64 00 00 00                                ; 0x125C7 jne nativeRepeatSkipNext
+48 89 9D F8 FE FF FF                             ; 0x125CD mov [rbp-0x108],rbx (lookahead checkpoint)
+E8 DF E0 FF FF                                   ; 0x125D4 call nativeSkip
+81 3B 75 6E 74 69                                ; 0x125D9 cmp dword [rbx],"unti"
+0F 85 45 00 00 00                                ; 0x125DF jne nativeRepeatRestore
+80 7B 04 6C                                      ; 0x125E5 cmp byte [rbx+4],'l'
+0F 85 3B 00 00 00                                ; 0x125E9 jne nativeRepeatRestore
+E8 06 EC FE FF                                   ; 0x125EF call readWord
+83 FA 05                                         ; 0x125F4 cmp edx,5
+0F 85 2D 00 00 00                                ; 0x125F7 jne nativeRepeatRestore
+; ---- nativeUntil @0x125FD ----
+4C 89 AD 00 FF FF FF                             ; 0x125FD mov [rbp-0x100],r13 (skip enters the posttest)
+E8 0B 23 00 00                                   ; 0x12604 call nativeUntilFlow
+B1 3B                                            ; 0x12609 mov cl,';'
+E8 8C E1 FF FF                                   ; 0x1260B call nativeChar
+48 8B 55 F8                                      ; 0x12610 mov rdx,[rbp-8] (condition false branch)
+48 8B 45 F0                                      ; 0x12614 mov rax,[rbp-16] (body start)
+E8 67 FD FF FF                                   ; 0x12618 call nativePatchJump
+48 C7 45 F8 FF FF FF FF                          ; 0x1261D mov qword [rbp-8],-1 (backedge already emitted)
+E9 07 00 00 00                                   ; 0x12625 jmp nativeRepeatSkipNext
+; ---- nativeRepeatRestore @0x1262A ----
+48 8B 9D F8 FE FF FF                             ; 0x1262A mov rbx,[rbp-0x108]
+; ---- nativeRepeatSkipNext @0x12631 ----
+48 83 BD 68 FF FF FF 00                          ; 0x12631 cmp qword [rbp-0x98],0
+0F 84 27 00 00 00                                ; 0x12639 je nativeRepeatSkipDone
+48 FF 8D 68 FF FF FF                             ; 0x1263F dec qword [rbp-0x98]
+48 8B 8D 68 FF FF FF                             ; 0x12646 mov rcx,[rbp-0x98]
+48 8B 94 CD 08 FF FF FF                          ; 0x1264D mov rdx,[rbp+rcx*8-0xF8]
+48 8B 85 00 FF FF FF                             ; 0x12655 mov rax,[rbp-0x100] (continue target)
+E8 23 FD FF FF                                   ; 0x1265C call nativePatchJump
+E9 CB FF FF FF                                   ; 0x12661 jmp nativeRepeatSkipNext
+; ---- nativeRepeatSkipDone @0x12666 ----
+48 83 7D F8 FF                                   ; 0x12666 cmp qword [rbp-8],-1
+0F 84 4A FB FF FF                                ; 0x1266B je nativeRepeatStops (posttest falls through)
+E8 C1 FC FF FF                                   ; 0x12671 call nativeUnconditional
+E9 22 FB FF FF                                   ; 0x12676 jmp nativeRepeatBackedge
+
+; File-level declaration collection, procedure emission and call fixups.
+; Collection registers names and body offsets before compiling expressions.
+; ---- nativeCompileAll @0x1267B ----
+55                                               ; 0x1267B push rbp
+48 89 E5                                         ; 0x1267C mov rbp,rsp
+48 83 EC 30                                      ; 0x1267F sub rsp,0x30 (compiler driver locals and shadow space)
+E8 96 00 00 00                                   ; 0x12683 call nativeCollect
+48 8B 1D 71 F1 FF FF                             ; 0x12688 mov rbx,[rip+entryDecl]
+E8 26 E1 FF FF                                   ; 0x1268F call nativeProgram
+4C 89 2D 6D F1 FF FF                             ; 0x12694 mov [rip+entryReturnEnd],r13
+48 8D 05 56 E9 FF FF                             ; 0x1269B lea rax,[rip+native_target]
+80 38 02                                         ; 0x126A2 cmp byte [rax],2
+0F 84 0F 00 00 00                                ; 0x126A5 je nativeEmitProcedures
+B8 CC 00 00 00                                   ; 0x126AB mov eax,0xCC (space for Linux x64 exit shim)
+B9 01 00 00 00                                   ; 0x126B0 mov ecx,1
+E8 0E E6 FF FF                                   ; 0x126B5 call nativeEmit
+; ---- nativeEmitProcedures @0x126BA ----
+48 8D 05 57 F1 FF FF                             ; 0x126BA lea rax,[rip+inProcedure]
+C6 00 01                                         ; 0x126C1 mov byte [rax],1
+48 C7 45 F8 00 00 00 00                          ; 0x126C4 mov qword [rbp-8],0 (routine index)
+; ---- nativeNextProcedure @0x126CC ----
+48 8B 4D F8                                      ; 0x126CC mov rcx,[rbp-8]
+48 3B 0D 29 39 FF FF                             ; 0x126D0 cmp rcx,[rip+routine_count]
+0F 83 24 00 00 00                                ; 0x126D7 jae nativeFinishProcedures
+48 8D 05 3C F5 FF FF                             ; 0x126DD lea rax,[rip+procedure_entries]
+4C 89 2C C8                                      ; 0x126E4 mov [rax+rcx*8],r13
+48 8D 05 19 45 FF FF                             ; 0x126E8 lea rax,[rip+parameter_heads]
+48 8B 1C C8                                      ; 0x126EF mov rbx,[rax+rcx*8]
+E8 D3 01 00 00                                   ; 0x126F3 call nativeProcedure
+48 FF 45 F8                                      ; 0x126F8 inc qword [rbp-8]
+E9 CB FF FF FF                                   ; 0x126FC jmp nativeNextProcedure
+; ---- nativeFinishProcedures @0x12701 ----
+48 8D 05 10 F1 FF FF                             ; 0x12701 lea rax,[rip+inProcedure]
+C6 00 00                                         ; 0x12708 mov byte [rax],0
+E8 80 03 00 00                                   ; 0x1270B call nativeResolveCalls
+E8 EA 03 00 00                                   ; 0x12710 call nativeUnwindTable
+4C 8B 2D EC F0 FF FF                             ; 0x12715 mov r13,[rip+entryReturnEnd] (exit shim position)
+C9                                               ; 0x1271C leave
+C3                                               ; 0x1271D ret
+; ---- nativeCollect @0x1271E ----
+55                                               ; 0x1271E push rbp
+48 89 E5                                         ; 0x1271F mov rbp,rsp
+48 83 EC 50                                      ; 0x12722 sub rsp,0x50 (declaration locals and shadow space)
+; ---- nativeCollectNext @0x12726 ----
+E8 8D DF FF FF                                   ; 0x12726 call nativeSkip
+84 C0                                            ; 0x1272B test al,al
+0F 84 02 01 00 00                                ; 0x1272D je nativeCollectDone
+E8 C2 EA FE FF                                   ; 0x12733 call readWord
+83 FA 04                                         ; 0x12738 cmp edx,4
+0F 85 43 00 00 00                                ; 0x1273B jne nativeCollectRoutine
+81 38 75 6E 69 74                                ; 0x12741 cmp dword [rax],"unit"
+0F 85 09 E6 FF FF                                ; 0x12747 jne nativeSyntax
+48 8B 0D AC F0 FF FF                             ; 0x1274D mov rcx,[rip+entryDecl]
+48 85 C9                                         ; 0x12754 test rcx,rcx
+0F 85 F9 E5 FF FF                                ; 0x12757 jne nativeSyntax (duplicate entry unit)
+48 89 05 9C F0 FF FF                             ; 0x1275D mov [rip+entryDecl],rax
+48 8D 35 7B E6 FF FF                             ; 0x12764 lea rsi,[rip+"main"]
+B9 04 00 00 00                                   ; 0x1276B mov ecx,4
+E8 F6 DF FF FF                                   ; 0x12770 call nativeWord
+E8 CD 00 00 00                                   ; 0x12775 call nativeEmptyHeader
+E8 FC 00 00 00                                   ; 0x1277A call nativeSkipBody
+E9 A2 FF FF FF                                   ; 0x1277F jmp nativeCollectNext
+; ---- nativeCollectRoutine @0x12784 ----
+83 FA 07                                         ; 0x12784 cmp edx,7
+0F 85 C9 E5 FF FF                                ; 0x12787 jne nativeSyntax
+81 38 72 6F 75 74                                ; 0x1278D cmp dword [rax],"rout"
+0F 85 BD E5 FF FF                                ; 0x12793 jne nativeSyntax
+66 81 78 04 69 6E                                ; 0x12799 cmp word [rax+4],"in"
+0F 85 B1 E5 FF FF                                ; 0x1279F jne nativeSyntax
+80 78 06 65                                      ; 0x127A5 cmp byte [rax+6],'e'
+0F 85 A7 E5 FF FF                                ; 0x127A9 jne nativeSyntax
+E8 04 DF FF FF                                   ; 0x127AF call nativeSkip
+E8 41 EA FE FF                                   ; 0x127B4 call readWord
+48 89 45 F8                                      ; 0x127B9 mov [rbp-8],rax (declared name)
+48 89 55 F0                                      ; 0x127BD mov [rbp-16],rdx (name length)
+E8 2B E5 FF FF                                   ; 0x127C1 call nativeCheckName (reserved words)
+48 8B 45 F8                                      ; 0x127C6 mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x127CA mov rdx,[rbp-16]
+E8 6D F2 FE FF                                   ; 0x127CE call findRoutine
+48 83 F8 FF                                      ; 0x127D3 cmp rax,-1
+0F 85 C4 03 00 00                                ; 0x127D7 jne nativeDuplicateRoutine
+48 8B 0D 1C 38 FF FF                             ; 0x127DD mov rcx,[rip+routine_count]
+48 83 F9 10                                      ; 0x127E4 cmp rcx,16
+0F 83 D8 E5 FF FF                                ; 0x127E8 jae nativeLimit
+48 89 4D E8                                      ; 0x127EE mov [rbp-24],rcx (routine id)
+E8 09 1C 00 00                                   ; 0x127F2 call nativeRegisterParams
+48 8B 4D E8                                      ; 0x127F7 mov rcx,[rbp-24]
+48 8D 05 06 38 FF FF                             ; 0x127FB lea rax,[rip+routine_names]
+48 8B 55 F8                                      ; 0x12802 mov rdx,[rbp-8]
+48 89 14 C8                                      ; 0x12806 mov [rax+rcx*8],rdx
+48 8D 05 F7 3B FF FF                             ; 0x1280A lea rax,[rip+routine_lens]
+48 8B 55 F0                                      ; 0x12811 mov rdx,[rbp-16]
+48 89 14 C8                                      ; 0x12815 mov [rax+rcx*8],rdx
+48 8D 05 E8 3F FF FF                             ; 0x12819 lea rax,[rip+routine_bodies]
+48 89 1C C8                                      ; 0x12820 mov [rax+rcx*8],rbx (first statement)
+48 FF 05 D5 37 FF FF                             ; 0x12824 inc qword [rip+routine_count]
+E8 4B 00 00 00                                   ; 0x1282B call nativeSkipBody
+E9 F1 FE FF FF                                   ; 0x12830 jmp nativeCollectNext
+; ---- nativeCollectDone @0x12835 ----
+48 8B 05 C4 EF FF FF                             ; 0x12835 mov rax,[rip+entryDecl]
+48 85 C0                                         ; 0x1283C test rax,rax
+0F 84 11 E5 FF FF                                ; 0x1283F je nativeSyntax (no entry unit)
+C9                                               ; 0x12845 leave
+C3                                               ; 0x12846 ret
+; ---- nativeEmptyHeader @0x12847 ----
+48 83 EC 28                                      ; 0x12847 sub rsp,0x28
+B1 28                                            ; 0x1284B mov cl,'('
+E8 4A DF FF FF                                   ; 0x1284D call nativeChar
+B1 29                                            ; 0x12852 mov cl,')'
+E8 43 DF FF FF                                   ; 0x12854 call nativeChar
+E8 21 ED FF FF                                   ; 0x12859 call nativeArrow
+48 8D 35 85 E5 FF FF                             ; 0x1285E lea rsi,[rip+"I32"]
+B9 03 00 00 00                                   ; 0x12865 mov ecx,3
+E8 FC DE FF FF                                   ; 0x1286A call nativeWord
+B1 7B                                            ; 0x1286F mov cl,'{'
+E8 26 DF FF FF                                   ; 0x12871 call nativeChar
+48 83 C4 28                                      ; 0x12876 add rsp,0x28
+C3                                               ; 0x1287A ret
+; ---- nativeSkipBody @0x1287B ----
+48 83 EC 28                                      ; 0x1287B sub rsp,0x28
+41 BA 01 00 00 00                                ; 0x1287F mov r10d,1 (brace depth)
+; ---- nativeScanBody @0x12885 ----
+E8 2E DE FF FF                                   ; 0x12885 call nativeSkip
+84 C0                                            ; 0x1288A test al,al
+0F 84 C4 E4 FF FF                                ; 0x1288C je nativeSyntax
+3C 22                                            ; 0x12892 cmp al,34
+0F 84 BC E4 FF FF                                ; 0x12894 je nativeSyntax (Text outside subset)
+3C 27                                            ; 0x1289A cmp al,39
+0F 84 B4 E4 FF FF                                ; 0x1289C je nativeSyntax (Char outside subset)
+48 FF C3                                         ; 0x128A2 inc rbx
+3C 7B                                            ; 0x128A5 cmp al,'{'
+0F 84 16 00 00 00                                ; 0x128A7 je nativeScanOpen
+3C 7D                                            ; 0x128AD cmp al,'}'
+0F 85 D0 FF FF FF                                ; 0x128AF jne nativeScanBody
+41 FF CA                                         ; 0x128B5 dec r10d
+0F 85 C7 FF FF FF                                ; 0x128B8 jne nativeScanBody
+48 83 C4 28                                      ; 0x128BE add rsp,0x28
+C3                                               ; 0x128C2 ret
+; ---- nativeScanOpen @0x128C3 ----
+41 FF C2                                         ; 0x128C3 inc r10d
+E9 BA FF FF FF                                   ; 0x128C6 jmp nativeScanBody
+; ---- nativeProcedure @0x128CB ----
+55                                               ; 0x128CB push rbp
+48 89 E5                                         ; 0x128CC mov rbp,rsp
+48 83 EC 40                                      ; 0x128CF sub rsp,0x40 (procedure scope and shadow space)
+48 C7 45 E8 00 00 00 00                          ; 0x128D3 mov qword [rbp-24],0 (scope begins at local 0)
+48 C7 45 E0 02 00 00 00                          ; 0x128DB mov qword [rbp-32],2 (procedure body)
+31 C0                                            ; 0x128E3 xor eax,eax
+48 89 05 20 F8 FE FF                             ; 0x128E5 mov [rip+var_count],rax
+E8 48 1E 00 00                                   ; 0x128EC call nativeInitProcedure
+90 90                                            ; 0x128F1 pad
+41 80 3B 02                                      ; 0x128F3 cmp byte [r11],2
+0F 84 14 00 00 00                                ; 0x128F7 je nativeProcedureArm
+B8 48 81 EC A8                                   ; 0x128FD mov eax,0xA8EC8148 (SUB RSP,0xA8)
+B9 07 00 00 00                                   ; 0x12902 mov ecx,7
+E8 BC E3 FF FF                                   ; 0x12907 call nativeEmit
+E9 1B 1B 00 00                                   ; 0x1290C jmp nativeProcedureReadArgs
+; ---- nativeProcedureArm @0x12911 ----
+B8 FF C3 02 D1                                   ; 0x12911 mov eax,0xD102C3FF (SUB SP,SP,#176)
+E8 27 EB FF FF                                   ; 0x12916 call nativeArmEmit
+B8 FE 53 00 F9                                   ; 0x1291B mov eax,0xF90053FE (STR X30,[SP,#160])
+E8 1D EB FF FF                                   ; 0x12920 call nativeArmEmit
+E9 02 1B 00 00                                   ; 0x12925 jmp nativeProcedureReadArgs
+; ---- nativeRoutineGiveScope @0x1292A ----
+48 83 7D E0 00                                   ; 0x1292A cmp qword [rbp-32],0
+0F 85 1A 00 00 00                                ; 0x1292F jne nativeNonEntryGive
+B9 01 00 00 00                                   ; 0x12935 mov ecx,1
+E9 13 E0 FF FF                                   ; 0x1293A jmp nativeGiveContinue
+zeros 16 ; 0x1293F..0x1294E
+; ---- nativeNonEntryGive @0x1294F ----
+B9 01 00 00 00                                   ; 0x1294F mov ecx,1
+E8 60 E0 FF FF                                   ; 0x12954 call nativeExpr
+B1 3B                                            ; 0x12959 mov cl,';'
+E8 3C DE FF FF                                   ; 0x1295B call nativeChar
+E8 05 21 00 00                                   ; 0x12960 call nativeReturnAfterExpr
+E9 BF DE FF FF                                   ; 0x12965 jmp nativeStatement (check later source even after give)
+zeros 15 ; 0x1296A..0x12978
+; ---- nativeProcedureReturn @0x12979 ----
+48 83 EC 28                                      ; 0x12979 sub rsp,0x28
+4C 8D 1D 74 E6 FF FF                             ; 0x1297D lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x12984 cmp byte [r11],2
+0F 84 19 00 00 00                                ; 0x12988 je nativeReturnArm
+48 B8 48 81 C4 A8 00 00 00 C3                    ; 0x1298E mov rax,0xC3000000A8C48148 (ADD RSP,0xA8; RET)
+B9 08 00 00 00                                   ; 0x12998 mov ecx,8
+E8 26 E3 FF FF                                   ; 0x1299D call nativeEmit
+E9 1E 00 00 00                                   ; 0x129A2 jmp nativeReturnDone
+; ---- nativeReturnArm @0x129A7 ----
+B8 FE 53 40 F9                                   ; 0x129A7 mov eax,0xF94053FE (LDR X30,[SP,#160])
+E8 91 EA FF FF                                   ; 0x129AC call nativeArmEmit
+B8 FF C3 02 91                                   ; 0x129B1 mov eax,0x9102C3FF (ADD SP,SP,#176)
+E8 87 EA FF FF                                   ; 0x129B6 call nativeArmEmit
+B8 C0 03 5F D6                                   ; 0x129BB mov eax,0xD65F03C0 (RET)
+E8 7D EA FF FF                                   ; 0x129C0 call nativeArmEmit
+; ---- nativeReturnDone @0x129C5 ----
+48 83 C4 28                                      ; 0x129C5 add rsp,0x28
+C3                                               ; 0x129C9 ret
+; ---- nativeIdentifier @0x129CA ----
+48 89 45 F8                                      ; 0x129CA mov [rbp-8],rax
+48 89 55 F0                                      ; 0x129CE mov [rbp-16],rdx
+E8 E1 DC FF FF                                   ; 0x129D2 call nativeSkip
+3C 28                                            ; 0x129D7 cmp al,'('
+0F 84 12 00 00 00                                ; 0x129D9 je nativeParseCall
+48 8B 45 F8                                      ; 0x129DF mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x129E3 mov rdx,[rbp-16]
+E8 E0 E8 FE FF                                   ; 0x129E7 call findVar
+E9 18 E1 FF FF                                   ; 0x129EC jmp nativePrimaryAfterFind
+; ---- nativeParseCall @0x129F1 ----
+E9 36 1B 00 00                                   ; 0x129F1 jmp nativeCallWithArguments
+zeros 32 ; 0x129F6..0x12A15
+; ---- nativeEmitCall @0x12A16 ----
+4C 8D 1D DB E5 FF FF                             ; 0x12A16 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x12A1D cmp byte [r11],2
+0F 84 24 00 00 00                                ; 0x12A21 je nativeCallArm
+B8 E8 00 00 00                                   ; 0x12A27 mov eax,0xE8 (CALL rel32)
+B9 01 00 00 00                                   ; 0x12A2C mov ecx,1
+E8 92 E2 FF FF                                   ; 0x12A31 call nativeEmit
+4C 89 6D F0                                      ; 0x12A36 mov [rbp-16],r13 (displacement location)
+31 C0                                            ; 0x12A3A xor eax,eax
+B9 04 00 00 00                                   ; 0x12A3C mov ecx,4
+E8 82 E2 FF FF                                   ; 0x12A41 call nativeEmit
+E9 0E 00 00 00                                   ; 0x12A46 jmp nativeRecordCall
+; ---- nativeCallArm @0x12A4B ----
+4C 89 6D F0                                      ; 0x12A4B mov [rbp-16],r13 (branch instruction location)
+B8 00 00 00 94                                   ; 0x12A4F mov eax,0x94000000 (BL)
+E8 E9 E9 FF FF                                   ; 0x12A54 call nativeArmEmit
+; ---- nativeRecordCall @0x12A59 ----
+48 8B 0D B0 ED FF FF                             ; 0x12A59 mov rcx,[rip+callCount]
+48 83 F9 40                                      ; 0x12A60 cmp rcx,64
+0F 83 5C E3 FF FF                                ; 0x12A64 jae nativeLimit
+48 C1 E1 04                                      ; 0x12A6A shl rcx,4
+48 8D 05 AB ED FF FF                             ; 0x12A6E lea rax,[rip+callFixups]
+48 01 C8                                         ; 0x12A75 add rax,rcx
+48 8B 55 F0                                      ; 0x12A78 mov rdx,[rbp-16]
+48 89 10                                         ; 0x12A7C mov [rax],rdx (site)
+48 8B 55 F8                                      ; 0x12A7F mov rdx,[rbp-8]
+48 89 50 08                                      ; 0x12A83 mov [rax+8],rdx (callee id)
+48 FF 05 82 ED FF FF                             ; 0x12A87 inc qword [rip+callCount]
+C9                                               ; 0x12A8E leave
+C3                                               ; 0x12A8F ret
+; ---- nativeResolveCalls @0x12A90 ----
+55                                               ; 0x12A90 push rbp
+48 89 E5                                         ; 0x12A91 mov rbp,rsp
+48 83 EC 30                                      ; 0x12A94 sub rsp,0x30
+48 C7 45 F8 00 00 00 00                          ; 0x12A98 mov qword [rbp-8],0
+; ---- nativeResolveNext @0x12AA0 ----
+48 8B 4D F8                                      ; 0x12AA0 mov rcx,[rbp-8]
+48 3B 0D 65 ED FF FF                             ; 0x12AA4 cmp rcx,[rip+callCount]
+0F 83 2E 00 00 00                                ; 0x12AAB jae nativeResolveComplete
+48 C1 E1 04                                      ; 0x12AB1 shl rcx,4
+48 8D 05 64 ED FF FF                             ; 0x12AB5 lea rax,[rip+callFixups]
+48 01 C8                                         ; 0x12ABC add rax,rcx
+48 8B 10                                         ; 0x12ABF mov rdx,[rax] (patch location)
+48 8B 48 08                                      ; 0x12AC2 mov rcx,[rax+8] (callee id)
+48 8D 05 53 F1 FF FF                             ; 0x12AC6 lea rax,[rip+procedure_entries]
+48 8B 04 C8                                      ; 0x12ACD mov rax,[rax+rcx*8] (target position)
+E8 AE F8 FF FF                                   ; 0x12AD1 call nativePatchJump
+48 FF 45 F8                                      ; 0x12AD6 inc qword [rbp-8]
+E9 C1 FF FF FF                                   ; 0x12ADA jmp nativeResolveNext
+; ---- nativeResolveComplete @0x12ADF ----
+C9                                               ; 0x12ADF leave
+C3                                               ; 0x12AE0 ret
+; ---- nativeBranchOrCall @0x12AE1 ----
+8B 0A                                            ; 0x12AE1 mov ecx,[rdx] (B, BL or B.cond)
+41 89 C8                                         ; 0x12AE3 mov r8d,ecx
+41 81 E0 FF FF FF 7F                             ; 0x12AE6 and r8d,0x7FFFFFFF (shared B/BL format)
+41 81 F8 00 00 00 14                             ; 0x12AED cmp r8d,0x14000000
+0F 84 BF F8 FF FF                                ; 0x12AF4 je nativeArmPatchB
+E9 AD F8 FF FF                                   ; 0x12AFA jmp nativeArmCondBits
+; ---- nativeUnwindTable @0x12AFF ----
+48 8D 05 F2 E4 FF FF                             ; 0x12AFF lea rax,[rip+native_target]
+80 38 00                                         ; 0x12B06 cmp byte [rax],0
+0F 85 79 00 00 00                                ; 0x12B09 jne nativeUnwindDone
+48 8D 05 CA 05 00 00                             ; 0x12B0F lea rax,[rip+PEExceptionDirectory]
+C7 00 80 20 00 00                                ; 0x12B16 mov dword [rax],0x2080 (begin of table)
+48 8B 15 DD 34 FF FF                             ; 0x12B1C mov rdx,[rip+routine_count]
+8D 4C 52 03                                      ; 0x12B23 lea ecx,[rdx+rdx*2+3]
+C1 E1 02                                         ; 0x12B27 shl ecx,2 (12 bytes per root or routine)
+89 48 04                                         ; 0x12B2A mov [rax+4],ecx (exception directory size)
+48 8D 05 4C 17 00 00                             ; 0x12B2D lea rax,[rip+RUNTIME_FUNCTION_table]
+4C 8D 15 E5 F0 FF FF                             ; 0x12B34 lea r10,[rip+procedure_entries]
+4C 8D 1D BE F6 FF FF                             ; 0x12B3B lea r11,[rip+code-0x1000]
+31 C9                                            ; 0x12B42 xor ecx,ecx
+41 B8 00 10 00 00                                ; 0x12B44 mov r8d,0x1000 (root RVA)
+; ---- nativeUnwindNext @0x12B4A ----
+48 39 D1                                         ; 0x12B4A cmp rcx,rdx
+0F 83 24 00 00 00                                ; 0x12B4D jae nativeUnwindLast
+4D 8B 0C CA                                      ; 0x12B53 mov r9,[r10+rcx*8]
+4D 29 D9                                         ; 0x12B57 sub r9,r11 (next routine RVA)
+44 89 00                                         ; 0x12B5A mov [rax],r8d (begin)
+44 89 48 04                                      ; 0x12B5D mov [rax+4],r9d (end)
+C7 40 08 78 20 00 00                             ; 0x12B61 mov dword [rax+8],0x2078 (shared stack unwind)
+45 89 C8                                         ; 0x12B68 mov r8d,r9d
+48 83 C0 0C                                      ; 0x12B6B add rax,12
+48 FF C1                                         ; 0x12B6F inc rcx
+E9 D3 FF FF FF                                   ; 0x12B72 jmp nativeUnwindNext
+; ---- nativeUnwindLast @0x12B77 ----
+44 89 00                                         ; 0x12B77 mov [rax],r8d
+C7 40 04 00 20 00 00                             ; 0x12B7A mov dword [rax+4],0x2000 (text and traps)
+C7 40 08 78 20 00 00                             ; 0x12B81 mov dword [rax+8],0x2078 (shared stack unwind)
+; ---- nativeUnwindDone @0x12B88 ----
+C3                                               ; 0x12B88 ret
+; ---- nativeUnknownRoutine @0x12B89 ----
+48 8D 15 29 00 00 00                             ; 0x12B89 lea rdx,[rip+unknownRoutineText]
+41 B8 17 00 00 00                                ; 0x12B90 mov r8d,23
+41 BF 01 00 00 00                                ; 0x12B96 mov r15d,1
+E9 85 4F FF FF                                   ; 0x12B9C jmp errorWrite
+; ---- nativeDuplicateRoutine @0x12BA1 ----
+48 8D 15 28 00 00 00                             ; 0x12BA1 lea rdx,[rip+duplicateRoutineText]
+41 B8 19 00 00 00                                ; 0x12BA8 mov r8d,25
+41 BF 01 00 00 00                                ; 0x12BAE mov r15d,1
+E9 6D 4F FF FF                                   ; 0x12BB4 jmp errorWrite
+; ---- unknownRoutineText @0x12BB9 ----
+45 32 30 30 31 3A 20 75 6E 6B 6E 6F 77 6E 20 72 6F 75 74 69 6E 65 0A ; 0x12BB9 "E2001: unknown routine\n"
+; ---- duplicateRoutineText @0x12BD0 ----
+45 32 30 31 35 3A 20 64 75 70 6C 69 63 61 74 65 20 72 6F 75 74 69 6E 65 0A ; 0x12BD0 "E2015: duplicate routine\n"
+zeros 1047 ; pad to expanded image buffer
+
+; ---- native output PE32+ image @0x13000 (file offset in seed = 0x12200) ----
+4D 5A 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x13000 DOS header
+zeros 44 ; 0x13010
+40 00 00 00                                      ; 0x1303C PE template data
+50 45 00 00 64 86 02 00 00 00 00 00 00 00 00 00  ; 0x13040 PE/COFF header, x64
+00 00 00 00 F0 00 23 00 0B 02 00 00 00 10 00 00  ; 0x13050 PE template data
+00 02 00 00 00 00 00 00 00 10 00 00 00 10 00 00  ; 0x13060 PE template data
+00 00 00 40 01 00 00 00 00 10 00 00 00 02 00 00  ; 0x13070 PE template data
+06 00 00 00 00 00 00 00 06 00 00 00 00 00 00 00  ; 0x13080 PE template data
+00 30 00 00 00 02 00 00 00 00 00 00 03 00 00 01  ; 0x13090 PE template data
+00 00 10 00 00 00 00 00 00 10 00 00 00 00 00 00  ; 0x130A0 PE template data
+00 00 10 00 00 00 00 00 00 10 00 00 00 00 00 00  ; 0x130B0 PE template data
+00 00 00 00 10 00 00 00 00 00 00 00 00 00 00 00  ; 0x130C0 PE template data
+00 20 00 00 28 00 00 00 00 00 00 00 00 00 00 00  ; 0x130D0 PE template data
+68 20 00 00 0C 00 00 00 00 00 00 00 00 00 00 00  ; 0x130E0 PE template data
+zeros 56 ; 0x130F0
+38 20 00 00 10 00 00 00 00 00 00 00 00 00 00 00  ; 0x13128 PE template data
+zeros 16 ; 0x13138
+2E 74 65 78 74 00 00 00 00 10 00 00 00 10 00 00  ; 0x13148 .text and .idata section headers
+00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x13158 PE template data
+00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x13168 PE template data
+80 00 00 00 00 20 00 00 00 02 00 00 00 12 00 00  ; 0x13178 PE template data
+00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 C0  ; 0x13188 PE template data
+zeros 104 ; 0x13198
+48 81 EC A8 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x13200 generated entry RVA 0x1000: sub rsp,0xA8
+zeros 4032 ; 0x13210
+B9 05 00 00 00 FF 15 5D 00 00 00 CC 00 00 00 00  ; 0x141D0 trap RVA 0x1FD0: mov ecx,5; call [ExitProcess]; int3
+B9 04 00 00 00 FF 15 4D 00 00 00 CC 00 00 00 00  ; 0x141E0 trap RVA 0x1FE0: mov ecx,4; call [ExitProcess]; int3
+zeros 16 ; 0x141F0
+28 20 00 00 00 00 00 00 00 00 00 00 58 20 00 00  ; 0x14200 ExitProcess import
+38 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x14210 PE template data
+00 00 00 00 00 00 00 00 48 20 00 00 00 00 00 00  ; 0x14220 PE template data
+00 00 00 00 00 00 00 00 48 20 00 00 00 00 00 00  ; 0x14230 PE template data
+00 00 00 00 00 00 00 00 00 00 45 78 69 74 50 72  ; 0x14240 PE template data
+6F 63 65 73 73 00 00 00 4B 45 52 4E 45 4C 33 32  ; 0x14250 PE template data
+2E 64 6C 6C 00 00 00 00                          ; 0x14260 PE template data
+00 10 00 00 00 20 00 00 78 20 00 00 00 00 00 00  ; 0x14268 RUNTIME_FUNCTION
+01 07 02 00 07 01 15 00 00 00 00 00 00 00 00 00  ; 0x14278 UNWIND_INFO (UWOP_ALLOC_LARGE)
+zeros 376 ; 0x14288
+
+; Native signatures and argument lowering. Arguments are evaluated into
+; caller spills in source order. They go into the ABI registers after
+; evaluation, so nested calls cannot overwrite earlier arguments.
+; ---- nativeRegisterParams @0x14400 ----
+48 83 EC 28                                      ; 0x14400 sub rsp,0x28
+48 8B 4D E8                                      ; 0x14404 mov rcx,[rbp-24] (routine ordinal)
+48 8D 05 F9 27 FF FF                             ; 0x14408 lea rax,[rip+parameter_heads]
+48 89 1C C8                                      ; 0x1440F mov [rax+rcx*8],rbx
+E8 1E 00 00 00                                   ; 0x14413 call nativeReadParams
+48 8B 4D E8                                      ; 0x14418 mov rcx,[rbp-24]
+48 8D 15 E5 2B FF FF                             ; 0x1441C lea rdx,[rip+parameter_counts]
+48 89 04 CA                                      ; 0x14423 mov [rdx+rcx*8],rax
+48 83 C4 28                                      ; 0x14427 add rsp,0x28
+C3                                               ; 0x1442B ret
+; ---- nativeProcedureReadArgs @0x1442C ----
+E8 05 00 00 00                                   ; 0x1442C call nativeReadParams
+E9 F3 C3 FF FF                                   ; 0x14431 jmp nativeStatement
+; ---- nativeReadParams @0x14436 ----
+55                                               ; 0x14436 push rbp
+48 89 E5                                         ; 0x14437 mov rbp,rsp
+48 83 EC 50                                      ; 0x1443A sub rsp,0x50 (parameter locals and Win64 shadow space)
+48 C7 45 E8 00 00 00 00                          ; 0x1443E mov qword [rbp-24],0 (first name in scope)
+48 C7 45 E0 00 00 00 00                          ; 0x14446 mov qword [rbp-32],0 (parameter count)
+B1 28                                            ; 0x1444E mov cl,'('
+E8 47 C3 FF FF                                   ; 0x14450 call nativeChar
+E8 5E C2 FF FF                                   ; 0x14455 call nativeSkip
+3C 29                                            ; 0x1445A cmp al,')'
+0F 84 A0 00 00 00                                ; 0x1445C je nativeParamTail
+; ---- nativeParamNext @0x14462 ----
+48 83 7D E0 04                                   ; 0x14462 cmp qword [rbp-32],4
+0F 83 59 C9 FF FF                                ; 0x14467 jae nativeLimit
+E8 46 C2 FF FF                                   ; 0x1446D call nativeSkip
+E8 83 CD FE FF                                   ; 0x14472 call readWord
+48 89 45 F8                                      ; 0x14477 mov [rbp-8],rax (parameter name)
+48 89 55 F0                                      ; 0x1447B mov [rbp-16],rdx
+E8 6D C8 FF FF                                   ; 0x1447F call nativeCheckName
+B1 3A                                            ; 0x14484 mov cl,':'
+E8 11 C3 FF FF                                   ; 0x14486 call nativeChar
+48 8D 35 58 C9 FF FF                             ; 0x1448B lea rsi,[rip+"I32"]
+B9 03 00 00 00                                   ; 0x14492 mov ecx,3
+E8 CF C2 FF FF                                   ; 0x14497 call nativeWord
+48 8D 05 75 D3 FF FF                             ; 0x1449C lea rax,[rip+inProcedure]
+80 38 00                                         ; 0x144A3 cmp byte [rax],0
+0F 84 3D 00 00 00                                ; 0x144A6 je nativeParamSeparator (signature collection)
+48 8B 45 F8                                      ; 0x144AC mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x144B0 mov rdx,[rbp-16]
+E8 49 03 00 00                                   ; 0x144B4 call nativeAddParameter
+48 8D 15 40 A3 FF FF                             ; 0x144B9 lea rdx,[rip+var_mut]
+48 C7 04 C2 00 00 00 00                          ; 0x144C0 mov qword [rdx+rax*8],0 (immutable parameter)
+8B 4D E0                                         ; 0x144C8 mov ecx,[rbp-32]
+BA 01 00 00 00                                   ; 0x144CB mov edx,1 (callee argument into accumulator)
+E8 3C 01 00 00                                   ; 0x144D0 call nativeMoveParam
+8B 45 E0                                         ; 0x144D5 mov eax,[rbp-32]
+8D 14 85 20 00 00 00                             ; 0x144D8 lea edx,[rax*4+32] (parameter's local slot)
+B8 89 84 24 00                                   ; 0x144DF mov eax,0x248489 (store)
+E8 98 C7 FF FF                                   ; 0x144E4 call nativeSlot
+; ---- nativeParamSeparator @0x144E9 ----
+48 FF 45 E0                                      ; 0x144E9 inc qword [rbp-32]
+E8 C6 C1 FF FF                                   ; 0x144ED call nativeSkip
+3C 2C                                            ; 0x144F2 cmp al,','
+0F 85 08 00 00 00                                ; 0x144F4 jne nativeParamTail
+48 FF C3                                         ; 0x144FA inc rbx
+E9 60 FF FF FF                                   ; 0x144FD jmp nativeParamNext
+; ---- nativeParamTail @0x14502 ----
+B1 29                                            ; 0x14502 mov cl,')'
+E8 93 C2 FF FF                                   ; 0x14504 call nativeChar
+E8 71 D0 FF FF                                   ; 0x14509 call nativeArrow
+48 8D 35 D5 C8 FF FF                             ; 0x1450E lea rsi,[rip+"I32"]
+B9 03 00 00 00                                   ; 0x14515 mov ecx,3
+E8 4C C2 FF FF                                   ; 0x1451A call nativeWord
+B1 7B                                            ; 0x1451F mov cl,'{'
+E8 76 C2 FF FF                                   ; 0x14521 call nativeChar
+48 8B 45 E0                                      ; 0x14526 mov rax,[rbp-32] (arity)
+C9                                               ; 0x1452A leave
+C3                                               ; 0x1452B ret
+; ---- nativeCallWithArguments @0x1452C ----
+48 8B 45 F8                                      ; 0x1452C mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x14530 mov rdx,[rbp-16]
+E8 93 CD FE FF                                   ; 0x14534 call findVar
+48 83 F8 FF                                      ; 0x14539 cmp rax,-1
+0F 85 A3 01 00 00                                ; 0x1453D jne nativeLocalCall
+48 8B 45 F8                                      ; 0x14543 mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x14547 mov rdx,[rbp-16]
+E8 F0 D4 FE FF                                   ; 0x1454B call findRoutine
+48 83 F8 FF                                      ; 0x14550 cmp rax,-1
+0F 84 2F E6 FF FF                                ; 0x14554 je nativeUnknownRoutine
+48 89 45 F8                                      ; 0x1455A mov [rbp-8],rax (callee id)
+48 8D 0D A3 2A FF FF                             ; 0x1455E lea rcx,[rip+parameter_counts]
+48 8B 04 C1                                      ; 0x14565 mov rax,[rcx+rax*8]
+48 89 45 E8                                      ; 0x14569 mov [rbp-24],rax (expected argument count)
+48 C7 45 E0 00 00 00 00                          ; 0x1456D mov qword [rbp-32],0 (supplied arguments)
+48 FF C3                                         ; 0x14575 inc rbx (opening parenthesis)
+; ---- nativeArgNext @0x14578 ----
+E8 3B C1 FF FF                                   ; 0x14578 call nativeSkip
+3C 29                                            ; 0x1457D cmp al,')'
+0F 84 4B 00 00 00                                ; 0x1457F je nativeArgsDone
+48 8B 45 E0                                      ; 0x14585 mov rax,[rbp-32]
+48 3B 45 E8                                      ; 0x14589 cmp rax,[rbp-24]
+0F 83 12 01 00 00                                ; 0x1458D jae nativeBadArity
+B9 01 00 00 00                                   ; 0x14593 mov ecx,1
+E8 1C C4 FF FF                                   ; 0x14598 call nativeExpr
+E8 46 DE FF FF                                   ; 0x1459D call nativeSpillOffset
+B8 89 84 24 00                                   ; 0x145A2 mov eax,0x248489 (save evaluated argument)
+E8 D5 C6 FF FF                                   ; 0x145A7 call nativeSlot
+41 FF C7                                         ; 0x145AC inc r15d
+48 FF 45 E0                                      ; 0x145AF inc qword [rbp-32]
+E8 00 C1 FF FF                                   ; 0x145B3 call nativeSkip
+3C 29                                            ; 0x145B8 cmp al,')'
+0F 84 10 00 00 00                                ; 0x145BA je nativeArgsDone
+3C 2C                                            ; 0x145C0 cmp al,','
+0F 85 8E C7 FF FF                                ; 0x145C2 jne nativeSyntax
+48 FF C3                                         ; 0x145C8 inc rbx
+E9 A8 FF FF FF                                   ; 0x145CB jmp nativeArgNext
+; ---- nativeArgsDone @0x145D0 ----
+48 FF C3                                         ; 0x145D0 inc rbx (closing parenthesis)
+48 8B 45 E0                                      ; 0x145D3 mov rax,[rbp-32]
+48 3B 45 E8                                      ; 0x145D7 cmp rax,[rbp-24]
+0F 85 C4 00 00 00                                ; 0x145DB jne nativeBadArity
+; ---- nativeArgReload @0x145E1 ----
+48 83 7D E0 00                                   ; 0x145E1 cmp qword [rbp-32],0
+0F 84 2A E4 FF FF                                ; 0x145E6 je nativeEmitCall
+48 FF 4D E0                                      ; 0x145EC dec qword [rbp-32]
+41 FF CF                                         ; 0x145F0 dec r15d
+E8 F0 DD FF FF                                   ; 0x145F3 call nativeSpillOffset
+B8 8B 84 24 00                                   ; 0x145F8 mov eax,0x24848B (load evaluated argument)
+E8 7F C6 FF FF                                   ; 0x145FD call nativeSlot
+8B 4D E0                                         ; 0x14602 mov ecx,[rbp-32]
+31 D2                                            ; 0x14605 xor edx,edx (caller accumulator into argument)
+E8 05 00 00 00                                   ; 0x14607 call nativeMoveParam
+E9 D0 FF FF FF                                   ; 0x1460C jmp nativeArgReload
+; ---- nativeMoveParam @0x14611 ----
+4C 8D 1D E0 C9 FF FF                             ; 0x14611 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x14618 cmp byte [r11],2
+0F 84 24 00 00 00                                ; 0x1461C je nativeMoveArm
+8D 0C 91                                         ; 0x14622 lea ecx,[rcx+rdx*4] (register index and direction)
+41 80 3B 01                                      ; 0x14625 cmp byte [r11],1
+0F 85 03 00 00 00                                ; 0x14629 jne nativeMoveX64
+83 C1 08                                         ; 0x1462F add ecx,8 (SysV registers)
+; ---- nativeMoveX64 @0x14632 ----
+48 8D 05 2C 00 00 00                             ; 0x14632 lea rax,[rip+x64MoveOpcodes]
+8B 04 88                                         ; 0x14639 mov eax,[rax+rcx*4]
+89 C1                                            ; 0x1463C mov ecx,eax
+C1 E9 18                                         ; 0x1463E shr ecx,24 (width byte)
+E9 82 C6 FF FF                                   ; 0x14641 jmp nativeEmit
+; ---- nativeMoveArm @0x14646 ----
+85 C9                                            ; 0x14646 test ecx,ecx
+0F 84 16 00 00 00                                ; 0x14648 je nativeMoveArmDone (W0 already in place)
+85 D2                                            ; 0x1464E test edx,edx
+0F 84 03 00 00 00                                ; 0x14650 je nativeMoveArmEncode (destination field)
+C1 E1 10                                         ; 0x14656 shl ecx,16 (source field)
+; ---- nativeMoveArmEncode @0x14659 ----
+8D 81 E0 03 00 2A                                ; 0x14659 lea eax,[rcx+0x2A0003E0] (MOV Wd,Wn)
+E9 DE CD FF FF                                   ; 0x1465F jmp nativeArmEmit
+; ---- nativeMoveArmDone @0x14664 ----
+C3                                               ; 0x14664 ret
+; ---- x64MoveOpcodes @0x14665 ----
+89 C1 00 02 89 C2 00 02 41 89 C0 03 41 89 C1 03  ; 0x14665 Win64 outgoing ECX, EDX, R8D, R9D
+89 C8 00 02 89 D0 00 02 44 89 C0 03 44 89 C8 03  ; 0x14675 Win64 incoming
+89 C7 00 02 89 C6 00 02 89 C2 00 02 89 C1 00 02  ; 0x14685 SysV outgoing EDI, ESI, EDX, ECX
+89 F8 00 02 89 F0 00 02 89 D0 00 02 89 C8 00 02  ; 0x14695 SysV incoming
+; ---- nativeBadArity @0x146A5 ----
+48 8D 15 11 00 00 00                             ; 0x146A5 lea rdx,[rip+arityError]
+41 B8 29 00 00 00                                ; 0x146AC mov r8d,41
+41 BF 01 00 00 00                                ; 0x146B2 mov r15d,1
+E9 69 34 FF FF                                   ; 0x146B8 jmp errorWrite
+; ---- arityError @0x146BD ----
+45 33 30 32 38 3A 20 77 72 6F 6E 67 20 6E 75 6D 62 65 72 20 6F 66 20 72 6F 75 74 69 6E 65 20 61 72 67 75 6D 65 6E 74 73 0A ; 0x146BD "E3028: wrong number of routine arguments\n"
+; ---- nativeLocalCall @0x146E6 ----
+48 8D 15 11 00 00 00                             ; 0x146E6 lea rdx,[rip+localCallError]
+41 B8 21 00 00 00                                ; 0x146ED mov r8d,33
+41 BF 01 00 00 00                                ; 0x146F3 mov r15d,1
+E9 28 34 FF FF                                   ; 0x146F9 jmp errorWrite
+; ---- localCallError @0x146FE ----
+45 33 30 30 31 3A 20 49 33 32 20 6C 6F 63 61 6C 20 69 73 20 6E 6F 74 20 63 61 6C 6C 61 62 6C 65 0A ; 0x146FE "E3001: I32 local is not callable\n"
+
+; Definite initialization for native I32 locals. Every join intersects
+; the masks of its reaching paths. Scopes discard departed locals.
+; ---- nativeInitRoot @0x1471F ----
+48 83 EC 28                                      ; 0x1471F sub rsp,0x28
+E8 26 00 00 00                                   ; 0x14723 call nativeFlowReset
+48 83 C4 28                                      ; 0x14728 add rsp,0x28
+48 C7 45 E8 00 00 00 00                          ; 0x1472C mov qword [rbp-24],0 (first binding in scope)
+E9 90 D9 FF FF                                   ; 0x14734 jmp nativeRootContinue
+; ---- nativeInitProcedure @0x14739 ----
+48 83 EC 28                                      ; 0x14739 sub rsp,0x28
+E8 0C 00 00 00                                   ; 0x1473D call nativeFlowReset
+48 83 C4 28                                      ; 0x14742 add rsp,0x28
+4C 8D 1D AB C8 FF FF                             ; 0x14746 lea r11,[rip+native_target]
+C3                                               ; 0x1474D ret
+; ---- nativeFlowReset @0x1474E ----
+48 8D 05 4B D5 FF FF                             ; 0x1474E lea rax,[rip+init_mask]
+31 D2                                            ; 0x14755 xor edx,edx
+48 89 10                                         ; 0x14757 mov [rax],rdx (all slots start uninitialized)
+48 FF C2                                         ; 0x1475A inc rdx
+48 89 50 08                                      ; 0x1475D mov [rax+8],rdx (entry reachable)
+C3                                               ; 0x14761 ret
+; ---- nativeTypedBinding @0x14762 ----
+48 FF C3                                         ; 0x14762 inc rbx
+83 4D EC 02                                      ; 0x14765 or dword [rbp-20],2 (explicit type)
+48 8D 35 7A C6 FF FF                             ; 0x14769 lea rsi,[rip+"I32"]
+E9 65 C1 FF FF                                   ; 0x14770 jmp nativeTypedBindingTail
+; ---- nativeDeclarator @0x14775 ----
+48 83 EC 28                                      ; 0x14775 sub rsp,0x28
+E8 3A BF FF FF                                   ; 0x14779 call nativeSkip
+3C 3B                                            ; 0x1477E cmp al,';'
+0F 84 0A 00 00 00                                ; 0x14780 je nativeUninitializedDecl
+E8 0C C2 FF FF                                   ; 0x14786 call nativeInit
+48 83 C4 28                                      ; 0x1478B add rsp,0x28
+C3                                               ; 0x1478F ret
+; ---- nativeUninitializedDecl @0x14790 ----
+8B 45 EC                                         ; 0x14790 mov eax,[rbp-20] (mutable and typed bits)
+83 E0 03                                         ; 0x14793 and eax,3
+83 F8 03                                         ; 0x14796 cmp eax,3
+0F 85 B7 C5 FF FF                                ; 0x14799 jne nativeSyntax
+83 4D EC 04                                      ; 0x1479F or dword [rbp-20],4 (no initializer)
+48 FF C3                                         ; 0x147A3 inc rbx (semicolon)
+48 83 C4 28                                      ; 0x147A6 add rsp,0x28
+C3                                               ; 0x147AA ret
+; ---- nativeRecordBinding @0x147AB ----
+8B 55 EC                                         ; 0x147AB mov edx,[rbp-20]
+83 E2 01                                         ; 0x147AE and edx,1 (mutable bit)
+48 89 14 C1                                      ; 0x147B1 mov [rcx+rax*8],rdx
+F6 45 EC 04                                      ; 0x147B5 test byte [rbp-20],4
+0F 84 78 C1 FF FF                                ; 0x147B9 je nativeStoreLocal
+48 0F B3 05 D9 D4 FF FF                          ; 0x147BF btr qword [rip+init_mask],rax
+E9 5D C0 FF FF                                   ; 0x147C7 jmp nativeStatement
+; ---- nativeLocalDestination @0x147CC ----
+48 0F AB 05 CC D4 FF FF                          ; 0x147CC bts qword [rip+init_mask],rax
+8D 14 85 20 00 00 00                             ; 0x147D4 lea edx,[rax*4+32]
+C3                                               ; 0x147DB ret
+; ---- nativeLocalSource @0x147DC ----
+48 0F A3 05 BC D4 FF FF                          ; 0x147DC bt qword [rip+init_mask],rax
+0F 82 10 00 00 00                                ; 0x147E4 jb nativeLocalReadable
+48 8B 15 B7 D4 FF FF                             ; 0x147EA mov rdx,[rip+reachability]
+48 85 D2                                         ; 0x147F1 test rdx,rdx
+0F 85 15 02 00 00                                ; 0x147F4 jne nativeUninitializedUse
+; ---- nativeLocalReadable @0x147FA ----
+8D 14 85 20 00 00 00                             ; 0x147FA lea edx,[rax*4+32]
+C3                                               ; 0x14801 ret
+; ---- nativeAddParameter @0x14802 ----
+48 83 EC 28                                      ; 0x14802 sub rsp,0x28
+E8 2C CB FE FF                                   ; 0x14806 call addVar
+48 83 C4 28                                      ; 0x1480B add rsp,0x28
+48 0F AB 05 89 D4 FF FF                          ; 0x1480F bts qword [rip+init_mask],rax (initialized parameter)
+C3                                               ; 0x14817 ret
+; ---- nativeScopeDrop @0x14818 ----
+48 89 05 ED D8 FE FF                             ; 0x14818 mov [rip+var_count],rax
+89 C1                                            ; 0x1481F mov ecx,eax
+B8 01 00 00 00                                   ; 0x14821 mov eax,1
+48 D3 E0                                         ; 0x14826 shl rax,cl
+48 FF C8                                         ; 0x14829 dec rax
+48 21 05 6D D4 FF FF                             ; 0x1482C and [rip+init_mask],rax (discard departed locals)
+C3                                               ; 0x14833 ret
+; ---- nativeFlowSave @0x14834 ----
+48 8B 05 65 D4 FF FF                             ; 0x14834 mov rax,[rip+init_mask]
+48 89 02                                         ; 0x1483B mov [rdx],rax
+48 8B 05 63 D4 FF FF                             ; 0x1483E mov rax,[rip+reachability]
+48 89 42 08                                      ; 0x14845 mov [rdx+8],rax
+C3                                               ; 0x14849 ret
+; ---- nativeFlowRestore @0x1484A ----
+48 8B 4A 08                                      ; 0x1484A mov rcx,[rdx+8]
+48 89 0D 53 D4 FF FF                             ; 0x1484E mov [rip+reachability],rcx
+31 C0                                            ; 0x14855 xor eax,eax
+48 85 C9                                         ; 0x14857 test rcx,rcx
+0F 84 03 00 00 00                                ; 0x1485A je nativeFlowRestoreMask
+48 8B 02                                         ; 0x14860 mov rax,[rdx]
+; ---- nativeFlowRestoreMask @0x14863 ----
+48 89 05 36 D4 FF FF                             ; 0x14863 mov [rip+init_mask],rax
+C3                                               ; 0x1486A ret
+; ---- nativeFlowMerge @0x1486B ----
+48 8B 05 36 D4 FF FF                             ; 0x1486B mov rax,[rip+reachability]
+48 85 C0                                         ; 0x14872 test rax,rax
+0F 84 21 00 00 00                                ; 0x14875 je nativeFlowMergeDone
+48 8B 05 1E D4 FF FF                             ; 0x1487B mov rax,[rip+init_mask]
+48 83 7A 08 00                                   ; 0x14882 cmp qword [rdx+8],0
+0F 85 0C 00 00 00                                ; 0x14887 jne nativeFlowIntersection
+48 89 02                                         ; 0x1488D mov [rdx],rax
+48 C7 42 08 01 00 00 00                          ; 0x14890 mov qword [rdx+8],1
+C3                                               ; 0x14898 ret
+; ---- nativeFlowIntersection @0x14899 ----
+48 21 02                                         ; 0x14899 and [rdx],rax (definite on every reaching path)
+; ---- nativeFlowMergeDone @0x1489C ----
+C3                                               ; 0x1489C ret
+; ---- nativeFlowDead @0x1489D ----
+31 C0                                            ; 0x1489D xor eax,eax
+48 89 05 02 D4 FF FF                             ; 0x1489F mov [rip+reachability],rax
+C3                                               ; 0x148A6 ret
+; ---- nativeEarlyReturn @0x148A7 ----
+48 83 EC 28                                      ; 0x148A7 sub rsp,0x28
+E8 C9 E0 FF FF                                   ; 0x148AB call nativeProcedureReturn
+48 83 C4 28                                      ; 0x148B0 add rsp,0x28
+E9 E4 FF FF FF                                   ; 0x148B4 jmp nativeFlowDead
+; ---- nativeLoopFlowBegin @0x148B9 ----
+48 83 EC 28                                      ; 0x148B9 sub rsp,0x28
+48 8D 95 E8 FE FF FF                             ; 0x148BD lea rdx,[rbp-0x118] (loop entry state)
+E8 6B FF FF FF                                   ; 0x148C4 call nativeFlowSave
+48 C7 85 E0 FE FF FF 00 00 00 00                 ; 0x148C9 mov qword [rbp-0x120],0 (no reachable stop)
+48 C7 85 D0 FE FF FF 00 00 00 00                 ; 0x148D4 mov qword [rbp-0x130],0 (no reachable skip)
+48 83 C4 28                                      ; 0x148DF add rsp,0x28
+E9 D0 BD FF FF                                   ; 0x148E3 jmp nativeSkip
+; ---- nativeStopFlow @0x148E8 ----
+49 8D 93 D8 FE FF FF                             ; 0x148E8 lea rdx,[r11-0x128] (stop states)
+E8 77 FF FF FF                                   ; 0x148EF call nativeFlowMerge
+E8 A4 FF FF FF                                   ; 0x148F4 call nativeFlowDead
+E9 2B BF FF FF                                   ; 0x148F9 jmp nativeStatement
+; ---- nativeSkipFlow @0x148FE ----
+49 8D 93 C8 FE FF FF                             ; 0x148FE lea rdx,[r11-0x138] (skip states)
+E8 61 FF FF FF                                   ; 0x14905 call nativeFlowMerge
+E8 8E FF FF FF                                   ; 0x1490A call nativeFlowDead
+E9 15 BF FF FF                                   ; 0x1490F jmp nativeStatement
+; ---- nativeUntilFlow @0x14914 ----
+48 83 EC 28                                      ; 0x14914 sub rsp,0x28
+48 8D 95 C8 FE FF FF                             ; 0x14918 lea rdx,[rbp-0x138] (all paths into the posttest)
+E8 47 FF FF FF                                   ; 0x1491F call nativeFlowMerge
+E8 21 FF FF FF                                   ; 0x14924 call nativeFlowRestore
+48 8B 05 DC D7 FE FF                             ; 0x14929 mov rax,[rip+var_count] (posttest scope)
+E8 E3 FE FF FF                                   ; 0x14930 call nativeScopeDrop
+48 83 C4 28                                      ; 0x14935 add rsp,0x28
+E9 C3 D8 FF FF                                   ; 0x14939 jmp nativeRepeatCondition
+; ---- nativeLoopFlowFinish @0x1493E ----
+48 83 EC 28                                      ; 0x1493E sub rsp,0x28
+48 83 7D F8 00                                   ; 0x14942 cmp qword [rbp-8],0 (pretest pointer, forever 0, posttest -1)
+0F 8F 17 00 00 00                                ; 0x14947 jg nativeLoopFlowPretest
+48 8D 95 D8 FE FF FF                             ; 0x1494D lea rdx,[rbp-0x128] (stop states)
+0F 84 11 00 00 00                                ; 0x14954 je nativeLoopFlowApply
+E8 0C FF FF FF                                   ; 0x1495A call nativeFlowMerge (include posttest success)
+E9 07 00 00 00                                   ; 0x1495F jmp nativeLoopFlowApply
+; ---- nativeLoopFlowPretest @0x14964 ----
+48 8D 95 E8 FE FF FF                             ; 0x14964 lea rdx,[rbp-0x118] (pretest may skip the body)
+; ---- nativeLoopFlowApply @0x1496B ----
+E8 DA FE FF FF                                   ; 0x1496B call nativeFlowRestore
+48 8B 05 95 D7 FE FF                             ; 0x14970 mov rax,[rip+var_count]
+E8 9C FE FF FF                                   ; 0x14977 call nativeScopeDrop
+48 8B 45 E8                                      ; 0x1497C mov rax,[rbp-24] (saved parent loop frame)
+48 83 C4 28                                      ; 0x14980 add rsp,0x28
+C3                                               ; 0x14984 ret
+; ---- nativeSelectFlowStart @0x14985 ----
+48 83 EC 28                                      ; 0x14985 sub rsp,0x28
+48 C7 45 E0 00 00 00 00                          ; 0x14989 mov qword [rbp-32],0 (literal arm count)
+48 C7 85 58 FF FF FF 00 00 00 00                 ; 0x14991 mov qword [rbp-0xA8],0 (no reaching arm yet)
+48 8D 95 60 FF FF FF                             ; 0x1499C lea rdx,[rbp-0xA0] (state before the select)
+E8 8C FE FF FF                                   ; 0x149A3 call nativeFlowSave
+48 83 C4 28                                      ; 0x149A8 add rsp,0x28
+C3                                               ; 0x149AC ret
+; ---- nativeSelectFlowArm @0x149AD ----
+48 83 EC 28                                      ; 0x149AD sub rsp,0x28
+48 8D 95 60 FF FF FF                             ; 0x149B1 lea rdx,[rbp-0xA0]
+E8 8D FE FF FF                                   ; 0x149B8 call nativeFlowRestore
+48 83 C4 28                                      ; 0x149BD add rsp,0x28
+E9 F2 BC FF FF                                   ; 0x149C1 jmp nativeSkip
+; ---- nativeSelectFlowExit @0x149C6 ----
+48 83 EC 28                                      ; 0x149C6 sub rsp,0x28
+48 8D 95 50 FF FF FF                             ; 0x149CA lea rdx,[rbp-0xB0] (join of reaching arms)
+E8 95 FE FF FF                                   ; 0x149D1 call nativeFlowMerge
+48 83 C4 28                                      ; 0x149D6 add rsp,0x28
+E9 58 D9 FF FF                                   ; 0x149DA jmp nativeUnconditional
+; ---- nativeSelectFlowFinish @0x149DF ----
+48 83 EC 28                                      ; 0x149DF sub rsp,0x28
+E8 B4 BD FF FF                                   ; 0x149E3 call nativeChar (expect selector's closing brace)
+48 8D 95 50 FF FF FF                             ; 0x149E8 lea rdx,[rbp-0xB0]
+E8 77 FE FF FF                                   ; 0x149EF call nativeFlowMerge (include wildcard)
+E8 51 FE FF FF                                   ; 0x149F4 call nativeFlowRestore
+48 83 C4 28                                      ; 0x149F9 add rsp,0x28
+C3                                               ; 0x149FD ret
+; ---- nativeLoopFinishDetour @0x149FE ----
+E8 3B FF FF FF                                   ; 0x149FE call nativeLoopFlowFinish
+48 89 05 E6 CD FF FF                             ; 0x14A03 mov [rip+loopFrame],rax (restore parent)
+E9 E6 D7 FF FF                                   ; 0x14A0A jmp nativeLoopFinishTail
+; ---- nativeUninitializedUse @0x14A0F ----
+48 8D 15 11 00 00 00                             ; 0x14A0F lea rdx,[rip+uninitText]
+41 B8 27 00 00 00                                ; 0x14A16 mov r8d,39
+41 BF 01 00 00 00                                ; 0x14A1C mov r15d,1
+E9 FF 30 FF FF                                   ; 0x14A22 jmp errorWrite
+; ---- uninitText @0x14A27 ----
+45 34 30 32 34 3A 20 72 65 61 64 20 6F 66 20 75 6E 69 6E 69 74 69 61 6C 69 7A 65 64 20 49 33 32 20 6C 6F 63 61 6C 0A ; 0x14A27 "E4024: read of uninitialized I32 local\n"
+; Entry returns share one target-specific exit. Branch immediates hold a
+; temporary list of pending fixups, using their byte offsets from code.
+; ---- nativeRootGiveResult @0x14A4E ----
+E8 4A FE FF FF                                   ; 0x14A4E call nativeFlowDead
+E8 60 BC FF FF                                   ; 0x14A53 call nativeSkip
+3C 7D                                            ; 0x14A58 cmp al,'}'
+0F 84 BA D6 FF FF                                ; 0x14A5A je nativeBlockEnd (final root give)
+E8 12 00 00 00                                   ; 0x14A60 call nativeEntryExitBranch
+E9 BF BD FF FF                                   ; 0x14A65 jmp nativeStatement
+; ---- nativeReturnAfterExpr @0x14A6A ----
+80 3D A7 CD FF FF 00                             ; 0x14A6A cmp byte [rip+inProcedure],0
+0F 85 30 FE FF FF                                ; 0x14A71 jne nativeEarlyReturn
+; ---- nativeEntryExitBranch @0x14A77 ----
+48 83 EC 28                                      ; 0x14A77 sub rsp,0x28 (shadow space)
+E8 B7 D8 FF FF                                   ; 0x14A7B call nativeUnconditional
+48 8D 0D 79 E7 FF FF                             ; 0x14A80 lea rcx,[rip+code]
+8B 05 23 D2 FF FF                                ; 0x14A87 mov eax,[rip+entryGiveHead]
+09 02                                            ; 0x14A8D or [rdx],eax (thread previous fixup in the unused immediate)
+48 89 D0                                         ; 0x14A8F mov rax,rdx
+48 29 C8                                         ; 0x14A92 sub rax,rcx (offset from output entry)
+89 05 15 D2 FF FF                                ; 0x14A95 mov [rip+entryGiveHead],eax
+48 83 C4 28                                      ; 0x14A9B add rsp,0x28
+E9 F9 FD FF FF                                   ; 0x14A9F jmp nativeFlowDead
+; ---- nativeCloseScope @0x14AA4 ----
+48 83 7D E0 01                                   ; 0x14AA4 cmp qword [rbp-32],1
+0F 84 76 D6 FF FF                                ; 0x14AA9 je nativeBlockEndNested
+48 83 3D F1 D1 FF FF 00                          ; 0x14AAF cmp qword [rip+reachability],0
+0F 85 99 C2 FF FF                                ; 0x14AB7 jne nativeSyntax (reachable end of I32 body)
+48 FF C3                                         ; 0x14ABD inc rbx (consume closing brace)
+48 83 7D E0 02                                   ; 0x14AC0 cmp qword [rbp-32],2
+0F 84 39 00 00 00                                ; 0x14AC5 je nativeCloseProcedure
+; ---- nativeRootExitLoop @0x14ACB ----
+8B 0D DF D1 FF FF                                ; 0x14ACB mov ecx,[rip+entryGiveHead]
+85 C9                                            ; 0x14AD1 test ecx,ecx
+0F 84 73 C9 FF FF                                ; 0x14AD3 je nativeGiveTarget (emit shared OS exit shim)
+48 8D 15 20 E7 FF FF                             ; 0x14AD9 lea rdx,[rip+code]
+48 01 CA                                         ; 0x14AE0 add rdx,rcx
+8B 0A                                            ; 0x14AE3 mov ecx,[rdx]
+81 E1 FF 0F 00 00                                ; 0x14AE5 and ecx,0xFFF (next offset, without AArch64 opcode)
+89 0D BF D1 FF FF                                ; 0x14AEB mov [rip+entryGiveHead],ecx
+81 22 00 00 00 FC                                ; 0x14AF1 and dword [rdx],0xFC000000 (keep only possible AArch64 opcode)
+4C 89 E8                                         ; 0x14AF7 mov rax,r13 (shared exit address)
+E8 85 D8 FF FF                                   ; 0x14AFA call nativePatchJump
+E9 C7 FF FF FF                                   ; 0x14AFF jmp nativeRootExitLoop
+; ---- nativeCloseProcedure @0x14B04 ----
+C9                                               ; 0x14B04 leave
+C3                                               ; 0x14B05 ret
+; Select checks pattern reachability and makes identifier bindings
+; available only within their own arm.
+; ---- nativeSelectBegin @0x14B06 ----
+C6 85 48 FF FF FF 00                             ; 0x14B06 mov byte [rbp-0xB8],0 (no irrefutable pattern yet)
+E9 73 FE FF FF                                   ; 0x14B0D jmp nativeSelectFlowStart
+; ---- nativeSelectDispatch @0x14B12 ----
+80 BD 48 FF FF FF 00                             ; 0x14B12 cmp byte [rbp-0xB8],0
+0F 84 0B 00 00 00                                ; 0x14B19 je nativeSelectClassify
+48 C7 05 7E D1 FF FF 00 00 00 00                 ; 0x14B1F mov qword [rip+reachability],0 (previous pattern covers this arm)
+; ---- nativeSelectClassify @0x14B2A ----
+3C 7D                                            ; 0x14B2A cmp al,'}'
+0F 84 85 00 00 00                                ; 0x14B2C je nativeSelectClosing
+8D 50 D0                                         ; 0x14B32 lea edx,[rax-48]
+83 FA 09                                         ; 0x14B35 cmp edx,9
+0F 86 17 D9 FF FF                                ; 0x14B38 jbe nativeSelectLiteral
+3C 5F                                            ; 0x14B3E cmp al,'_'
+0F 84 0C 00 00 00                                ; 0x14B40 je nativeSelectName
+0C 20                                            ; 0x14B46 or al,0x20 (classify ASCII identifier)
+2C 61                                            ; 0x14B48 sub al,'a'
+3C 19                                            ; 0x14B4A cmp al,25
+0F 87 04 C2 FF FF                                ; 0x14B4C ja nativeSyntax
+; ---- nativeSelectName @0x14B52 ----
+E8 A3 C6 FE FF                                   ; 0x14B52 call readWord
+83 FA 01                                         ; 0x14B57 cmp edx,1
+0F 85 13 00 00 00                                ; 0x14B5A jne nativeSelectBinding
+80 38 5F                                         ; 0x14B60 cmp byte [rax],'_'
+0F 85 0A 00 00 00                                ; 0x14B63 jne nativeSelectBinding
+E8 C1 D9 FF FF                                   ; 0x14B69 call nativeSelectBlock
+E9 18 00 00 00                                   ; 0x14B6E jmp nativeIrrefutableDone
+; ---- nativeSelectBinding @0x14B73 ----
+48 89 85 08 FF FF FF                             ; 0x14B73 mov [rbp-0xF8],rax (pattern name)
+48 89 95 00 FF FF FF                             ; 0x14B7A mov [rbp-0x100],rdx (name length)
+E8 A5 00 00 00                                   ; 0x14B81 call nativeSelectArrow
+E8 C3 00 00 00                                   ; 0x14B86 call nativeBoundArm
+; ---- nativeIrrefutableDone @0x14B8B ----
+C6 85 48 FF FF FF 01                             ; 0x14B8B mov byte [rbp-0xB8],1
+E8 21 BB FF FF                                   ; 0x14B92 call nativeSkip
+3C 7D                                            ; 0x14B97 cmp al,'}'
+0F 84 25 00 00 00                                ; 0x14B99 je nativeSelectFinish
+48 83 7D E0 0C                                   ; 0x14B9F cmp qword [rbp-32],12
+0F 83 1C C2 FF FF                                ; 0x14BA4 jae nativeLimit
+48 C7 45 F8 00 00 00 00                          ; 0x14BAA mov qword [rbp-8],0 (no mismatch edge)
+E9 D6 D8 FF FF                                   ; 0x14BB2 jmp nativeSelectSaveExit
+; ---- nativeSelectClosing @0x14BB7 ----
+80 BD 48 FF FF FF 00                             ; 0x14BB7 cmp byte [rbp-0xB8],0
+0F 84 2B D9 FF FF                                ; 0x14BBE je nativeSelectNoDefault
+; ---- nativeSelectFinish @0x14BC4 ----
+B1 7D                                            ; 0x14BC4 mov cl,'}'
+E8 14 FE FF FF                                   ; 0x14BC6 call nativeSelectFlowFinish
+E9 F2 D8 FF FF                                   ; 0x14BCB jmp nativeSelectEndNext
+; ---- nativeNextPattern @0x14BD0 ----
+48 8B 55 F8                                      ; 0x14BD0 mov rdx,[rbp-8] (mismatch fixup)
+48 85 D2                                         ; 0x14BD4 test rdx,rdx
+0F 84 57 D8 FF FF                                ; 0x14BD7 je nativeSelectArm
+4C 89 E8                                         ; 0x14BDD mov rax,r13 (next arm)
+E8 9F D7 FF FF                                   ; 0x14BE0 call nativePatchJump
+E9 4A D8 FF FF                                   ; 0x14BE5 jmp nativeSelectArm
+; ---- nativeRememberLiteral @0x14BEA ----
+80 BD 48 FF FF FF 00                             ; 0x14BEA cmp byte [rbp-0xB8],0
+0F 85 1B D9 FF FF                                ; 0x14BF1 jne nativePatternLiteral (already unreachable)
+48 8B 4D E0                                      ; 0x14BF7 mov rcx,[rbp-32]
+89 CA                                            ; 0x14BFB mov edx,ecx
+; ---- nativeComparePatternKey @0x14BFD ----
+85 D2                                            ; 0x14BFD test edx,edx
+0F 84 1A 00 00 00                                ; 0x14BFF je nativeSavePatternKey
+FF CA                                            ; 0x14C05 dec edx
+3B 84 95 10 FF FF FF                             ; 0x14C07 cmp eax,[rbp+rdx*4-0xF0]
+0F 85 E9 FF FF FF                                ; 0x14C0E jne nativeComparePatternKey
+48 C7 05 89 D0 FF FF 00 00 00 00                 ; 0x14C14 mov qword [rip+reachability],0 (earlier equal key covers this arm)
+; ---- nativeSavePatternKey @0x14C1F ----
+89 84 8D 10 FF FF FF                             ; 0x14C1F mov [rbp+rcx*4-0xF0],eax
+E9 E7 D8 FF FF                                   ; 0x14C26 jmp nativePatternLiteral
+; ---- nativeSelectArrow @0x14C2B ----
+48 83 EC 28                                      ; 0x14C2B sub rsp,0x28
+E8 84 BA FF FF                                   ; 0x14C2F call nativeSkip
+66 81 3B 3D 3E                                   ; 0x14C34 cmp word [rbx],'=>'
+0F 85 17 C1 FF FF                                ; 0x14C39 jne nativeSyntax
+48 83 C3 02                                      ; 0x14C3F add rbx,2
+B1 7B                                            ; 0x14C43 mov cl,'{'
+48 83 C4 28                                      ; 0x14C45 add rsp,0x28
+E9 4E BB FF FF                                   ; 0x14C49 jmp nativeChar
+; ---- nativeBoundArm @0x14C4E ----
+55                                               ; 0x14C4E push rbp
+48 89 E5                                         ; 0x14C4F mov rbp,rsp
+48 83 EC 50                                      ; 0x14C52 sub rsp,0x50 (arm scope, binding and shadow space)
+4C 8B 45 00                                      ; 0x14C56 mov r8,[rbp] (select frame)
+49 8B 80 08 FF FF FF                             ; 0x14C5A mov rax,[r8-0xF8] (pattern name)
+49 8B 90 00 FF FF FF                             ; 0x14C61 mov rdx,[r8-0x100] (name length)
+45 8B 40 F0                                      ; 0x14C68 mov r8d,[r8-16] (scrutinee spill)
+44 89 45 D8                                      ; 0x14C6C mov [rbp-40],r8d
+48 89 45 F8                                      ; 0x14C70 mov [rbp-8],rax
+48 89 55 F0                                      ; 0x14C74 mov [rbp-16],rdx
+48 8B 0D 8D D4 FE FF                             ; 0x14C78 mov rcx,[rip+var_count]
+48 89 4D E8                                      ; 0x14C7F mov [rbp-24],rcx (scope frontier)
+48 C7 45 E0 01 00 00 00                          ; 0x14C83 mov qword [rbp-32],1 (nested scope)
+48 83 F9 10                                      ; 0x14C8B cmp rcx,16
+0F 83 31 C1 FF FF                                ; 0x14C8F jae nativeLimit
+E8 57 C0 FF FF                                   ; 0x14C95 call nativeCheckName
+48 8B 45 F8                                      ; 0x14C9A mov rax,[rbp-8]
+48 8B 55 F0                                      ; 0x14C9E mov rdx,[rbp-16]
+E8 5B FB FF FF                                   ; 0x14CA2 call nativeAddParameter (add initialized local)
+48 8D 15 52 9B FF FF                             ; 0x14CA7 lea rdx,[rip+var_mut]
+48 C7 04 C2 00 00 00 00                          ; 0x14CAE mov qword [rdx+rax*8],0 (immutable pattern binding)
+8D 04 85 20 00 00 00                             ; 0x14CB6 lea eax,[rax*4+32] (binding slot)
+89 45 F8                                         ; 0x14CBD mov [rbp-8],eax
+8B 55 D8                                         ; 0x14CC0 mov edx,[rbp-40]
+B8 8B 84 24 00                                   ; 0x14CC3 mov eax,0x24848B (load saved scrutinee)
+E8 B4 BF FF FF                                   ; 0x14CC8 call nativeSlot
+8B 55 F8                                         ; 0x14CCD mov edx,[rbp-8]
+B8 89 84 24 00                                   ; 0x14CD0 mov eax,0x248489 (store binding)
+E8 A7 BF FF FF                                   ; 0x14CD5 call nativeSlot
+E9 4A BB FF FF                                   ; 0x14CDA jmp nativeStatement
+zeros 801 ; pad to image end

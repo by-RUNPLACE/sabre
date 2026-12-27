@@ -1,8 +1,8 @@
 # WebAssembly target
 
-Status: planned. No backend, assembler driver or linker consumes these facts
-yet (`STATUS.md`); `assembler/src/wasm.sabre` holds the bootstrap-readable
-binary encoders.
+Status: `assembler/src/wasm.sabre` builds a module with an exported
+`main() -> I32` from opcode bytes. SABRE source lowering and host runtime
+integration are pending (`STATUS.md`).
 
 ## Identity
 

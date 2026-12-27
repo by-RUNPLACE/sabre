@@ -11,6 +11,19 @@ SABRE programs.
   first five are one-line expression examples; the four feature examples carry
   a header comment.
 
+`stage0/native_control.sabre` exercises a posttest loop, integer pattern
+dispatch, nested `give` and a call with I32 parameters. On Windows, run
+from the repo root with the following commands.
+
+```powershell
+bootstrap/stage0/seed.exe --native examples/stage0/native_control.sabre example.exe
+./example.exe
+echo $LASTEXITCODE
+```
+
+The executable returns 42. Passing the source path alone to the seed runs
+the same source in the interpreter.
+
 Every file is valid SABRE according to `../specification/`. If an example and
 the specification disagree, the specification wins and the example is fixed.
 
@@ -40,7 +53,7 @@ Recorded 2026-12-21 by running each program with the seed injected from
 | `control_flow.sabre` | `select`, the four `repeat` forms, `stop`/`skip` | 0 | `total=347` |
 | `arrays.sabre` | literals, indexing, element stores, `len`, sort/search | 0 | `len=5 sort=5 data=1 3 5 7 9 sum=25 find9=4 find4=-1 grid10=30 gridlen=2` |
 | `routines.sabre` | recursion and mutual recursion | 0 | `fact(5)=120 fib(10)=55 is_even(10)=1 is_odd(7)=1` |
-| `text_and_files.sabre` | Text equality/`len`, `file.save` + `file.read` | 0 | `eq=1 ne=1 len=5 stage0 file round trip same=1` |
+| `text_and_files.sabre` | Text equality, `len`, concatenation and file I/O | 0 | `eq=1 ne=1 len=5 stage0 file round trip same=1` |
 | `select_patterns.sabre` | select patterns: literals, wildcard, binding arms, array literals | 0 | `total=97 points=74 char=A label=warn outer=misc` |
 | `record_inventory.sabre` | records: literals, field reads, direct and chained field assignment | 0 | `before=10 after=25 cap=10 fit=1` |
 | `defer_scopes.sabre` | `defer` LIFO, per-iteration defers, block and arm scoping | 0 | `sum=(iter 0) (iter 1) (iter 2) [body] [defer 10] 3 value=3 inner=101 inner=101 outer=1 arm=8 back=1` |
@@ -100,13 +113,13 @@ stay inside it:
   checked through them, but there is no file loading or separate compilation,
   so `arrays.sabre` copies its `sum`, `find` and `sort` routines into the file
   instead of loading them from `stdlib/core`.
-- Text has no concatenation, slicing or escape sequences, so output is built
-  from several `console.write` calls and each program writes one line.
+- Text supports concatenation and escapes. Slicing is pending. The examples
+  also use successive `console.write` calls to print numbers alongside Text.
 - Every value is one 64-bit word. `arithmetic.sabre` casts with `as I8`/`as U8`;
   `I128`/`U128` and non-integer cast targets are parse errors.
 - There is no `Bool` type: comparisons yield 0 or 1, and `select` arms match
   those integer literals.
-- Arrays live on a 4096-byte heap, so the examples use at most five elements
+- Arrays live on an 8192-byte heap, so the examples use short arrays
   (the sort is quadratic in the element count but allocation is per literal).
 - A routine takes at most four parameters; `find` takes three.
 - Parameters are immutable. `sort` sorts through `change b = a`, an alias of

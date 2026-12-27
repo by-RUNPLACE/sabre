@@ -3,17 +3,19 @@ unit sabre.assembler.driver;
 // Assembler driver: labels, two-pass layout, branch fixups.
 // Records: 4 I64 words {kind,a,b,c}: 1 mov r64,imm64 {reg,imm},
 // 3 alu r/m64,r64 {op,rm,reg} (add..cmp 0..5), 4 jmp rel8 {label},
-// 5 jmp rel32 {label}, 6 ret, 7 label {name}.
+// 5 jmp rel32 {label}, 6 ret, 7 label {name}, 8 syscall.
 // Labels [count,name,offset,...]; fixups [count,name,pos,size,...]; out
 // [count,byte,...]. Pass 1 defines labels and sizes; pass 2 emits and
 // resolves rel = target-(pos+size). Errors: 1 unknown label, 2 duplicate
-// label, 3 branch out of range. Tables are fixed-capacity, caller-owned.
+// label, 3 branch out of range, 4 invalid record, 5 exhausted table.
+// Tables are fixed-capacity, caller-owned and may contain prior results.
 // ctx = [count,prog,labels,fixups,out]; asm(ctx) gives 0 or -errorId.
 // Mirrors the used modrm.sabre/encoder.sabre forms (no module linking).
 
 routine rl(r: I64) -> I64 { give r % 8; }
 routine rh(r: I64) -> I64 { give r / 8; }
 routine lb(n: I64) -> I64 { give ((n % 256) + 256) % 256; }
+routine regOk(r: I64) -> I64 { give (r >= 0) * (r <= 15); }
 
 routine em(o: I64, b: I64) -> I64 {
     change w: I64 = o;
@@ -34,9 +36,9 @@ routine fl(l: I64, n: Text) -> I64 {
     give -1;
 }
 
-// First pass: define labels, sum sizes. Gives the size or -2.
+// First pass: define labels and give the ending offset, or a negative error.
 routine lp(x: I64) -> I64 {
-    change o: I64 = 0;
+    change o: I64 = x[4][0];
     change i: I64 = 0;
     repeat i < x[0] * 4 {
         value k = x[1][i];
@@ -48,17 +50,30 @@ routine lp(x: I64) -> I64 {
                     _ => {
                         change l: I64 = x[2];
                         value c = l[0];
+                        select 2 + c * 2 >= len(l) { true => { give -5; } }
                         l[1 + c * 2] = n;
                         l[2 + c * 2] = o;
                         l[0] = c + 1;
                     }
                 }
             }
-            1 => { o = o + 10; }
-            3 => { o = o + 3; }
+            1 => {
+                select regOk(x[1][i + 1]) == 0 { true => { give -4; } }
+                o = o + 10;
+            }
+            3 => {
+                value op = x[1][i + 1];
+                select (op < 0) + (op > 5) { 0 => {} _ => { give -4; } }
+                select regOk(x[1][i + 2]) * regOk(x[1][i + 3]) == 0 {
+                    true => { give -4; }
+                }
+                o = o + 3;
+            }
             4 => { o = o + 2; }
             5 => { o = o + 5; }
-            _ => { o = o + 1; }
+            6 => { o = o + 1; }
+            8 => { o = o + 2; }
+            _ => { give -4; }
         }
         i = i + 4;
     }
@@ -66,14 +81,10 @@ routine lp(x: I64) -> I64 {
 }
 
 // Branch: append the fixup, resolve and range-check it, emit size bytes.
-// e is the first error so far (0 or negative); gives e or a new error.
-routine bf(x: I64, n: Text, s: I64, e: I64) -> I64 {
-    select e < 0 {
-        1 => { give e; }
-        _ => { }
-    }
+routine bf(x: I64, n: Text, s: I64) -> I64 {
     change f: I64 = x[3];
     value c = f[0];
+    select 3 + c * 3 >= len(f) { true => { give -5; } }
     f[1 + c * 3] = n;
     f[2 + c * 3] = x[4][0];
     f[3 + c * 3] = s;
@@ -121,14 +132,17 @@ routine ep(x: I64) -> I64 {
             }
             3 => {
                 em(o, 72 + rh(x[1][i + 3]) * 4 + rh(b));
-                em(o, 1 + 8 * (a + 2 * (a / 2)));
+                // The ALU opcode gap is between OR (09) and AND (21).
+                em(o, 1 + 8 * a + 16 * (a >= 2));
                 em(o, 192 + rl(x[1][i + 3]) * 8 + rl(b));
             }
-            4 => { em(o, 235); e = bf(x, a, 1, e); }
-            5 => { em(o, 233); e = bf(x, a, 4, e); }
+            4 => { em(o, 235); e = bf(x, a, 1); }
+            5 => { em(o, 233); e = bf(x, a, 4); }
+            6 => { em(o, 195); }
             7 => { }
-            _ => { em(o, 195); }
+            8 => { em(o, 15); em(o, 5); }
         }
+        select e < 0 { true => { give e; } }
         i = i + 4;
     }
     give e;
@@ -136,10 +150,37 @@ routine ep(x: I64) -> I64 {
 
 // Assemble ctx = [count,prog,labels,fixups,out]; gives 0 or -errorId.
 expose routine asm(x: I64) -> I64 {
-    value s = lp(x);
-    select s < 0 {
-        1 => { give s; }
-        _ => { }
+    select len(x) < 5 { true => { give -4; } }
+    value records = x[0];
+    select (records < 0) + (records > len(x[1]) / 4) {
+        0 => {}
+        _ => { give -4; }
     }
-    give ep(x);
+    change labels = x[2];
+    change fixups = x[3];
+    change out = x[4];
+    select (len(labels) == 0) + (len(fixups) == 0) + (len(out) == 0) {
+        0 => {}
+        _ => { give -5; }
+    }
+    value labelsBefore = labels[0];
+    value fixupsBefore = fixups[0];
+    value bytesBefore = out[0];
+    select (labelsBefore < 0) + (labelsBefore > (len(labels) - 1) / 2)
+        + (fixupsBefore < 0) + (fixupsBefore > (len(fixups) - 1) / 3)
+        + (bytesBefore < 0) + (bytesBefore >= len(out)) {
+        0 => {}
+        _ => { give -4; }
+    }
+    change status = lp(x);
+    select status >= len(out) { true => { status = -5; } }
+    select status >= 0 { true => { status = ep(x); } }
+    select status < 0 {
+        true => {
+            labels[0] = labelsBefore;
+            fixups[0] = fixupsBefore;
+            out[0] = bytesBefore;
+        }
+    }
+    give status;
 }

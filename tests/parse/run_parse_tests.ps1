@@ -29,6 +29,7 @@ New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 $original = Get-Location
 $passed = 0
 $failed = 0
+$parserRegressionExit = 1
 try {
     Set-Location $scratch
     foreach ($file in ($files | Sort-Object FullName)) {
@@ -44,6 +45,17 @@ try {
             Write-Output ("FAIL  {0}: expected exit 0, got {1}; output [{2}]" -f $rel, $code, $raw.Trim())
         }
     }
+    $parserSource = [IO.File]::ReadAllText((Join-Path $root 'compiler\src\parser.sabre'))
+    $parserCases = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'parser_regressions.sabre'))
+    $parserProbe = Join-Path $scratch 'parser_probe.sabre'
+    [IO.File]::WriteAllText($parserProbe, "$parserSource`n$parserCases", [Text.UTF8Encoding]::new($false))
+    & $seed $parserProbe
+    $parserRegressionExit = $LASTEXITCODE
+    if ($parserRegressionExit -eq 0) {
+        Write-Output 'PASS  parser token-stream regressions'
+    } else {
+        Write-Output "FAIL  parser token-stream regressions (exit $parserRegressionExit)"
+    }
 }
 finally {
     Set-Location $original
@@ -52,4 +64,4 @@ finally {
 
 Write-Output ''
 Write-Output ("{0} passed, {1} failed, {2} units checked" -f $passed, $failed, $files.Count)
-if ($failed -ne 0) { exit 1 }
+if ($failed -ne 0 -or $parserRegressionExit -ne 0) { exit 1 }

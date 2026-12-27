@@ -26,3 +26,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_emit_test.p
 Options: `-ScratchDir <dir>` uses that working directory instead of a fresh
 temp directory; `-KeepScratch` keeps it. The emitter source path is passed
 quoted as argv[1], so a repository path containing spaces works.
+
+`run_elf_tests.ps1` feeds records to the SABRE x64 assembler and uses the
+SABRE AArch64 encoders. Both results are written with `elf_image.sabre`.
+The harness compares the machine code, checks the program headers and
+rejects an AArch64 entry with a partial instruction. It runs on Windows
+and checks binary structure. The Linux loader and runtime are unverified.
+
+`run_wasm_tests.ps1` invokes the SABRE module builder, then compares the
+files against byte fixtures with one-byte and multibyte section lengths.

@@ -1,13 +1,9 @@
 # SABRE production queue
 
-Rule: whenever a subagent slot frees, launch the next area with the broadest
-verifiable mandate, verify its result, commit it, and mark it here. Production
-never stops while areas remain. "Everything" is reached by completing areas in
-order, not by declaring it done.
+This queue records development areas and their acceptance tests. See
+[STATUS.md](../STATUS.md) for current implementation and verification.
 
-Every area entry: scope, status, evidence (commit / test result).
-
-## Running
+## Work recorded on 2026-12-23
 
 - 20 subagents in flight in disjoint areas (2026-12-23):
   generics completion in the seed (`seed.hex`); assembler `memory_alu_more`;
@@ -16,15 +12,7 @@ Every area entry: scope, status, evidence (commit / test result).
   `imports_build`; runtime `stdio`/`io`; stdlib collections domain; stdlib core
   more routines; tools disassembler; tools linter; tools debugger/profiler;
   packages registry/cache/fetch; selfhost lexer; spec conformance cases
-  (169+); compile-fail cases; examples. Each finished area is verified by the
-  main session, documented, committed and pushed, then replaced.
-
-## Blocked
-
-- Blocked by the free subagent model quota (repeated 'Free usage limit reached' on every launch); relaunch when the quota allows. The deep-nesting seed fix is queued behind it.
-
-## Defect findings
-
+  (169+); compile-fail cases; examples.
 
 ## Next areas (in order)
 
@@ -33,18 +21,36 @@ list below has been superseded; contracts, generics, hex/binary/octal
 literals, Text byte indexing, argv access, short-circuit operands, records,
 variants, `defer`, `unsafe`, nested comments and long sources are done):
 
-1. stage0 remaining language basics: Text slicing and concatenation
-   (`+` on Text parses but is not a defined operation), short-circuit
-   `&&`/`||` short-circuit in expressions works, but Text `+` concatenation is not implemented (Text arithmetic `+ - * / %` are clean parse errors, not pointer arithmetic) and Text slicing is not supported;
-   `within`, `parallel`, floats, global `value`, function values/closures,
-   `meta`, multi-file modules and a larger binding/routine table.
+1. Stage0 remaining language basics include Text slicing,
+   `within`, `parallel`, floats, global `value`, function values and
+   closures, `meta`, multi-file modules and larger tables.
 2. Link a runnable SABRE compiler driver (`sabrec`/selfhost) from the
-   compiler, assembler, linker and runtime SABRE source units; today only
-   the seed and the `linker/src/emit.sabre` probe executable run.
+   compiler, assembler, linker and runtime SABRE source units. Integrate
+   and expand the existing PE, ELF and WebAssembly output paths.
 3. Complete the stdlib domains that are still planned (networking, data,
    time, crypto, concurrency, testing) and build them as modules.
-4. Cross-targets (ELF/Linux, ARM64, WASM, Darwin), incremental
-   compilation and debug info.
+4. Target runtimes and conformance, including loading the ELF probes on
+   Linux x64/AArch64 and completing the Windows ARM64 and Darwin image paths.
+   Incremental compilation and debug info are still pending.
+
+## Rust source review
+
+The supplied source export contained 40,317 `.rs` blocks in 4,284,616
+lines. It was scanned in full to inventory the compiler, libraries, tools
+and tests. It contains only Rust source files. The parts below were examined
+in detail. Implementation follows the SABRE specification and retains the
+hand-encoded seed and SABRE toolchain.
+
+| Rust source reviewed | Application to SABRE | Acceptance evidence |
+| --- | --- | --- |
+| `compiler/rustc_hir_analysis/src/collect.rs`, `rustc_ast_lowering`, `rustc_interface` | Collect declarations before checking and lowering bodies. The native seed now does this within one file. Integrate it with the module graph and compiler resolver. | Forward and mutual calls compile to working PE. The module driver must also reject unresolved paths and correctly link cross-file references. |
+| `rustc_mir_build`, `rustc_borrowck`, move-data and initialization analyses | Lower control flow to explicit edges in SIR before analyzing moves, initialization and loans. The native seed intersects initialization at direct branches. | A source-to-SIR suite must exercise partially initialized values, moves, aliasing, cleanup and diagnostics on rejected code. |
+| `rustc_target`, `rustc_codegen_ssa`, `rustc_monomorphize` | Keep ABI, instruction selection, relocations and image formats explicit at target boundaries. | Run the same SABRE program under each target loader with real ABI calls and exit values. Check image headers and relocations separately. |
+| `library/core`, `library/alloc`, `library/std` | Separate platform-independent core and allocation contracts from OS interfaces. | Build and link library modules, then run platform and freestanding programs using the corresponding domains. |
+| `src/bootstrap`, `src/tools/compiletest`, rustdoc, Clippy, rustfmt and rust-analyzer | Keep bootstrap and conformance suites distinct. Fixtures should state whether they compile, fail to compile, run, or trap. Retain SABRE's text and structured diagnostic contracts. | Rebuild the compiler with itself, compare reproducible outputs, and verify the command-line tools on real programs. |
+
+The SIR, target and tooling acceptance tests describe open integration work.
+Current measured results are recorded in [STATUS.md](../STATUS.md).
 
 ## Snapshot (2026-12-21, verified after the last merge)
 

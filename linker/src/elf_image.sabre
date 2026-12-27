@@ -1,0 +1,119 @@
+// ELF64 executable image builder for raw, position-independent Linux entry code.
+// One read/execute PT_LOAD and a non-executable PT_GNU_STACK. No relocations.
+unit sabre.linker.elf_image;
+
+routine putLe(out, offset: I64, number: I64, width: I64) {
+    change image = out;
+    change index = 0;
+    change bits = number;
+    repeat index < width {
+        image[offset + index] = bits & 255;
+        bits = bits >> 8;
+        index = index + 1;
+    }
+}
+
+// Returns the mapped extent or -1 for a bad architecture, code or capacity.
+// file.read supplies the entry bytes through stage0's byte-indexable Text.
+expose routine writeElf(out, code: Text, machine: I64) -> I64 {
+    value codeSize = len(code);
+    select machine {
+        62 => {}
+        183 => {
+            select codeSize % 4 {
+                0 => {}
+                _ => { give -1; }
+            }
+        }
+        _ => { give -1; }
+    }
+    value entryOffset = 176; // Elf64_Ehdr + two Elf64_Phdr entries.
+    value imageSize = entryOffset + codeSize;
+    select codeSize == 0 {
+        true => { give -1; }
+    }
+    select imageSize > len(out) {
+        true => { give -1; }
+    }
+    change image = out;
+    change i = 0;
+    repeat i < len(image) {
+        image[i] = 0;
+        i = i + 1;
+    }
+
+    value imageBase = 0x400000;
+    putLe(image, 0, 0x00010102464C457F, 8); // ELF64, little-endian, version 1.
+    putLe(image, 16, 2, 2); // ET_EXEC.
+    putLe(image, 18, machine, 2);
+    putLe(image, 20, 1, 4); // EV_CURRENT.
+    putLe(image, 24, imageBase + entryOffset, 8);
+    putLe(image, 32, 64, 8); // e_phoff.
+    putLe(image, 52, 64, 2); // e_ehsize.
+    putLe(image, 54, 56, 2); // e_phentsize.
+    putLe(image, 56, 2, 2); // e_phnum.
+
+    putLe(image, 64, 1, 4); // PT_LOAD.
+    putLe(image, 68, 5, 4); // PF_R | PF_X.
+    putLe(image, 80, imageBase, 8);
+    putLe(image, 88, imageBase, 8);
+    putLe(image, 96, imageSize, 8);
+    putLe(image, 104, imageSize, 8);
+    putLe(image, 112, 65536, 8); // Covers 4 KiB and 64 KiB Linux pages.
+
+    putLe(image, 120, 0x6474E551, 4); // PT_GNU_STACK.
+    putLe(image, 124, 6, 4); // PF_R | PF_W.
+    putLe(image, 168, 16, 8);
+
+    i = 0;
+    repeat i < codeSize {
+        image[entryOffset + i] = code[i];
+        i = i + 1;
+    }
+    give imageSize;
+}
+
+routine usage() {
+    console.write("usage: elf_image.sabre <x86_64-linux|aarch64-linux> <entry.bin> <output.elf>\n");
+}
+
+unit main() -> I32 {
+    select argc() {
+        0 => { usage(); give 0; }
+        3 => {}
+        _ => { usage(); give 1; }
+    }
+    change machine = 0;
+    select argv(0) {
+        "x86_64-linux" => { machine = 62; }
+        "aarch64-linux" => { machine = 183; }
+        _ => { usage(); give 1; }
+    }
+    value code = file.read(argv(1));
+    select len(code) > 336 {
+        true => { console.write("elf_image: entry exceeds 336 bytes\n"); give 1; }
+    }
+    change image = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
+    select writeElf(image, code, machine) < 0 {
+        true => { console.write("elf_image: invalid entry code size\n"); give 1; }
+    }
+    file.save(argv(2), image);
+    give 0;
+}

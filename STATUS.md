@@ -1,43 +1,72 @@
 # Status
 
-Updated 2026-12-23. States: NOT STARTED, PLANNED, IN DEVELOPMENT, IMPLEMENTED,
+Updated 2026-12-26. States: NOT STARTED, PLANNED, IN DEVELOPMENT, IMPLEMENTED,
 TESTED, STABLE. Nothing here is STABLE.
 
 ## Summary
 
-SABRE has a working machine-code bootstrap seed and a draft language
-specification. Compiler, runtime, assembler and tool sources are staged as
-SABRE source units (front end, IR, encoders, linker emitters, tools) and are
-parse-checked by the seed; no linked SABRE compiler/runtime exists yet.
-The standard library has 26 modules with 180 exposed routines and 157
-unit-test programs run by the stage0 seed; no module build path. The PE
-emitter `linker/src/emit.sabre` runs on the seed and writes a 1536-byte
-Windows x64 console executable. No self-hosting claim.
+The hand-encoded Windows x64 seed interprets a SABRE subset and can compile
+an I32 subset to Windows x64 PE32+ and Linux x64/AArch64 ELF64. The native
+subset covers local bindings, definite initialization, checked arithmetic,
+scoped loops, I32 selects with binding patterns and recursive routines.
+The native compiler checks reachable returns in the entry unit and routines.
+Windows output runs locally. Linux output is checked by inspecting
+its headers, instructions and branch targets. The SABRE-written compiler
+and native runtime are still unlinked. Self-hosting is pending.
+
+The intended pipeline is source → tokens → AST → resolution and types →
+ownership → HIR and SIR → optimization → machine instructions → SABRE
+assembler and linker → target runtime. Stage0's default mode directly
+evaluates source. In native mode it lowers a restricted source subset
+directly to instructions and does its own image layout and branch fixups.
+The separate WebAssembly probe starts with an opcode stream.
 
 ## Subsystems
 
 | Subsystem | State | Details | Evidence |
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
-| stage0 seed (PE32+) | TESTED | 61952-byte (0xF200) hand-encoded PE, image 0x10000; writes output through `kernel32` imports; Windows x64 only | `bootstrap/stage0/README.md`, runs with expected exit codes |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped; patterns are `_`, integer/Text/Char/`true`/`false`/array literals, identifier bindings scoped to the arm and `Name.Case` variant paths); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads and direct field assignment; up to 4 types and 16 fields), basic variants (declarations, `Name.Case` tagged heap values, payload fields with positional/named construction and payload patterns in select; up to 4 types, 16 cases and 32 fields), contracts (declarations with required/default members and associated types, `extend Type conforms C` with conformance checking, method dispatch with `self`; up to 4 contracts and 16 members), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `()` unit literal (represented as 0), `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 128-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads a `.sabre` source file from argv (4 KB buffer; a quoted path is copied without its quotes, so paths with spaces load) or uses the built-in source. | 692/692 tests in `tests/stage0/run_tests.ps1`; 196/196 spec cases in `tests/spec/run_spec_tests.ps1`; 30/30 programs in `tests/e2e/run_e2e_tests.ps1` |
-| Native compiler (SABRE to x86-64) | IN DEVELOPMENT | front-end SABRE source: token ids/predicates, keyword lookup and a recursive-descent expression/statement-skeleton parser over an integer token stream; parse-checked by the seed, no driver or codegen yet | `compiler/src/` |
-| Type checker | NOT STARTED | specified | `specification/types.md` |
-| Ownership / borrow checker | NOT STARTED | specified | `specification/ownership.md` |
-| IR and optimizer | NOT STARTED | specified | `compiler/README.md` |
-| Object writer / linker | IN DEVELOPMENT | `linker/src/emit.sabre` emits a 1536-byte Windows x64 console PE32+ executable from SABRE: `.text` and `.idata` sections, KERNEL32 `GetStdHandle`/`WriteFile`/`ExitProcess` imports, writes `SABRE OK` + LF and exits 42, computed PE checksum, one `RUNTIME_FUNCTION` + `UNWIND_INFO`, one DIR64 base relocation with `DYNAMIC_BASE` and `NX_COMPAT`; verified byte-identical against an inspected reference, run under ASLR at a randomized base and covered by `tests/linker/run_emit_test.ps1` (36 checks); `layout`, `imports`, `image`, `image_header`, `pe`, `header_check`, `layout_check` are parse-checked units only; no object writer or general linking yet | `linker/README.md`, `tests/linker/` |
-| Assembler (x86-64 encoders) | IN DEVELOPMENT | SABRE source units `assembler/src`: `modrm` (REX/ModRM/SIB helpers), `encoder` (register move/ALU, immediate, jumps, call/ret, push/pop), `encoder_extra` (shifts, inc/dec, neg/not, setcc), `memory` and `memory_alu` (mov/lea/ALU/push/pop with memory operands including RIP-relative, SIB for RSP/R12, RBP/R13 disp0, disp8/disp32 selection); hand-computed probes are permanent unit tests (`asm_modrm`, `asm_memory`, `asm_bytes`, `asm_encoder`) and every unit is parse-checked by the seed; no assembler driver, labels, relocations or SSE yet | `assembler/src/` |
-| Runtime | IN DEVELOPMENT | SABRE source in `runtime/src`: exit-code mapping, panic and trap records, allocator bookkeeping and the start contract (93 probe checks); parse-checked only, no executable runtime | `runtime/src/` |
-| Standard library | IN DEVELOPMENT | 26 modules: core (`prelude`, `array`, `math`, `sort`, `bits`, `integer`, `stack`, `queue`, `set`, `map`, `heap`), collections (`bit_set`, `deque`, `dynamic_array`, `list`, `ordered_map`, `ordered_map_ops`), io (`path`, `buffer`), math (`matrix`, `matrix_ops`, `rng`, `stats`), random, text (`text`, `utf8`); all 180 exposed routines have unit-test programs (157 programs passing on the stage0 seed; each embeds the routine verbatim); collections keep state in caller-owned arrays; no compiler or runtime can build modules yet; domain layout in `standard/README.md` | `stdlib/`, `tests/unit/`, `standard/README.md` |
-| Package manager / build system | NOT STARTED | interfaces specified | `specification/tooling.md` |
-| CLI (`sabre`, `sabrec`) | NOT STARTED | interfaces specified | `specification/tooling.md` |
-| Formatter / test runner / docs | NOT STARTED | interfaces specified | `specification/tooling.md` |
-| LSP | NOT STARTED | capabilities specified | `specification/tooling.md` |
-| Debugger / profiler / analyzer | NOT STARTED | interfaces specified | `specification/tooling.md` |
-| Linux ELF target | NOT STARTED | specified | `specification/abi.md` |
-| ARM64 / WASM targets | NOT STARTED | planned | `targets/` |
+| stage0 seed (PE32+) | TESTED | 82432-byte (0x14200) hand-encoded PE, image 0x15000, Windows x64 | `bootstrap/stage0/README.md`, built-in exit 46 |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped; patterns are `_`, integer/Text/Char/`true`/`false`/array literals, identifier bindings scoped to the arm and `Name.Case` variant paths); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads and direct field assignment; up to 4 types and 16 fields), basic variants (declarations, `Name.Case` tagged heap values, payload fields with positional/named construction and payload patterns in select; up to 4 types, 16 cases and 32 fields), contracts (declarations with required/default members and associated types, `extend Type conforms C` with conformance checking, method dispatch with `self`; up to 4 contracts and 16 members), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `()` unit literal (represented as 0), `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 128-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads a `.sabre` source file from argv (8 KiB source buffer; a quoted path is copied without its quotes, so paths with spaces load) or uses the built-in source. | 703/703 tests in `tests/stage0/run_tests.ps1`; 196/196 spec cases in `tests/spec/run_spec_tests.ps1`; 30/30 programs in `tests/e2e/run_e2e_tests.ps1` |
+| Native compiler | IN DEVELOPMENT | `seed.exe --native` compiles an I32 subset to x64 and AArch64. The SABRE-written front end, resolver, diagnostics, checked IR and code generation helpers are still separate from the `sabrec` driver. | `bootstrap/stage0/README.md`, `compiler/src/`, `selfhost/` |
+| Type checker | IN DEVELOPMENT | Rule and unification units without source-driver integration | `compiler/src/typecheck*.sabre`, `selfhost/typecheck*.sabre` |
+| Ownership / borrow checker | IN DEVELOPMENT | Native I32 locals have definite-initialization checks. State, region and error helpers are separate; a whole-program checker is pending. | `bootstrap/stage0/seed.hex`, `compiler/src/ownership.sabre`, `specification/borrowck.md` |
+| IR and optimizer | IN DEVELOPMENT | AST/HIR/SIR structures, lowering, optimizer and cache helpers. No whole-program lowering or optimizer integration. | `compiler/src/hir.sabre`, `sir_lower.sabre`, `optimizer.sabre`, `incremental.sabre` |
+| Object writer / linker | IN DEVELOPMENT | Fixed PE32+ probe, sectionless ELF64 writer for x86-64 and AArch64, object/import/relocation and Mach-O, CodeView and map helpers. General object loading, linking and runtime integration are pending. | `linker/src/`, `tests/linker/` |
+| Assembler | IN DEVELOPMENT | SABRE x64 instruction encoders and a two-pass driver over a small instruction-record subset. AArch64 encoders and a WebAssembly module builder are exercised by artifact tests. A complete instruction frontend and compiler integration remain open. | `assembler/src/`, `tests/linker/` |
+| Runtime | IN DEVELOPMENT | SABRE source for startup, panic, traps, allocation, synchronization and task contracts. Stage0 runs helper tests. A linked runtime is pending. | `runtime/src/`, `tests/runtime/` |
+| Standard library | IN DEVELOPMENT | Core, collections, I/O, maths, random, Text/UTF-8 and option/result sources. The unit suite exercises copied routines on stage0. Separate module builds and platform domains are pending. | `stdlib/`, `tests/unit/`, `standard/README.md` |
+| Package manager / build system | IN DEVELOPMENT | Manifest, version/range, graph, lockfile, workspace and registry helpers. No end-to-end package build. | `packages/src/`, `tests/packages/` |
+| CLI (`sabre`, `sabrec`) | IN DEVELOPMENT | Argument tables and dispatch helpers. `compiler/src/main.sabre` handles help/version on stage0. | `tools/src/`, `tests/tools/` |
+| Formatter / test runner / docs | IN DEVELOPMENT | Formatter and test runner helpers. No complete tools or generator. | `tools/src/` |
+| LSP | IN DEVELOPMENT | Server, protocol, state and dispatch source. No linked language server. | `tools/src/lsp_*.sabre` |
+| Debugger / profiler / analyzer | IN DEVELOPMENT | Debug/DAP, disassembly and profiler helpers. No linked tools. | `tools/src/` |
+| Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Independent assembler and ELF writer probes also cover x64 and AArch64. Linux execution, runtime and conformance pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
+| Other targets | IN DEVELOPMENT | Windows ARM64 and macOS x64/ARM64 have notes or helper code. WebAssembly byte fixtures run in an engine. Freestanding x64 is planned. | `targets/`, `assembler/src/wasm.sabre` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
-| CI | PLANNED | workflow defined for stage0; no run recorded in this environment | `.github/workflows/bootstrap.yml` |
+| CI | IN DEVELOPMENT | Windows suites and Linux x64/AArch64 execution jobs are configured. The ELF export step passed locally. A hosted run is pending. | `.github/workflows/bootstrap.yml` |
+
+## Current verification
+
+The Windows seed exited 46. The native suite passed 115 checks covering Windows
+execution, x64/AArch64 instruction and image structure, call fixups, ABI
+registers, unwind ranges, pattern bindings and definite-initialization diagnostics.
+The ELF export compiled 58 executable cases per Linux target for the hosted
+execution jobs.
+Stage0 passed 703 cases, specification 196,
+end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
+and packages 30. The parse suite checked 159 source units and the parser
+token-stream fixture. The ELF tests checked headers and assembled entry
+bytes for two machines and rejected partial AArch64 instructions. The
+WebAssembly tests checked two modules. All 59 existing
+fuzz inputs replayed with zero process crashes or timeouts. The 11 benchmark
+programs passed a one-run smoke check.
+
+[The harnesses](tests/README.md) distinguish interpreted programs, source
+units that only parse, and tests that exercise the assembled outputs.
+The compile-fail suite asserts the seed's generic diagnostic text.
+Full source compilation, static safety, Linux/ARM64 execution and self-hosted
+rebuilds have separate acceptance criteria and remain pending.
 
 ## Milestones
 
@@ -46,9 +75,9 @@ Windows x64 console executable. No self-hosting claim.
 | A identity and formal grammar | IN DEVELOPMENT | grammar parses the examples in the spec with a reference checker |
 | B bootstrap | IN DEVELOPMENT | seed runs and evaluates `unit main() -> I32 { give 40 + 2; }` as 42 |
 | C lexer and parser | IN DEVELOPMENT | stage0 parses the Core subset; every grammar production has a test |
-| D type system and semantic analysis | NOT STARTED | well-typed examples accepted, ill-typed rejected with stable diagnostics |
-| E native x86-64 backend | NOT STARTED | generated functions match hand-computed exit codes and memory state |
-| F native executables and linking | NOT STARTED | `sabrec` output is a valid PE32+ and ELF64 executable that runs |
+| D type system and semantic analysis | IN DEVELOPMENT | well-typed examples accepted, ill-typed rejected with stable diagnostics |
+| E native x86-64 backend | IN DEVELOPMENT | generated functions match hand-computed exit codes and memory state |
+| F native executables and linking | IN DEVELOPMENT | `sabrec` output is a valid PE32+ and ELF64 executable that runs |
 | G complete core language | NOT STARTED | full Core conformance suite passes |
 | H ownership and memory safety | NOT STARTED | use-after-move and double-free tests are rejected; safe programs accepted |
 | I generics, contracts, meta | NOT STARTED | generic instantiations and contract dispatch tests pass |
@@ -64,23 +93,25 @@ Windows x64 console executable. No self-hosting claim.
 
 ## Known limitations of stage0
 
-- Only the listed subset: no explicit generic arguments at use sites, pointers, module
-  resolution, `within`, `parallel` or meta. Records and variants exist in
-  their basic forms.
-- `use` resolves aliases only within one source file; there is no module graph;
-  parsed and ignored, so visibility is not enforced.
+- Generic declarations and explicit generic arguments are parsed and
+  ignored. Instantiation, pointers, full module resolution, `within`,
+  `parallel` and meta are pending.
+- `use` resolves aliases only within one source file. A private routine is
+  reachable through its own module alias. Loading and linking separate modules
+  are pending. Stage0 also accepts `unit dotted.name;`, a header form missing
+  from the `unit_decl` production.
 - `()` parses as the unit literal but is represented as the integer 0; stage0
   has no `Unit` type.
 - Arrays are literals, indexing and element assignment only: indexing and
   element assignment are bounds checked against the array heap (a base outside
-  it is rejected), and an allocation that would pass the 4096-byte heap end
+  it is rejected), and an allocation that would pass the 8192-byte heap end
   prints `SABRE: heap exhausted` and exits 6. There is no heap reclamation, so
   a loop that allocates eventually exhausts the heap. Escaped `Text` literals
   also allocate from this heap.
 - `Text` supports literals with `\n \r \t \\ \' \" \0 \u{HEX}` escapes,
   bindings, `console.write`, `file.save` content, `file.read` results,
-  `==`/`!=` and `< <= > >=` by content, `len` and byte indexing `text[i]`: no concatenation,
-  slicing or mutation. Equality and ordering compare descriptor contents
+  `==`/`!=` and `< <= > >=` by content, `len`, byte indexing `text[i]` and checked concatenation. Slicing and
+  mutation are pending. Equality and ordering compare descriptor contents
   (length and bytes; ordering is byte-lexicographic, a shorter prefix first);
   a value outside the text descriptor range compares as an integer. Text can
   contain NUL through `\0`; file paths stop at the first NUL.
@@ -112,13 +143,13 @@ Windows x64 console executable. No self-hosting claim.
   is not diagnosed.
 - `file.save`/`file.read` have no append, delete, exists or directory
   operations; paths are limited to 259 bytes (a longer path is a parse
-  error); `file.read` takes at most the remaining 4 KB heap and truncates a
+  error); `file.read` takes at most the remaining 8 KiB heap and truncates a
   larger file without a diagnostic; Win32 failures print `SABRE: io error`
   and exit 2; the module name is not validated (`file.write`/`console.read`
   are accepted); the path scratch buffer at 0x7408 is shared with
   `quoted_path_copy` (quoted source paths) and the runtime is single-threaded.
-- The comment pre-pass scans 4095 of the 4096 source bytes; the last byte is
-  left for the two-character lookahead.
+- The source buffer is fixed at 8192 bytes. Source or file content beyond
+  the available buffer can be truncated.
 - `stop`/`skip` unwind immediately out of `select` arms, nested blocks and routine calls (the calling statement is abandoned when the call returns). A `stop` in a routine called from a loop condition abandons the loop and the enclosing block instead of resuming it.
 - `select` supports `_`, integer/Text/Char/`true`/`false`/array literal
   patterns, identifier bindings and `Name.Case` variant paths and payload patterns
@@ -146,7 +177,7 @@ Windows x64 console executable. No self-hosting claim.
   there is no typed literal adaptation, so the minimum integer is written
   `0 - 9223372036854775807 - 1`.
 - At most 128 live bindings, 128 routines, 4 parameters per routine, 8
-  arguments per call and 32 `Text` values (literals and `file.read`
+  arguments per call and 56 `Text` values (literals and `file.read`
   results). Routine-table overflow is
   diagnosed as a parse error; the binding table is now diagnosed too
   (`add_var_checked`); exceeding the other tables is not diagnosed.
@@ -154,7 +185,8 @@ Windows x64 console executable. No self-hosting claim.
   count on exit and a call restores it on return. Lookup scans newest first;
   duplicate names are allowed.
 - Type annotations are parsed and ignored; all values are 64-bit integers.
-- Only the Windows PE target exists. ELF is specified but not implemented.
+- Only the stage0 interpreter has a host runtime. ELF and WebAssembly
+  probes produce images from instructions without a SABRE source compiler.
 - The PE has a fixed image base and no relocations.
 - A quoted source path is copied to the 0x7408 scratch buffer without its
   quotes and is limited to 259 bytes (a longer path is truncated, fails to
@@ -170,7 +202,8 @@ Windows x64 console executable. No self-hosting claim.
 - The runtime symbol tables are offset by 12 bytes from the documented design
   (they live at 0x210C instead of 0x2100) because of a displacement introduced
   during bootstrap growth. They work, but the gap is unused.
-- The PE writer exists only as hand-placed header bytes inside the seed.
+- The fixed PE probe uses a carrier-file alias. The ELF writer uses the
+  stage0 octet-array output path. General linking is pending.
 - Symbol-table offsets are documented in comments, not enforced by a tool.
 - Fifteen `.text` routine header comments in `seed.hex` name an address 12 bytes
   below the first instruction (for example `parse_block @0x1080`, first
@@ -191,13 +224,17 @@ Windows x64 console executable. No self-hosting claim.
 
 ## Known bugs
 
-No known defects in the tested subset. Coverage is narrow; see the limitations.
+The checked subset and recorded limitations are listed above. A source can
+be accepted by the seed while violating draft typing or ownership rules.
 
 ## Release checklist
 
 - [ ] stage0 subset conformance tests committed and run in CI
-- [ ] SABRE compiler builds and runs on Windows x64
-- [ ] SABRE compiler builds and runs on Linux x86-64
+- [ ] compiler and conformance programs build and run on Windows x64 and ARM64
+- [ ] compiler and conformance programs build and run on Linux x64 and AArch64
+- [ ] compiler emits conforming macOS programs for x64 and ARM64 and they run under the macOS loader
+- [ ] SABRE source compiles to conforming WebAssembly modules and runs in an engine
+- [ ] freestanding x64 programs build and run without a hosted runtime
 - [ ] ownership checker rejects and accepts the documented test corpus
 - [ ] standard library tests pass
 - [ ] package manager round-trip (new, build, test, publish-local)

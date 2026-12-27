@@ -43,6 +43,7 @@ $ioNestAT = $ioNestA.Replace('\', '\\')
 $ioNestBT = $ioNestB.Replace('\', '\\')
 $ioZeroT = $ioZero.Replace('\', '\\')
 $ioBigT = $ioBig.Replace('\', '\\')
+$ioBigUnescaped = $ioBig.Replace('\', '/')
 $ioDescT = $ioDesc.Replace('\', '\\')
 
 # Heap literals: 1024 elements need 1025 words (length + elements) = 8200 bytes,
@@ -416,7 +417,11 @@ $cases = @(
     @{ name = 'file.save with nested file.read argument'; source = "unit main() -> I32 { value a = `"$ioNestAT`"; value b = `"$ioNestBT`"; file.save(a, `"nested`"); file.save(b, file.read(a)); value t = file.read(b); console.write(t); give 0; }"; exit = 0; output = 'nested' },
     @{ name = 'file.read missing file'; source = "unit main() -> I32 { file.read(`"$ioMissingT`"); give 0; }"; exit = 2; output = 'SABRE: io error' },
     @{ name = 'file.save invalid path'; source = "unit main() -> I32 { file.save(`"$ioBadT`", `"x`"); give 0; }"; exit = 2; output = 'SABRE: io error' },
-    @{ name = 'file.save rejects non-Text content'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", 42); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.save rejects scalar content'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", 42); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.save packs octets without encoding'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [0, 13, 128, 255]); value t = file.read(`"$ioRoundT`"); give (len(t) == 4) + (t[0] == 0) + (t[1] == 13) + (t[2] == 128) + (t[3] == 255); }"; exit = 5 },
+    @{ name = 'file.save handles an empty octet array'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [1]); file.save(`"$ioRoundT`", []); give len(file.read(`"$ioRoundT`")); }"; exit = 0 },
+    @{ name = 'file.save rejects an octet below zero'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [0, -1]); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.save rejects an octet above 255'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [256]); give 0; }"; exit = 1; output = 'SABRE: parse error' },
     # Entry model: the unit body runs. A routine named main is not an entry
     # point, and `unit main;` (no block) declares nothing to execute.
     @{ name = 'unit body prints exact stdout'; source = 'unit main() { console.write("ABC"); }'; exit = 0; output = 'ABC' },
@@ -879,7 +884,14 @@ $cases = @(
     @{ name = 'binding typed Text with space before colon'; source = 'unit main() -> I32 { value x : Text = "hi"; console.write(x); give 0; }'; exit = 0; output = 'hi' },
     @{ name = 'text dot len returns byte length'; source = 'unit main() -> I32 { value a: Text = "hello"; give a.len; }'; exit = 5 },
     @{ name = 'text dot len on empty literal'; source = 'unit main() -> I32 { value a: Text = ""; give a.len; }'; exit = 0 },
-    @{ name = 'text plus text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; console.write(a + b); give 0; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'Text concatenation is left associative and preserves inputs'; source = 'unit main() -> I32 { value a = "a"; value b = "b"; value c = a + b + "c"; console.write(c); console.write(a); console.write(b); give c.len; }'; exit = 3; output = 'abcab' },
+    @{ name = 'Text concatenation with two empty operands'; source = 'unit main() -> I32 { give ("" + "").len; }'; exit = 0 },
+    @{ name = 'Text concatenation preserves NUL and UTF-8 bytes'; source = 'unit main() -> I32 { value t = "x\0" + "\u{e9}"; give (t[1] == 0) + (t[2] == 195) + (t[3] == 169); }'; exit = 3 },
+    @{ name = 'Text plus integer is a clean parse error'; source = 'unit main() -> I32 { give "a" + 1; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'integer plus Text is a clean parse error'; source = 'unit main() -> I32 { give 1 + "a"; }'; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'Text concatenation may exactly fill the heap'; source = "unit main() -> I32 { file.read(`"$ioBigUnescaped`"); give len(`"abcdef`" + `"uvwxyz`"); }"; exit = 12 },
+    @{ name = 'Text concatenation checks heap capacity'; source = "unit main() -> I32 { file.read(`"$ioBigUnescaped`"); give len(`"abcdef`" + `"uvwxyz0`"); }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'Text concatenation checks descriptor capacity'; source = 'unit main() -> I32 { value e = ""; change t = e; change n = 0; repeat n < 56 { t = t + e; n = n + 1; } give 0; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'text minus text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; give a - b; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'text times text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; give a * b; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'text div text is a clean parse error'; source = 'unit main() -> I32 { value a: Text = "a"; value b: Text = "b"; give a / b; }'; exit = 1; output = 'SABRE: parse error' },

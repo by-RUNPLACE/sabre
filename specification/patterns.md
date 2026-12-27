@@ -483,7 +483,7 @@ Special cases:
 
 Required rejections (errors):
 
-- non-exhaustive select: E3003 (proposed);
+- non-exhaustive select: E3003;
 - zero arms: a syntax error (E1001);
 - duplicate bindings, inconsistent or-pattern bindings, bad payload fields,
   bad ranges, non-`Bool` guards, invalid rest placement: the identifiers in
@@ -713,8 +713,8 @@ IR documents.
 
 Identifiers follow `diagnostics.md`. "Existing" means the identifier is already
 named in that document; "proposed" means it must be added to `diagnostics.md`
-and its catalog before use. Stage0 does not emit identifiers: it prints
-`SABRE: parse error` and exits 1.
+and its catalog before use. An I32 select requires an irrefutable arm,
+either a wildcard or an identifier binding. Omitting it is E3003.
 
 | ID | Proposed name | Severity | Meaning | Status |
 | --- | --- | --- | --- | --- |
@@ -726,7 +726,7 @@ and its catalog before use. Stage0 does not emit identifiers: it prints
 | E2003 | `pattern-path-ambiguous` | error | path prefix could be module or type | proposed |
 | E3001 | `type-mismatch` | error | literal/field/guard type does not match | existing |
 | E3002 | `pattern-value-invalid` | error | literal or range bound out of range, or empty range | proposed |
-| E3003 | `select-non-exhaustive` | error | witness not covered by unguarded arms | proposed |
+| E3003 | `select-non-exhaustive` | error | witness not covered by unguarded arms | existing |
 | E3004 | `payload-field-mismatch` | error | payload field missing or too many positional fields | proposed |
 | E3005 | `payload-field-duplicate` | error | payload field covered twice | proposed |
 | E3006 | `payload-field-unknown` | error | named field does not exist | proposed |

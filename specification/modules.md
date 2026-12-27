@@ -587,7 +587,7 @@ family 7 is package and build.
 | E2012 | `duplicate-module` | error | two files or two headers declare one module path | proposed |
 | E2013 | `duplicate-import` | error | two `use` declarations bind the same alias in one module | proposed |
 | E2014 | `private-item` | error | referencing an item that is not exposed from another module | proposed |
-| E2015 | `duplicate-definition` | error | one name twice in the same scope and namespace | proposed |
+| E2015 | `duplicate-definition` | error | one name twice in the same scope and namespace | existing |
 | E2016 | `private-type-in-public-interface` | error | an exposed item's signature names a private type | proposed |
 | E2017 | `initialization-cycle` | error | a cycle in constant initialization | proposed |
 | E2018 | `main-unit-missing` | error | an executable package has no `unit main` in its root module | proposed |

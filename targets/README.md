@@ -5,13 +5,14 @@ register file, ABI, instruction selection tables and object format.
 
 | Target | Triple | Object | State |
 | --- | --- | --- | --- |
-| Windows x64 | `x86_64-windows` | PE32+ | seed exists (hand-built) |
-| Linux x64 | `x86_64-linux` | ELF64 | specified |
+| Windows x64 | `x86_64-windows` | PE32+ | hand-encoded seed and runnable native subset |
+| Linux x64 | `x86_64-linux` | ELF64 | native subset emission and assembler probe |
 | Windows ARM64 | `aarch64-windows` | PE32+ | planned |
-| Linux ARM64 | `aarch64-linux` | ELF64 | planned |
+| Linux ARM64 | `aarch64-linux` | ELF64 | native subset emission and encoder probe |
 | macOS ARM64 | `aarch64-macos` | Mach-O | planned |
-| WebAssembly | `wasm32` | WASM | planned |
+| WebAssembly | `wasm32` | WASM | emitted opcode-based modules run |
 | Freestanding | `x86_64-none` | ELF64 | planned |
+| macOS x64 | `x86_64-macos` | Mach-O | planned |
 
 Rules:
 

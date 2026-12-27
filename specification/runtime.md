@@ -1197,7 +1197,9 @@ Exact facts (`bootstrap/stage0/README.md`, `STATUS.md`, `seed.hex`):
   variable, task or cancellation support.
 - Output is written to stdout through `WriteFile`; stderr is never used. File
   I/O exists only as `file.save` and `file.read` (`CreateFileA`/`WriteFile`/
-  `ReadFile`/`CloseHandle`). Parse errors print `SABRE: parse error` and exit 1;
+  `ReadFile`/`CloseHandle`). In stage0, `file.save` accepts Text or arrays
+  whose elements fit in U8. Array elements are written verbatim as octets.
+  Parse errors print `SABRE: parse error` and exit 1;
   Win32 failures print `SABRE: io error` and exit 2.
 - The image has only `.text` and `.idata`, no `.pdata`, no relocations, a fixed
   image base and ASLR disabled. There is no exception handling.

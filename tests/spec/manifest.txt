@@ -195,7 +195,7 @@
 189_depth_3000.sabre | REJECT | 3000 nested parentheses are a clean parse error, not a stack overflow
 190_binding_space_before_colon.sabre | EXIT 45 | type annotation allows whitespace before the colon in value and change bindings
 191_text_dot_len.sabre | EXIT 5 | .len returns the byte length of a Text descriptor
-192_text_plus_text_error.sabre | REJECT | Text + Text is a clean error (concatenation not implemented)
+192_text_concatenation.sabre | EXIT 5 | concatenate chained operands, preserving empty text, NUL and UTF-8 bytes
 193_text_minus_text_error.sabre | REJECT | Text - Text is a clean error
 194_text_times_text_error.sabre | REJECT | Text * Text is a clean error
 195_text_div_text_error.sabre | REJECT | Text / Text is a clean error

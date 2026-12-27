@@ -1,7 +1,7 @@
 # stage0
 
 The first SABRE implementation: a hand-encoded x86-64 PE32+ executable that
-parses and evaluates a subset of SABRE on Windows. No assembler is involved.
+evaluates a subset of SABRE and has a native compilation mode on Windows.
 Every instruction is written as bytes in `seed.hex`, which is the source of
 truth.
 
@@ -29,6 +29,73 @@ unit main() -> I32 {
 ```
 
 It evaluates to 46.
+
+## Native compilation
+
+The same seed compiles a SABRE file containing one `unit main() -> I32`
+and optional `routine` declarations into a standalone image. This command
+family reserves `--native` as the first argument.
+
+```powershell
+bootstrap/stage0/seed.exe --native examples/stage0/native_control.sabre example.exe
+./example.exe
+echo $LASTEXITCODE
+bootstrap/stage0/seed.exe --native examples/stage0/variables.sabre variables-x64.elf x86_64-linux
+bootstrap/stage0/seed.exe --native examples/stage0/variables.sabre variables-arm64.elf aarch64-linux
+```
+
+The Windows executable returns 42. Windows x64 is the default target
+and can also be selected with `x86_64-windows`. Linux outputs are ELF64
+with a Linux process entry and exit syscall. The available tests inspect
+their binary structure and instructions. Execution under a Linux loader
+is configured in the bootstrap workflow and awaiting a hosted run.
+
+The compiler accepts initialized I32 locals, optional `: I32` annotations,
+assignments to `change`, and `give`. A `change name: I32;` declaration
+allocates a local without emitting a store. Reading that local requires an
+assignment on every reaching path, including joins after `select`, `stop`
+and `skip`. An uninitialized read produces E4024. It supports integer literals
+in the specified bases, underscores, grouping, unary plus/minus and
+checked `+ - * / %`. It accepts pretest, posttest and unconditional
+`repeat` with `stop`/`skip`. Loop conditions compare two I32
+expressions. It also accepts `select` with I32 literals, wildcard patterns
+and immutable identifier bindings. The compiler evaluates the scrutinee once,
+checks the arms in source order and gives each arm its own scope. A wildcard
+or binding must cover the remaining values. Later arms covered by a previous
+pattern still undergo name and type checks. They do not contribute to the
+initialization state after the `select`. Nested comments and line comments
+are supported.
+
+Routines with up to four immutable `I32` parameters and an `I32` result
+can appear before or after the entry unit. The seed collects signatures
+first, emits each body with a separate stack frame and patches calls after
+all bodies are emitted. A routine can call itself or another routine,
+including mutual recursion. Arguments evaluate left to right in temporary
+stack slots and are then assigned to the target ABI registers. The separate
+interpreter evaluates declarations as it encounters them and requires a routine
+to be declared before its first executed call. In native compilation,
+`main` and routines can return from nested blocks, and the compiler rejects
+any reachable path that falls through an I32 body.
+
+Each executable evaluates loads, stores, arithmetic and branches at
+runtime. Its overflow and zero-divisor traps exit with codes 5 and 4.
+The current subset covers `I32`. Array iteration, nested patterns, borrow
+checking and separate modules are pending.
+
+The mode accepts source up to 8191 bytes and paths up to 259 bytes through
+Win32's ANSI interface. Up to 16 local bindings and 16 simultaneous
+expression spills fit each fixed frame. The file can contain up to 16
+routines besides `main` and 64 generated call sites. Parser recursion is
+limited to 64 levels. There are up to 16 nested loops, 12 stop and 12 skip fixups
+per loop and up to 12 select arm exits plus a final irrefutable arm. The code buffer stops before the
+trap branches at entry offset 0xFD0. It opens a new output file only after
+checking the source and emitting
+the bytes. An existing destination is refused. A failed disk write can
+leave an incomplete new file.
+
+`tests/native/run_native_tests.ps1` compiles and runs fresh Windows PE files,
+checks deterministic output and no overwrite, rejects invalid input and
+checks the Linux x64 and AArch64 instruction bytes and headers.
 
 ## Command line
 
@@ -181,7 +248,11 @@ Expressions:
   Methods dispatch as `value.method(args)` per receiver type, including
   contract defaults; `self` is bound to the receiver in the method body.
   Top-level `alias Name = Type;` parses. Member types are skipped, not checked.
-- Text indexing `text[i]`: bounds-checked byte index against the descriptor length, returns the UTF-8 byte as an integer (`index_apply_ext` 0xB660). Element assignment on Text stays rejected. No slicing or concatenation: the grammar defines none.
+- Text indexing `text[i]` checks the descriptor length and returns the UTF-8
+  byte as an integer (`index_apply_ext` at 0xB660). Text concatenation uses
+  `+` with two Text operands and copies their bytes into one immutable
+  result. An allocation can exactly fill the heap. Mixed addition, text
+  slicing and Text element assignment are rejected.
 - `argc()` and `argv(i)`: the program arguments after the source path (`seed.exe [source] [arg ...]`), up to 16; `argv` returns a Text value and is bounds-checked. Both are shadowable builtins like `len`.
 - identifiers
 - `( ... )` grouping and `()` unit (stage0 represents unit as 0)
@@ -216,14 +287,17 @@ Expressions:
 - `console.write(value)` where `value` is a `Text` value or a signed integer
   (`true`/`false` print as 1/0)
 - `file.save(path, content)` and `file.read(path)`: file I/O through the
-  KERNEL32 imports. `save` creates or truncates `path` and writes the `Text`
-  `content`; `read` returns the file content as a `Text` value. Paths are
+  KERNEL32 imports. `save` creates or truncates `path` and writes Text bytes
+  or an array of octets. Array elements are checked to be in 0..255
+  before opening the destination. `read` returns the raw file bytes through
+  a Text descriptor. Paths are
   copied to a NUL-terminated scratch buffer and are limited to 259 bytes.
   `read` loads into the array heap and takes at most the remaining heap, so a
   larger file is truncated without a diagnostic; the result is registered in
-  the 32-entry text descriptor table. A Win32 failure writes
-  `SABRE: io error` and exits the process with code 2. A non-`Text` argument
-  is a parse error (exit 1). The module name is not validated: the method
+  the 56-entry text descriptor table. A Win32 failure writes
+  `SABRE: io error` and exits the process with code 2. A path that is not
+  Text or content that is neither Text nor an octet array is a parse error.
+  The module name is not validated: the method
   name (`write`, `save`, `read`) selects the builtin, so `file.write` and
   `console.read` are also accepted.
 - line comments `//`, nested block comments `/* */` and line endings: a
@@ -233,7 +307,7 @@ Expressions:
 - array literals `[a, b, c]`, indexing `value[index]` and element assignment
   `value[index] = expression` (including chained indexes); an array value is a
   pointer to its elements and the length is stored one word before them.
-  Arrays are allocated by a bump allocator on a 4096-byte heap at RVA 0x5000
+  Arrays are allocated by a bump allocator on an 8192-byte heap at RVA 0xC000
   (heap cursor at 0xBD00). An allocation (length word plus elements) that would
   pass the heap end prints `SABRE: heap exhausted` and exits with code 6
   (`heap_prepare` 0x7D7D); an array that exactly fills the heap is allowed.
@@ -246,8 +320,7 @@ Expressions:
 
 Not supported yet: nested routine declarations, record patterns,
 `within`, `parallel`, the `Bool` type,
-pointers, module resolution (`use` and `expose`/`private`
-are parsed and ignored), meta, text concatenation/slicing/mutation, file
+pointers, multi-file module resolution, meta, Text slicing/mutation, file
 append/delete and directory operations, and 128-bit integers (a stage0 value
 is 64 bits; `as I128`/`as U128` are parse errors).
 
@@ -272,7 +345,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
 Last recorded result: 657 passed, 0 failed. The harness patches a copy of
-`seed.exe`'s source string (4096 bytes at file offset 0x2F00); it never changes
+`seed.exe`'s source string (8192 bytes at file offset 0x2F00); it never changes
 the seed. The quoted-path cases run the real seed with a quoted argv[1]: a
 path containing spaces (exit 37), a quoted path without spaces (exit 38) and
 a quoted missing path falling back to the built-in program (exit 46). The
@@ -370,11 +443,12 @@ block are parse errors while 95 pending blocks run.
 | 0x0148 | 0x50 | section headers (`.text`, `.idata`) |
 | 0x0198 | 0x68 | zero padding to `SizeOfHeaders = 0x200` |
 | 0x0200 | 0x1000 | `.text`, RVA 0x1000 |
-| 0x1200 | 0xC000 | `.idata`, RVA 0x2000: imports, runtime tables, code cave, source, heap, routine tables, extended code space |
+| 0x1200 | 0x13000 | `.idata`, RVA 0x2000: imports, interpreter, heap, native compiler and target image buffers |
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. Section alignment 0x1000, file alignment 0x200,
-`SizeOfImage` 0xE000. ASLR is disabled and there are no base relocations.
+`SizeOfImage` 0x15000. The file is 0x14200 bytes. ASLR is disabled and there
+are no base relocations.
 
 ## Imports
 
@@ -527,7 +601,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3A20 | `file_read` | `file.read`: CreateFileA/ReadFile into heap/CloseHandle |
 | 0x3B0A | `unsafe_dispatch` | dispatch `unsafe` before `repeat_or_assignment`; run its block |
 | 0x3B3C | `text_create_desc` | register a Text descriptor from `r10`/`rax`; `rbx = r9+1` |
-| 0x3B6E | `check_text_capacity` | parse error when the 32-entry Text descriptor table is full |
+| 0x3B6E | `check_text_capacity` | parse error when the 56-entry Text descriptor table is full |
 | 0x3B80 | `io_error` | write `SABRE: io error`, ExitProcess(2) |
 | 0x3BB3 | `quoted_path_copy` | copy a quoted argv[1] to 0x7408 without quotes (max 259 bytes) |
 | 0xB6D0 | `argv_stub` / `argv_capture` | capture up to 16 program arguments at startup (0xB6DA..0xB840) |
@@ -643,7 +717,35 @@ data references are RIP-relative. Internal routines use this convention:
 | 0xFEE0 | `paren_enter`/`paren_exit_*` | nesting guard: detours at 0x148A, 0x86F5 and 0x14A1; depth cell at 0xFFF8, limit 512, deeper groups jump to `error_thunk` (0x1FF1) |
 | 0xFF26 | `bind_colon_skip` | detour at 0x115E: allows optional whitespace before `:` in `value`/`change` binding type annotations |
 | 0xFF3C | `dot_len_hook` | detour at 0x8582 (postfix_ext): `.len` on Text descriptors returns `[desc+8]`; non-Text falls through to record field lookup |
-| 0xAEBF | `text_op_guards` | shared `check_no_text` + detours at 0x7CA9 (`add_store`), 0x7CB7 (`sub_store`), 0x7CC5 (`mul_store`), 0x7CD4 (`div_store`), 0x7D0B (`mod_store`): reject `+ - * / %` when either operand is a Text descriptor (clean parse error; Text concatenation not implemented) |
+| 0xAEBF | `text_op_guards` | `check_no_text` for subtraction, multiplication, division and remainder |
+| 0xAF70 | `text_concat` | checks descriptor and heap capacity, copies both inputs into the heap, registers result and updates the parser's additive accumulator |
+| 0xAFDE | `is_active_text` | sets carry when `rdx` refers to a registered, aligned descriptor in the table specified by `r8`/`r9` |
+| 0xFFAF | `add_dispatch` | selects integer addition, mixed-operand parse error or Text concatenation |
+| 0x10000 | `file_save_content` | detour at 0x3966. Existing Text path at 0x3985, checked octet packing at 0x1006F, shared file writer at 0x398C. |
+| 0x10100 | `save_bytes_scratch` | 1024 writable bytes outside the array heap, reused for each octet-array save |
+| 0x10500 | `native_mode` | detour from 0x36B7 for `--native`, invokes the same argument capture as the interpreter, reads source and emits an image |
+| 0x106B8 | `nativeSkip` | skips whitespace, line comments and nested block comments, diagnosing an unclosed block comment |
+| 0x107BA | `nativeProgram` | checks the root unit, names, declaration mutability and final return expression |
+| 0x109B9 | `nativeExpr` | precedence parser and native emission through fixed local and spill slots |
+| 0x10CC8 | `nativeEmit` | copies encoded bytes, checking the end of the code region |
+| 0x11000 | `nativeTargetArgs` | recognizes the three native target names. ARM64 lowering and image fixups follow the x64 target selection and ELF header code. |
+| 0x11800 | native call and flow state | entry metadata, 64 call fixups, 16 routine addresses, the initialization and reachability state at 0x11CA0, and the entry return fixup head at 0x11CB0 |
+| 0x11E00 | ELF header template | copied over the PE headers for Linux, with the machine and segment alignment adjusted for AArch64 |
+| 0x12000 | `nativeStatements` | compiles scoped `repeat` and `select`, restores binding counts on scope exit and patches the x64/AArch64 branch offsets |
+| 0x1267B | `nativeCompileAll` | collects file-level declarations, emits the entry unit and routine bodies, resolves relative calls and builds Win64 unwind ranges |
+| 0x13000 | native output image | 5120-byte PE template, with a 4 KiB code section at 0x13200 and traps at 0x141D0 and 0x141E0. ELF emission uses the first 4608 bytes. |
+| 0x14400 | `nativeRegisterParams` | recognizes `I32` parameters, evaluates call arguments and encodes register moves for Win64, System V and AArch64 |
+| 0x1471F | `nativeInitRoot` | starts initialization dataflow; nearby routines update local assignment state and merge reaching paths |
+| 0x14A4E | `nativeRootGiveResult` | links early entry returns to one platform exit shim; shared scope logic rejects I32 bodies with reachable fallthrough |
+| 0x14B06 | `nativeSelectBegin` | tracks I32 pattern coverage and initializes arm-local bindings from the scrutinee spill |
+
+The new compiler uses `rbx` as the source cursor, `r13` as the generated
+code cursor, and `r14d`/`r15d` for parse recursion and spill depth. The
+emitted program uses a fixed stack frame. The PE frame has 32 bytes of
+Win64 shadow space and unwind information. Its only import is
+`ExitProcess`. The ELF headers describe a single read/execute load
+segment and a non-executable stack. ARM64 conditional branch offsets are
+relative to the branch instruction. [Arm A64 reference](https://support.arm.com/documentation/ddi0602/2023-12/Base-Instructions/B-cond--Branch-conditionally-)
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

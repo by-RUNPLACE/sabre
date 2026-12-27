@@ -1,7 +1,9 @@
 # Linux x64 target
 
-Status: specified. No ELF writer exists; `linker/src/elf.sabre` holds layout
-constants only (`STATUS.md`).
+Status: `seed.exe --native` compiles an I32 subset to a static ELF image.
+`linker/src/elf_image.sabre` also writes an ELF image from raw x64 entry
+code. General linking, Linux execution and target conformance remain
+pending (`STATUS.md`).
 
 ## Identity
 

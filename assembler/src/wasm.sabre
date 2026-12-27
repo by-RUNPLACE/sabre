@@ -92,3 +92,39 @@ expose routine minimalModule(buffer: I64) -> I64 {
     o = writeSection(buffer, o, sectionIds()[6], [1, 4, 109, 97, 105, 110, 0, 0]);
     give writeSection(buffer, o, sectionIds()[10], [1, 2, 0, 11]);
 }
+
+routine ulebWidth(n: I64) -> I64 {
+    change rest = n;
+    change width = 1;
+    repeat rest >= 128 {
+        rest = rest / 128;
+        width = width + 1;
+    }
+    give width;
+}
+
+// Build a module with one exported main() -> I32. instructions supplies
+// the opcode bytes before the function's final end. It must leave an i32
+// on the stack or terminate control flow. Returns the file size, or -1
+// for insufficient capacity; opcode validation belongs to the caller.
+expose routine wasmI32Module(buffer: I64, instructions: I64) -> I64 {
+    value bodySize = len(instructions) + 2; // Local declaration count and end.
+    value codeSize = 1 + ulebWidth(bodySize) + bodySize; // One function.
+    value fileSize = 30 + ulebWidth(codeSize) + codeSize;
+    select len(buffer) < fileSize {
+        true => { give -1; }
+    }
+
+    change o = writeBytes(buffer, 0, wasmMagic());
+    o = writeBytes(buffer, o, wasmVersion());
+    o = writeSection(buffer, o, 1, [1, 96, 0, 1, valueI32()]);
+    o = writeSection(buffer, o, 3, [1, 0]);
+    o = writeSection(buffer, o, 7, [1, 4, 109, 97, 105, 110, 0, 0]);
+    o = writeByte(buffer, o, 10);
+    o = writeUleb(buffer, o, codeSize);
+    o = writeByte(buffer, o, 1);
+    o = writeUleb(buffer, o, bodySize);
+    o = writeByte(buffer, o, 0);
+    o = writeBytes(buffer, o, instructions);
+    give writeByte(buffer, o, 11);
+}

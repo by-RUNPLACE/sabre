@@ -2,9 +2,10 @@
 
 Architecture of the SABRE compiler. Two implementations exist in the plan:
 
-- `../bootstrap/stage0/` - hand-encoded machine code that interprets a SABRE
-  Core subset. It is the seed, not the final compiler.
-- `selfhost/` - the compiler written in SABRE. It is the deliverable.
+- `../bootstrap/stage0/` - hand-encoded machine code with an interpreter and
+  a native I32 compiler for x64 and AArch64.
+- `../selfhost/` and `src/` - compiler units written in SABRE. Linking them
+  into a compiler and using it to rebuild itself are pending.
 
 ## Pipeline
 
@@ -43,10 +44,9 @@ architecture-level extensions described in `../targets/`.
 
 ## Status
 
-Front-end source exists in `compiler/src`: token ids and predicates
-(`token.sabre`), keyword lookup (`keyword.sabre`) and a recursive-descent
-expression/statement-skeleton parser over an integer token stream
-(`parser.sabre`), the AST node layer (`ast.sabre`) and AST-to-HIR lowering
-(`hir.sabre`), SIR lowering (`sir.sabre`) and structured diagnostics (`diagnostics.sabre`). The stage0 seed parse-checks these units (`tests/parse`);
-there is no compiler driver, HIR lowering or code generation yet. See
-`../STATUS.md`.
+`compiler/src` contains token and keyword tables, the AST node layer, HIR
+and SIR helpers and structured diagnostics. The parse suite invokes
+`parser.sabre` on prebuilt token arrays to check precedence, postfix forms
+and rejection of malformed syntax. The driver handles CLI options.
+Connecting it to source tokenization, checking, lowering and code
+generation is pending. See `../STATUS.md`.

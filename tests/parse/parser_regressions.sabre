@@ -1,0 +1,32 @@
+// tests/parse/run_parse_tests.ps1 appends this fixture to compiler/src/parser.sabre.
+// Numbers are the parser's packed token ids, with the low byte holding the kind.
+routine expression(tokens) -> I64 { give parse_expr([0, tokens]); }
+routine statement(tokens) -> I64 { give parse_statement([0, tokens]); }
+
+unit main() -> I32 {
+    select expression([136, 2]) != -1 { true => { give 1; } }
+    select expression([136, 2, 141]) != -1 { true => { give 2; } }
+    select expression([1, 140, 2, 137]) != -1 { true => { give 3; } }
+    select expression([1, 145, 2]) != -1 { true => { give 4; } }
+    select expression([1, 136, 2, 2, 137]) != -1 { true => { give 5; } }
+    select expression([1, 136, 2, 142]) != -1 { true => { give 6; } }
+    select expression([217]) != -1 { true => { give 7; } }
+    select expression([2, 216, 144]) != -1 { true => { give 8; } }
+    select statement([104, 2, 139]) != -1 { true => { give 9; } }
+    select statement([126, 139]) != -1 { true => { give 10; } }
+    select statement([138, 104, 2, 144]) != -1 { true => { give 11; } }
+    select statement([138, 104, 139]) != -1 { true => { give 12; } }
+
+    // 2 + 3 * 4, with EOF implicit at the end of the token array.
+    value arith = expression([514, 216, 770, 224, 1026]);
+    select arith[1] != 216 { true => { give 13; } }
+    select arith[3][1] != 224 { true => { give 14; } }
+    // f(42,).x[1], including the allowed trailing comma.
+    value postfix = expression([1, 136, 10754, 142, 137, 145, 1, 140, 258, 141]);
+    select postfix[0] != 32 { true => { give 15; } }
+    select postfix[1][0] != 31 { true => { give 16; } }
+    select postfix[1][1][0] != 30 { true => { give 17; } }
+    value goodBlock = statement([138, 104, 144, 139]);
+    select goodBlock[0] != 101 { true => { give 18; } }
+    give 0;
+}

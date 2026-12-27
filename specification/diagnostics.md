@@ -30,6 +30,19 @@ mismatch, `E4001` use after move, `E4002` cannot mutably borrow, `E4003`
 borrow does not live long enough, `E4004` cannot assign to immutable binding,
 `E5001` unsupported instruction, `E6001` unresolved symbol.
 
+`E3003` (`select-non-exhaustive`) reports that some scrutinee value is
+uncovered by the unguarded patterns. See [Patterns](patterns.md).
+
+`E3028` (`call-argument-count`) reports that a routine call supplies a
+different number of value arguments than its signature requires.
+
+`E4024` (`use-of-uninitialized`) reports a read from a place that is not
+initialized on every reaching path. See [Borrow checking](borrowck.md).
+
+`E5009` (`bootstrap-capacity`) reports a fixed source, parser, frame or
+output capacity in the native bootstrap compiler. See
+[Native compilation](../bootstrap/stage0/README.md#native-compilation).
+
 `W` identifiers follow the same families; `N` notes are attached to a parent
 diagnostic and do not appear alone.
 

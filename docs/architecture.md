@@ -1,6 +1,7 @@
 ﻿# SABRE Architecture (working design)
 
-Status: design/source map. This is engineering documentation, not a claim that all components are implemented.
+Status: design and source map. See [STATUS.md](../STATUS.md) for verified paths
+and the remaining integration work.
 Author: Maatsuh (by RUN PLACE) - <mat@by.run.place>
 
 ## Goal
@@ -44,16 +45,21 @@ SABRE-specific advantages to build in:
 ## Bootstrap chain (real, no other-language foundation)
 
 - Stage 0: hand-encoded PE32+ seed (`bootstrap/stage0/seed.hex` -> `seed.exe`). Source of truth is bytes.
-- Stage 1: seed grows until it can compile a defined SABRE subset.
-- Stage 2: SABRE-written assembler/linker/compiler subset compiled by stage 1.
+- Stage 1: a compiler in SABRE Core runs on the seed and emits native code
+  for a defined subset.
+- Stage 2: the compiler and its assembler and linker are built by stage 1.
 - Stage 3: self-hosting proof = compiler compiled by itself twice, identical output.
 
-Current stage0 subset is intentionally small (see `bootstrap/stage0/README.md` and `STATUS.md`).
+Stage0 scans and evaluates source directly in interpreter mode. Its native
+mode lowers an I32 subset to x64 or AArch64 instructions and writes the PE
+or ELF image. The full path from source through typed IR to the
+SABRE-written assembler and linker is still open.
 
 ## Ownership model (SABRE direction)
 
 - Move by default for owning values.
-- Explicit borrow (`read`/`write` borrow forms; syntax to be finalized in spec) with compile-time exclusivity.
+- Explicit `borrow`, `mutate` and `take` parameter modes with compile-time
+  exclusivity as specified in `specification/ownership.md`.
 - No GC; deterministic destruction (`defer`/scope drop).
 - `unsafe` blocks are explicit and auditable; safe code cannot trigger UB.
 - Compiler emits human + machine-readable ownership proofs/diagnostics.

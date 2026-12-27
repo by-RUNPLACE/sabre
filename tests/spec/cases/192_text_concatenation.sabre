@@ -1,0 +1,10 @@
+// Text concatenation, run by tests/spec/run_spec_tests.ps1.
+unit main() -> I32 {
+    value a: Text = "a";
+    value b: Text = "b";
+    value joined: Text = "" + a + b + "\0\u{e9}" + "";
+    select joined == "ab\0\u{e9}" {
+        true => { give joined.len; }
+        _ => { give 0; }
+    }
+}

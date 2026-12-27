@@ -1,6 +1,6 @@
 # Changelog
 - Not self-hosted.
-- Windows PE only; Linux ELF is specified but not implemented.
+- Windows x64 is the stage0 host. See Unreleased for cross-target image emission.
 - stage0 added a 512-level parenthesis nesting guard: detours at 0x148A, 0x86F5 and 0x14A1 to `paren_enter`/`paren_exit_*` at 0xFEE0..0xFF25, depth cell at 0xFFF8; deeper nesting gives `SABRE: parse error` (exit 1) instead of 0xC00000FD. Seed stays 61952 bytes; stage0 682/682 (3 new cases), spec 189/189 (3 new cases). Removed from Known issues.
 - stage0 allows optional whitespace before `:` in `value`/`change` binding type annotations (`bind_colon_skip` detour at 0x115E -> 0xFF26); stage0 685/685, spec 190/190.
 - stage0 supports `.len` on Text descriptors (`dot_len_hook` detour at 0x8582 -> 0xFF3C in postfix_ext); non-Text values still use normal record field lookup. stage0 687/687, spec 191/191.
@@ -15,6 +15,15 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The hand-encoded seed now compiles an I32 subset to Windows x64 PE32+ and Linux x64/AArch64 ELF64, with checked arithmetic, scoped locals, pretest and posttest loops, `stop`/`skip` and exhaustive literal `select`. Output is deterministic, fits a 4 KiB code section and refuses an existing destination. See `tests/native/run_native_tests.ps1`.
+- Native compilation collects routine signatures before emitting bodies. It supports forward calls, mutual recursion, up to four I32 arguments per call, target ABI register passing and Win64 unwind ranges. It diagnoses arity mismatches with E3028.
+- Native `change name: I32;` emits no store. The seed tracks initialization through lexical scopes, `select`, `repeat`, `stop`, `skip` and returns, reporting E4024 for unsafe reads. The compiler accepts nested returns from `main` and routines and rejects reachable fallthrough.
+- Native I32 `select` supports immutable binding patterns and first-match order. Duplicate and covered arms undergo source validation without contributing to definite initialization. Packed declaration flags stay separate from the scope frontier during duplicate checks and scope exit. `tests/native/run_native_tests.ps1` passed 115 checks after regenerating the seed.
+- The native harness exports the runnable cases and expected exit codes for actual Linux loader tests in CI on x64 and AArch64. Local export and image header checks passed for 58 programs per target. The hosted jobs are pending execution.
+- Stage0 implements `Text + Text` directly in x86-64 machine code, with heap and descriptor checks. `file.save` packs octet arrays after checking every element. Stage0 703/703 and spec 196/196 passed with the 82432-byte seed.
+- The SABRE assembler driver validates x64 instruction records, restores table counts on errors, corrects XOR/CMP and emits syscall. AArch64 encoders now support MOVZ and SVC. The ELF writer and regression suite use SABRE-generated entry code for both Linux architectures.
+- The WebAssembly encoder builds a module around an opcode stream for `main() -> I32`. Two fixtures passed exact byte checks and returned 42 and -65 in an independent engine.
+- The compiler's token-stream parser rejects missing delimiters and propagates invalid subexpressions. The parse suite tests these cases against the live parser.
 - all 10 compiler/src units with exposed routines verified by verbatim probes on the stage0 seed, 528 checks total, no defects: types (41), keyword (39, in 5 batches for the 56 Text descriptor cap), ast (58), hir (63), sir (59), diagnostics (44), resolver (48), ownership (67), parser (42), token (67); each unit passed with exit 0 and a mutated expectation exited 1. compiler/src/main.sabre is the in-progress entry point (declares routine main, not runnable on the seed yet).
 - standard/README.md refreshed to the real stdlib inventory: 26 modules, 180 exposed routines, 94,361 B total, 157 unit programs; Text byte indexing confirmed and Bool/type-declaration absence probed. STATUS.md summary and Standard library row updated to match.
 - compiler typecheck fixes found by a verbatim probe: tc_expect returns a fresh context instead of mutating its argument, and tc_unify_step reads a parameter payload only after the kind matches (it trapped on [29,n] vs a primitive). Probe: 19 checks, exit 0; a mutated copy exits 1.

@@ -1,7 +1,27 @@
 # linker
 
-Prototype PE32+ emitter written in SABRE. There is no general linker,
-object reader or symbol resolver.
+SABRE source for PE and ELF image emission plus object and layout helpers.
+General object loading and symbol resolution are pending.
+
+## ELF64 image writer
+
+`src/elf_image.sabre` wraps raw Linux entry code in a static ELF64 image.
+Run it on stage0 with a target, an input file of encoded instructions and
+an output path. It accepts `x86_64-linux` and `aarch64-linux`.
+
+```
+bootstrap/stage0/seed.exe linker/src/elf_image.sabre x86_64-linux entry.bin program.elf
+```
+
+The 512-byte file has one read/execute load segment, a non-executable GNU
+stack entry and the supplied code at file offset 176. Entry code is limited
+to 336 bytes. AArch64 requires a whole number of four-byte instructions.
+The supplied code must implement its own Linux entry and syscall behavior.
+Object sections, symbols, imports and relocations are outside this interface.
+
+`tests/linker/run_elf_tests.ps1` runs the SABRE assembler/encoder units,
+compares the generated machine instructions against known bytes and checks
+that the ELF headers and entry payloads match. Linux execution is unverified.
 
 ## Emitter: `src/emit.sabre`
 

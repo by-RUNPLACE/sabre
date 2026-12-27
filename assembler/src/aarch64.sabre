@@ -24,6 +24,30 @@ expose routine encodeNop() -> I64 {
     give 3573751839;
 }
 
+// MOVZ Xd, #imm16, LSL #shift. Gives -1 for an invalid operand.
+expose routine encodeMovz64(dst: I64, immediate: I64, shift: I64) -> I64 {
+    select (dst < 0) + (dst > 31) + (immediate < 0) + (immediate > 65535) {
+        0 => {}
+        _ => { give -1; }
+    }
+    select shift {
+        0 => {}
+        16 => {}
+        32 => {}
+        48 => {}
+        _ => { give -1; }
+    }
+    give 0xD2800000 + (shift / 16) * 0x200000 + immediate * 32 + dst;
+}
+
+// SVC #imm16. Gives -1 for an immediate outside its unsigned field.
+expose routine encodeSvc(immediate: I64) -> I64 {
+    select (immediate < 0) + (immediate > 65535) {
+        0 => { give 0xD4000001 + immediate * 32; }
+        _ => { give -1; }
+    }
+}
+
 // MOV Xd, Xn alias of ORR Xd, XZR, Xn (logical, shifted register):
 // sf=1 opc=01 N=0 01010 shift=00 Rm imm6=0 Rn=11111 Rd. Base AA0003E0.
 expose routine encodeMovXdXn(dst: I64, src: I64) -> I64 {

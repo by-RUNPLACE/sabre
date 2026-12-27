@@ -105,9 +105,9 @@ Arms are tried in order. Patterns:
 - `Type.Case(field, other: pattern)` matches and binds payload fields by
   position or by name.
 
-`select` is exhaustive unless it has a wildcard or binding arm; the compiler
-reports missing cases. Arms are blocks. There is no fallthrough: exactly one
-arm runs.
+`select` must cover every possible scrutinee value. A wildcard or a bare
+binding covers all values. The first matching arm runs, and control leaves
+the `select` when that arm's block finishes.
 
 ### repeat and until
 
@@ -200,6 +200,11 @@ Precedence and associativity never change. A type cannot overload an operator
 for a primitive operand pair, and the compiler rejects an implementation if
 both operands are not the implementing type (except `Index`, whose index type
 is an associated type).
+
+For two `Text` operands, `+` produces immutable `Text` containing the bytes
+of the left operand followed by the bytes of the right operand. Both operands
+retain their contents. Empty operands and embedded NUL bytes are valid.
+There is no implicit conversion between `Text` and numeric types.
 
 ## Compile-time system
 

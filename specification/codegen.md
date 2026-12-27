@@ -2,11 +2,9 @@
 
 Specification version 0.1. XIR format version `xir 0.1`.
 
-Implementation state: not implemented. `STATUS.md` records "Native compiler
-(SABRE to x86-64)" as NOT STARTED and "IR and optimizer" as NOT STARTED. The
-only SABRE implementation is the stage0 seed: hand-encoded x86-64 machine code
-that interprets a SABRE subset. It has no SIR producer and no code generator;
-`seed.hex` is written by hand, not emitted by a compiler (§16).
+Implementation state: the hand-encoded stage0 seed emits native instructions
+and executable images for an I32 subset. The general SIR-to-XIR pipeline
+specified here remains under development. See §16 and `STATUS.md`.
 
 ## 1. Scope
 
@@ -1516,6 +1514,7 @@ Proposed by this document (unregistered):
 | E5006 | abi-lowering-unsupported | an argument or return shape cannot be classified |
 | E5007 | unwind-info-invalid | prologue and unwind codes disagree |
 | E5008 | inline-asm-invalid | only if `sir.md` O12 is adopted |
+| E5009 | bootstrap-capacity | a fixed capacity of the native bootstrap compiler was reached |
 | E6002 | relocation-overflow | a `REL32`/`ADDR32NB` displacement does not fit |
 | E6003 | duplicate-symbol | two definitions of one symbol in an object |
 | E6004 | comdat-conflict | two COMDAT chunks with one key in an object |
@@ -1527,22 +1526,20 @@ Existing proposals that apply: E6005 `runtime-abi-mismatch`, E6006
 
 ### 16.1 stage0 today
 
-[DECIDED] The stage0 seed is the only SABRE implementation: a 61952-byte
-(0xF200) hand-encoded PE32+ executable for Windows x64 that parses and
-interprets a SABRE Core subset (`STATUS.md`, `bootstrap/stage0/README.md`).
-`bootstrap/stage0/seed.hex` is its source of truth; bytes are written directly,
-there is no assembler step and no compiler that produces them. Every
-instruction was written by hand with an address and mnemonic comment.
+The seed is an 82432-byte (0x14200) hand-encoded PE32+ executable for
+Windows x64. `bootstrap/stage0/seed.hex` stores the bytes and annotates each
+instruction with its address and mnemonic. There is no external assembler
+or compiler step.
 
-It is an interpreter, not a code generator: the body of a `unit` declaration
-executes while it is parsed, `routine main` is not called automatically, all
-values are 64-bit integers, and there is no SIR, no XIR, no register allocator
-and no object writer. The seed contains one hand-built PE image; it does not
-link objects. It has no `.pdata`, no relocations and a fixed image base
-(`runtime.md` §11.1).
+Interpreter mode evaluates source directly. Native mode collects routine
+signatures, then parses and emits I32 instructions with fixed stack slots.
+It resolves relative branches and calls and writes a standalone PE32+ or
+ELF64 image. Windows PE output includes unwind metadata. The seed has no
+SIR/XIR path, general register allocator, object writer or object linker.
 
-Recorded results: 475/475 stage0 tests, 129/129 spec cases and 18/18
-end-to-end programs (`tests/` suite runs, 2026-12-21).
+`tests/native/run_native_tests.ps1` runs emitted PE programs and inspects
+x64 and AArch64 ELF instruction bytes and entry points. `STATUS.md` records
+current suite results and pending target-loader runs.
 
 ### 16.2 Existing pieces
 
@@ -1552,12 +1549,12 @@ end-to-end programs (`tests/` suite runs, 2026-12-21).
 | `linker/src/emit.sabre` | Emits a 1536-byte PE32+ executable from SABRE; covered by `tests/linker/run_emit_test.ps1` (36 checks) |
 | `linker/src/*.sabre` (`pe`, `imports`, `layout`, `image`, `image_header`, `header_check`, `layout_check`, ...) | PE32+ layout arithmetic and header-field helpers only, parse-checked; no object writer or general linking |
 | `targets/windows-x64/target.md`, `target.sabre` | Target facts; `target.sabre` runs on the seed |
-| `specification/sir.md` | SIR specified; no SIR producer or consumer |
+| `compiler/src/sir*.sabre`, `specification/sir.md` | SIR documented with construction and validation helpers; end-to-end lowering is pending |
 | This document | XIR and the x64 backend specified |
 
 ### 16.3 Specified only
 
-Everything in this document other than the facts of §16.1-16.2:
+Open work in the general SIR-to-XIR backend includes the following.
 
 - XIR and its dump and phases;
 - instruction selection and legalization;
@@ -1570,10 +1567,9 @@ Everything in this document other than the facts of §16.1-16.2:
 - the codegen validator and the E5xxx diagnostics;
 - DWARF emission (only its requirement exists, `abi.md`).
 
-`STATUS.md` records the IR and optimizer as NOT STARTED and the object
-writer/linker as IN DEVELOPMENT (the 1536-byte emitter); the native compiler is
-IN DEVELOPMENT for its front end only. Milestone E (native x86-64 backend) is
-NOT STARTED. No code in this document has been executed.
+`STATUS.md` tracks the native backend, IR and optimizer, and general object
+writer/linker separately. Existing bootstrap artifacts verify a restricted
+set of code generation and image layout rules.
 
 ## 17. Open questions
 

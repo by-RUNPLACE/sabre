@@ -1,0 +1,17 @@
+// Compile with seed.exe --native native_control.sabre native_control.exe.
+// The executable returns 42. The stage0 interpreter can also run this source.
+routine scale(n: I32, factor: I32) -> I32 {
+    give n * factor;
+}
+
+unit main() -> I32 {
+    change n = 0;
+    repeat {
+        n = n + 1;
+    } until n >= 6;
+
+    select n {
+        6 => { give scale(n, 7); }
+        _ => { give 1; }
+    }
+}

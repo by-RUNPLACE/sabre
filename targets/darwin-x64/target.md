@@ -1,8 +1,7 @@
 # Darwin x64 target
 
-Status: planned. No Darwin backend, object writer or linker exists; the only
-implemented output paths are the stage0 seed and the Windows PE emitter
-(`STATUS.md`).
+Status: planned. Mach-O header helpers exist in `linker/src/macho.sabre`.
+The Darwin backend, image writer and linker are pending (`STATUS.md`).
 
 ## Identity
 

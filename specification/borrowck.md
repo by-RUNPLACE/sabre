@@ -1396,13 +1396,14 @@ or borrow checking. Exactly:
 | `within` release | [DECIDED] `concurrency.md` §3 | no | yes |
 | `unsafe` contract | [DECIDED] `ownership.md` | no | yes for ordinary places |
 | diagnostics E4001-E4004 | named in `diagnostics.md` | no | yes |
-| diagnostics E4020-E4024, E4027-E4031 | [PROPOSED] §12 | no | yes |
+| diagnostics E4020-E4024, E4027-E4031 | [PROPOSED] §12 | E4024 for native I32 reads | yes |
 | ownership JSON artifact | [PROPOSED] §12.7 | no | yes |
 
-The native compiler front end is IN DEVELOPMENT; the ownership checker is
-NOT STARTED (`STATUS.md`); milestone H is NOT STARTED. Everything in §1-§13 is
-specified only. No rule of this document is implemented anywhere in the
-repository.
+The native seed checks definite initialization for I32 locals with direct
+assignment and control-flow joins. `tests/native/run_native_tests.ps1`
+exercises both accepted and rejected programs. The native seed currently
+tracks binding slots. The SIR move-path, borrow and region analysis described
+here is pending. `compiler/src/ownership.sabre` contains ownership helpers.
 
 ## 15. Open questions
 

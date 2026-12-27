@@ -21,8 +21,9 @@ mirror agrees with `target.md`; a mismatch returns a non-zero sum.
 
 ## Consumers
 
-No driver, assembler or ELF linker exists yet (`STATUS.md`); this is the
-intended consumption contract.
+`linker/src/elf_image.sabre` writes a static ELF image from machine code.
+The contract below covers the intended compiler and linker integration
+(`STATUS.md`).
 
 - Driver: resolves `--target x86_64-linux` to this directory, selects the ELF64
   backend, the extensionless output, and the target defaults, and passes the
