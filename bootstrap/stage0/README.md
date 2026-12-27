@@ -47,6 +47,7 @@ at their original addresses. The host entry builds the argument buffer
 and fills the seven seed import slots with machine-code wrappers for
 Linux system calls. The adapter translates file open, close, read and
 write and passes process exit codes to the kernel.
+[Linux host verification](https://github.com/by-RUNPLACE/sabre/actions/runs/52132017880/job/161201629274)
 
 The Linux ELF is 86016 bytes with a fixed base of 0x140000000. Its
 text mapping is RX, the seed data/code mapping is RWX, and the stack

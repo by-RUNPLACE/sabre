@@ -249,12 +249,21 @@ jobs:
             inspect bare-entry.o main
           fi
 
-      - name: Run the SABRE bootstrap on Linux x64
+      - uses: actions/checkout@v4
+        if: matrix.target == 'x86_64-linux'
+        with:
+          path: sabre-source
+
+      - name: Build and run the SABRE bootstrap on Linux x64
         if: matrix.target == 'x86_64-linux'
         shell: bash
         working-directory: elf-tests/x86_64-linux
         run: |
           chmod +x ./seed-linux
+          bootstrap='../../sabre-source/bootstrap/stage0'
+          pwsh -NoProfile -File "$bootstrap/inject.ps1" -Linux -Output './seed-rebuilt'
+          cmp ./seed-linux ./seed-rebuilt
+          pwsh -NoProfile -File "$bootstrap/bundle_frontend.ps1" -Output './host-compiler.sabre'
           run_expect() {
             local expected="$1" code=0
             shift
@@ -266,6 +275,7 @@ jobs:
           }
 
           run_expect 46 ./seed-linux
+          run_expect 1 ./seed-linux 'embedded"quote'
           mkdir 'seed host'
           cat > 'seed host/file check.sabre' <<'SABRE'
           unit main() -> I32 {
@@ -291,7 +301,13 @@ jobs:
           run_expect 0 ./seed-linux host-linker.sabre x86_64-linux 'seed host/entry.bin' 'seed host/linker.elf'
           chmod +x 'seed host/linker.elf'
           run_expect 42 'seed host/linker.elf'
-          printf '%s\n' 'Linux x64 seed, file I/O, native compiler, assembler and linker passed'
+
+          run_expect 0 ./seed-linux host-compiler.sabre --emit-entry x86_64-linux \
+            '../../sabre-source/examples/stage0/native_entry.sabre' 'seed host/compiled.bin'
+          run_expect 0 ./seed-linux host-linker.sabre x86_64-linux 'seed host/compiled.bin' 'seed host/compiled.elf'
+          chmod +x 'seed host/compiled.elf'
+          run_expect 42 'seed host/compiled.elf'
+          printf '%s\n' 'Linux x64 seed, file I/O, native compiler and SABRE toolchain passed'
 
   execution-windows-arm64:
     needs: suites-windows

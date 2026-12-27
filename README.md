@@ -104,6 +104,8 @@ See [STATUS.md](STATUS.md) for the subsystem-by-subsystem state.
 ## Bootstrap quick start
 
 Windows 10/11 x64 and PowerShell are enough; no SDK is needed to run the seed.
+The [Linux x64 seed](bootstrap/stage0/README.md#linux-x64-host) runs the
+same interpreter and native compiler through direct Linux system calls.
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
