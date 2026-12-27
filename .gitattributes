@@ -1,0 +1,2 @@
+# End-to-end fixtures preserve literal line endings for byte-exact output tests.
+tests/e2e/programs/*.sabre text eol=lf
