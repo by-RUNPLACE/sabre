@@ -748,7 +748,9 @@ emitted program uses a fixed stack frame. Windows x64 frames reserve 32 bytes
 of shadow space. Windows ARM64 frames link X29 and X30 and use one epilogue
 per routine. ARM64 `.pdata` starts at RVA `0x2080` with 8-byte records.
 ARM64 `.xdata` starts at RVA `0x2110` and describes the frame chain and
-out-of-line trap code. Both PE variants import only `ExitProcess`. The ELF headers describe a single read/execute load
+out-of-line trap code. Windows ARM64 requires ASLR. The image's base
+relocation directory at RVA `0x21D0` relocates the IAT pointer used by the
+exit thunk. Both PE variants import only `ExitProcess`. The ELF headers describe a single read/execute load
 segment and a non-executable stack. ARM64 conditional branch offsets are
 relative to the branch instruction. [Arm A64 reference](https://support.arm.com/documentation/ddi0602/2023-12/Base-Instructions/B-cond--Branch-conditionally-)
 

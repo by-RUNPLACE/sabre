@@ -432,10 +432,15 @@ try {
     $armEntryExit = $calleeStart - 4
     $armEntryBranch = [BitConverter]::ToInt32($winArmBytes, $armEntryExit)
     Check (($armEntryBranch -band 0xFC000000) -eq 0x14000000 -and $armEntryExit + 4 * ($armEntryBranch -band 0x03FFFFFF) -eq 0x11F0) 'ARM64 entry must branch to its process exit thunk'
-    Check ([BitConverter]::ToString($winArmBytes, 0x11F0, 16) -ceq '10-00-00-B0-10-1E-40-F9-00-02-3F-D6-00-00-20-D4') 'ARM64 exit thunk must call the ExitProcess IAT entry'
+    Check ([BitConverter]::ToString($winArmBytes, 0x11F0, 16) -ceq '90-0E-00-58-10-02-40-F9-00-02-3F-D6-00-00-20-D4') 'ARM64 exit thunk must load its relocated IAT address and call ExitProcess'
     Check ([BitConverter]::ToUInt32($winArmBytes, 0x128) -eq 0x2038 -and
         [Text.Encoding]::ASCII.GetString($winArmBytes, 0x124A, 11) -ceq 'ExitProcess' -and
         [Text.Encoding]::ASCII.GetString($winArmBytes, 0x1258, 12) -ceq 'KERNEL32.dll') 'ARM64 exit thunk requires the Kernel32 import and matching IAT entry'
+    Check (([BitConverter]::ToUInt16($winArmBytes, 0x56) -band 1) -eq 0 -and
+        ([BitConverter]::ToUInt16($winArmBytes, 0x9E) -band 0x160) -eq 0x160) 'Windows ARM64 PE must allow ASLR'
+    Check ([BitConverter]::ToUInt32($winArmBytes, 0xF0) -eq 0x21D0 -and [BitConverter]::ToUInt32($winArmBytes, 0xF4) -eq 12 -and
+        [BitConverter]::ToUInt32($winArmBytes, 0x13D0) -eq 0x2000 -and [BitConverter]::ToUInt32($winArmBytes, 0x13D4) -eq 12 -and
+        [BitConverter]::ToUInt32($winArmBytes, 0x13D8) -eq 0xA1C0 -and [BitConverter]::ToUInt64($winArmBytes, 0x13C0) -eq 0x140002038) 'ARM64 base relocation must cover the preferred IAT address used by the thunk'
     Write-Output 'PASS Windows ARM64 PE headers, frame chaining, unwind ranges and shared exit'
 
     if ($ElfOutputDirectory) {

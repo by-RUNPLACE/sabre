@@ -8872,11 +8872,11 @@ C7 81 78 01 00 00 00 02 00 00                    ; 0x14DB4 mov dword [rcx+0x178]
 48 B8 1F 20 03 D5 1F 20 03 D5                    ; 0x14DF1 mov rax,two AArch64 NOPs
 48 89 41 08                                      ; 0x14DFB mov [rcx+8],rax
 48 89 41 18                                      ; 0x14DFF mov [rcx+0x18],rax
-48 B8 10 00 00 B0 10 1E 40 F9                    ; 0x14E03 mov rax,ADRP X16,+0x1000; LDR X16,[X16,#0x38]
+48 B8 90 0E 00 58 10 02 40 F9                    ; 0x14E03 mov rax,LDR X16,[PC,#0x1D0]; LDR X16,[X16]
 48 89 41 20                                      ; 0x14E0D mov [rcx+0x20],rax (shared ARM64 exit thunk)
 48 B8 00 02 3F D6 00 00 20 D4                    ; 0x14E11 mov rax,BLR X16; BRK #0
 48 89 41 28                                      ; 0x14E1B mov [rcx+0x28],rax
-E9 E9 C2 FF FF                                   ; 0x14E1F jmp nativeOutputPath
+E9 55 01 00 00                                   ; 0x14E1F jmp nativeArmBaseRelocations
 ; ---- nativeArmUnwindIfWindows @0x14E24 ----
 80 3D CE C1 FF FF 00                             ; 0x14E24 cmp byte [rip+winArm],0
 0F 84 57 DD FF FF                                ; 0x14E2B je nativeUnwindDone (Linux has no PE unwind table)
@@ -8934,4 +8934,19 @@ C3                                               ; 0x14EEF ret
 E9 1E 2C FF FF                                   ; 0x14F03 jmp errorWrite
 ; ---- nativeUsageText @0x14F08 ----
 75 73 61 67 65 3A 20 73 65 65 64 2E 65 78 65 20 2D 2D 6E 61 74 69 76 65 20 3C 73 6F 75 72 63 65 2E 73 61 62 72 65 3E 20 3C 6E 65 77 2D 6F 75 74 70 75 74 3E 20 5B 78 38 36 5F 36 34 2D 77 69 6E 64 6F 77 73 7C 78 38 36 5F 36 34 2D 6C 69 6E 75 78 7C 61 61 72 63 68 36 34 2D 6C 69 6E 75 78 7C 61 61 72 63 68 36 34 2D 77 69 6E 64 6F 77 73 5D 0A ; 0x14F08 "usage: seed.exe --native <source.sabre> <new-output> [x86_64-windows|x86_64-linux|aarch64-linux|aarch64-windows]\n"
-zeros 135 ; pad to image end
+; ---- nativeArmBaseRelocations @0x14F79 ----
+48 8D 0D 80 E0 FF FF                             ; 0x14F79 lea rcx,[rip+image]
+66 C7 41 56 22 00                                ; 0x14F80 mov word [rcx+0x56],0x22 (executable, large address aware, relocations present)
+C7 81 80 00 00 00 0A 00 00 00                    ; 0x14F86 mov dword [rcx+0x80],10 (Windows version 10.0)
+C7 81 88 00 00 00 0A 00 00 00                    ; 0x14F90 mov dword [rcx+0x88],10 (subsystem version 10.0)
+66 C7 81 9E 00 00 00 60 01                       ; 0x14F9A mov word [rcx+0x9E],0x160 (NX, dynamic base, high entropy)
+C7 81 F0 00 00 00 D0 21 00 00                    ; 0x14FA3 mov dword [rcx+0xF0],0x21D0 (base relocation directory RVA)
+C7 81 F4 00 00 00 0C 00 00 00                    ; 0x14FAD mov dword [rcx+0xF4],12 (base relocation directory size)
+48 8D 15 02 F4 FF FF                             ; 0x14FB7 lea rdx,[rip+IAT VA slot]
+48 B8 38 20 00 40 01 00 00 00                    ; 0x14FBE mov rax,0x140002038 (preferred image VA of ExitProcess IAT slot)
+48 89 02                                         ; 0x14FC8 mov [rdx],rax
+C7 42 10 00 20 00 00                             ; 0x14FCB mov dword [rdx+0x10],0x2000 (page RVA)
+C7 42 14 0C 00 00 00                             ; 0x14FD2 mov dword [rdx+0x14],12 (relocation block size)
+C7 42 18 C0 A1 00 00                             ; 0x14FD9 mov dword [rdx+0x18],0xA1C0 (DIR64 slot, then absolute padding)
+E9 28 C1 FF FF                                   ; 0x14FE0 jmp nativeOutputPath
+zeros 27 ; pad to image end
