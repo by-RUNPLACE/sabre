@@ -70,6 +70,8 @@ jobs:
           $armOutput = Join-Path $env:RUNNER_TEMP 'sabre-pe-arm64'
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_entry_tests.ps1 -ElfExecutionDirectory $elfOutput -WindowsArmExecutionDirectory $armOutput
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_elf_object_tests.ps1 -ExecutionDirectory $elfOutput
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Save ELF test programs for Linux runners
         uses: actions/upload-artifact@v4
@@ -215,6 +217,26 @@ jobs:
           done < manifest.tsv
           (( checked > 0 ))
           printf '%s native ELF programs passed\n' "$checked"
+
+      - name: Inspect compiler-produced ELF objects
+        shell: bash
+        working-directory: elf-tests/${{ matrix.target }}
+        run: |
+          inspect() {
+            local file="$1" symbol="$2"
+            local header sections symbols
+            header=$(readelf -hW "$file")
+            sections=$(readelf -SW "$file")
+            symbols=$(readelf -sW "$file")
+            grep -Eq 'Type:[[:space:]]+REL' <<< "$header"
+            grep -Eq '\.text[[:space:]]+PROGBITS' <<< "$sections"
+            grep -Eq "\bFUNC[[:space:]]+GLOBAL[[:space:]]+DEFAULT[[:space:]]+1[[:space:]]+${symbol}$" <<< "$symbols"
+            printf '%s ELF object passed platform inspection\n' "$file"
+          }
+          inspect linux-entry.o _start
+          if [[ -f bare-entry.o ]]; then
+            inspect bare-entry.o main
+          fi
 
   execution-windows-arm64:
     needs: suites-windows

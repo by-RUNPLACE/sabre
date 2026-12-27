@@ -21,8 +21,32 @@ Object sections, symbols, imports and relocations are outside this interface.
 
 `tests/linker/run_elf_tests.ps1` runs the SABRE assembler/encoder units,
 compares the generated machine instructions against known bytes and checks
-that the ELF headers and entry payloads match. The bootstrap workflow also
-runs a textual assembly example on each Linux architecture.
+that the ELF headers and entry payloads match. The bootstrap workflow runs
+the assembler and compiler examples on each Linux architecture.
+
+### Relocatable ELF64 objects
+
+`src/elf_object.sabre` writes little-endian ELF64 objects with one
+executable `.text` section and a global function symbol. The Linux targets
+export `_start`; `x86_64-none` exports an OS-independent `main` leaf
+function with its I32 result in EAX.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_elf_object.ps1 -Output sabre-elf-object.sabre
+bootstrap/stage0/seed.exe sabrec.sabre --emit-entry x86_64-linux examples/stage0/native_entry.sabre entry.bin
+bootstrap/stage0/seed.exe sabre-elf-object.sabre x86_64-linux entry.bin entry.o
+bootstrap/stage0/seed.exe linker/src/elf_image.sabre --object x86_64-linux entry.o example.elf
+```
+
+The linker validates the object, resolves `_start` and sets the image entry
+to that position in the loaded text. It accepts the single-section,
+position-independent format produced by SABRE. General relocation,
+multi-object linking and freestanding startup remain open.
+
+`tests/linker/run_elf_object_tests.ps1` covers the three object targets,
+the executable layout, a nonzero entry offset and invalid object rejection.
+The Linux runners use `readelf` on the exported objects and execute the
+linked programs.
 
 ## PE32+ image writer
 

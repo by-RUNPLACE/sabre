@@ -39,6 +39,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_frontend_tes
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_entry_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/assembler/run_asm_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_elf_tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_elf_object_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_macho_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_macho_entry_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_wasm_tests.ps1

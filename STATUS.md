@@ -32,7 +32,7 @@ The separate WebAssembly probe starts with an opcode stream.
 | Type checker | IN DEVELOPMENT | Rule and unification units without source-driver integration | `compiler/src/typecheck*.sabre`, `selfhost/typecheck*.sabre` |
 | Ownership / borrow checker | IN DEVELOPMENT | Native I32 locals have definite-initialization checks. State, region and error helpers are separate; a whole-program checker is pending. | `bootstrap/stage0/seed.hex`, `compiler/src/ownership.sabre`, `specification/borrowck.md` |
 | IR and optimizer | IN DEVELOPMENT | AST/HIR/SIR structures, lowering, optimizer and cache helpers. No whole-program lowering or optimizer integration. | `compiler/src/hir.sabre`, `sir_lower.sabre`, `optimizer.sabre`, `incremental.sabre` |
-| Object writer / linker | IN DEVELOPMENT | SABRE ELF64 and PE32+ writers link raw x64 and AArch64 entry streams. Mach-O object, import, relocation, CodeView and map helpers are separate. General object loading, linking and runtime integration are pending. | `linker/src/`, `tests/linker/` |
+| Object writer / linker | IN DEVELOPMENT | SABRE ELF64 and PE32+ writers link raw x64 and AArch64 entry streams. The ELF linker resolves `_start` from a SABRE single-text object and packages the executable. General relocations, multi-object linking and runtime integration are pending. | `linker/src/`, `tests/linker/` |
 | Assembler | IN DEVELOPMENT | The SABRE textual assembler encodes a subset of x64 and AArch64, resolves labels and writes raw binaries for the ELF and PE writers. The SABRE compiler's I32 entry path uses the assembler's instruction-record interface. Full instruction coverage remains open. | `assembler/README.md`, `tests/assembler/` |
 | Runtime | IN DEVELOPMENT | SABRE source for startup, panic, traps, allocation, synchronization and task contracts. Stage0 runs helper tests. A linked runtime is pending. | `runtime/src/`, `tests/runtime/` |
 | Standard library | IN DEVELOPMENT | Core, collections, I/O, maths, random, Text/UTF-8 and option/result sources. The unit suite exercises copied routines on stage0. Separate module builds and platform domains are pending. | `stdlib/`, `tests/unit/`, `standard/README.md` |
@@ -43,7 +43,7 @@ The separate WebAssembly probe starts with an opcode stream.
 | Debugger / profiler / analyzer | IN DEVELOPMENT | Debug/DAP, disassembly and profiler helpers. No linked tools. | `tools/src/` |
 | Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Both Linux runners passed the native execution corpus. Full runtime and conformance are pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
 | Windows ARM64 | IN DEVELOPMENT | The seed's direct compiler subset, the assembler example and the SABRE compiler's leaf entry subset run on Windows ARM64. The seed emits frames, unwind metadata and a relocatable IAT reference. | `tests/linker/run_pe_image_tests.ps1`, `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
-| Other targets | IN DEVELOPMENT | The SABRE compiler and Mach-O writer build x64/ARM64 relocatable entry objects. The I32 entry compiler emits WebAssembly modules that run in an independent engine. Freestanding x64 is planned. | `linker/src/macho_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
+| Other targets | IN DEVELOPMENT | The SABRE compiler and Mach-O writer build x64/ARM64 relocatable entry objects. The I32 entry compiler emits WebAssembly modules that run in an independent engine and x64 freestanding ELF leaf objects. Freestanding startup is pending. | `linker/src/macho_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
 | CI | IN DEVELOPMENT | Hosted Windows x64 seed and native tests have run. Cross-target execution jobs are configured. The ELF and Windows ARM64 PE export steps passed locally. | `.github/workflows/bootstrap.yml` |
 
@@ -69,12 +69,14 @@ filling its image metadata.
 [Loader comparison](https://github.com/by-RUNPLACE/sabre/actions/runs/52082937309/job/161044272176)
 Stage0 passed 726 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
-and packages 30. The parse suite checked 167 source units and the parser
+and packages 30. The parse suite checked 168 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
 byte spans, lexical failures and file syntax, including the toolchain's
 native control-flow example. The entry suite compiled
 and linked 16 programs and ran the four Windows x64 outputs locally.
 Five WebAssembly modules passed runtime checks for signed values and traps.
+The ELF object suite checked three object variants and linked three Linux
+images, including one with an entry after the start of the text section.
 The Mach-O entry suite checked four compiler-produced objects and verified
 that malformed code leaves an existing destination intact.
 The ELF tests checked headers and assembled entry

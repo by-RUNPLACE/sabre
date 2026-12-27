@@ -1,0 +1,124 @@
+// ELF64 relocatable object with one text section and one global function.
+unit sabre.linker.elf_object;
+use sabre.linker.image_build as packed;
+
+routine copyText(out, at: I64, text: Text) {
+    change index = 0;
+    repeat index < len(text) {
+        packed.write_u8(out, at + index, text[index]);
+        index = index + 1;
+    }
+}
+
+// Fields are name, type, flags, file offset, size, link, info, alignment
+// and entry size. A relocatable section has no assigned virtual address.
+routine section(out, at: I64, fields) {
+    packed.write_u32(out, at, fields[0]);
+    packed.write_u32(out, at + 4, fields[1]);
+    packed.write_u64(out, at + 8, fields[2]);
+    packed.write_u64(out, at + 24, fields[3]);
+    packed.write_u64(out, at + 32, fields[4]);
+    packed.write_u32(out, at + 40, fields[5]);
+    packed.write_u32(out, at + 44, fields[6]);
+    packed.write_u64(out, at + 48, fields[7]);
+    packed.write_u64(out, at + 56, fields[8]);
+}
+
+// Destination uses the packed little-endian words of image_build.sabre.
+// The input is position-independent code; no relocations are generated.
+// Return the complete size, or -1 before writing for invalid input.
+expose routine writeElfObject(out, code: Text, machine: I64, symbol: Text) -> I64 {
+    value size = len(code);
+    value nameSize = len(symbol);
+    select size == 0 || nameSize == 0 { true => { give -1; } }
+    change align = 16;
+    select machine {
+        62 => {}
+        183 => {
+            align = 4;
+            select size % align != 0 { true => { give -1; } }
+        }
+        _ => { give -1; }
+    }
+    change i = 0;
+    repeat i < nameSize {
+        select symbol[i] == 0 { true => { give -1; } }
+        i = i + 1;
+    }
+    value textAt = 64;
+    value symbolAt = ((textAt + size + 7) / 8) * 8;
+    value stringsAt = symbolAt + 48;
+    value sectionNames = "\0.text\0.symtab\0.strtab\0.shstrtab\0";
+    value sectionNamesAt = stringsAt + nameSize + 2;
+    value sectionAt = ((sectionNamesAt + len(sectionNames) + 7) / 8) * 8;
+    value fileSize = sectionAt + 5 * 64;
+    select fileSize / 8 > len(out) { true => { give -1; } }
+
+    change image = out;
+    i = 0;
+    repeat i < fileSize / 8 {
+        image[i] = 0;
+        i = i + 1;
+    }
+    packed.write_u64(image, 0, 0x00010102464C457F);
+    packed.write_u16(image, 16, 1); // ET_REL
+    packed.write_u16(image, 18, machine);
+    packed.write_u32(image, 20, 1);
+    packed.write_u64(image, 40, sectionAt);
+    packed.write_u16(image, 52, 64);
+    packed.write_u16(image, 58, 64);
+    packed.write_u16(image, 60, 5);
+    packed.write_u16(image, 62, 4);
+
+    copyText(image, textAt, code);
+    copyText(image, stringsAt + 1, symbol);
+    copyText(image, sectionNamesAt, sectionNames);
+    packed.write_u32(image, symbolAt + 24, 1); // String table index
+    packed.write_u8(image, symbolAt + 28, 0x12); // STB_GLOBAL | STT_FUNC
+    packed.write_u16(image, symbolAt + 30, 1); // .text
+    packed.write_u64(image, symbolAt + 40, size);
+
+    section(image, sectionAt + 64, [1, 1, 6, textAt, size, 0, 0, align, 0]);
+    section(image, sectionAt + 128, [7, 2, 0, symbolAt, 48, 3, 1, 8, 24]);
+    section(image, sectionAt + 192, [15, 3, 0, stringsAt, nameSize + 2, 0, 0, 1, 0]);
+    section(image, sectionAt + 256, [23, 3, 0, sectionNamesAt, len(sectionNames), 0, 0, 1, 0]);
+    give fileSize;
+}
+
+routine usage() {
+    console.write("usage: sabre-elf-object <x86_64-none|x86_64-linux|aarch64-linux> <entry.bin> <output.o>\n");
+}
+
+unit main() -> I32 {
+    select argc() {
+        0 => { usage(); give 0; }
+        3 => {}
+        _ => { usage(); give 1; }
+    }
+    change machine = 62;
+    change symbol = "_start";
+    select argv(0) {
+        "x86_64-none" => { symbol = "main"; }
+        "x86_64-linux" => {}
+        "aarch64-linux" => { machine = 183; }
+        _ => { usage(); give 1; }
+    }
+    value code = file.read(argv(1));
+    select len(code) > 256 {
+        true => { console.write("E5009: ELF object entry exceeds 256 bytes\n"); give 1; }
+    }
+    change image = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
+    value size = writeElfObject(image, code, machine, symbol);
+    select size < 0 {
+        true => { console.write("E5001: invalid ELF object entry\n"); give 1; }
+    }
+    file.saveWords(argv(2), image, size);
+    give 0;
+}

@@ -1,5 +1,6 @@
-// ELF64 executable image builder for raw, position-independent Linux entry code.
-// One read/execute PT_LOAD and a non-executable PT_GNU_STACK. No relocations.
+// ELF64 executable image builder for position-independent Linux entry code.
+// Source can be flat instructions or text and an entry symbol from a SABRE
+// ELF object. The result has one RX PT_LOAD and a non-executable stack.
 unit sabre.linker.elf_image;
 
 routine putLe(out, offset: I64, number: I64, width: I64) {
@@ -16,11 +17,18 @@ routine putLe(out, offset: I64, number: I64, width: I64) {
 // Returns the mapped extent or -1 for a bad architecture, code or capacity.
 // file.read supplies the entry bytes through stage0's byte-indexable Text.
 expose routine writeElf(out, code: Text, machine: I64) -> I64 {
-    value codeSize = len(code);
+    give writeElfSlice(out, code, machine, [0, len(code), 0]);
+}
+
+// Bounds are file offset, text size and entry offset within text.
+routine writeElfSlice(out, code: Text, machine: I64, bounds) -> I64 {
+    value codeOffset = bounds[0];
+    value codeSize = bounds[1];
+    value entry = bounds[2];
     select machine {
         62 => {}
         183 => {
-            select codeSize % 4 {
+            select (codeSize % 4) + (entry % 4) {
                 0 => {}
                 _ => { give -1; }
             }
@@ -29,7 +37,7 @@ expose routine writeElf(out, code: Text, machine: I64) -> I64 {
     }
     value entryOffset = 176; // Elf64_Ehdr + two Elf64_Phdr entries.
     value imageSize = entryOffset + codeSize;
-    select codeSize == 0 {
+    select codeOffset < 0 || codeSize <= 0 || codeOffset > len(code) - codeSize || entry < 0 || entry >= codeSize {
         true => { give -1; }
     }
     select imageSize > len(out) {
@@ -47,7 +55,7 @@ expose routine writeElf(out, code: Text, machine: I64) -> I64 {
     putLe(image, 16, 2, 2); // ET_EXEC.
     putLe(image, 18, machine, 2);
     putLe(image, 20, 1, 4); // EV_CURRENT.
-    putLe(image, 24, imageBase + entryOffset, 8);
+    putLe(image, 24, imageBase + entryOffset + entry, 8);
     putLe(image, 32, 64, 8); // e_phoff.
     putLe(image, 52, 64, 2); // e_ehsize.
     putLe(image, 54, 56, 2); // e_phentsize.
@@ -67,31 +75,125 @@ expose routine writeElf(out, code: Text, machine: I64) -> I64 {
 
     i = 0;
     repeat i < codeSize {
-        image[entryOffset + i] = code[i];
+        image[entryOffset + i] = code[codeOffset + i];
         i = i + 1;
     }
     give imageSize;
 }
 
+routine getLe(source: Text, offset: I64, width: I64) -> I64 {
+    change valueBits = 0;
+    change index = 0;
+    repeat index < width {
+        valueBits = valueBits | (source[offset + index] << (index * 8));
+        index = index + 1;
+    }
+    give valueBits;
+}
+
+routine entryName(source: Text, table: I64, size: I64, index: I64) -> Bool {
+    value name = "_start";
+    select index < 1 || index > size - len(name) - 1 { true => { give false; } }
+    change byteIndex = 0;
+    repeat byteIndex < len(name) {
+        select source[table + index + byteIndex] != name[byteIndex] { true => { give false; } }
+        byteIndex = byteIndex + 1;
+    }
+    give source[table + index + byteIndex] == 0;
+}
+
+// Validate the section layout written by elf_object.sabre before reading
+// offsets. Return a slice of its text and the _start displacement.
+routine objectBounds(source: Text, machine: I64) -> I64 {
+    select len(source) < 64 { true => { give -6008; } }
+    select getLe(source, 0, 8) != 0x00010102464C457F || getLe(source, 16, 2) != 1
+        || getLe(source, 18, 2) != machine || getLe(source, 20, 4) != 1
+        || getLe(source, 24, 8) != 0 || getLe(source, 32, 8) != 0
+        || getLe(source, 52, 2) != 64 || getLe(source, 58, 2) != 64
+        || getLe(source, 60, 2) != 5 || getLe(source, 62, 2) != 4 {
+        true => { give -6008; }
+    }
+    value sections = getLe(source, 40, 8);
+    select sections < 64 || sections > len(source) - 320 { true => { give -6008; } }
+    value text = sections + 64;
+    value syms = sections + 128;
+    value strings = sections + 192;
+    select getLe(source, text + 4, 4) != 1 || getLe(source, text + 8, 8) != 6
+        || getLe(source, syms + 4, 4) != 2 || getLe(source, syms + 32, 8) != 48
+        || getLe(source, syms + 40, 4) != 3 || getLe(source, syms + 44, 4) != 1
+        || getLe(source, syms + 56, 8) != 24 || getLe(source, strings + 4, 4) != 3
+        || getLe(source, sections + 260, 4) != 3 {
+        true => { give -6008; }
+    }
+    value codeOffset = getLe(source, text + 24, 8);
+    value codeSize = getLe(source, text + 32, 8);
+    select codeSize <= 0 || codeSize > 336 || codeOffset < 64 || codeOffset > sections - codeSize {
+        true => { give -6008; }
+    }
+    value symOffset = getLe(source, syms + 24, 8);
+    select symOffset < codeOffset + codeSize || symOffset > sections - 48 {
+        true => { give -6008; }
+    }
+    value stringOffset = getLe(source, strings + 24, 8);
+    value stringSize = getLe(source, strings + 32, 8);
+    select stringOffset < symOffset + 48 || stringOffset > sections
+        || stringSize < 1 || stringSize > sections - stringOffset {
+        true => { give -6008; }
+    }
+    value function = symOffset + 24;
+    select source[function + 4] != 0x12 || getLe(source, function + 6, 2) != 1 {
+        true => { give -6008; }
+    }
+    select !entryName(source, stringOffset, stringSize, getLe(source, function, 4)) {
+        true => { give -6001; }
+    }
+    value entry = getLe(source, function + 8, 8);
+    value functionSize = getLe(source, function + 16, 8);
+    select entry < 0 || entry >= codeSize || functionSize <= 0 || functionSize > codeSize - entry {
+        true => { give -6008; }
+    }
+    give [codeOffset, codeSize, entry];
+}
+
 routine usage() {
-    console.write("usage: elf_image.sabre <x86_64-linux|aarch64-linux> <entry.bin> <output.elf>\n");
+    console.write("usage: elf_image.sabre [--object] <x86_64-linux|aarch64-linux> <entry> <output.elf>\n");
 }
 
 unit main() -> I32 {
+    change option = 0;
     select argc() {
         0 => { usage(); give 0; }
         3 => {}
+        4 => {
+            select argv(0) != "--object" { true => { usage(); give 1; } }
+            option = 1;
+        }
         _ => { usage(); give 1; }
     }
     change machine = 0;
-    select argv(0) {
+    select argv(option) {
         "x86_64-linux" => { machine = 62; }
         "aarch64-linux" => { machine = 183; }
         _ => { usage(); give 1; }
     }
-    value code = file.read(argv(1));
-    select len(code) > 336 {
-        true => { console.write("elf_image: entry exceeds 336 bytes\n"); give 1; }
+    value code = file.read(argv(option + 1));
+    change bounds = [0, len(code), 0];
+    select option {
+        0 => {
+            select len(code) > 336 {
+                true => { console.write("elf_image: entry exceeds 336 bytes\n"); give 1; }
+            }
+        }
+        1 => {
+            select len(code) > 1024 {
+                true => { console.write("E5009: ELF object exceeds 1024 bytes\n"); give 1; }
+            }
+            bounds = objectBounds(code, machine);
+            select bounds {
+                -6001 => { console.write("E6001: ELF object has no _start symbol\n"); give 1; }
+                -6008 => { console.write("E6008: invalid or unsupported ELF object layout\n"); give 1; }
+            }
+        }
     }
     change image = [
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -111,9 +213,9 @@ unit main() -> I32 {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
     ];
-    select writeElf(image, code, machine) < 0 {
+    select writeElfSlice(image, code, machine, bounds) < 0 {
         true => { console.write("elf_image: invalid entry code size\n"); give 1; }
     }
-    file.save(argv(2), image);
+    file.save(argv(option + 2), image);
     give 0;
 }

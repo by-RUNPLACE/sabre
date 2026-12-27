@@ -49,6 +49,10 @@ initialized on every reaching path. See [Borrow checking](borrowck.md).
 source input, parser nesting, stack slots or output emission. See
 [Native compilation](../bootstrap/stage0/README.md#native-compilation).
 
+`E6008` (`invalid-elf-object`) reports an ELF object layout that the
+bootstrap linker cannot read. A well-formed object with no required
+`_start` symbol produces E6001.
+
 `W` identifiers follow the same families; `N` notes are attached to a parent
 diagnostic and do not appear alone.
 
