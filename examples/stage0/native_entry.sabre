@@ -1,0 +1,5 @@
+unit main() -> I32 {
+    value scale: I32 = 0b11;
+    value base = (0x10 - 2) * scale;
+    give base;
+}

@@ -3,8 +3,13 @@ param([Parameter(Mandatory = $true)][string]$Output)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$source = foreach ($unit in @('keyword.sabre', 'lexer.sabre', 'parser.sabre', 'main.sabre')) {
-    [IO.File]::ReadAllText((Join-Path $root "compiler/src/$unit"))
+$units = @(
+    'assembler/src/aarch64.sabre', 'assembler/src/driver.sabre',
+    'compiler/src/keyword.sabre', 'compiler/src/lexer.sabre', 'compiler/src/parser.sabre',
+    'compiler/src/entry_fold.sabre', 'compiler/src/entry_emit.sabre', 'compiler/src/main.sabre'
+)
+$source = foreach ($unit in $units) {
+    [IO.File]::ReadAllText((Join-Path $root $unit))
 }
 $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 $file = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)

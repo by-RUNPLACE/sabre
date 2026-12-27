@@ -63,6 +63,14 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_pe_image_tests.ps1 -WindowsArmExecutionDirectory $armOutput
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Compile and link entry programs through the SABRE frontend
+        shell: pwsh
+        run: |
+          $elfOutput = Join-Path $env:RUNNER_TEMP 'sabre-elf'
+          $armOutput = Join-Path $env:RUNNER_TEMP 'sabre-pe-arm64'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_entry_tests.ps1 -ElfExecutionDirectory $elfOutput -WindowsArmExecutionDirectory $armOutput
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Save ELF test programs for Linux runners
         uses: actions/upload-artifact@v4
         with:
@@ -255,6 +263,19 @@ jobs:
           }
           if ($failed -ne 0) { throw "$failed of $($manifest.Count) Windows ARM64 programs failed" }
           Write-Output "$($manifest.Count) native Windows ARM64 programs passed"
+
+      - uses: actions/checkout@v4
+        if: failure()
+        with:
+          path: sabre-source
+
+      - name: Isolate Windows ARM64 image loader failures
+        if: failure()
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          pwsh -NoProfile -File sabre-source/tests/native/inspect_arm64_loader.ps1 -ArtifactDirectory pe-tests/aarch64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   inspect-macos:
     needs: suites-windows

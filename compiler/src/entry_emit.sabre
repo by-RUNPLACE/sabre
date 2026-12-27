@@ -1,0 +1,39 @@
+unit sabre.compiler.entry_emit;
+use sabre.assembler.driver as assembler;
+
+// Submit instruction records to the SABRE assembler. Only the process
+// return convention varies with the target.
+expose routine emitEntry(path: Text, result: I64, machine: I64, linux: Bool) -> I64 {
+    value bits = result & 0xFFFFFFFF;
+    change records = [1, 0, result, 0, 6, 0, 0, 0];
+    select machine {
+        62 => {
+            select linux {
+                true => { records = [1, 7, result, 0, 1, 0, 60, 0, 8, 0, 0, 0]; }
+            }
+        }
+        183 => {
+            records = [20, 0, bits & 65535, 0, 20, 1, bits >> 16, 16, 26, 0, 0, 1, 24, 0, 0, 0];
+            select linux {
+                true => {
+                    records = [20, 0, bits & 65535, 0, 20, 1, bits >> 16, 16, 26, 0, 0, 1,
+                        20, 8, 93, 0, 21, 0, 0, 0];
+                }
+            }
+        }
+    }
+    change bytes = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
+    value status = assembler.assembleFor([len(records) / 4, records, [0], [0], bytes], machine);
+    select status < 0 { true => { give status; } }
+    value count = bytes[0];
+    change i = 0;
+    repeat i < count {
+        bytes[i] = bytes[i + 1];
+        i = i + 1;
+    }
+    file.save(path, bytes, count);
+    give 0;
+}

@@ -1,0 +1,193 @@
+// Constant folding for the first native entry subset. Values outside I32
+// carry status: 2147483648 overflow, 2147483649 zero divisor, 2147483650
+// unsupported form, 2147483651 unresolved name, 2147483652 bad literal or
+// type, 2147483653 duplicate name. The first two represent runtime traps.
+unit sabre.compiler.entry_fold;
+
+routine checked(result: I64) -> I64 {
+    select result < -2147483648 || result > 2147483647 { true => { give 2147483648; } }
+    give result;
+}
+
+routine octet(source: Text, index: I64) -> I64 {
+    select index >= len(source) { true => { give -1; } }
+    give source[index];
+}
+
+routine nameByte(current: I64) -> Bool {
+    give (current >= 48 && current <= 57) || (current >= 65 && current <= 90)
+        || (current >= 97 && current <= 122) || current == 95;
+}
+
+routine sameName(source: Text, left: I64, right: I64) -> Bool {
+    change i = 0;
+    repeat nameByte(octet(source, left + i)) {
+        select octet(source, left + i) != octet(source, right + i) { true => { give false; } }
+        i = i + 1;
+    }
+    give !nameByte(octet(source, right + i));
+}
+
+routine isI32(source: Text, node) -> Bool {
+    select node == 0 { true => { give false; } }
+    value start = node[1];
+    give octet(source, start) == 73 && octet(source, start + 1) == 51
+        && octet(source, start + 2) == 50 && !nameByte(octet(source, start + 3));
+}
+
+routine isMain(source: Text, start: I64) -> Bool {
+    give octet(source, start) == 109 && octet(source, start + 1) == 97
+        && octet(source, start + 2) == 105 && octet(source, start + 3) == 110
+        && !nameByte(octet(source, start + 4));
+}
+
+routine lookup(ctx, name: I64) -> I64 {
+    change i = 0;
+    repeat i < ctx[2] {
+        select sameName(ctx[0], name, ctx[1][i * 2]) { true => { give i; } }
+        i = i + 1;
+    }
+    give -1;
+}
+
+routine digit(current: I64) -> I64 {
+    select current >= 48 && current <= 57 { true => { give current - 48; } }
+    select current >= 65 && current <= 70 { true => { give current - 55; } }
+    select current >= 97 && current <= 102 { true => { give current - 87; } }
+    give 16;
+}
+
+// Lexer-validated integer spelling. Allow an extra magnitude only for the
+// literal immediately inside unary minus, which can represent I32.min.
+routine magnitude(source: Text, start: I64, limit: I64) -> I64 {
+    change i = start;
+    change radix = 10;
+    select octet(source, i) == 48 {
+        true => {
+            select octet(source, i + 1) {
+                120 => { radix = 16; }
+                111 => { radix = 8; }
+                98 => { radix = 2; }
+            }
+            select radix != 10 { true => { i = i + 2; } }
+        }
+    }
+    change number = 0;
+    repeat {
+        value current = octet(source, i);
+        select current == 95 { true => { i = i + 1; skip; } }
+        value next = digit(current);
+        select next >= radix { true => { give number; } }
+        number = number * radix + next;
+        select number > limit { true => { give 2147483652; } }
+        i = i + 1;
+    }
+}
+
+routine signedI32(number: I64) -> I64 {
+    value low = number & 0xFFFFFFFF;
+    give low - 4294967296 * (low >= 2147483648);
+}
+
+routine binary(op: I64, left: I64, right: I64) -> I64 {
+    select op {
+        176 => { give left | right; }
+        184 => { give left ^ right; }
+        192 => { give left & right; }
+        208 => { give signedI32(left << (right & 31)); }
+        209 => { give left >> (right & 31); }
+        216 => { give checked(left + right); }
+        217 => { give checked(left - right); }
+        224 => { give checked(left * right); }
+        225 => {
+            select right == 0 { true => { give 2147483649; } }
+            give checked(left / right);
+        }
+        226 => {
+            select right == 0 { true => { give 2147483649; } }
+            select left == -2147483648 && right == -1 { true => { give 2147483648; } }
+            give left % right;
+        }
+        _ => { give 2147483650; }
+    }
+}
+
+routine unary(ctx, op: I64, operand) -> I64 {
+    select op != 216 && op != 217 && op != 241 { true => { give 2147483650; } }
+    select op == 217 && operand[0] == 2 {
+        true => {
+            value number = magnitude(ctx[0], operand[1], 2147483648);
+            select number <= 2147483648 { true => { give -number; } }
+            give number;
+        }
+    }
+    value number = fold(ctx, operand);
+    select number > 2147483647 { true => { give number; } }
+    select op {
+        216 => { give number; }
+        217 => { give checked(-number); }
+        241 => { give ~number; }
+        _ => { give 2147483650; }
+    }
+}
+
+routine fold(ctx, node) -> I64 {
+    select node[0] {
+        1 => {
+            value slot = lookup(ctx, node[1]);
+            select slot < 0 { true => { give 2147483651; } }
+            give ctx[1][slot * 2 + 1];
+        }
+        2 => { give magnitude(ctx[0], node[1], 2147483647); }
+        20 => {
+            value op = node[1];
+            select op <= 168 || (op >= 200 && op <= 205) { true => { give 2147483650; } }
+            value left = fold(ctx, node[2]);
+            value right = fold(ctx, node[3]);
+            // Validate both operands even when the first predicts a trap.
+            select left > 2147483649 { true => { give left; } }
+            select right > 2147483649 { true => { give right; } }
+            select left > 2147483647 { true => { give left; } }
+            select right > 2147483647 { true => { give right; } }
+            give binary(op, left, right);
+        }
+        21 => { give unary(ctx, node[1], node[2]); }
+        _ => { give 2147483650; }
+    }
+}
+
+expose routine foldMain(source: Text, tree, bindings) -> I64 {
+    select !isMain(source, tree[1][1]) || !isI32(source, tree[2]) { true => { give 2147483652; } }
+    change ctx = [source, bindings, 0];
+    change entries = bindings;
+    change statements = tree[3][1];
+    change trap = 0;
+    repeat statements != 0 {
+        value stmt = statements[1];
+        select stmt[0] {
+            105 => {
+                select stmt[2] != 0 && !isI32(source, stmt[2]) { true => { give 2147483652; } }
+                value name = stmt[1][1];
+                select lookup(ctx, name) >= 0 { true => { give 2147483653; } }
+                value slot = ctx[2] * 2;
+                select slot + 1 >= len(entries) { true => { give 2147483650; } }
+                value result = fold(ctx, stmt[3]);
+                select result > 2147483649 { true => { give result; } }
+                select trap == 0 && result > 2147483647 { true => { trap = result; } }
+                entries[slot] = name;
+                entries[slot + 1] = result;
+                ctx[2] = ctx[2] + 1;
+            }
+            103 => {
+                select len(stmt) != 2 || statements[2] != 0 { true => { give 2147483650; } }
+                value result = fold(ctx, stmt[1]);
+                select result > 2147483649 { true => { give result; } }
+                select trap != 0 { true => { give trap; } }
+                give result;
+            }
+            _ => { give 2147483650; }
+        }
+        statements = statements[2];
+    }
+    give 2147483650;
+}

@@ -142,6 +142,7 @@ expose routine stmt_kind(kind: I64) -> I64 {
 
 expose routine parse_statement(ctx) -> I64 {
     select stmt_kind(peek(ctx)) {
+        1 => { give binding(ctx); }
         3 => {
             bump(ctx);
             select peek(ctx) == 144 { 1 => { bump(ctx); give [103]; } }
@@ -161,6 +162,23 @@ expose routine parse_statement(ctx) -> I64 {
         }
         _ => { give 0 - 1; }
     }
+}
+
+routine binding(ctx) -> I64 {
+    bump(ctx);
+    select peek(ctx) != 1 { true => { give -1; } }
+    value name = atom(ctx, 1);
+    change typeName = 0;
+    select consume(ctx, 143) {
+        true => {
+            select peek(ctx) != 1 { true => { give -1; } }
+            typeName = atom(ctx, 1);
+        }
+    }
+    select !consume(ctx, 148) { true => { give -1; } }
+    value initializer = parse_expr(ctx);
+    select initializer == -1 || !consume(ctx, 144) { true => { give -1; } }
+    give [105, name, typeName, initializer];
 }
 
 routine jump(ctx) -> I64 {

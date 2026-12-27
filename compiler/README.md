@@ -47,10 +47,11 @@ architecture-level extensions described in `../targets/`.
 `src/lexer.sabre` scans UTF-8 source into tokens and byte spans and
 `src/parser.sabre` consumes the stream. The syntax command handles one
 parameterless unit with an optional single-name return type. Its statements
-are supported expression statements, `give`, `stop`, `skip` and nested
-blocks. The AST retains literal and name source offsets. Name lookup,
-type checking, ownership, lowering and code generation remain separate
-components. See [project status](../STATUS.md).
+are supported expression statements, `value` bindings, `give`, `stop`,
+`skip` and nested blocks. The AST retains literal and name source offsets.
+The native entry path resolves local names and enforces I32 for its subset.
+The general resolver, type checker, ownership analysis and IR remain
+separate components. See [project status](../STATUS.md).
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_frontend.ps1 -Output sabrec.sabre
@@ -65,6 +66,31 @@ are defined in `src/token.sabre`. Punctuation and operators use the ids
 in `src/lexer.sabre`. On lexical or syntax failure the command prints
 the diagnostic identifier and byte offset and exits 1.
 
+### Native entry compilation
+
+`--emit-entry` compiles one `unit main() -> I32` containing pure I32
+`value` bindings followed by a `give` expression. The accepted expressions
+use integer literals, earlier bindings, grouping, unary `+`, `-`, `~`,
+arithmetic, bitwise operators and shifts. Names are resolved in order and
+duplicates are rejected. The compiler folds the program and emits a native
+return or exit syscall through the SABRE assembler. A known arithmetic
+trap becomes a program that exits 4 for a zero divisor or 5 for overflow,
+matching the seed's native subset.
+
+```powershell
+bootstrap/stage0/seed.exe sabrec.sabre --emit-entry x86_64-linux examples/stage0/native_entry.sabre entry.bin
+bootstrap/stage0/seed.exe linker/src/elf_image.sabre x86_64-linux entry.bin example.elf
+```
+
+Use the same target at both steps. The supported targets are
+`x86_64-linux`, `aarch64-linux`, `x86_64-windows` and
+`aarch64-windows`. Windows uses the [SABRE PE linker](../linker/README.md#pe32-image-writer).
+Mutable state, calls, control flow, other result types and full-program
+linking are outside this entry interface.
+
 `tests/parse/run_frontend_tests.ps1` executes the bundled frontend with
 real source files. The parser token-stream fixture also checks AST
 operator precedence and postfix forms directly.
+`tests/parse/run_entry_tests.ps1` compiles and links four programs per
+target, runs the Windows x64 output and exports the other three targets
+to their CI execution jobs.

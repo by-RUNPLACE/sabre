@@ -36,6 +36,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_emit_test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_pe_image_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_frontend_tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_entry_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/assembler/run_asm_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_elf_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_macho_tests.ps1
