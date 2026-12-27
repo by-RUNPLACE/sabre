@@ -1,6 +1,6 @@
 # selfhost
 
-The SABRE compiler written in SABRE.
+The planned self-hosting stages and their compiler components.
 
 ## Stages
 
@@ -14,21 +14,14 @@ The SABRE compiler written in SABRE.
 Self-hosting is only claimed when stage2 and stage3 are identical and the
 compiler's own test suite passes when run from the self-built binary.
 
-## Layout
+## Current implementation
 
-```
-selfhost/
-  main.sabre        driver
-  lexer/
-  parser/
-  types/
-  ownership/
-  ir/
-  backend/
-```
+`pipeline.sabre`, `dispatch.sabre` and `main.sabre` describe the planned
+stage walk. This directory also contains separate type-checking and x64
+code-generation routines.
 
-Status: the driver skeleton exists - `pipeline.sabre` (stage ids and a pipeline
-record), `dispatch.sabre` (stage name/handler tables) and `main.sabre` (driver
-argument record and a stage walk that reads a source file). They are
-parse-checked by the seed and probe-tested; no stage does real compilation yet.
-See `../STATUS.md`.
+The [working entry compiler](../compiler/README.md) runs from the stage0
+interpreter. It tokenizes and parses source, lowers the supported I32
+entry subset through HIR, and calls the SABRE assembler. The acceptance
+criterion remains a reproducible rebuild by the compiler itself.
+[Project status](../STATUS.md)

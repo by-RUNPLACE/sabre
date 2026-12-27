@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The hand-encoded Linux x64 host adapter wraps the seed's machine-code sections in ELF64 and uses direct Linux system calls for arguments, exit and file I/O. The injector places the bytes without calling a compiler, assembler or linker. CI runs the seed, its native compiler and the SABRE assembler/linker on Linux x64.
 - The textual assembler supports x64 register-based loads, stores and LEA, plus AArch64 stack addressing, comparisons and conditional branches. The AArch64 subtraction path now supplies the register encoder's shift operand. The suite validates signed displacements, immediate bounds and executes stack and branch examples in Linux CI.
 - The SABRE ELF writer creates x64 and AArch64 entry objects. The ELF linker reads these objects, resolves `_start`, verifies its section and offset, and emits a runnable image. The `x86_64-none` entry subset emits an OS-independent `main` leaf object. Linux CI inspects the objects and runs the linked executables.
 - `sabrec --check-syntax` parses files containing module headers, use aliases, routines and units. The parser handles mutable bindings, assignments, repeat loops, basic select patterns, defer and unsafe blocks, and array, unit and cast expressions. The frontend suite checks the existing native control-flow example and malformed forms.

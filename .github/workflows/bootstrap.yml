@@ -73,6 +73,17 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_elf_object_tests.ps1 -ExecutionDirectory $elfOutput
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Build the Linux x64 bootstrap host
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'sabre-elf/x86_64-linux'
+          powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1 -Linux -Output (Join-Path $target 'seed-linux')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_assembler.ps1 -Output (Join-Path $target 'host-assembler.sabre')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath 'examples/assembler/stack-x64.sasm' -Destination (Join-Path $target 'host-example.sasm')
+          Copy-Item -LiteralPath 'linker/src/elf_image.sabre' -Destination (Join-Path $target 'host-linker.sabre')
+
       - name: Save ELF test programs for Linux runners
         uses: actions/upload-artifact@v4
         with:
@@ -237,6 +248,50 @@ jobs:
           if [[ -f bare-entry.o ]]; then
             inspect bare-entry.o main
           fi
+
+      - name: Run the SABRE bootstrap on Linux x64
+        if: matrix.target == 'x86_64-linux'
+        shell: bash
+        working-directory: elf-tests/x86_64-linux
+        run: |
+          chmod +x ./seed-linux
+          run_expect() {
+            local expected="$1" code=0
+            shift
+            timeout --kill-after=1s 5s "$@" || code=$?
+            if [[ "$code" != "$expected" ]]; then
+              printf 'Expected %s, got %s: %s\n' "$expected" "$code" "$*" >&2
+              return 1
+            fi
+          }
+
+          run_expect 46 ./seed-linux
+          mkdir 'seed host'
+          cat > 'seed host/file check.sabre' <<'SABRE'
+          unit main() -> I32 {
+              value path = argv(0);
+              file.save(path, "SABRE Linux");
+              value text = file.read(path);
+              select text == "SABRE Linux" { true => { give 42; } }
+              give 1;
+          }
+          SABRE
+          run_expect 42 ./seed-linux 'seed host/file check.sabre' 'seed host/output bytes'
+          [[ $(cat 'seed host/output bytes') == 'SABRE Linux' ]]
+
+          cat > 'seed host/native.sabre' <<'SABRE'
+          routine add(a: I32, b: I32) -> I32 { give a + b; }
+          unit main() -> I32 { give add(19, 23); }
+          SABRE
+          run_expect 0 ./seed-linux --native 'seed host/native.sabre' 'seed host/native.elf' x86_64-linux
+          chmod +x 'seed host/native.elf'
+          run_expect 42 'seed host/native.elf'
+
+          run_expect 0 ./seed-linux host-assembler.sabre x86_64 host-example.sasm 'seed host/entry.bin'
+          run_expect 0 ./seed-linux host-linker.sabre x86_64-linux 'seed host/entry.bin' 'seed host/linker.elf'
+          chmod +x 'seed host/linker.elf'
+          run_expect 42 'seed host/linker.elf'
+          printf '%s\n' 'Linux x64 seed, file I/O, native compiler, assembler and linker passed'
 
   execution-windows-arm64:
     needs: suites-windows

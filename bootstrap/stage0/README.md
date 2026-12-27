@@ -30,6 +30,32 @@ unit main() -> I32 {
 
 It evaluates to 46.
 
+## Linux x64 host
+
+```powershell
+pwsh -NoProfile -File bootstrap/stage0/inject.ps1 -Linux
+```
+
+```sh
+chmod +x bootstrap/stage0/seed-linux
+bootstrap/stage0/seed-linux
+```
+
+The built-in program exits 46. The ELF header and Linux entry in
+`linux_x64.hex` map the unchanged machine-code sections from `seed.hex`
+at their original addresses. The host entry builds the argument buffer
+and fills the seven seed import slots with machine-code wrappers for
+Linux system calls. The adapter translates file open, close, read and
+write and passes process exit codes to the kernel.
+
+The Linux ELF is 86016 bytes with a fixed base of 0x140000000. Its
+text mapping is RX, the seed data/code mapping is RWX, and the stack
+is non-executable. The argument buffer is 8192 bytes and supports
+space-containing arguments. Oversized command lines and arguments with
+an embedded double quote exit 1. Linux reports the low byte of exit
+codes. Use `x86_64-linux` explicitly when requesting Linux output from
+`--native`.
+
 ## Native compilation
 
 The same seed compiles a SABRE file containing one `unit main() -> I32`

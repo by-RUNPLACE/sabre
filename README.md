@@ -67,10 +67,16 @@ routines and recursion, records, variants with payload fields, `defer`,
 `unsafe`, arrays with bounds checks, Text concatenation, file I/O and
 comments. The seed's `--native` mode compiles a subset of I32 programs with
 recursive routines and definite initialization into Windows x64/ARM64 PE32+ or
-Linux x64/AArch64 ELF64 images. SABRE source units also
-exercise image emission and WebAssembly. The full compiler, native runtime,
-CLI and package manager remain under development. A self-hosted rebuild
-is pending.
+Linux x64/AArch64 ELF64 images. These four native targets have executed the
+bootstrap test programs.
+
+The SABRE-written compiler can tokenize and syntax-check source files.
+Its native entry subset lowers pure I32 programs through HIR and the
+SABRE assembler. The SABRE linker emits Windows PE and Linux ELF
+executables. The same frontend produces macOS and freestanding entry
+objects and executable WebAssembly modules. The full compiler, native
+runtime, CLI and package manager remain under development. A self-hosted
+rebuild is pending.
 
 See [STATUS.md](STATUS.md) for the subsystem-by-subsystem state.
 
@@ -85,7 +91,7 @@ See [STATUS.md](STATUS.md) for the subsystem-by-subsystem state.
 | `standard/` | standard library design notes |
 | `stdlib/` | standard library modules |
 | `assembler/` | SABRE assembler source |
-| `linker/` | SABRE linker and PE writer source |
+| `linker/` | SABRE linker and PE, ELF and Mach-O writers |
 | `packages/` | package manager source |
 | `tools/` | official toolchain |
 | `targets/` | per-architecture backend notes |
@@ -111,10 +117,26 @@ The built-in test program exits with 46. To run the stage0 test suite:
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stage0/run_tests.ps1
 ```
 
+To build a program through the compiler and linker written in SABRE:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_frontend.ps1 -Output sabrec.sabre
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_pe_linker.ps1 -Output sabre-pe.sabre
+bootstrap/stage0/seed.exe sabrec.sabre --emit-entry x86_64-windows examples/stage0/native_entry.sabre entry.bin
+bootstrap/stage0/seed.exe sabre-pe.sabre x86_64-windows entry.bin example.exe
+.\example.exe
+echo $LASTEXITCODE
+```
+
+The example exits with 42. The [compiler guide](compiler/README.md) describes
+the accepted entry subset and the other output targets.
+
 ## Documentation
 
 - [Specification](specification/README.md)
 - [Bootstrap](bootstrap/README.md)
+- [Assembler](assembler/README.md)
+- [Linker](linker/README.md)
 - [Status](STATUS.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)

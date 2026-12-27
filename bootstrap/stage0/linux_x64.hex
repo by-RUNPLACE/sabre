@@ -1,0 +1,152 @@
+; SABRE Linux x86-64 host adapter. The injector follows this ELF header and
+; hand-encoded code with the seed's unchanged .text and .idata raw bytes.
+; The mappings keep the exact addresses expected by the seed.
+7F 45 4C 46 02 01 01 00 00 00 00 00 00 00 00 00       ; 0x000 ELF64, little-endian, current version
+02 00 3E 00 01 00 00 00                               ; 0x010 ET_EXEC, EM_X86_64, EV_CURRENT
+00 02 00 40 01 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00; 0x018 entry, program headers, no section table
+00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00       ; 0x030 ELF/program header sizes and count
+01 00 00 00 05 00 00 00                               ; 0x040 PT_LOAD: R | X
+00 00 00 00 00 00 00 00 00 00 00 40 01 00 00 00 00 00 00 40 01 00 00 00 00 20 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 10 00 00 00 00 00 00; 0x048 ELF header, adapter and seed text
+01 00 00 00 07 00 00 00                               ; 0x078 PT_LOAD: R | W | X
+00 20 00 00 00 00 00 00 00 20 00 40 01 00 00 00 00 20 00 40 01 00 00 00 00 30 01 00 00 00 00 00 00 D0 03 00 00 00 00 00 00 10 00 00 00 00 00 00; 0x080 seed data/code, zeroed source and argv buffer
+51 E5 74 64 06 00 00 00                               ; 0x0B0 PT_GNU_STACK: R | W
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 10 00 00 00 00 00 00 00; 0x0B8 non-executable stack
+zeros 280 ; pad to 0x200
+; ---- linuxStart @0x200 (kernel stack in rsp) ----
+48 8D 3D F9 CD 03 00                                  ; 0x200 lea rdi,[rip+commandLine] (output buffer)
+4C 8D 05 F1 ED 03 00                                  ; 0x207 lea r8,[rip+commandLineEnd] (buffer limit)
+4C 8B 0C 24                                           ; 0x20E mov r9,[rsp] (argc)
+4C 8D 54 24 08                                        ; 0x212 lea r10,[rsp+8] (argv table)
+; ---- commandArgument @0x217 ----
+4D 85 C9                                              ; 0x217 test r9,r9
+0F 84 6A 00 00 00                                     ; 0x21A jz commandDone
+49 8B 32                                              ; 0x220 mov rsi,[r10] (argument)
+4C 39 C7                                              ; 0x223 cmp rdi,r8
+0F 83 B9 00 00 00                                     ; 0x226 jae commandRejected
+C6 07 22                                              ; 0x22C mov byte [rdi],34 (opening quote)
+48 FF C7                                              ; 0x22F inc rdi
+; ---- commandByte @0x232 ----
+8A 06                                                 ; 0x232 mov al,[rsi]
+84 C0                                                 ; 0x234 test al,al
+0F 84 1E 00 00 00                                     ; 0x236 jz commandClose
+3C 22                                                 ; 0x23C cmp al,34 (embedded ASCII quote)
+0F 84 A1 00 00 00                                     ; 0x23E je commandRejected
+4C 39 C7                                              ; 0x244 cmp rdi,r8
+0F 83 98 00 00 00                                     ; 0x247 jae commandRejected
+88 07                                                 ; 0x24D mov [rdi],al
+48 FF C7                                              ; 0x24F inc rdi
+48 FF C6                                              ; 0x252 inc rsi
+E9 D8 FF FF FF                                        ; 0x255 jmp commandByte
+; ---- commandClose @0x25A ----
+4C 39 C7                                              ; 0x25A cmp rdi,r8
+0F 83 82 00 00 00                                     ; 0x25D jae commandRejected
+C6 07 22                                              ; 0x263 mov byte [rdi],34 (closing quote)
+48 FF C7                                              ; 0x266 inc rdi
+49 FF C9                                              ; 0x269 dec r9
+0F 84 18 00 00 00                                     ; 0x26C jz commandDone
+4C 39 C7                                              ; 0x272 cmp rdi,r8
+0F 83 6A 00 00 00                                     ; 0x275 jae commandRejected
+C6 07 20                                              ; 0x27B mov byte [rdi],32 (argument separator)
+48 FF C7                                              ; 0x27E inc rdi
+49 83 C2 08                                           ; 0x281 add r10,8
+E9 8D FF FF FF                                        ; 0x285 jmp commandArgument
+; ---- commandDone @0x28A ----
+C6 07 00                                              ; 0x28A mov byte [rdi],0 (terminator)
+48 8D 15 AC 39 00 00                                  ; 0x28D lea rdx,[rip+seedImports]
+48 8D 05 58 00 00 00                                  ; 0x294 lea rax,[rip+stdoutHandle]
+48 89 02                                              ; 0x29B mov [rdx],rax (seed import 0)
+48 8D 05 67 00 00 00                                  ; 0x29E lea rax,[rip+writeFile]
+48 89 42 08                                           ; 0x2A5 mov [rdx+8],rax (seed import 1)
+48 8D 05 51 00 00 00                                  ; 0x2A9 lea rax,[rip+exitProcess]
+48 89 42 10                                           ; 0x2B0 mov [rdx+16],rax (seed import 2)
+48 8D 05 3E 00 00 00                                  ; 0x2B4 lea rax,[rip+getCommandLine]
+48 89 42 18                                           ; 0x2BB mov [rdx+24],rax (seed import 3)
+48 8D 05 85 00 00 00                                  ; 0x2BF lea rax,[rip+openFile]
+48 89 42 20                                           ; 0x2C6 mov [rdx+32],rax (seed import 4)
+48 8D 05 51 00 00 00                                  ; 0x2CA lea rax,[rip+readFile]
+48 89 42 28                                           ; 0x2D1 mov [rdx+40],rax (seed import 5)
+48 8D 05 C6 00 00 00                                  ; 0x2D5 lea rax,[rip+closeFile]
+48 89 42 30                                           ; 0x2DC mov [rdx+48],rax (seed import 6)
+E9 1B 0D 00 00                                        ; 0x2E0 jmp stage0 Windows x64 instruction entry
+; ---- commandRejected @0x2E5 (oversized argument buffer or an unsupported embedded quote) ----
+BF 01 00 00 00                                        ; 0x2E5 mov edi,1
+B8 E7 00 00 00                                        ; 0x2EA mov eax,231 (exit_group)
+0F 05                                                 ; 0x2EF syscall
+0F 0B                                                 ; 0x2F1 ud2
+; ---- stdoutHandle @0x2F3 ----
+B8 01 00 00 00                                        ; 0x2F3 mov eax,1 (stdout)
+C3                                                    ; 0x2F8 ret
+; ---- getCommandLine @0x2F9 ----
+48 8D 05 00 CD 03 00                                  ; 0x2F9 lea rax,[rip+commandLine]
+C3                                                    ; 0x300 ret
+; ---- exitProcess @0x301 ----
+89 CF                                                 ; 0x301 mov edi,ecx
+B8 E7 00 00 00                                        ; 0x303 mov eax,231 (exit_group)
+0F 05                                                 ; 0x308 syscall
+0F 0B                                                 ; 0x30A ud2
+; ---- writeFile @0x30C ----
+57                                                    ; 0x30C push rdi (Windows nonvolatile)
+56                                                    ; 0x30D push rsi (Windows nonvolatile)
+89 CF                                                 ; 0x30E mov edi,ecx (fd)
+48 89 D6                                              ; 0x310 mov rsi,rdx (buffer)
+44 89 C2                                              ; 0x313 mov edx,r8d (count)
+B8 01 00 00 00                                        ; 0x316 mov eax,1 (write)
+0F 05                                                 ; 0x31B syscall
+E9 0E 00 00 00                                        ; 0x31D jmp finishIO
+; ---- readFile @0x322 ----
+57                                                    ; 0x322 push rdi (Windows nonvolatile)
+56                                                    ; 0x323 push rsi (Windows nonvolatile)
+89 CF                                                 ; 0x324 mov edi,ecx (fd)
+48 89 D6                                              ; 0x326 mov rsi,rdx (buffer)
+44 89 C2                                              ; 0x329 mov edx,r8d (count)
+31 C0                                                 ; 0x32C xor eax,eax (read)
+0F 05                                                 ; 0x32E syscall
+; ---- finishIO @0x330 ----
+48 85 C0                                              ; 0x330 test rax,rax (negative Linux error)
+0F 88 0D 00 00 00                                     ; 0x333 js ioFailure
+41 89 01                                              ; 0x339 mov [r9],eax (bytes transferred)
+B8 01 00 00 00                                        ; 0x33C mov eax,1 (Windows TRUE)
+E9 02 00 00 00                                        ; 0x341 jmp ioReturn
+; ---- ioFailure @0x346 ----
+31 C0                                                 ; 0x346 xor eax,eax (Windows FALSE)
+; ---- ioReturn @0x348 ----
+5E                                                    ; 0x348 pop rsi
+5F                                                    ; 0x349 pop rdi
+C3                                                    ; 0x34A ret
+; ---- openFile @0x34B ----
+57                                                    ; 0x34B push rdi (Windows nonvolatile)
+56                                                    ; 0x34C push rsi (Windows nonvolatile)
+48 89 CE                                              ; 0x34D mov rsi,rcx (path)
+BF 9C FF FF FF                                        ; 0x350 mov edi,-100 (AT_FDCWD)
+31 D2                                                 ; 0x355 xor edx,edx (O_RDONLY for OPEN_EXISTING)
+83 7C 24 38 03                                        ; 0x357 cmp dword [rsp+0x38],3 (OPEN_EXISTING)
+0F 84 20 00 00 00                                     ; 0x35C je openCall
+BA 41 02 00 00                                        ; 0x362 mov edx,0x241 (O_WRONLY | O_CREAT | O_TRUNC)
+83 7C 24 38 02                                        ; 0x367 cmp dword [rsp+0x38],2 (CREATE_ALWAYS)
+0F 84 10 00 00 00                                     ; 0x36C je openCall
+BA C1 00 00 00                                        ; 0x372 mov edx,0xC1 (O_WRONLY | O_CREAT | O_EXCL)
+83 7C 24 38 01                                        ; 0x377 cmp dword [rsp+0x38],1 (CREATE_NEW)
+0F 85 16 00 00 00                                     ; 0x37C jne openFailed
+; ---- openCall @0x382 ----
+41 BA B6 01 00 00                                     ; 0x382 mov r10d,0666 (subject to umask)
+B8 01 01 00 00                                        ; 0x388 mov eax,257 (openat)
+0F 05                                                 ; 0x38D syscall
+48 85 C0                                              ; 0x38F test rax,rax
+0F 89 07 00 00 00                                     ; 0x392 jns openReturn
+; ---- openFailed @0x398 ----
+48 C7 C0 FF FF FF FF                                  ; 0x398 mov rax,-1 (INVALID_HANDLE_VALUE)
+; ---- openReturn @0x39F ----
+5E                                                    ; 0x39F pop rsi
+5F                                                    ; 0x3A0 pop rdi
+C3                                                    ; 0x3A1 ret
+; ---- closeFile @0x3A2 ----
+57                                                    ; 0x3A2 push rdi (Windows nonvolatile)
+89 CF                                                 ; 0x3A3 mov edi,ecx
+B8 03 00 00 00                                        ; 0x3A5 mov eax,3 (close)
+0F 05                                                 ; 0x3AA syscall
+48 85 C0                                              ; 0x3AC test rax,rax
+0F 94 C0                                              ; 0x3AF sete al
+0F B6 C0                                              ; 0x3B2 movzx eax,al
+5F                                                    ; 0x3B5 pop rdi
+C3                                                    ; 0x3B6 ret
+zeros 3145 ; pad to 0x1000

@@ -15,17 +15,21 @@ x64/ARM64 PE and Linux x64/AArch64 ELF. See the
 [native bootstrap command and limits](stage0/README.md#native-compilation).
 Producing a compiler that can build itself remains a separate milestone.
 
-## Audit (2026-12-19)
+The x64 Linux host adapter maps the same hand-encoded interpreter and
+native compiler into an ELF64 image. Linux system calls provide process
+exit and file I/O to the seed. [Linux host build](stage0/README.md#linux-x64-host)
+
+## Bootstrap inputs
 
 The repository was cloned empty. No file in it is written in a prohibited
-language. The only bootstrap implementation is `stage0/seed.hex`, a documented
-hex listing of machine-code bytes. `stage0/inject.ps1` copies those bytes to
-`seed.exe`; it contains no program logic of its own.
+language. The seed and Linux adapter are documented hex listings of
+machine-code bytes. The injector places the bytes in the target image.
 
 | Item | Language | Role | Classification |
 | --- | --- | --- | --- |
 | `bootstrap/stage0/seed.hex` | x86-64 machine code | bootstrap seed | SABRE-owned |
-| `bootstrap/stage0/inject.ps1` | PowerShell | writes hex bytes to a file | OS file-writing mechanism, not part of SABRE |
+| `bootstrap/stage0/linux_x64.hex` | x86-64 machine code | Linux host entry and system call adapter | SABRE-owned |
+| `bootstrap/stage0/inject.ps1` | PowerShell | writes the byte listings and places their sections in the image | OS file-writing mechanism |
 | Windows NT loader | OS | loads and starts the PE | platform |
 | Git | VCS | version control | development tool |
 | GNU objdump | binary utility | disassembly checks during development | optional inspection only; never used to produce code |

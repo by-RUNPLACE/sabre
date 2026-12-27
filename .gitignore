@@ -1,4 +1,5 @@
 /bootstrap/stage0/*.exe
+/bootstrap/stage0/seed-linux
 *.o
 /target/
 /.sabre-cache/
