@@ -173,7 +173,12 @@ routine parseItems(ctx, list, closing: I64) -> I64 {
     select name != 0 { true => { argument = [38, name, argument]; } }
     value node = [33, list, argument];
     select consume(ctx, closing) { true => { give node; } }
-    select consume(ctx, 142) { true => { give parseItems(ctx, node, closing); } }
+    select consume(ctx, 142) {
+        true => {
+            select closing == 141 && peek(ctx) == closing { true => { give -1; } }
+            give parseItems(ctx, node, closing);
+        }
+    }
     give -1;
 }
 

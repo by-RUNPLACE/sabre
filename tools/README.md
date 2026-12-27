@@ -1,7 +1,7 @@
 # tools
 
-SABRE's official toolchain. Every tool is written in SABRE once the compiler
-can build it; during bootstrap only the documented machine-code seed exists.
+SABRE's toolchain is written in SABRE and runs on the documented
+machine-code seed during bootstrap.
 
 | Tool | Purpose |
 | --- | --- |
@@ -35,9 +35,13 @@ real work; output schemas are stable and versioned.
 | `src/sabrec_cli_args.sabre` | `sabrec` option accessors (`-o`, `--target`, `--emit`, `--diagnostics=json`, ...) |
 | `src/sabrec_cli_dispatch.sabre` | `sabrec` handler, usage and error ids and the subcommand mappings |
 
-No command is implemented: the units define ids, option parsing and dispatch
-tables only. There is no module build path yet; the stage0 seed parses each
-unit and parses routine bodies only when they are called. Every unit stays
-under 4096 bytes, the seed's source buffer limit.
-
-Status: not implemented. See `../STATUS.md`.
+These units define command names, option parsing and dispatch tables.
+The bundled compiler runs `--tokens`, `--check-syntax`,
+`--emit-entry` and `--emit-wasm`. The assembler and executable or object
+writers use separate SABRE entry commands. Package orchestration,
+formatting, test discovery and language server integration remain in
+development.
+[Compiler](../compiler/README.md)
+[Assembler](../assembler/README.md)
+[Linker](../linker/README.md)
+[Project status](../STATUS.md)

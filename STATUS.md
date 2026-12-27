@@ -46,7 +46,7 @@ The separate WebAssembly probe starts with an opcode stream.
 | Windows ARM64 | IN DEVELOPMENT | The seed's direct compiler subset, the assembler example and the SABRE compiler's leaf entry subset run on Windows ARM64. The seed emits frames, unwind metadata and a relocatable IAT reference. | `tests/linker/run_pe_image_tests.ps1`, `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
 | Other targets | IN DEVELOPMENT | The SABRE compiler and Mach-O writer build x64/ARM64 relocatable entry objects. The I32 entry compiler emits WebAssembly modules that run in an independent engine and x64 freestanding ELF leaf objects. Freestanding startup is pending. | `linker/src/macho_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
-| CI | IN DEVELOPMENT | Hosted Windows x64 seed and native tests have run. Cross-target execution jobs are configured. The ELF and Windows ARM64 PE export steps passed locally. | `.github/workflows/bootstrap.yml` |
+| CI | IN DEVELOPMENT | Hosted Windows and Linux jobs run generated programs on x64 and ARM64, macOS inspects Mach-O objects, and the Linux x64 job builds and runs the seed and its toolchain. | `.github/workflows/bootstrap.yml` |
 
 ## Current verification
 
@@ -55,10 +55,11 @@ execution, x64/AArch64 instruction and image structure, call fixups, ABI
 registers, unwind ranges, pattern bindings and definite-initialization diagnostics.
 The hosted Linux jobs executed 75 cases on each architecture, including
 stack examples and images linked from ELF objects. The hand-encoded Linux
-x64 seed ran independently, read and wrote files with spaces in their
-paths, compiled an executable, and ran the SABRE assembler and linker.
-[Linux x64 execution](https://github.com/by-RUNPLACE/sabre/actions/runs/52132017880/job/161201629274),
-[Linux ARM64 execution](https://github.com/by-RUNPLACE/sabre/actions/runs/52132017880/job/161201629163)
+x64 seed built byte-identically on Windows and Linux. On Linux, it read
+and wrote files with spaces in their paths, ran its native compiler,
+and built and executed source through the SABRE compiler and linker.
+[Linux x64 execution](https://github.com/by-RUNPLACE/sabre/actions/runs/52132560315/job/161203309981),
+[Linux ARM64 execution](https://github.com/by-RUNPLACE/sabre/actions/runs/52132560315/job/161203310003)
 The SABRE PE linker produced a program that exited 42 on both Windows
 architectures. The hosted Windows ARM64 job passed 72 programs, including
 the 67 from the seed's direct compiler, one assembler example and four
@@ -96,7 +97,7 @@ programs passed a one-run smoke check.
 [The harnesses](tests/README.md) distinguish interpreted programs, source
 units that only parse, and tests that exercise the assembled outputs.
 The compile-fail suite asserts the seed's generic diagnostic text.
-Full source compilation, static safety, Linux/ARM64 execution and self-hosted
+Full source compilation, static safety, target conformance and self-hosted
 rebuilds have separate acceptance criteria and remain pending.
 
 ## Milestones
@@ -216,9 +217,9 @@ rebuilds have separate acceptance criteria and remain pending.
   count on exit and a call restores it on return. Lookup scans newest first;
   duplicate names are allowed.
 - Type annotations are parsed and ignored; all values are 64-bit integers.
-- Only the stage0 interpreter has a host runtime. ELF and WebAssembly
-  probes produce images from instructions without a SABRE source compiler.
-- The PE has a fixed image base and no relocations.
+- The stage0 interpreter has a host runtime. The native and WebAssembly
+  entry subsets provide limited process or function entry behavior.
+- The stage0 Windows seed PE has a fixed image base.
 - A quoted source path is copied to the 0x7408 scratch buffer without its
   quotes and is limited to 259 bytes (a longer path is truncated, fails to
   open and falls back to the built-in program, exit 46). An unquoted path
@@ -227,8 +228,8 @@ rebuilds have separate acceptance criteria and remain pending.
 
 ## Technical debt
 
-- `seed.hex` is hand-assembled; address comments must be maintained manually.
-  A SABRE-owned assembler is required.
+- `seed.hex` is hand-encoded, with manually maintained address comments.
+  The SABRE assembler handles a subset of x64 and AArch64 instructions.
 - The ad-hoc PowerShell test harness should become a SABRE tool.
 - The runtime symbol tables are offset by 12 bytes from the documented design
   (they live at 0x210C instead of 0x2100) because of a displacement introduced
@@ -260,7 +261,7 @@ be accepted by the seed while violating draft typing or ownership rules.
 
 ## Release checklist
 
-- [ ] stage0 subset conformance tests committed and run in CI
+- [x] stage0 subset conformance tests committed and run in CI
 - [ ] compiler and conformance programs build and run on Windows x64 and ARM64
 - [ ] compiler and conformance programs build and run on Linux x64 and AArch64
 - [ ] compiler emits conforming macOS programs for x64 and ARM64 and they run under the macOS loader

@@ -148,6 +148,7 @@ unary           = ( "!" | "~" | "-" | "+" ), unary | attempt | postfix ;
 attempt         = "attempt", unary ;
 postfix         = primary, { postfix_op } ;
 postfix_op      = "(", [ argument_list ], ")"
+                | generic_args, "(", [ argument_list ], ")"
                 | ".", identifier
                 | "[", expression, "]" ;
 argument_list   = argument, { ",", argument }, [ "," ] ;
@@ -164,6 +165,10 @@ primary         = literal
 (* A dotted name is syntactically a type path. Name resolution decides whether
  * it is a module path, a variant case or a field/method chain; the grammar
  * does not distinguish them. *)
+
+(* In expression position, a balanced type argument list followed by a
+ * call, a member access or a record literal is part of that expression.
+ * Otherwise the angle operators belong to the surrounding expression. *)
 
 field_init      = identifier, ":", expression ;
 

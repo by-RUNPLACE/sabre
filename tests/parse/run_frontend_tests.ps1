@@ -78,7 +78,7 @@ use sample.math as math;
 private routine f(borrow x: I32) -> I32 { give x as I32; }
 unit main() -> I32 {
     change y: I32;
-    y = [1, 2,][0];
+    y = [1, 2][0];
     repeat item in [1, 2] { y += item; }
     repeat y < 12 { y <<= 1; }
     defer { (); }
@@ -153,6 +153,7 @@ unit main() -> I32 {
         @{ source = 'unit main() { select 1 {} }'; marker = '}' }
         @{ source = 'routine f(x: ) {}'; marker = ')' }
         @{ source = 'record R<T> { item: [T 4]; }'; marker = '4' }
+        @{ source = 'unit main() { give [1,]; }'; marker = ']' }
         @{ source = 'variant Empty<T> {}'; marker = '}' }
         @{ source = 'foreign "c" { routine f() {} }'; marker = '{'; last = $true }
     )) {
