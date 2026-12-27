@@ -197,6 +197,7 @@ jobs:
 
       - name: Run native Windows ARM64 test programs
         shell: pwsh
+        timeout-minutes: 5
         working-directory: pe-tests/aarch64-windows
         run: |
           if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') {
@@ -220,8 +221,21 @@ jobs:
               $diagnostic = Join-Path $env:RUNNER_TEMP ("sabre-$variant.exe")
               try {
                 [IO.File]::WriteAllBytes($diagnostic, $probe)
-                $trial = Start-Process -FilePath $diagnostic -WindowStyle Hidden -Wait -PassThru
-                Write-Output "$variant exited $($trial.ExitCode)"
+                $info = [Diagnostics.ProcessStartInfo]::new($diagnostic)
+                $info.UseShellExecute = $false
+                $info.CreateNoWindow = $true
+                $trial = [Diagnostics.Process]::Start($info)
+                try {
+                  if ($trial.WaitForExit(5000)) {
+                    Write-Output "$variant exited $($trial.ExitCode)"
+                  } else {
+                    $trial.Kill()
+                    $trial.WaitForExit()
+                    Write-Output "$variant did not exit within five seconds"
+                  }
+                } finally {
+                  $trial.Dispose()
+                }
               } catch {
                 Write-Output "$variant could not launch: $($_.Exception.Message)"
               } finally {
