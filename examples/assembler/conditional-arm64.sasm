@@ -1,0 +1,17 @@
+// Add seven six times, compare the result, and exit with 42.
+movz x0, #0
+movz x1, #6
+movz x2, #7
+movz x3, #1
+cbz x1, done
+again:
+add x0, x0, x2
+sub x1, x1, x3
+cbnz x1, again
+movz x4, #42
+cmp x0, x4
+b.eq done
+movz x0, #1
+done:
+movz x8, #93
+svc #0

@@ -15,14 +15,14 @@ function Check($condition, [string]$description) {
 
 function Check-Bytes([string]$architecture, [string]$source, [string]$expected) {
     $binary = Join-Path $scratch "$architecture.bin"
-    & $seed $assembler $architecture $source $binary
-    Check ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $binary)) "$architecture assembly failed"
+    $message = & $seed $assembler $architecture $source $binary
+    Check ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $binary)) "$architecture assembly failed: $message"
     $bytes = [IO.File]::ReadAllBytes($binary)
     Check ([BitConverter]::ToString($bytes).Replace('-', '') -ceq $expected) "$architecture instruction bytes differ"
     return ,$bytes
 }
 
-function Check-Executable([string]$architecture, [int]$machine, [string]$example, [string]$expected) {
+function Check-Executable([string]$architecture, [int]$machine, [string]$example, [string]$expected, [string]$name = 'assembler-exit42.elf') {
     $target = "$architecture-linux"
     $code = Check-Bytes $architecture (Join-Path $root "examples/assembler/$example") $expected
     $image = Join-Path $scratch "$target.elf"
@@ -38,13 +38,12 @@ function Check-Executable([string]$architecture, [int]$machine, [string]$example
         $destination = Join-Path $ExecutionDirectory $target
         $manifest = Join-Path $destination 'manifest.tsv'
         Check (Test-Path -LiteralPath $manifest -PathType Leaf) "$target execution manifest missing"
-        $name = 'assembler-exit42.elf'
         $output = Join-Path $destination $name
         Check (-not (Test-Path -LiteralPath $output)) "$target assembly fixture already exists"
         Copy-Item -LiteralPath $image -Destination $output
         [IO.File]::AppendAllText($manifest, "$name`t42`n", $utf8)
     }
-    Write-Output "PASS $target assemble and link an ELF from source text"
+    Write-Output "PASS $target assemble and link $example"
 }
 
 function Check-Rejection([string]$name, [string]$target, [string]$source, [string]$diagnostic) {
@@ -64,7 +63,10 @@ $assembler = Join-Path $scratch 'sabre-asm.sabre'
 try {
     & $bundle -Output $assembler
     Check-Executable 'x86_64' 62 'exit42-x64.sasm' 'E90B00000048B82A00000000000000C3E8F0FFFFFF4889C748B83C000000000000000F05'
+    Check-Executable 'x86_64' 62 'stack-x64.sasm' '488D6424F049B82A000000000000004C89442408488B7C2408488D64241048B83C000000000000000F05' 'assembler-x64-stack.elf'
     Check-Executable 'aarch64' 183 'exit42-arm64.sasm' '03000014400580D2C0035FD6FEFFFF97A80B80D2010000D4'
+    Check-Executable 'aarch64' 183 'conditional-arm64.sasm' '000080D2C10080D2E20080D2230080D2010100B40000028B210003CBC1FFFFB5440580D21F0004EB40000054200080D2A80B80D2010000D4' 'assembler-arm64-conditional.elf'
+    Check-Executable 'aarch64' 183 'stack-arm64.sasm' 'FF4300D1410580D2E10700F9E00740F9FF430091A80B80D2010000D4' 'assembler-arm64-stack.elf'
 
     $numbers = Join-Path $scratch 'numbers.sasm'
     $numericSource = "mov r14, -9223372036854775808`r`nmov r15, 0x7fff_ffff_ffff_ffff`rmov r8, 0b10_10`nmov r9, 0o52`nret // final comment"
@@ -73,12 +75,24 @@ try {
     $null = Check-Bytes 'x86_64' $numbers '49BE000000000000008049BFFFFFFFFFFFFFFF7F49B80A0000000000000049B92A00000000000000C3'
     Write-Output 'PASS x86_64 signed literals, all bases, comments and mixed line endings'
 
+    $memory = Join-Path $scratch 'memory.sasm'
+    [IO.File]::WriteAllText($memory, "mov r9, [r13]`nlea r11, [r12 + 128]`nmov [rbp - 129], r15", $utf8)
+    $null = Check-Bytes 'x86_64' $memory '4D8B4D004D8D9C24800000004C89BD7FFFFFFF'
+    Write-Output 'PASS x86_64 SIB, REX, zero displacement and signed disp32'
+
     Check-Rejection 'unknown-instruction' 'x86_64' 'bogus' 'E5001'
     Check-Rejection 'duplicate-label' 'x86_64' "again:`nnop`nagain:`nret" 'E6003'
     Check-Rejection 'undefined-label' 'aarch64' 'bl target' 'E6001'
+    Check-Rejection 'undefined-compare-label' 'aarch64' 'cbnz x30, target' 'E6001'
+    Check-Rejection 'unknown-condition' 'aarch64' "b.zz target`ntarget:" 'E5001'
     Check-Rejection 'short-branch-range' 'x86_64' ("jmp8 far`n" + ('mov rax, 0' + "`n") * 13 + "far:`nret") 'E6002'
+    Check-Rejection 'x64-displacement-range' 'x86_64' 'mov rax, [rbx + 2147483648]' 'E5003'
+    Check-Rejection 'x64-memory-closing-bracket' 'x86_64' 'lea rax, [rbx - 8' 'E5003'
     Check-Rejection 'register-range' 'aarch64' 'movz x32, #0' 'E5003'
     Check-Rejection 'immediate-range' 'aarch64' 'svc #65536' 'E5003'
+    Check-Rejection 'arithmetic-immediate-range' 'aarch64' 'sub sp, sp, #4096' 'E5003'
+    Check-Rejection 'memory-offset-alignment' 'aarch64' 'ldr x0, [sp, #1]' 'E5003'
+    Check-Rejection 'stack-as-shifted-register' 'aarch64' 'add sp, sp, x1' 'E5003'
     Check-Rejection 'integer-overflow' 'x86_64' 'mov rax, 9223372036854775808' 'E5003'
     Check-Rejection 'binary-digit-range' 'x86_64' 'mov rax, 0b12' 'E5003'
     Check-Rejection 'underscore-position' 'x86_64' 'mov rax, 0x2_' 'E5003'

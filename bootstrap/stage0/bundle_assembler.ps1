@@ -4,7 +4,7 @@ param([Parameter(Mandatory = $true)][string]$Output)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$units = @('aarch64.sabre', 'driver.sabre', 'text.sabre', 'main.sabre')
+$units = @('aarch64.sabre', 'memory.sabre', 'driver.sabre', 'text.sabre', 'main.sabre')
 $source = foreach ($unit in $units) {
     [IO.File]::ReadAllText((Join-Path $root "assembler/src/$unit"))
 }

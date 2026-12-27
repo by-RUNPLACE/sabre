@@ -1,5 +1,6 @@
 unit sabre.assembler.driver;
 use sabre.assembler.aarch64 as arm64;
+use sabre.assembler.memory as x64Memory;
 
 // A record is [kind, a, b, c]. Context is [count, records, labels, fixups, out].
 // Labels store [count, name, offset, ...]. Fixups store [count, name, position,
@@ -28,6 +29,10 @@ routine appendWord(out, word: I64, width: I64) {
     }
 }
 
+routine appendBytes(out, bytes) {
+    repeat item in bytes { appendByte(out, item); }
+}
+
 routine findLabel(labels, name) -> I64 {
     change index = 0;
     repeat index < labels[0] {
@@ -38,9 +43,20 @@ routine findLabel(labels, name) -> I64 {
 }
 
 routine x64Size(records, index: I64) -> I64 {
+    value kind = records[index];
     value a = records[index + 1];
     value b = records[index + 2];
-    select records[index] {
+    select kind >= 14 && kind <= 16 {
+        true => {
+            value disp = records[index + 3];
+            select registerFits(a, 15) == 0 || registerFits(b, 15) == 0
+                || disp < -2147483648 || disp > 2147483647 { true => { give -4; } }
+            value base = b % 8;
+            value mode = x64Memory.memMod(disp, base);
+            give 3 + (base == 4) + (mode == 1) + 4 * (mode == 2);
+        }
+    }
+    select kind {
         1 => {
             select registerFits(a, 15) == 0 { true => { give -4; } }
             give 10;
@@ -77,6 +93,13 @@ routine arm64Size(records, index: I64) -> I64 {
     value a = records[index + 1];
     value b = records[index + 2];
     value c = records[index + 3];
+    select kind == 36 || kind == 37 {
+        true => {
+            select registerFits(a, 30) == 0 || registerFits(b, 31) == 0
+                || c < 0 || c > 32760 || c % 8 != 0 { true => { give -4; } }
+            give 4;
+        }
+    }
     select kind {
         7 => { give 0; }
         20 => {
@@ -101,7 +124,29 @@ routine arm64Size(records, index: I64) -> I64 {
             select arm64.encodeBrk(a) < 0 { true => { give -4; } }
             give 4;
         }
+        30 => {
+            select arm64.encodeConditionalBranch(a, 0) < 0 { true => { give -4; } }
+            give 4;
+        }
+        31 => {
+            select arm64.encodeCompareBranch(a, 0, c) < 0 { true => { give -4; } }
+            give 4;
+        }
+        32 => {
+            select arm64.encodeCmp64(a, b) < 0 { true => { give -4; } }
+            give 4;
+        }
+        34 => {}
+        35 => {}
         _ => { give -4; }
+    }
+    select kind == 34 || kind == 35 {
+        true => {
+            select registerFits(a, 31) == 0 || registerFits(b, 31) == 0 || c < 0 || c > 4095 {
+                true => { give -4; }
+            }
+            give 4;
+        }
     }
     select registerFits(a, 30) == 0 || registerFits(b, 30) == 0 || registerFits(c, 30) == 0 {
         true => { give -4; }
@@ -147,15 +192,21 @@ routine branchWidth(kind: I64) -> I64 {
         10 => { give 4; }
         22 => { give 4; }
         23 => { give 4; }
+        30 => { give 4; }
+        31 => { give 4; }
         _ => { give 0; }
     }
+}
+
+routine branchLabelSlot(kind: I64) -> I64 {
+    give 1 + (kind == 10 || kind == 30 || kind == 31);
 }
 
 routine addFixup(ctx, index: I64, start: I64, size: I64) -> I64 {
     value kind = ctx[1][index];
     value width = branchWidth(kind);
     select width == 0 { true => { give 0; } }
-    value name = ctx[1][index + 1 + (kind == 10)];
+    value name = ctx[1][index + branchLabelSlot(kind)];
     value slot = findLabel(ctx[2], name);
     select slot < 0 { true => { give -1; } }
     change position = start + size - width;
@@ -163,7 +214,9 @@ routine addFixup(ctx, index: I64, start: I64, size: I64) -> I64 {
     select kind >= 22 {
         true => {
             position = start;
-            select delta % 4 != 0 || delta < -134217728 || delta > 134217724 {
+            change reach = 134217728;
+            select kind == 30 || kind == 31 { true => { reach = 1048576; } }
+            select delta % 4 != 0 || delta < -reach || delta > reach - 4 {
                 true => { give -3; }
             }
         }
@@ -230,6 +283,9 @@ routine emitX64(ctx, index: I64, delta: I64) {
         }
         12 => { appendByte(out, 144); }
         13 => { appendByte(out, 15); appendByte(out, 11); }
+        14 => { appendBytes(out, x64Memory.encodeMovLoad(a, b, records[index + 3])); }
+        15 => { appendBytes(out, x64Memory.encodeMovStore(b, records[index + 3], a)); }
+        16 => { appendBytes(out, x64Memory.encodeLea(a, b, records[index + 3])); }
     }
 }
 
@@ -247,9 +303,16 @@ routine emitArm64(ctx, index: I64, delta: I64) {
         24 => { appendWord(out, arm64.encodeRet(), 4); }
         25 => { appendWord(out, arm64.encodeNop(), 4); }
         26 => { appendWord(out, arm64.encodeAddShifted64(a, b, c, 0), 4); }
-        27 => { appendWord(out, arm64.encodeSubShifted64(a, b, c), 4); }
+        27 => { appendWord(out, arm64.encodeSubShifted64(a, b, c, 0), 4); }
         28 => { appendWord(out, arm64.encodeMovXdXn(a, b), 4); }
         29 => { appendWord(out, arm64.encodeBrk(a), 4); }
+        30 => { appendWord(out, arm64.encodeConditionalBranch(a, delta), 4); }
+        31 => { appendWord(out, arm64.encodeCompareBranch(a, delta, c), 4); }
+        32 => { appendWord(out, arm64.encodeCmp64(a, b), 4); }
+        34 => { appendWord(out, arm64.encodeAddImm64(a, b, c), 4); }
+        35 => { appendWord(out, arm64.encodeSubImm64(a, b, c), 4); }
+        36 => { appendWord(out, arm64.encodeLdrUnsigned64(a, b, c), 4); }
+        37 => { appendWord(out, arm64.encodeStrUnsigned64(a, b, c), 4); }
     }
 }
 
@@ -260,7 +323,7 @@ routine emitRecords(ctx, machine: I64) {
         change delta = 0;
         select branchWidth(kind) != 0 {
             true => {
-                value name = ctx[1][index + 1 + (kind == 10)];
+                value name = ctx[1][index + branchLabelSlot(kind)];
                 value slot = findLabel(ctx[2], name);
                 delta = ctx[2][2 + slot * 2] - ctx[4][0];
                 select machine == 62 { true => { delta = delta - x64Size(ctx[1], index); } }

@@ -122,3 +122,31 @@ expose routine encodeB(offset: I64) -> I64 {
 expose routine encodeBl(offset: I64) -> I64 {
     give 2483027968 + ((offset >> 2) & 67108863);
 }
+
+// The imm19 field is a signed word displacement from the instruction.
+routine branch19(offset: I64) -> I64 {
+    select offset % 4 != 0 || offset < -1048576 || offset > 1048572 {
+        true => { give -1; }
+    }
+    give ((offset >> 2) & 524287) << 5;
+}
+
+expose routine encodeConditionalBranch(condition: I64, offset: I64) -> I64 {
+    value field = branch19(offset);
+    select condition < 0 || condition > 13 || field < 0 { true => { give -1; } }
+    give 0x54000000 | field | condition;
+}
+
+expose routine encodeCompareBranch(reg: I64, offset: I64, nonzero: I64) -> I64 {
+    value field = branch19(offset);
+    select reg < 0 || reg > 30 || field < 0 || (nonzero != 0 && nonzero != 1) {
+        true => { give -1; }
+    }
+    give (0xB4000000 + nonzero * 0x01000000) | field | reg;
+}
+
+// CMP Xn, Xm is SUBS XZR, Xn, Xm with the shift set to zero.
+expose routine encodeCmp64(left: I64, right: I64) -> I64 {
+    select left < 0 || left > 30 || right < 0 || right > 30 { true => { give -1; } }
+    give 0xEB00001F | (left << 5) | (right << 16);
+}

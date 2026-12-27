@@ -1,0 +1,8 @@
+// Pass 42 through a stack slot and restore SP before exiting.
+sub sp, sp, #16
+movz x1, #42
+str x1, [sp, #8]
+ldr x0, [sp, #8]
+add sp, sp, #16
+movz x8, #93
+svc #0

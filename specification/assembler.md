@@ -19,13 +19,18 @@ digits. AArch64 immediates may begin with `#`.
 
 | x86-64 | Operands |
 | --- | --- |
-| `mov` | register and signed I64 immediate, or two registers |
+| `mov` | register and signed I64 immediate, two registers, or one register and one memory address |
+| `lea` | register and memory address |
 | `add`, `or`, `and`, `sub`, `xor`, `cmp`, `test` | two registers |
 | `jmp`, `jmp8`, `call` | label |
 | `je`, `jne`, `jl`, `jle`, `jg`, `jge` | label |
 | `nop`, `ret`, `syscall`, `ud2` | none |
 
 The register set is `rax rcx rdx rbx rsp rbp rsi rdi r8` through `r15`.
+Memory addresses use `[base]`, `[base + displacement]` or
+`[base - displacement]`. Displacements fit in signed 32 bits. The
+encoder selects the appropriate displacement size and emits a SIB byte
+when the base requires one.
 `jmp8` uses a signed 8-bit displacement. The other branch and call forms
 use signed 32-bit displacements from the end of the instruction.
 
@@ -33,14 +38,25 @@ use signed 32-bit displacements from the end of the instruction.
 | --- | --- |
 | `movz` | register, unsigned 16-bit immediate and optional shift (`0`, `16`, `32`, `48`) |
 | `mov` | two registers |
-| `add`, `sub` | three registers |
+| `add`, `sub` | three registers, or two registers and an unsigned 12-bit immediate |
+| `cmp` | two registers |
+| `ldr`, `str` | register and `[base]` or `[base, #offset]` |
 | `b`, `bl` | label |
+| `b.<condition>` | label |
+| `cbz`, `cbnz` | register and label |
 | `svc`, `brk` | unsigned 16-bit immediate |
 | `nop`, `ret` | none |
 
-Registers are `x0` through `x30`. Each instruction uses four bytes in
-little-endian order. Branch displacements are signed words measured from
-the branch instruction.
+Registers are `x0` through `x30`. Use `sp` as a load or store base, or
+as a register in the immediate forms of `add` and `sub`. Load and store
+offsets are multiples of eight in the range 0 through 32760. Each
+instruction uses four bytes in little-endian order.
+
+Branch displacements are signed words measured from the branch
+instruction. `b` and `bl` use a 26-bit displacement. Conditional
+branches and compare-and-branch instructions use a 19-bit displacement.
+Conditions are `eq ne hs lo mi pl vs vc hi ls ge lt gt le`.
+The aliases `cs` and `cc` are equivalent to `hs` and `lo`.
 
 The assembler reports malformed source with E1001, unsupported
 instructions with E5001, invalid operands with E5003, insufficient buffer

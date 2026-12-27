@@ -2,11 +2,12 @@
 
 `src/text.sabre` translates assembly source into records. `src/driver.sabre`
 lays out and resolves the records before encoding x86-64 and AArch64
-machine instructions. AArch64 reuses the instruction routines in
-`src/aarch64.sabre`. `src/main.sabre` reads a text file and writes the exact
+machine instructions. The driver reuses `src/aarch64.sabre` and the
+register-based x64 routines in `src/memory.sabre`. `src/main.sabre`
+reads a text file and writes the exact
 byte extent of the assembled program.
 
-The stage0 bundler concatenates the four SABRE modules in declaration
+The stage0 bundler concatenates the SABRE modules in declaration
 order. The seed executes the assembler, and the SABRE ELF writer can wrap
 its raw output in an executable. See the [linker guide](../linker/README.md)
 for Windows PE32+ output from the same assembler.
@@ -27,4 +28,5 @@ records and 32 distinct names. The supported instruction forms are in
 
 `tests/assembler/run_asm_tests.ps1` checks the machine code and ELF images,
 including forward and backward references, signed immediates and rejection
-of malformed input. CI also runs the ELF examples under the two Linux loaders.
+of malformed input. CI also runs the ELF examples under the two Linux loaders,
+including register-based stack accesses and ARM64 conditional control flow.

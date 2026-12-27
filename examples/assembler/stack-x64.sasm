@@ -1,0 +1,8 @@
+// Pass 42 through a stack slot and restore RSP before exiting.
+lea rsp, [rsp - 16]
+mov r8, 42
+mov [rsp + 8], r8
+mov rdi, [rsp + 8]
+lea rsp, [rsp + 16]
+mov rax, 60
+syscall

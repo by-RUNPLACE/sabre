@@ -52,8 +52,10 @@ The separate WebAssembly probe starts with an opcode stream.
 The Windows seed exited 46. The native suite passed 128 checks covering Windows x64
 execution, x64/AArch64 instruction and image structure, call fixups, ABI
 registers, unwind ranges, pattern bindings and definite-initialization diagnostics.
-The hosted Linux jobs executed 72 cases on each architecture, including
-one textual assembler example and four I32 programs from the SABRE compiler.
+The hosted Linux jobs executed 74 cases on x64 and 73 on AArch64, including
+images linked from ELF objects and four I32 programs from the SABRE compiler.
+[Linux x64 execution](https://github.com/by-RUNPLACE/sabre/actions/runs/52129627504/job/161193757625),
+[Linux ARM64 execution](https://github.com/by-RUNPLACE/sabre/actions/runs/52129627504/job/161193757672)
 The SABRE PE linker produced a program that exited 42 on both Windows
 architectures. The hosted Windows ARM64 job passed 72 programs, including
 the 67 from the seed's direct compiler, one assembler example and four
@@ -80,7 +82,9 @@ images, including one with an entry after the start of the text section.
 The Mach-O entry suite checked four compiler-produced objects and verified
 that malformed code leaves an existing destination intact.
 The ELF tests checked headers and assembled entry
-bytes for two machines and rejected partial AArch64 instructions. The textual assembler suite passed 15 checks, including raw encoding, ELF linking, and invalid input. The
+bytes for two machines and rejected partial AArch64 instructions. The textual
+assembler suite passed 26 checks, including branch fixups, register-based
+memory access, ELF linking and invalid input. The
 WebAssembly tests checked two modules. All 59 existing
 fuzz inputs replayed with zero process crashes or timeouts. The 11 benchmark
 programs passed a one-run smoke check.

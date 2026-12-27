@@ -1,8 +1,8 @@
 unit sabre.assembler.memory;
 
 // x86-64 64-bit memory-operand encoders. A result is an array of I64 byte
-// values, lowest address first, like encoder.sabre. Helpers are repeated
-// because stage0 has no module linking. Registers: RAX=0..RDI=7, R8..R15=8..15.
+// values, lowest address first, like encoder.sabre. The assembler driver
+// uses this unit for register-based addresses. Registers RAX..RDI are 0..7.
 //
 // Forms: mov r64,[base+disp] 8B /r; mov [base+disp],r64 89 /r;
 // lea r64,[base+disp] 8D /r; mov/lea r64,[rip+disp32] 8B/8D /r (rm 101);

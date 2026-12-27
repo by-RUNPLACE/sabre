@@ -2,6 +2,11 @@
 unit main() -> I32 {
     select encodeMovz64(0, 42, 8) != -1 { true => { give 1; } }
     select encodeSvc(65536) != -1 { true => { give 2; } }
+    select encodeConditionalBranch(0, -1048576) != 0x54800000 { true => { give 3; } }
+    select encodeConditionalBranch(13, 1048572) != 0x547FFFED { true => { give 4; } }
+    select encodeConditionalBranch(0, 1048576) != -1 { true => { give 5; } }
+    select encodeCompareBranch(30, -1048580, 1) != -1 { true => { give 6; } }
+    select encodeCompareBranch(30, 2, 1) != -1 { true => { give 7; } }
     value code = [encodeMovz64(0, 42, 0), encodeMovz64(8, 93, 0), encodeSvc(0)];
     change entry = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     change i = 0;
