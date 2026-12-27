@@ -50,11 +50,11 @@ The separate WebAssembly probe starts with an opcode stream.
 
 ## Current verification
 
-The SABRE-written entry compiler linked 25 fixtures per native target in
-`tests/parse/run_entry_tests.ps1` and ran the 25 Windows x64 outputs locally.
+The SABRE-written entry compiler linked 38 fixtures per native target in
+`tests/parse/run_entry_tests.ps1` and ran the 38 Windows x64 outputs locally.
 The suite checks machine-code back edges, overflow, scope, first-match order,
-non-exhaustiveness, covered arms, short-circuiting guards, and definite
-initialization across loop and match edges.
+non-exhaustiveness, covered arms, short-circuiting guards, definite
+initialization, signed division and remainder, and masked shifts.
 [Entry compiler](compiler/README.md#native-entry-compilation)
 
 The Windows seed exited 46. The native suite passed 128 checks covering Windows x64
@@ -189,6 +189,9 @@ rebuilds have separate acceptance criteria and remain pending.
   `quoted_path_copy` (quoted source paths) and the runtime is single-threaded.
 - The interpreter reads at most 262143 source bytes from disk. Native
   compilation accepts at most 8191 source bytes. Both reject oversized input.
+- `MIN % -1` traps in the seed interpreter and the seed's `--native`
+  compiler. The SABRE-written compiler returns zero, as specified in
+  [Code generation](specification/codegen.md#53-integer-arithmetic).
 - `stop`/`skip` unwind immediately out of `select` arms, nested blocks and routine calls (the calling statement is abandoned when the call returns). A `stop` in a routine called from a loop condition abandons the loop and the enclosing block instead of resuming it.
 - `select` supports `_`, integer/Text/Char/`true`/`false`/array literal
   patterns, identifier bindings and `Name.Case` variant paths and payload patterns

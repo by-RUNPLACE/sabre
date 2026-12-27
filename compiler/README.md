@@ -83,7 +83,10 @@ overflow, as in the seed's native compiler.
 The runtime path compiles local bindings, assignments, nested blocks,
 and pre-test, post-test and indefinite `repeat` loops with `stop` and
 `skip`. It emits checked I32 addition, subtraction, multiplication and
-negation, plus bitwise complement, AND, OR and XOR. Loop guards combine
+negation, plus bitwise complement, AND, OR and XOR. Division and remainder
+check the divisor. `I32::MIN / -1` exits with status 5 on Linux and Windows,
+and `I32::MIN % -1` returns zero as specified. Variable shifts mask the
+count to five bits and use an arithmetic right shift. Loop guards combine
 signed I32 comparisons and Boolean literals with `!` and short-circuiting
 `&&` and `||`. Local reads require definite
 initialization. The compiler intersects initialized slots at loop exits
@@ -99,9 +102,9 @@ continue after the `select`.
 
 The runtime path uses four live local registers and three expression
 registers on both ISAs. Its bootstrap buffers hold 32 instructions and
-labels total and up to 127 output bytes. Variable division, remainder,
-shifts, Boolean locals and results, aggregate patterns, calls, arrays and
-full program linking are outside this entry subset.
+labels total and up to 127 output bytes. Boolean locals and results,
+aggregate patterns, calls, arrays and full program linking are outside
+this entry subset.
 
 ```powershell
 bootstrap/stage0/seed.exe sabrec.sabre --emit-entry x86_64-linux examples/stage0/native_entry.sabre entry.bin

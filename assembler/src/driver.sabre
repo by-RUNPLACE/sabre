@@ -11,6 +11,12 @@ use sabre.assembler.memory as x64Memory;
 // I32 records shared by both targets:
 // 40 [dst, signed literal, 0]; 41 [dst, src, 0];
 // 42 [operation, dst, src]; 43 [unary operation, dst, 0].
+// 44 [reg, divisor-check immediate, 0]; 45 [quotient/remainder, dst, src];
+// 46 [left/arithmetic right, dst, src]. 45 expects a nonzero divisor.
+// On x64, 45 and 46 accept the EAX/ECX and ECX/EDX temporary pairs and
+// R8D..R11D with an EAX source for compound assignment (ECX is scratch).
+// Nested x64 division uses XMM0 to preserve EAX without touching the stack.
+// ARM64 compare-with-minimum and remainder use volatile W13 as scratch.
 // Binary operations: add, sub, and, or, xor, cmp, mul (0..6).
 // Unary operations: checked negation, bitwise complement (0..1).
 // ARM64 multiply compares SMULL with the sign-extended low word, so its
@@ -50,6 +56,29 @@ routine findLabel(labels, name) -> I64 {
     give -1;
 }
 
+routine i32DivisionOrShiftSize(kind: I64, operation: I64, dst: I64, src: I64) -> I64 {
+    select operation < 0 || operation > 1 { true => { give -4; } }
+    select dst == 0 && src == 1 {
+        true => {
+            select kind == 45 { true => { give 11 + 2 * operation; } }
+            give 2;
+        }
+    }
+    select dst == 1 && src == 2 {
+        true => {
+            select kind == 45 { true => { give 25; } }
+            give 6;
+        }
+    }
+    select dst >= 8 && dst <= 11 && src == 0 {
+        true => {
+            select kind == 45 { true => { give 19; } }
+            give 5;
+        }
+    }
+    give -4;
+}
+
 routine i32InstructionSize(records, index: I64, machine: I64) -> I64 {
     value limit = 15 + 15 * (machine == 183);
     value a = records[index + 1];
@@ -82,6 +111,36 @@ routine i32InstructionSize(records, index: I64, machine: I64) -> I64 {
         43 => {
             select a < 0 || a > 1 || !registerFits(b, limit) { true => { give -4; } }
             give 3 + (machine == 183);
+        }
+        44 => {
+            select !registerFits(a, limit) || (b != 0 && b != -1 && b != -2147483648) {
+                true => { give -4; }
+            }
+            select machine == 183 {
+                true => {
+                    select b == -2147483648 {
+                        true => {
+                            select a == 13 { true => { give -4; } }
+                            give 8;
+                        }
+                    }
+                    give 4;
+                }
+            }
+            give 3 + (a >= 8) + 3 * (b == -2147483648);
+        }
+        45 => {
+            select machine == 62 { true => { give i32DivisionOrShiftSize(45, a, b, c); } }
+            select a < 0 || a > 1 || !registerFits(b, limit) || !registerFits(c, limit)
+                || (a == 1 && (b == 13 || c == 13)) { true => { give -4; } }
+            give 4 + 4 * a;
+        }
+        46 => {
+            select machine == 62 { true => { give i32DivisionOrShiftSize(46, a, b, c); } }
+            select a < 0 || a > 1 || !registerFits(b, limit) || !registerFits(c, limit) {
+                true => { give -4; }
+            }
+            give 4;
         }
         _ => { give -4; }
     }
@@ -297,6 +356,50 @@ routine verifyFixups(ctx, machine: I64) -> I64 {
     give 0;
 }
 
+routine emitX64I32Division(out, dst: I64, remainder: I64) {
+    select dst {
+        1 => {
+            appendWord(out, 0xC06E0F66, 4); // MOVD XMM0,EAX
+            appendWord(out, 0xC889, 2); // MOV EAX,ECX
+            appendWord(out, 0xD189, 2); // MOV ECX,EDX
+        }
+        0 => {}
+        _ => {
+            appendWord(out, 0xC189, 2); // MOV ECX,EAX
+            appendWord(out, 0xC08944 + (dst % 8) * 0x80000, 3); // MOV EAX,local
+        }
+    }
+    appendWord(out, 0xC06348, 3); // MOVSXD RAX,EAX
+    appendWord(out, 0xC96348, 3); // MOVSXD RCX,ECX
+    appendWord(out, 0x9948, 2); // CQO
+    appendWord(out, 0xF9F748, 3); // IDIV RCX
+    value result = 16 * remainder; // RDX in ModRM.reg for remainder, RAX for quotient
+    select dst {
+        0 => { select remainder == 1 { true => { appendWord(out, 0xD089, 2); } } }
+        1 => {
+            appendWord(out, 0xC189 + (result << 8), 2); // MOV ECX,result
+            appendWord(out, 0xC07E0F66, 4); // MOVD EAX,XMM0
+        }
+        _ => { appendWord(out, 0xC08941 + ((result + dst % 8) << 16), 3); } // MOV local,result
+    }
+}
+
+routine emitX64I32Shift(out, dst: I64, arithmetic: I64) {
+    value modrm = 224 + 24 * arithmetic; // SHL /4; SAR /7
+    select dst {
+        0 => { appendWord(out, 0xD3 + (modrm << 8), 2); }
+        1 => {
+            appendWord(out, 0xD187, 2); // XCHG ECX,EDX
+            appendWord(out, 0xD3 + ((modrm + 2) << 8), 2);
+            appendWord(out, 0xD187, 2);
+        }
+        _ => {
+            appendWord(out, 0xC189, 2); // MOV ECX,EAX
+            appendWord(out, 0xD341 + ((modrm + dst % 8) << 16), 3);
+        }
+    }
+}
+
 routine emitX64I32(out, records, index: I64) {
     value a = records[index + 1];
     value b = records[index + 2];
@@ -332,6 +435,15 @@ routine emitX64I32(out, records, index: I64) {
             appendByte(out, 247);
             appendByte(out, 216 - a * 8 + b % 8);
         }
+        44 => {
+            select a >= 8 { true => { appendByte(out, 65); } }
+            value wide = b == -2147483648;
+            appendByte(out, 131 - 2 * wide); // CMP r/m32, sign-extended imm8 or imm32
+            appendByte(out, 248 + a % 8);
+            appendWord(out, b, 1 + 3 * wide);
+        }
+        45 => { emitX64I32Division(out, b, a); }
+        46 => { emitX64I32Shift(out, b, a); }
     }
 }
 
@@ -363,6 +475,29 @@ routine emitArm64I32(out, records, index: I64) {
         43 => {
             value operation = [0x6B0003E0, 0x2A2003E0][a];
             appendWord(out, operation | (b << 16) | b, 4);
+        }
+        44 => {
+            select b {
+                0 => { appendWord(out, 0x7100001F | (a << 5), 4); } // CMP Wa,#0
+                -1 => { appendWord(out, 0x3100041F | (a << 5), 4); } // CMN Wa,#1
+                _ => {
+                    appendWord(out, 0x52B0000D, 4); // MOVZ W13,#0x8000,LSL#16
+                    appendWord(out, 0x6B0D001F | (a << 5), 4); // CMP Wa,W13
+                }
+            }
+        }
+        45 => {
+            value src = records[index + 3];
+            change quotient = b;
+            select a == 1 { true => { quotient = 13; } }
+            appendWord(out, 0x1AC00C00 | (src << 16) | (b << 5) | quotient, 4); // SDIV
+            select a == 1 {
+                true => { appendWord(out, 0x1B0081A0 | (src << 16) | (b << 10) | b, 4); } // MSUB Wb,W13,Wsrc,Wb
+            }
+        }
+        46 => {
+            value src = records[index + 3];
+            appendWord(out, (0x1AC02000 + (a << 11)) | (src << 16) | (b << 5) | b, 4); // LSLV / ASRV
         }
     }
 }

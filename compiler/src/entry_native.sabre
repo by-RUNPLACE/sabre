@@ -6,7 +6,8 @@ use sabre.compiler.entry_emit as output;
 
 // ctx = [source, machine, platform, rows, state, locals]
 // state = [rows used, next label, live locals, overflow edge used, init mask,
-//          validation only]
+//          validation only, divide-by-zero edge used]
+// Labels 0 and 1 are reserved for overflow and divide-by-zero traps.
 // locals contains [name offset, flags] pairs. Flags are scope * 2 + mutable.
 // A statement gives 0 if it can fall through, 1 if it terminates, or a
 // negative diagnostic identifier.
@@ -99,7 +100,35 @@ routine entrySaveLocal(ctx, name: I64, slot: I64, flags: I64) {
     state[2] = slot + 1;
 }
 
+routine entryDivide(ctx, remainder: Bool, dst: I64, src: I64) -> I64 {
+    change state = ctx[4];
+    state[6] = 1;
+    value zero = entryInstruction(ctx, [44, src, 0, 0]);
+    select zero < 0 { true => { give zero; } }
+    value zeroEdge = entryConditionJump(ctx, 4, 0, 1);
+    select zeroEdge < 0 { true => { give zeroEdge; } }
+    select !remainder {
+        true => {
+            state[3] = 1;
+            value safe = entryNewLabel(ctx);
+            value divisor = entryInstruction(ctx, [44, src, -1, 0]);
+            select divisor < 0 { true => { give divisor; } }
+            value safeEdge = entryConditionJump(ctx, 5, 1, safe);
+            select safeEdge < 0 { true => { give safeEdge; } }
+            value dividend = entryInstruction(ctx, [44, dst, -2147483648, 0]);
+            select dividend < 0 { true => { give dividend; } }
+            value overflow = entryConditionJump(ctx, 4, 0, 0);
+            select overflow < 0 { true => { give overflow; } }
+            value marker = entryLabel(ctx, safe);
+            select marker < 0 { true => { give marker; } }
+        }
+    }
+    give entryInstruction(ctx, [45, remainder, dst, src]);
+}
+
 routine entryAlu(ctx, operation: I64, dst: I64, src: I64) -> I64 {
+    select operation >= 9 { true => { give entryInstruction(ctx, [46, operation - 9, dst, src]); } }
+    select operation >= 7 { true => { give entryDivide(ctx, operation == 8, dst, src); } }
     value status = entryInstruction(ctx, [42, operation, dst, src]);
     select status < 0 { true => { give status; } }
     select operation {
@@ -118,6 +147,10 @@ routine entryBinaryOperation(operator: I64) -> I64 {
         176 => { give 3; }
         184 => { give 4; }
         224 => { give 6; }
+        225 => { give 7; }
+        226 => { give 8; }
+        208 => { give 9; }
+        209 => { give 10; }
         _ => { give -1; }
     }
 }
@@ -312,9 +345,8 @@ routine entryAssign(ctx, node) -> I64 {
             give 0;
         }
     }
-    select operator > 157 { true => { give -5001; } }
-    value operation = [0, 1, 6, -1, -1, 2, 3, 4][operator - 150];
-    select operation < 0 { true => { give -5001; } }
+    select operator < 150 || operator > 159 { true => { give -5001; } }
+    value operation = [0, 1, 6, 7, 8, 2, 3, 4, 9, 10][operator - 150];
     give entryAlu(ctx, operation, register, 0);
 }
 
@@ -457,6 +489,7 @@ routine entryCoveredArm(ctx, arm, depth: I64, activeLoop) -> I64 {
     value labels = state[1];
     value trap = state[3];
     value validation = state[5];
+    value divisionTrap = state[6];
     change privateLoop = 0;
     select activeLoop != 0 {
         true => { privateLoop = [activeLoop[0], activeLoop[1], -1, -1]; }
@@ -466,6 +499,7 @@ routine entryCoveredArm(ctx, arm, depth: I64, activeLoop) -> I64 {
     state[1] = labels;
     state[3] = trap;
     state[5] = validation;
+    state[6] = divisionTrap;
     give checked;
 }
 
@@ -578,16 +612,16 @@ routine entryBlock(ctx, node, depth: I64, activeLoop) -> I64 {
     give result;
 }
 
-routine entryTrap(ctx) -> I64 {
-    value label = entryLabel(ctx, 0);
-    select label < 0 { true => { give label; } }
+routine entryTrap(ctx, label: I64, code: I64) -> I64 {
+    value marker = entryLabel(ctx, label);
+    select marker < 0 { true => { give marker; } }
     select ctx[2] == 3 {
         true => {
             select ctx[1] == 183 { true => { give entryInstruction(ctx, [29, 0, 0, 0]); } }
             give entryInstruction(ctx, [13, 0, 0, 0]);
         }
     }
-    value status = entryLiteral(ctx, 0, 5);
+    value status = entryLiteral(ctx, 0, code);
     select status < 0 { true => { give status; } }
     give entryReturn(ctx);
 }
@@ -599,7 +633,7 @@ expose routine buildNativeEntry(request, machine: I64, platform: I64) -> I64 {
     select !spelling.isMain(request[1], tree[1]) || !spelling.isI32(request[1], tree[2]) {
         true => { give -3001; }
     }
-    value state = [0, 1, 0, 0, 0, 0];
+    value state = [0, 2, 0, 0, 0, 0, 0];
     value locals = [0, 0, 0, 0, 0, 0, 0, 0];
     value ctx = [request[1], machine, platform, request[3], state, locals];
     value result = entryBlock(ctx, tree[3], 0, 0);
@@ -607,7 +641,13 @@ expose routine buildNativeEntry(request, machine: I64, platform: I64) -> I64 {
     select result == 0 { true => { give -5001; } }
     select state[3] != 0 {
         true => {
-            value trap = entryTrap(ctx);
+            value trap = entryTrap(ctx, 0, 5);
+            select trap < 0 { true => { give trap; } }
+        }
+    }
+    select state[6] != 0 {
+        true => {
+            value trap = entryTrap(ctx, 1, 4);
             select trap < 0 { true => { give trap; } }
         }
     }

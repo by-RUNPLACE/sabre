@@ -134,9 +134,11 @@ try {
     $overflow = Join-Path $scratch 'overflow.sabre'
     $division = Join-Path $scratch 'division.sabre'
     $negative = Join-Path $scratch 'negative.sabre'
+    $minRemainder = Join-Path $scratch 'minimum-remainder.sabre'
     [IO.File]::WriteAllText($overflow, 'unit main() -> I32 { value bad = -2147483648 / -1; give 42; }', $utf8)
     [IO.File]::WriteAllText($division, 'unit main() -> I32 { give 0x1234 % (5 - 5); }', $utf8)
     [IO.File]::WriteAllText($negative, 'unit main() -> I32 { give (~64 | (1 << 32)) >> 0; }', $utf8)
+    [IO.File]::WriteAllText($minRemainder, 'unit main() -> I32 { give -2147483648 % -1; }', $utf8)
     $runtimeCases = @(
         @{ Name = 'runtime-add-overflow'; Expected = 5; Body = 'change n = 2147483647; n += 1; give n;' }
         @{ Name = 'runtime-multiply'; Expected = 42; Body = 'change n = -7; n *= -6; give n;' }
@@ -157,6 +159,18 @@ try {
         @{ Name = 'guard-trap-on-right'; Expected = 5; Body = 'value n = 2147483647; repeat n == 0 || n + 1 > n { give 42; } give 0;' }
         @{ Name = 'guard-init-through-stop'; Expected = 42; Body = 'change n: I32; repeat !(false || false) { n = 42; stop; } give n;' }
         @{ Name = 'guard-post-test'; Expected = 42; Body = 'change n = 40; repeat { n += 1; } until !(n < 42 && true); give n;' }
+        @{ Name = 'runtime-divide'; Expected = 42; Body = 'change n = -42; give n / -1;' }
+        @{ Name = 'runtime-nested-divide'; Expected = 42; Body = 'change n = -50; give 35 - (n / 7);' }
+        @{ Name = 'runtime-divide-assignment'; Expected = 42; Body = 'change n = -84; n /= -2; give n;' }
+        @{ Name = 'runtime-divide-overflow'; Expected = 5; Body = 'change n = -2147483648; n /= -1; give n;' }
+        @{ Name = 'runtime-divide-zero'; Expected = 4; Body = 'change n = 0; give 42 / n;' }
+        @{ Name = 'runtime-remainder-zero'; Expected = 4; Body = 'change n = 0; give 42 % n;' }
+        @{ Name = 'runtime-minimum-remainder'; Expected = 0; Body = 'change n = -2147483648; give n % -1;' }
+        @{ Name = 'runtime-remainder-assignment'; Expected = 42; Body = 'change n = -47; n %= 7; give 47 + n;' }
+        @{ Name = 'runtime-left-shift'; Expected = 42; Body = 'change n = 1; give 40 + (n << 33);' }
+        @{ Name = 'runtime-left-shift-assignment'; Expected = 42; Body = 'change n = 42; n <<= 32; give n;' }
+        @{ Name = 'runtime-right-shift-assignment'; Expected = -42; Body = 'change n = -84; n >>= -31; give n;' }
+        @{ Name = 'runtime-right-shift'; Expected = -42; Body = 'change n = -84; give n >> 33;' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -167,6 +181,7 @@ try {
         Build-Entry $target checked-overflow $overflow 5
         Build-Entry $target zero-divisor $division 4
         Build-Entry $target signed-result $negative -65
+        Build-Entry $target minimum-remainder $minRemainder 0
         Build-Entry $target runtime-loop $loop 42 -RequireBackEdge
         Build-Entry $target runtime-select $selection 42
         foreach ($case in $runtimeCases) {
@@ -178,6 +193,7 @@ try {
     Build-Wasm 'entry' $example '42' ([byte[]]@(65, 42))
     Build-Wasm 'minimum' $minimum '-2147483648' ([byte[]]@(65, 128, 128, 128, 128, 120))
     Build-Wasm 'signed-result' $negative '-65' ([byte[]]@(65, 191, 127))
+    Build-Wasm 'minimum-remainder' $minRemainder '0' ([byte[]]@(65, 0))
     Build-Wasm 'checked-overflow' $overflow 'trap' ([byte[]]@(0))
     Build-Wasm 'zero-divisor' $division 'trap' ([byte[]]@(0))
     Reject-Entry 'give 2147483648;' 'E3001'

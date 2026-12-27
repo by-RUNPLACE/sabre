@@ -104,7 +104,6 @@ routine binary(op: I64, left: I64, right: I64) -> I64 {
         }
         226 => {
             select right == 0 { true => { give 2147483649; } }
-            select left == -2147483648 && right == -1 { true => { give 2147483648; } }
             give left % right;
         }
         _ => { give 2147483650; }
