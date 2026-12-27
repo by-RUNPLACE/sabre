@@ -1003,7 +1003,7 @@ $argFile = Join-Path $ioDir 'arg-program.sabre'
 $arg16 = (1..16 | ForEach-Object { "a$_" }) -join ' '
 $arg17 = (1..17 | ForEach-Object { "a$_" }) -join ' '
 $main42 = 'unit main() -> I32 { give 42; }'
-$maxSource = '/*' + ('x' * (65535 - $main42.Length - 4)) + '*/' + $main42
+$maxSource = '/*' + ('x' * (131071 - $main42.Length - 4)) + '*/' + $main42
 $utf8Scalars = [string][char]0xE9 + [char]0x20AC + [char]::ConvertFromUtf32(0x1F600) + [char]::ConvertFromUtf32(0x10FFFF)
 $commentStart = [Text.Encoding]::ASCII.GetBytes('// ')
 $commentEnd = [Text.Encoding]::ASCII.GetBytes("`n" + $main42)
@@ -1026,8 +1026,8 @@ $argCases = @(
     @{ name = 'assignment from argc keeps r15'; source = 'unit main() -> I32 { change n = 0; n = argc(); give n; }'; args = 'p q'; exit = 2 },
     @{ name = 'source file over 4096 bytes'; source = $longSource; args = ''; exit = 300 }
     @{ name = 'disk source crosses the old 8192-byte boundary'; source = ('/*' + ('x' * 9000) + '/* nested */ tail */' + $main42); args = ''; exit = 42 }
-    @{ name = '65535-byte disk source fits'; source = $maxSource; args = ''; exit = 42 }
-    @{ name = '65536-byte disk source is rejected'; source = ($maxSource + ' '); args = ''; exit = 1; output = 'E5009: stage0 source exceeds 65535 bytes' }
+    @{ name = '131071-byte disk source fits'; source = $maxSource; args = ''; exit = 42 }
+    @{ name = '131072-byte disk source is rejected'; source = ($maxSource + ' '); args = ''; exit = 1; output = 'E5009: stage0 source beyond 131071 bytes' }
     @{ name = 'disk source with embedded NUL is rejected'; source = ($main42 + [char]0 + 'junk'); args = ''; exit = 1; output = 'SABRE: parse error' }
     @{ name = 'empty disk source is an I/O error'; source = ''; args = ''; exit = 2; output = 'SABRE: io error' }
     @{ name = 'leading UTF-8 BOM is ignored'; source = ([string][char]0xFEFF + $main42); args = ''; exit = 42 }

@@ -108,7 +108,7 @@ source path. If there is no token or the file cannot be opened, the built-in
 program stays loaded; if `ReadFile` fails or reads zero bytes, `io_error`
 exits 2.
 
-The interpreter reads up to 65535 bytes of source from disk and rejects
+The interpreter reads up to 131071 bytes of source from disk and rejects
 oversized files with E5009. A raw NUL in the file is a parse error. The
 disk buffer occupies a read/write, non-executable PE section. The built-in
 source and the native compiler still use the original 8192-byte slot.
@@ -462,10 +462,10 @@ block are parse errors while 95 pending blocks run.
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. The zero-filled `.source` section starts at RVA `0x15000`
-and occupies `0x18000` mapped bytes. The source buffer uses the first
-`0x10000` bytes. The routine tables use the remaining `0x8000` bytes.
+and occupies `0x28000` mapped bytes. The source buffer uses the first
+`0x20000` bytes. The routine tables use the remaining `0x8000` bytes.
 Section alignment is 0x1000, file alignment is 0x200, and
-`SizeOfImage` is 0x2D000. The file remains 0x14200
+`SizeOfImage` is 0x3D000. The file remains 0x14200
 bytes. The seed has a fixed image base.
 
 ## Imports
@@ -502,7 +502,7 @@ addresses are the ones the generated code actually references:
 | 0x26B8 | 896 | text descriptors (ptr + length, 56 x 16, cap 56; registering a 57th is a parse error) |
 | 0xBD00 | 8 | heap cursor (holds the full address 0x14000C000 at run time) |
 | 0xBD08 | 8 | loop flag (0 none, 1 skip, 2 stop) |
-| 0x2940 | 0x100 | retired routine parameter tables (live at 0x28000) |
+| 0x2940 | 0x100 | retired routine parameter tables (live at 0x38000) |
 | 0x2A40 | grows | stage0 code cave, executable; routines and spare gaps up to 0x3C00 |
 | 0x3C00 | 128 | ILT 0x3C00 and IAT 0x3C40 (KERNEL32, 7 entries each) |
 | 0x3C80 | 64 | hint/name strings for the added imports |
@@ -512,14 +512,14 @@ addresses are the ones the generated code actually references:
 | 0xBA08 | 760 | defer block pointers (95 x 8; a 96th is a parse error) |
 | 0xC000 | 8192 | array heap (bump allocator, grows upward) |
 | 0x6000 | 8 | routine count (capacity 512) |
-| 0x25000 | 4096 | routine name pointers (512 x 8) |
-| 0x26000 | 4096 | routine name lengths (512 x 8) |
-| 0x27000 | 4096 | routine body pointers (512 x 8) |
-| 0x28000 | 4096 | routine parameter text pointers (512 x 8) |
-| 0x29000 | 4096 | routine parameter counts (512 x 8) |
-| 0x2A000 | 4096 | routine visibility flags (512 x 8) |
-| 0x2B000 | 4096 | routine generic counts (512 x 8) |
-| 0x2C000 | 4096 | routine generic parameter spans (512 x 8) |
+| 0x35000 | 4096 | routine name pointers (512 x 8) |
+| 0x36000 | 4096 | routine name lengths (512 x 8) |
+| 0x37000 | 4096 | routine body pointers (512 x 8) |
+| 0x38000 | 4096 | routine parameter text pointers (512 x 8) |
+| 0x39000 | 4096 | routine parameter counts (512 x 8) |
+| 0x3A000 | 4096 | routine visibility flags (512 x 8) |
+| 0x3B000 | 4096 | routine generic counts (512 x 8) |
+| 0x3C000 | 4096 | routine generic parameter spans (512 x 8) |
 | 0x7408 | 260 | file path scratch (NUL-terminated copy for `file.save`/`file.read`) |
 | 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |

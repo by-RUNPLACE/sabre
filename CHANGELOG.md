@@ -15,6 +15,8 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The SABRE entry compiler lowers parsed units and bindings through its shared HIR module. Stage0 reads source bundles up to 131071 bytes, enough to run the combined frontend and backends, with the seed file length unchanged.
+- The Windows ARM64 runner passed all 72 execution cases after the PE version-field fix.
 - The SABRE compiler and Mach-O writer build relocatable `_main` objects from I32 entry source on macOS x64 and ARM64. The assembler supports x64 `ud2` and ARM64 `brk` for folded traps. Local tests verify all four result and trap objects, and CI sends them through the macOS object readers.
 - The native Windows ARM64 image now uses the same PE OS and subsystem version fields as the SABRE PE linker. A hosted loader comparison showed that changing only these fields from 6.0 to 10.0 reproduces `0xC000007B`.
 - `sabrec --emit-wasm` compiles the same I32 entry input to a WebAssembly module exporting `main`. The SABRE encoder writes signed LEB128 and uses `unreachable` for a folded arithmetic trap. The entry suite checks five modules with an independent engine.

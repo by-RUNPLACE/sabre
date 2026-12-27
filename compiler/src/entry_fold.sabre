@@ -28,9 +28,8 @@ routine sameName(source: Text, left: I64, right: I64) -> Bool {
     give !nameByte(octet(source, right + i));
 }
 
-routine isI32(source: Text, node) -> Bool {
-    select node == 0 { true => { give false; } }
-    value start = node[1];
+routine isI32(source: Text, start: I64) -> Bool {
+    select start < 0 { true => { give false; } }
     give octet(source, start) == 73 && octet(source, start + 1) == 51
         && octet(source, start + 2) == 50 && !nameByte(octet(source, start + 3));
 }
@@ -114,9 +113,9 @@ routine binary(op: I64, left: I64, right: I64) -> I64 {
 
 routine unary(ctx, op: I64, operand) -> I64 {
     select op != 216 && op != 217 && op != 241 { true => { give 2147483650; } }
-    select op == 217 && operand[0] == 2 {
+    select op == 217 && operand != 0 && operand[0] == 2 && operand[1] == 2 {
         true => {
-            value number = magnitude(ctx[0], operand[1], 2147483648);
+            value number = magnitude(ctx[0], operand[2], 2147483648);
             select number <= 2147483648 { true => { give -number; } }
             give number;
         }
@@ -132,14 +131,18 @@ routine unary(ctx, op: I64, operand) -> I64 {
 }
 
 routine fold(ctx, node) -> I64 {
+    select node == 0 { true => { give 2147483650; } }
     select node[0] {
         1 => {
             value slot = lookup(ctx, node[1]);
             select slot < 0 { true => { give 2147483651; } }
             give ctx[1][slot * 2 + 1];
         }
-        2 => { give magnitude(ctx[0], node[1], 2147483647); }
-        20 => {
+        2 => {
+            select node[1] != 2 { true => { give 2147483650; } }
+            give magnitude(ctx[0], node[2], 2147483647);
+        }
+        5 => {
             value op = node[1];
             select op <= 168 || (op >= 200 && op <= 205) { true => { give 2147483650; } }
             value left = fold(ctx, node[2]);
@@ -151,23 +154,25 @@ routine fold(ctx, node) -> I64 {
             select right > 2147483647 { true => { give right; } }
             give binary(op, left, right);
         }
-        21 => { give unary(ctx, node[1], node[2]); }
+        4 => { give unary(ctx, node[1], node[2]); }
         _ => { give 2147483650; }
     }
 }
 
 expose routine foldMain(source: Text, tree, bindings) -> I64 {
-    select !isMain(source, tree[1][1]) || !isI32(source, tree[2]) { true => { give 2147483652; } }
+    select tree == 0 || tree[0] != 15 || tree[3] == 0 { true => { give 2147483650; } }
+    select !isMain(source, tree[1]) || !isI32(source, tree[2]) { true => { give 2147483652; } }
     change ctx = [source, bindings, 0];
     change entries = bindings;
     change statements = tree[3][1];
     change trap = 0;
     repeat statements != 0 {
         value stmt = statements[1];
+        select stmt == 0 { true => { give 2147483650; } }
         select stmt[0] {
-            105 => {
-                select stmt[2] != 0 && !isI32(source, stmt[2]) { true => { give 2147483652; } }
-                value name = stmt[1][1];
+            16 => {
+                select stmt[2] >= 0 && !isI32(source, stmt[2]) { true => { give 2147483652; } }
+                value name = stmt[1];
                 select lookup(ctx, name) >= 0 { true => { give 2147483653; } }
                 value slot = ctx[2] * 2;
                 select slot + 1 >= len(entries) { true => { give 2147483650; } }
@@ -178,7 +183,7 @@ expose routine foldMain(source: Text, tree, bindings) -> I64 {
                 entries[slot + 1] = result;
                 ctx[2] = ctx[2] + 1;
             }
-            103 => {
+            10 => {
                 select len(stmt) != 2 || statements[2] != 0 { true => { give 2147483650; } }
                 value result = fold(ctx, stmt[1]);
                 select result > 2147483649 { true => { give result; } }

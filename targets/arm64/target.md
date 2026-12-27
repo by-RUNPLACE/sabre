@@ -3,9 +3,10 @@
 Status: `seed.exe --native` lowers an I32 subset to AArch64 instructions and
 writes Linux ELF64 and Windows ARM64 PE32+. The tests check headers,
 arithmetic and branch fixups, and verify the Windows PE import and unwind
-structures. The separate SABRE assembler and PE linker have built and
-executed a leaf program on Windows ARM64. The seed's compiled corpus
-and macOS executable linking are tracked in [project status](../../STATUS.md).
+structures. The Windows ARM64 runner passed the seed's compiler corpus,
+an independently assembled executable and the SABRE compiler's entry cases.
+The macOS backend emits relocatable objects.
+[Project status](../../STATUS.md)
 `target.sabre` mirrors the target facts for stage0.
 
 ## Identity

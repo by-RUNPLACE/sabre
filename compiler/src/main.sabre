@@ -2,6 +2,7 @@
 unit sabre.compiler;
 use sabre.compiler.lexer as scanner;
 use sabre.compiler.parser as parser;
+use sabre.compiler.hir as hir;
 use sabre.compiler.entry_fold as folding;
 use sabre.compiler.entry_emit as native;
 
@@ -63,8 +64,9 @@ routine printTokens(tokens, ends, count: I64) {
     }
 }
 
-routine emit(source: Text, tree, machine: I64, platform: I64) -> I32 {
-    value result = folding.foldMain(source, tree, tokenBuffer());
+routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
+    value tree = hir.hir_lower(parsed[0]);
+    value result = folding.foldMain(source, tree, parsed[1]);
     change code = result;
     select result {
         2147483648 => { code = 5; }
@@ -111,7 +113,7 @@ routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I3
             give 1;
         }
     }
-    select machine != 0 { true => { give emit(source, tree, machine, platform); } }
+    select machine != 0 { true => { give emit(source, [tree, tokens], machine, platform); } }
     give 0;
 }
 

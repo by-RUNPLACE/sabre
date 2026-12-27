@@ -21,12 +21,14 @@ expose routine hir_stop() -> I64 { give 11; }
 expose routine hir_skip() -> I64 { give 12; }
 expose routine hir_arg() -> I64 { give 13; }
 expose routine hir_stmts() -> I64 { give 14; }
+expose routine hir_unit() -> I64 { give 15; }
+expose routine hir_binding() -> I64 { give 16; }
 
 // HIR kind for an AST expression or statement kind, or the error kind 0.
 // A jump (104) maps to 0 here: hir_jump_kind decides stop against skip.
 expose routine hir_kind_of(kind: I64) -> I64 {
     select kind == 1 { 1 => { give hir_path(); } }
-    select (kind == 2) + (kind == 3) + (kind == 116) + (kind == 117) { 1 => { give hir_lit(); } }
+    select ast_is_atom(kind) && kind != 1 && kind != 131 { true => { give hir_lit(); } }
     select kind == 131 { 1 => { give hir_self(); } }
     select kind == 20 { 1 => { give hir_binary(); } }
     select kind == 21 { 1 => { give hir_unary(); } }
@@ -36,8 +38,20 @@ expose routine hir_kind_of(kind: I64) -> I64 {
     select kind == 33 { 1 => { give hir_arg(); } }
     select kind == 100 { 1 => { give hir_stmts(); } }
     select kind == 101 { 1 => { give hir_block(); } }
+    select kind == 102 { 1 => { give hir_unit(); } }
     select kind == 103 { 1 => { give hir_give(); } }
+    select kind == 105 { 1 => { give hir_binding(); } }
     give hir_error();
+}
+
+// Entry declarations keep raw source offsets for names and type annotations.
+// The absence of a type annotation is -1 since byte zero is a valid offset.
+routine lowerDeclaration(kind: I64, node) -> I64 {
+    value name = ast_child1(node);
+    value annotation = ast_child2(node);
+    change typeOffset = -1;
+    select annotation != 0 { true => { typeOffset = ast_child1(annotation); } }
+    give [kind, ast_child1(name), typeOffset, hir_lower(ast_child3(node))];
 }
 
 // HIR kind for a jump token kind: 126 stop, 127 skip, else the error kind.
@@ -55,8 +69,8 @@ expose routine hir_lower(node: I64) -> I64 {
     select node == 0 - 1 { 1 => { give hir_error(); } }
     value kind = ast_kind(node);
     select kind == 1 { 1 => { give [hir_path(), ast_child1(node)]; } }
-    select (kind == 2) + (kind == 3) + (kind == 116) + (kind == 117) {
-        1 => { give [hir_lit(), kind, ast_child1(node)]; }
+    select ast_is_atom(kind) && kind != 131 {
+        true => { give [hir_lit(), kind, ast_child1(node)]; }
     }
     select kind == 131 { 1 => { give [hir_self()]; } }
     select kind == 21 { 1 => { give [hir_unary(), ast_child1(node), hir_lower(ast_child2(node))]; } }
@@ -71,6 +85,7 @@ expose routine hir_lower(node: I64) -> I64 {
     select kind == 33 { 1 => { give [hir_arg(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; } }
     select kind == 100 { 1 => { give [hir_stmts(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; } }
     select kind == 101 { 1 => { give [hir_block(), hir_lower(ast_child1(node))]; } }
+    select kind == 102 { 1 => { give lowerDeclaration(hir_unit(), node); } }
     select kind == 103 {
         1 => {
             select ast_arity(node) == 1 { 1 => { give [hir_give()]; } }
@@ -78,5 +93,6 @@ expose routine hir_lower(node: I64) -> I64 {
         }
     }
     select kind == 104 { 1 => { give [hir_jump_kind(ast_child1(node))]; } }
+    select kind == 105 { 1 => { give lowerDeclaration(hir_binding(), node); } }
     give hir_error();
 }

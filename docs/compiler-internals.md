@@ -109,7 +109,7 @@ State: IN DEVELOPMENT. Stage0 parses the SABRE Core subset; the native parser
   a type path; name resolution decides whether it is a module path, a variant
   case or a field/method chain (comment in the grammar). Stage0 adds its own
   limits: the unit name need not be `main`, type annotations are parsed and
-  ignored, at most 128 routines, 4 parameters per routine and 8 arguments per
+  ignored, at most 512 routines, 4 parameters per routine and 8 arguments per
   call (`bootstrap/stage0/README.md`).
 - Owner today: `specification/grammar.ebnf`;
   [`../bootstrap/stage0/seed.hex`](../bootstrap/stage0/seed.hex) (for example

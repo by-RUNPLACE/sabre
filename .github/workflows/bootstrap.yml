@@ -266,19 +266,6 @@ jobs:
           if ($failed -ne 0) { throw "$failed of $($manifest.Count) Windows ARM64 programs failed" }
           Write-Output "$($manifest.Count) native Windows ARM64 programs passed"
 
-      - uses: actions/checkout@v4
-        if: failure()
-        with:
-          path: sabre-source
-
-      - name: Isolate Windows ARM64 image loader failures
-        if: failure()
-        shell: pwsh
-        timeout-minutes: 2
-        run: |
-          pwsh -NoProfile -File sabre-source/tests/native/inspect_arm64_loader.ps1 -ArtifactDirectory pe-tests/aarch64-windows
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
   inspect-macos:
     needs: suites-windows
     runs-on: macos-15
