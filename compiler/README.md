@@ -52,7 +52,7 @@ paths, nested generics, constrained parameters, slices, arrays, routine
 types, references and Unit. In a body it accepts bindings, compound
 assignments, all four `repeat` forms, `select` with payload and array
 patterns, `within`, `parallel`, `unsafe`, `defer`, blocks and jumps.
-Expressions include calls with named arguments, field access, indexing,
+Expressions include calls with named or explicit generic arguments, field access, indexing,
 arrays, record literals, the unit literal and casts to a simple type name.
 These commands validate syntax. The AST retains literal and name source offsets.
 The native entry path lowers the AST with `src/hir.sabre`, resolves local

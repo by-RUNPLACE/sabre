@@ -73,15 +73,25 @@ routine ptail(ctx, base) -> I64 {
             give ptail(ctx, [31, base, atom(ctx, 1)]);
         }
     }
-    select permitsRecord(ctx) && namePath(base) {
+    select namePath(base) {
         true => {
-            select kind == 138 { true => { give ptail(ctx, recordLiteral(ctx, base)); } }
-            select kind == 202 && recordTypeAhead(ctx) {
+            select kind == 138 && permitsRecord(ctx) {
+                true => { give ptail(ctx, recordLiteral(ctx, base)); }
+            }
+            select kind == 202 {
                 true => {
-                    bump(ctx);
-                    value path = typeArguments(ctx, base);
-                    select path == -1 || peek(ctx) != 138 { true => { give -1; } }
-                    give ptail(ctx, recordLiteral(ctx, path));
+                    value follower = typeUseAhead(ctx);
+                    select follower == 136 || follower == 145 || (follower == 138 && permitsRecord(ctx)) {
+                        true => {
+                            bump(ctx);
+                            value path = typeArguments(ctx, base);
+                            select path == -1 || peek(ctx) != follower { true => { give -1; } }
+                            select follower == 138 {
+                                true => { give ptail(ctx, recordLiteral(ctx, path)); }
+                            }
+                            give ptail(ctx, path);
+                        }
+                    }
                 }
             }
         }
@@ -98,25 +108,29 @@ routine namePath(node) -> Bool {
     select node[0] {
         1 => { give true; }
         31 => { give namePath(node[1]); }
+        50 => { give namePath(node[1]); }
         _ => { give false; }
     }
 }
 
-routine recordTypeAhead(ctx) -> Bool {
+routine typeUseAhead(ctx) -> I64 {
     change depth = 1;
     change distance = 1;
     repeat {
         value kind = peekAt(ctx, distance);
         select kind {
-            0 => { give false; }
-            138 => { give false; }
-            139 => { give false; }
+            0 => { give 0; }
+            138 => { give 0; }
+            139 => { give 0; }
             202 => { depth = depth + 1; }
             204 => { depth = depth - 1; }
             209 => { depth = depth - 2; }
         }
         select depth <= 0 {
-            true => { give depth == 0 && peekAt(ctx, distance + 1) == 138; }
+            true => {
+                select depth != 0 { true => { give 0; } }
+                give peekAt(ctx, distance + 1);
+            }
         }
         distance = distance + 1;
     }

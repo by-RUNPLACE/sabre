@@ -122,7 +122,7 @@ unit main() -> I32 {
     value user = User { name: "Ada", age: 36 };
     value box = Box<I32> { item: 42 };
     console.write(user.describe());
-    give read(item: box);
+    give read<I32>(item: box);
 }
 '@
     [IO.File]::WriteAllText($inputFile, $constructors, $utf8)
