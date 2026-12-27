@@ -4,7 +4,7 @@ param([Parameter(Mandatory = $true)][string]$Output)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $units = @(
-    'assembler/src/aarch64.sabre', 'assembler/src/driver.sabre',
+    'assembler/src/aarch64.sabre', 'assembler/src/driver.sabre', 'assembler/src/wasm.sabre',
     'compiler/src/keyword.sabre', 'compiler/src/lexer.sabre', 'compiler/src/parser.sabre',
     'compiler/src/entry_fold.sabre', 'compiler/src/entry_emit.sabre', 'compiler/src/main.sabre'
 )

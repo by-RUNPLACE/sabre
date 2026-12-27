@@ -108,7 +108,12 @@ routine ulebWidth(n: I64) -> I64 {
 // on the stack or terminate control flow. Returns the file size, or -1
 // for insufficient capacity; opcode validation belongs to the caller.
 expose routine wasmI32Module(buffer: I64, instructions: I64) -> I64 {
-    value bodySize = len(instructions) + 2; // Local declaration count and end.
+    give wasmI32ModulePrefix(buffer, instructions, len(instructions));
+}
+
+routine wasmI32ModulePrefix(buffer, instructions, count: I64) -> I64 {
+    select count < 0 || count > len(instructions) { true => { give -1; } }
+    value bodySize = count + 2; // Local declaration count and end.
     value codeSize = 1 + ulebWidth(bodySize) + bodySize; // One function.
     value fileSize = 30 + ulebWidth(codeSize) + codeSize;
     select len(buffer) < fileSize {
@@ -125,6 +130,18 @@ expose routine wasmI32Module(buffer: I64, instructions: I64) -> I64 {
     o = writeByte(buffer, o, 1);
     o = writeUleb(buffer, o, bodySize);
     o = writeByte(buffer, o, 0);
-    o = writeBytes(buffer, o, instructions);
+    change index = 0;
+    repeat index < count {
+        o = writeByte(buffer, o, instructions[index]);
+        index = index + 1;
+    }
     give writeByte(buffer, o, 11);
+}
+
+expose routine writeI32Entry(buffer, result: I64, traps: Bool) -> I64 {
+    select traps { true => { give wasmI32Module(buffer, [0]); } } // unreachable
+    select result < -2147483648 || result > 2147483647 { true => { give -1; } }
+    change code = [65, 0, 0, 0, 0, 0]; // i32.const and its signed LEB128.
+    value count = writeSleb(code, 1, result);
+    give wasmI32ModulePrefix(buffer, code, count);
 }

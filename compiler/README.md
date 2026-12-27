@@ -94,3 +94,15 @@ operator precedence and postfix forms directly.
 `tests/parse/run_entry_tests.ps1` compiles and links four programs per
 target, runs the Windows x64 output and exports the other three targets
 to their CI execution jobs.
+
+### WebAssembly entry compilation
+
+```powershell
+bootstrap/stage0/seed.exe sabrec.sabre --emit-wasm examples/stage0/native_entry.sabre example.wasm
+```
+
+This command uses the same I32 entry frontend and emits a wasm32 module
+exporting `main() -> I32`. A folded arithmetic trap becomes the
+WebAssembly `unreachable` instruction. The module has no imports, memory or
+host runtime. The entry suite checks the generated opcodes and runs the
+modules in a WebAssembly engine when Node.js is available for testing.

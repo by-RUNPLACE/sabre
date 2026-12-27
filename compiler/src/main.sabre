@@ -9,12 +9,14 @@ routine print_usage() -> I32 {
     console.write("sabrec - SABRE compiler (bootstrap)\n");
     console.write("usage: sabrec --tokens|--check-syntax <source.sabre>\n");
     console.write("       sabrec --emit-entry <target> <source.sabre> <output.bin>\n");
+    console.write("       sabrec --emit-wasm <source.sabre> <output.wasm>\n");
     console.write("options:\n");
     console.write("  -h, --help       show this help\n");
     console.write("  --version        show version\n");
     console.write("  --tokens         print token kind, start and end byte offsets\n");
     console.write("  --check-syntax   parse one entry unit using the bootstrap grammar subset\n");
     console.write("  --emit-entry     emit flat machine code for the I32 entry subset\n");
+    console.write("  --emit-wasm      emit a wasm32 module for the I32 entry subset\n");
     give 0;
 }
 
@@ -72,6 +74,14 @@ routine emit(source: Text, tree, machine: I64, linux: Bool) -> I32 {
         2147483652 => { console.write("E3001: expected an I32 main unit or representable I32 literal\n"); give 1; }
         2147483653 => { console.write("E2015: duplicate definition in entry unit\n"); give 1; }
     }
+    select machine == 32 {
+        true => {
+            select native.emitWasm(argv(2), result, result > 2147483647) < 0 {
+                true => { console.write("E5001: entry module encoding failed\n"); give 1; }
+            }
+            give 0;
+        }
+    }
     select native.emitEntry(argv(3), code, machine, linux) < 0 {
         true => { console.write("E5001: entry instruction encoding failed\n"); give 1; }
     }
@@ -104,16 +114,6 @@ routine sourceCommand(path: Text, dump: Bool, machine: I64, linux: Bool) -> I32 
     give 0;
 }
 
-routine nativeCommand(target: Text, path: Text) -> I32 {
-    select target {
-        "x86_64-linux" => { give sourceCommand(path, false, 62, true); }
-        "aarch64-linux" => { give sourceCommand(path, false, 183, true); }
-        "x86_64-windows" => { give sourceCommand(path, false, 62, false); }
-        "aarch64-windows" => { give sourceCommand(path, false, 183, false); }
-        _ => { console.write("E5001: unsupported native entry target\n"); give 1; }
-    }
-}
-
 unit main() -> I32 {
     select argc() {
         0 => { give print_usage(); }
@@ -130,9 +130,23 @@ unit main() -> I32 {
                 "--check-syntax" => { give sourceCommand(argv(1), false, 0, false); }
             }
         }
+        3 => {
+            select argv(0) == "--emit-wasm" {
+                true => { give sourceCommand(argv(1), false, 32, false); }
+            }
+        }
         4 => {
             select argv(0) == "--emit-entry" {
-                true => { give nativeCommand(argv(1), argv(2)); }
+                true => {
+                    value path = argv(2);
+                    select argv(1) {
+                        "x86_64-linux" => { give sourceCommand(path, false, 62, true); }
+                        "aarch64-linux" => { give sourceCommand(path, false, 183, true); }
+                        "x86_64-windows" => { give sourceCommand(path, false, 62, false); }
+                        "aarch64-windows" => { give sourceCommand(path, false, 183, false); }
+                        _ => { console.write("E5001: unsupported native entry target\n"); give 1; }
+                    }
+                }
             }
         }
     }

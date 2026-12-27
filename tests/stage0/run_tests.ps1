@@ -93,10 +93,17 @@ for ($i = 0; $i -lt 24; $i++) {
 }
 $manyRoutines += 'unit main() -> I32 { give r0(1) + r12(2) + r23(3); }'
 
-# One routine past the 128-entry capacity must be diagnosed, not crash.
+# The last slot exercises lookup, visibility, generic metadata and parameters.
+$routineBoundary = 'unit m; use m as a;'
+for ($i = 0; $i -lt 511; $i++) {
+    $routineBoundary += "routine r$i(){}"
+}
+$routineBoundary += 'expose routine last<T>(x: T) -> T { give x; }unit main() -> I32 { give a.last(42); }'
+
+# One routine past the capacity must be diagnosed, not crash.
 $routineOverflow = ''
-for ($i = 0; $i -lt 129; $i++) {
-    $routineOverflow += "routine r$i(){}`n"
+for ($i = 0; $i -lt 513; $i++) {
+    $routineOverflow += "routine r$i(){}"
 }
 $routineOverflow += 'unit main() { }'
 
@@ -407,6 +414,7 @@ $cases = @(
     @{ name = 'reject unknown name'; source = 'unit main() -> I32 { give x; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject missing expression'; source = 'unit main() -> I32 { give + ; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'routine table beyond 16 entries'; source = $manyRoutines; exit = 41 },
+    @{ name = '512th routine stores parameters and visibility'; source = $routineBoundary; exit = 42 },
     @{ name = 'reject routine table overflow'; source = $routineOverflow; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unclosed routine body'; source = 'routine f() { give 1;'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unclosed routine body before unit'; source = 'routine f() { value x = 1; unit main() {}'; exit = 1; output = 'SABRE: parse error' },

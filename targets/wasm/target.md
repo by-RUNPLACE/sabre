@@ -1,8 +1,9 @@
 # WebAssembly target
 
-Status: `assembler/src/wasm.sabre` builds a module with an exported
-`main() -> I32` from opcode bytes. SABRE source lowering and host runtime
-integration are pending (`STATUS.md`).
+Status: `sabrec --emit-wasm` compiles the constant I32 entry subset and
+uses `assembler/src/wasm.sabre` to produce a module exporting
+`main() -> I32`. The subset uses no pointers, linear memory or imports.
+General source lowering and host runtime integration are pending.
 
 ## Identity
 

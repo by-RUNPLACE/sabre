@@ -65,11 +65,41 @@ function Reject-Entry([string]$body, [string]$diagnostic) {
     Check (-not (Test-Path -LiteralPath $output)) 'rejected source produced entry code'
 }
 
+function Build-Wasm([string]$name, [string]$source, [string]$expected, [byte[]]$opcodes) {
+    $image = Join-Path $scratch "$name.wasm"
+    $message = & $seed $frontend --emit-wasm $source $image
+    Check ($LASTEXITCODE -eq 0 -and -not $message) "wasm32 $name diagnostic: $message"
+    $bytes = [IO.File]::ReadAllBytes($image)
+    Check ($bytes.Length -eq 35 + $opcodes.Length) "wasm32 $name module size"
+    Check ([BitConverter]::ToString($bytes, 34, $opcodes.Length) -ceq [BitConverter]::ToString($opcodes)) "wasm32 $name instruction bytes"
+    if ($engine) {
+        $result = & $engine.Source -e $wasmProbe $image
+        Check ($LASTEXITCODE -eq 0 -and $result -ceq $expected) "wasm32 $name returned $result, expected $expected"
+        Write-Output "PASS wasm32 $name exported main produces $expected"
+    } else {
+        Write-Output "PASS wasm32 $name module bytes"
+    }
+}
+
 $tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
 $scratch = Join-Path $tempRoot ('sabre-entry-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 $frontend = Join-Path $scratch 'sabrec.sabre'
 $pe = Join-Path $scratch 'sabre-pe.sabre'
+$engine = Get-Command -Name node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+# An independent engine runs the output. All compilation and encoding above
+# are performed by the SABRE bundle.
+$wasmProbe = @'
+const bytes = require('node:fs').readFileSync(process.argv[1]);
+const moduleImage = new WebAssembly.Module(bytes);
+const instance = new WebAssembly.Instance(moduleImage);
+try {
+    console.log(instance.exports.main());
+} catch (error) {
+    if (!(error instanceof WebAssembly.RuntimeError)) throw error;
+    console.log('trap');
+}
+'@
 try {
     & (Join-Path $root 'bootstrap/stage0/bundle_frontend.ps1') -Output $frontend
     & (Join-Path $root 'bootstrap/stage0/bundle_pe_linker.ps1') -Output $pe
@@ -86,6 +116,13 @@ try {
         Build-Entry $target zero-divisor $division 4
         Build-Entry $target signed-result $negative -65
     }
+    $minimum = Join-Path $scratch 'minimum.sabre'
+    [IO.File]::WriteAllText($minimum, 'unit main() -> I32 { give -2147483648; }', $utf8)
+    Build-Wasm 'entry' $example '42' ([byte[]]@(65, 42))
+    Build-Wasm 'minimum' $minimum '-2147483648' ([byte[]]@(65, 128, 128, 128, 128, 120))
+    Build-Wasm 'signed-result' $negative '-65' ([byte[]]@(65, 191, 127))
+    Build-Wasm 'checked-overflow' $overflow 'trap' ([byte[]]@(0))
+    Build-Wasm 'zero-divisor' $division 'trap' ([byte[]]@(0))
     Reject-Entry 'give 2147483648;' 'E3001'
     Reject-Entry 'value n: U32 = 42; give n;' 'E3001'
     Reject-Entry 'give missing + (1 / 0);' 'E2001'

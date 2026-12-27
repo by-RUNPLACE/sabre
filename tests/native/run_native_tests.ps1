@@ -472,6 +472,8 @@ try {
     Check (([BitConverter]::ToUInt16($winArmBytes, 0x56) -band 1) -eq 0 -and
         ([BitConverter]::ToUInt16($winArmBytes, 0x9E) -band 0x160) -eq 0x160) 'Windows ARM64 PE must allow ASLR'
     Check ($winArmBytes[0x5A] -eq 1 -and $winArmBytes[0x5B] -eq 0) 'Windows ARM64 PE linker version'
+    Check ([BitConverter]::ToUInt32($winArmBytes, 0x80) -eq 6 -and
+        [BitConverter]::ToUInt32($winArmBytes, 0x88) -eq 6) 'Windows ARM64 PE OS and subsystem must use the loader-tested version fields'
     $armChecksum = [BitConverter]::ToUInt32($winArmBytes, 0x98)
     $sum = 0
     for ($offset = 0; $offset -lt $winArmBytes.Length; $offset += 2) {

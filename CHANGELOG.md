@@ -15,6 +15,9 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The native Windows ARM64 image now uses the same PE OS and subsystem version fields as the SABRE PE linker. A hosted loader comparison showed that changing only these fields from 6.0 to 10.0 reproduces `0xC000007B`.
+- `sabrec --emit-wasm` compiles the same I32 entry input to a WebAssembly module exporting `main`. The SABRE encoder writes signed LEB128 and uses `unreachable` for a folded arithmetic trap. The entry suite checks five modules with an independent engine.
+- Stage0 maps space for 512 routines and their visibility and generic metadata after the source buffer. The 513th declaration still produces a parse error. The checked-in machine-code seed keeps its original file length.
 - `sabrec --emit-entry` compiles a pure I32 entry unit and its immutable bindings through the SABRE lexer, parser, constant folder and assembler. The resulting code links with the SABRE ELF or PE writer on x64 and AArch64. Checked arithmetic preserves native trap exit statuses. Local tests cover all four output layouts and execute the four Windows x64 cases.
 - The hand-encoded ARM64 Windows emitter writes a PE checksum and the linker version used by the SABRE PE linker. The native tests recompute the checksum over the finished executable.
 - `sabrec --tokens` and `sabrec --check-syntax` read source with a SABRE lexer wired to the SABRE parser. The lexer validates UTF-8, tracks byte spans, scans comments and literals, and produces stable diagnostic identifiers. Parser precedence now matches the grammar for comparisons and bitwise operators. The Windows ARM64 runner also executed the independently assembled and linked PE sample with exit status 42.

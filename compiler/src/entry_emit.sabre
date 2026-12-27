@@ -1,5 +1,6 @@
 unit sabre.compiler.entry_emit;
 use sabre.assembler.driver as assembler;
+use sabre.assembler.wasm as wasm;
 
 // Submit instruction records to the SABRE assembler. Only the process
 // return convention varies with the target.
@@ -35,5 +36,17 @@ expose routine emitEntry(path: Text, result: I64, machine: I64, linux: Bool) -> 
         i = i + 1;
     }
     file.save(path, bytes, count);
+    give 0;
+}
+
+expose routine emitWasm(path: Text, result: I64, traps: Bool) -> I64 {
+    change bytes = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
+    value size = wasm.writeI32Entry(bytes, result, traps);
+    select size < 0 { true => { give size; } }
+    file.save(path, bytes, size);
     give 0;
 }

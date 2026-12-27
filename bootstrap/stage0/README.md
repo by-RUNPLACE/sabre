@@ -215,7 +215,7 @@ Statements and declarations:
   calls `name(args)`; up to 4 comma-separated parameters written `name: Type`
   (the type is parsed and ignored), arguments by value; recursion works;
   `give` returns to the caller, and a routine that falls off its end returns 0.
-  Up to 128 routines may be declared; a 129th is a parse error.
+  Up to 512 routines may be declared. The 513th is a parse error.
 
 Expressions:
 
@@ -462,8 +462,10 @@ block are parse errors while 95 pending blocks run.
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. The zero-filled `.source` section starts at RVA `0x15000`
-and occupies `0x10000` mapped bytes. Section alignment is 0x1000, file
-alignment is 0x200, and `SizeOfImage` is 0x25000. The file remains 0x14200
+and occupies `0x18000` mapped bytes. The source buffer uses the first
+`0x10000` bytes. The routine tables use the remaining `0x8000` bytes.
+Section alignment is 0x1000, file alignment is 0x200, and
+`SizeOfImage` is 0x2D000. The file remains 0x14200
 bytes. The seed has a fixed image base.
 
 ## Imports
@@ -500,7 +502,7 @@ addresses are the ones the generated code actually references:
 | 0x26B8 | 896 | text descriptors (ptr + length, 56 x 16, cap 56; registering a 57th is a parse error) |
 | 0xBD00 | 8 | heap cursor (holds the full address 0x14000C000 at run time) |
 | 0xBD08 | 8 | loop flag (0 none, 1 skip, 2 stop) |
-| 0x2940 | 0x100 | retired routine parameter tables (was 16 x 8 each; live at 0x6C08) |
+| 0x2940 | 0x100 | retired routine parameter tables (live at 0x28000) |
 | 0x2A40 | grows | stage0 code cave, executable; routines and spare gaps up to 0x3C00 |
 | 0x3C00 | 128 | ILT 0x3C00 and IAT 0x3C40 (KERNEL32, 7 entries each) |
 | 0x3C80 | 64 | hint/name strings for the added imports |
@@ -509,12 +511,15 @@ addresses are the ones the generated code actually references:
 | 0xBA00 | 8 | defer count |
 | 0xBA08 | 760 | defer block pointers (95 x 8; a 96th is a parse error) |
 | 0xC000 | 8192 | array heap (bump allocator, grows upward) |
-| 0x6000 | 8 | routine count (capacity 128) |
-| 0x6008 | 1024 | routine name pointers (128 x 8) |
-| 0x6408 | 1024 | routine name lengths (128 x 8) |
-| 0x6808 | 1024 | routine body pointers (128 x 8) |
-| 0x6C08 | 1024 | routine parameter text pointers (128 x 8) |
-| 0x7008 | 1024 | routine parameter counts (128 x 8) |
+| 0x6000 | 8 | routine count (capacity 512) |
+| 0x25000 | 4096 | routine name pointers (512 x 8) |
+| 0x26000 | 4096 | routine name lengths (512 x 8) |
+| 0x27000 | 4096 | routine body pointers (512 x 8) |
+| 0x28000 | 4096 | routine parameter text pointers (512 x 8) |
+| 0x29000 | 4096 | routine parameter counts (512 x 8) |
+| 0x2A000 | 4096 | routine visibility flags (512 x 8) |
+| 0x2B000 | 4096 | routine generic counts (512 x 8) |
+| 0x2C000 | 4096 | routine generic parameter spans (512 x 8) |
 | 0x7408 | 260 | file path scratch (NUL-terminated copy for `file.save`/`file.read`) |
 | 0x750C | 0x284 | stage0 code spill, executable: `values_equal`, `parse_unary`, `parse_logic`, `parse_logic_and`, `skip_expression`, `len_hook`, `parse_logic_keep_r15` (used to 0x7790) |
 | 0x7790 | 0x396 | stage0 code spill 2, executable: `parse_select2`, `values_order`, `parse_bit_or`, `parse_bit_xor`, `parse_bit_and`, `parse_shift`, `parse_cast`, `apply_cast` (used to 0x7B26) |
@@ -527,7 +532,7 @@ displacement introduced when the parser grew. The table is internally
 consistent; the gap is unused. This is recorded technical debt in STATUS.md.
 The routine and parameter tables moved to 0x6000 when `.idata` grew a second
 time; the old 16-entry slots at 0x2518 and 0x2940 are retired and unused.
-`add_routine` compares the routine count with 128 before storing and reports a
+`add_routine` compares the routine count with 512 before storing and reports a
 parse error on overflow.
 
 `.idata` is marked executable so the cave can extend the code without moving
