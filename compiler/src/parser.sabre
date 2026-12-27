@@ -433,11 +433,12 @@ routine selectStatement(ctx) -> I64 {
     select scrutinee == -1 || !consume(ctx, 138) { true => { give -1; } }
     change arms = 0;
     repeat peek(ctx) != 139 {
+        value offset = ctx[1][ctx[0]] >> 8;
         value pat = pattern(ctx);
         select pat == -1 || !consume(ctx, 146) { true => { give -1; } }
         value body = block(ctx);
         select body == -1 { true => { give -1; } }
-        arms = [111, arms, pat, body];
+        arms = [111, arms, pat, body, offset];
     }
     select arms == 0 { true => { give -1; } }
     bump(ctx);

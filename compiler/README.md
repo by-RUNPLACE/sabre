@@ -88,11 +88,19 @@ signed I32 comparisons and Boolean literals. Local reads require definite
 initialization. The compiler intersects initialized slots at loop exits
 and at the post-test condition reached through `skip`.
 
+I32 `select` evaluates the scrutinee once and tries signed integer literals,
+wildcards and immutable bindings in source order. An irrefutable arm is
+required. E3003 names the I32 type and an uncovered value. An arm covered by
+an earlier pattern reports W3001 with the byte offsets of both patterns, is
+checked for validity, and contributes no code or initialization edges. The
+compiler intersects definite initialization across reachable arms that
+continue after the `select`.
+
 The runtime path uses four live local registers and three expression
 registers on both ISAs. Its bootstrap buffers hold 32 instructions and
 labels total and up to 127 output bytes. Variable division, remainder,
-shifts, general Boolean expressions, `select`, calls, arrays and full
-program linking are outside this entry subset.
+shifts, general Boolean expressions, aggregate patterns, calls, arrays
+and full program linking are outside this entry subset.
 
 ```powershell
 bootstrap/stage0/seed.exe sabrec.sabre --emit-entry x86_64-linux examples/stage0/native_entry.sabre entry.bin
@@ -100,7 +108,8 @@ bootstrap/stage0/seed.exe linker/src/elf_image.sabre x86_64-linux entry.bin exam
 ```
 
 Use `examples/stage0/native_entry_loop.sabre` to exercise a runtime loop.
-It adds seven six times and exits with 42.
+It adds seven six times and exits with 42. `native_entry_select.sabre` exits
+with 42 after initializing an I32 binding in a matched arm.
 
 Use the same target at both steps. The supported targets are
 `x86_64-linux`, `aarch64-linux`, `x86_64-windows` and

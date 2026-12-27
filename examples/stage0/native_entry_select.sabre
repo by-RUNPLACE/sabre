@@ -1,0 +1,9 @@
+unit main() -> I32 {
+    change result: I32;
+    value tag = 6;
+    select tag {
+        6 => { result = 42; }
+        _ => { result = 0; }
+    }
+    give result;
+}

@@ -14,7 +14,7 @@
 // 105 value and 106 change [name, type or 0, initializer or 0];
 // 107 assignment [operator, target, expression];
 // 109 repeat [form, condition or 0, body] or [3, name, sequence, body];
-// 110 select [scrutinee, reverse arm list]; 111 arm [previous, pattern, body];
+// 110 select [scrutinee, reverse arm list]; 111 arm [previous, pattern, body, offset];
 // 112 scoped statement [keyword, body];
 // 113 routine or unit [keyword, name, generic parameters, parameters, result, body];
 // 114 parameter [mode, name, type or 0]; 115 program [previous, visibility, declaration];

@@ -26,6 +26,9 @@ expose routine hir_binding() -> I64 { give 16; }
 expose routine hir_mutable_binding() -> I64 { give 17; }
 expose routine hir_assignment() -> I64 { give 18; }
 expose routine hir_repeat() -> I64 { give 19; }
+expose routine hir_select() -> I64 { give 20; }
+expose routine hir_arm() -> I64 { give 21; }
+expose routine hir_wildcard() -> I64 { give 22; }
 
 // HIR kind for an AST expression or statement kind, or the error kind 0.
 // A jump (104) maps to 0 here: hir_jump_kind decides stop against skip.
@@ -47,6 +50,9 @@ expose routine hir_kind_of(kind: I64) -> I64 {
     select kind == 106 { 1 => { give hir_mutable_binding(); } }
     select kind == 107 { 1 => { give hir_assignment(); } }
     select kind == 109 { 1 => { give hir_repeat(); } }
+    select kind == 110 { 1 => { give hir_select(); } }
+    select kind == 111 { 1 => { give hir_arm(); } }
+    select kind == 149 { 1 => { give hir_wildcard(); } }
     give hir_error();
 }
 
@@ -63,6 +69,17 @@ routine lowerDeclaration(kind: I64, node) -> I64 {
         }
     }
     give [kind, ast_child1(name), typeOffset, hir_lower(ast_child3(node))];
+}
+
+// The parser stores arms in reverse. Normalize them to source order here.
+routine lowerArms(arms) -> I64 {
+    change current = arms;
+    change ordered = 0;
+    repeat current != 0 {
+        ordered = [hir_arm(), hir_lower(current[2]), hir_lower(current[3]), ordered, current[4]];
+        current = current[1];
+    }
+    give ordered;
 }
 
 // HIR kind for a jump token kind: 126 stop, 127 skip, else the error kind.
@@ -118,5 +135,7 @@ expose routine hir_lower(node: I64) -> I64 {
             give [hir_repeat(), form, condition, body];
         }
     }
+    select kind == 110 { 1 => { give [hir_select(), hir_lower(node[1]), lowerArms(node[2])]; } }
+    select kind == 149 { 1 => { give [hir_wildcard()]; } }
     give hir_error();
 }

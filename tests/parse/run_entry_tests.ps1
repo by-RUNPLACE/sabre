@@ -1,4 +1,5 @@
 # Compile source in SABRE, assemble it and link with the SABRE PE/ELF writers.
+# Run from the repository root with powershell -File tests/parse/run_entry_tests.ps1.
 param([string]$ElfExecutionDirectory, [string]$WindowsArmExecutionDirectory)
 
 $ErrorActionPreference = 'Stop'
@@ -42,13 +43,14 @@ function Has-BackEdge([byte[]]$code, [bool]$arm) {
     return $false
 }
 
-function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge) {
+function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [switch]$Warns) {
     $windows = $target.EndsWith('-windows')
     $binary = Join-Path $scratch "$target-$name.bin"
     $extension = if ($windows) { 'exe' } else { 'elf' }
     $image = Join-Path $scratch "compiler-$name.$extension"
     $message = & $seed $frontend --emit-entry $target $source $binary
-    Check ($LASTEXITCODE -eq 0 -and -not $message) "$target compiler diagnostic: $message"
+    $diagnostics = if ($Warns) { ($message -join "`n") -cmatch '^W3001: unreachable select arm at byte \d+\nN3002: covered by arm at byte \d+$' } else { -not $message }
+    Check ($LASTEXITCODE -eq 0 -and $diagnostics) "$target compiler diagnostic: $message"
     $linker = if ($windows) { $pe } else { Join-Path $root 'linker/src/elf_image.sabre' }
     $message = & $seed $linker $target $binary $image
     Check ($LASTEXITCODE -eq 0 -and -not $message) "$target linker diagnostic: $message"
@@ -79,12 +81,12 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     Write-Output "PASS $target $name compiled and linked"
 }
 
-function Reject-Entry([string]$body, [string]$diagnostic) {
+function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*') {
     $source = Join-Path $scratch 'rejected.sabre'
     $output = Join-Path $scratch 'rejected.bin'
     [IO.File]::WriteAllText($source, "unit main() -> I32 { $body }", $utf8)
     $message = & $seed $frontend --emit-entry x86_64-windows $source $output
-    Check ($LASTEXITCODE -eq 1 -and $message -like "${diagnostic}:*") "expected $diagnostic for $body, got $message"
+    Check ($LASTEXITCODE -eq 1 -and $message -like "${diagnostic}:$details") "expected $diagnostic for $body, got $message"
     Check (-not (Test-Path -LiteralPath $output)) 'rejected source produced entry code'
 }
 
@@ -128,6 +130,7 @@ try {
     & (Join-Path $root 'bootstrap/stage0/bundle_pe_linker.ps1') -Output $pe
     $example = Join-Path $root 'examples/stage0/native_entry.sabre'
     $loop = Join-Path $root 'examples/stage0/native_entry_loop.sabre'
+    $selection = Join-Path $root 'examples/stage0/native_entry_select.sabre'
     $overflow = Join-Path $scratch 'overflow.sabre'
     $division = Join-Path $scratch 'division.sabre'
     $negative = Join-Path $scratch 'negative.sabre'
@@ -142,6 +145,13 @@ try {
         @{ Name = 'runtime-post-test'; Expected = 42; Body = 'change n: I32; repeat { n = 41; skip; } until true; give n + 1;' }
         @{ Name = 'runtime-stop'; Expected = 42; Body = 'change n: I32; repeat { value inner = 42; n = inner; stop; } give n;' }
         @{ Name = 'runtime-shadow'; Expected = 42; Body = 'change n = 40; { change n = 0; n += 1; } n += 2; give n;' }
+        @{ Name = 'select-binding'; Expected = 42; Body = 'value n = -41; select n { 41 => { give 1; } n => { give -n + 1; } }' }
+        @{ Name = 'select-terminating-arm'; Expected = 42; Body = 'change n: I32; select 2 { 1 => { give 0; } _ => { n = 42; } } give n;' }
+        @{ Name = 'select-minimum'; Expected = 42; Body = 'value n = -2147483648; select n { -2147483648 => { give 42; } _ => { give 0; } }' }
+        @{ Name = 'select-covered-arm'; Expected = 42; Warns = $true; Body = 'change n: I32; select 1 { 1 => { n = 42; } 0x1 => {} _ => { give 0; } } give n;' }
+        @{ Name = 'select-covered-stop'; Expected = 42; Warns = $true; Body = 'change n: I32; repeat { select 1 { _ => { n = 42; stop; } 1 => { stop; } } } give n;' }
+        @{ Name = 'select-post-test-skip'; Expected = 42; Body = 'change n: I32; repeat { select 1 { 1 => { n = 42; skip; } _ => { n = 0; } } } until true; give n;' }
+        @{ Name = 'select-scrutinee-trap'; Expected = 5; Body = 'value n = 2147483647; select n + 1 { _ => { give 42; } }' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -153,8 +163,9 @@ try {
         Build-Entry $target zero-divisor $division 4
         Build-Entry $target signed-result $negative -65
         Build-Entry $target runtime-loop $loop 42 -RequireBackEdge
+        Build-Entry $target runtime-select $selection 42
         foreach ($case in $runtimeCases) {
-            Build-Entry $target $case.Name $case.Path $case.Expected
+            Build-Entry $target $case.Name $case.Path $case.Expected -Warns:([bool]$case.Warns)
         }
     }
     $minimum = Join-Path $scratch 'minimum.sabre'
@@ -174,6 +185,14 @@ try {
     Reject-Entry 'value n = 40; n += 2; give n;' 'E4004'
     Reject-Entry 'change n: I32; repeat false { n = 42; } give n;' 'E4024'
     Reject-Entry 'change n: I32; n += 42; give n;' 'E4024'
+    Reject-Entry 'select 1 { -2147483648 => { give 0; } }' 'E3003' '*I32*uncovered value -2147483647*'
+    Reject-Entry 'select 1 { true => { give 0; } }' 'E3001'
+    Reject-Entry 'select 1 { -2147483649 => { give 0; } _ => { give 42; } }' 'E3001'
+    Reject-Entry 'change n: I32; select 1 { 1 => { n = 42; } _ => {} } give n;' 'E4024'
+    Reject-Entry 'select 1 { n => { n = 42; give n; } }' 'E4004'
+    Reject-Entry 'select 1 { n => { value n = 42; give n; } }' 'E2015'
+    Reject-Entry 'select 1 { n => {} } give n;' 'E2001'
+    Reject-Entry 'select 1 { _ => { give 42; } 1 => { give missing; } }' 'E2001'
     Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; give e;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
 } finally {

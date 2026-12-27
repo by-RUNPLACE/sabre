@@ -5,13 +5,15 @@ use sabre.compiler.entry_fold as spelling;
 use sabre.compiler.entry_emit as output;
 
 // ctx = [source, machine, platform, rows, state, locals]
-// state = [rows used, next label, live locals, overflow edge used, init mask]
+// state = [rows used, next label, live locals, overflow edge used, init mask,
+//          validation only]
 // locals contains [name offset, flags] pairs. Flags are scope * 2 + mutable.
 // A statement gives 0 if it can fall through, 1 if it terminates, or a
 // negative diagnostic identifier.
 routine entryInstruction(ctx, instruction) -> I64 {
     change rows = ctx[3];
     change state = ctx[4];
+    select state[5] != 0 { true => { give 0; } }
     value index = state[0] * 4;
     select index + 4 > len(rows) { true => { give -5009; } }
     rows[index] = instruction[0];
@@ -78,6 +80,23 @@ routine entryInitLocal(ctx, slot: I64) {
 
 routine entryIsInitialized(ctx, slot: I64) -> Bool {
     give (ctx[4][4] & (1 << slot)) != 0;
+}
+
+routine entryLocalSlot(ctx, name: I64, depth: I64) -> I64 {
+    value old = entryFindLocal(ctx, name);
+    value locals = ctx[5];
+    select old >= 0 && locals[old * 2 + 1] / 2 == depth { true => { give -2015; } }
+    value slot = ctx[4][2];
+    select slot >= len(locals) / 2 { true => { give -5009; } }
+    give slot;
+}
+
+routine entrySaveLocal(ctx, name: I64, slot: I64, flags: I64) {
+    change locals = ctx[5];
+    change state = ctx[4];
+    locals[slot * 2] = name;
+    locals[slot * 2 + 1] = flags;
+    state[2] = slot + 1;
 }
 
 routine entryAlu(ctx, operation: I64, dst: I64, src: I64) -> I64 {
@@ -212,12 +231,9 @@ routine entryDeclareLocal(ctx, node, depth: I64) -> I64 {
     select annotation != -1 && !spelling.isI32(ctx[0], annotation) {
         true => { give -3001; }
     }
-    value old = entryFindLocal(ctx, name);
-    change locals = ctx[5];
-    select old >= 0 && locals[old * 2 + 1] / 2 == depth { true => { give -2015; } }
+    value slot = entryLocalSlot(ctx, name, depth);
+    select slot < 0 { true => { give slot; } }
     change state = ctx[4];
-    value slot = state[2];
-    select slot >= len(locals) / 2 { true => { give -5009; } }
     select initializer != 0 {
         true => {
             value result = entryExpression(ctx, initializer, 0);
@@ -233,9 +249,7 @@ routine entryDeclareLocal(ctx, node, depth: I64) -> I64 {
     }
     change flags = depth * 2;
     select node[0] == 17 { true => { flags = flags + 1; } }
-    locals[slot * 2] = name;
-    locals[slot * 2 + 1] = flags;
-    state[2] = slot + 1;
+    entrySaveLocal(ctx, name, slot, flags);
     give 0;
 }
 
@@ -328,6 +342,162 @@ routine entryLoop(ctx, node, depth: I64) -> I64 {
     give 0;
 }
 
+// Pattern keys outside the signed I32 interval represent an irrefutable
+// pattern, an unsupported pattern form, or a type/literal error.
+routine entryPatternKey(source: Text, pattern) -> I64 {
+    select pattern == 0 { true => { give 2147483649; } }
+    select pattern[0] {
+        1 => { give 2147483648; }
+        22 => { give 2147483648; }
+        2 => {
+            select pattern[1] != 2 { true => { give 2147483652; } }
+            give spelling.magnitude(source, pattern[2], 2147483647);
+        }
+        4 => {
+            value operand = pattern[2];
+            select operand[1] != 2 { true => { give 2147483652; } }
+            value number = spelling.magnitude(source, operand[2], 2147483648);
+            select number <= 2147483648 { true => { give -number; } }
+            give number;
+        }
+        _ => { give 2147483649; }
+    }
+}
+
+routine entryCoveringArm(source: Text, first, limit, key: I64) -> I64 {
+    change arm = first;
+    repeat arm != limit {
+        value earlier = entryPatternKey(source, arm[1]);
+        select earlier == 2147483648 || earlier == key { true => { give arm; } }
+        arm = arm[3];
+    }
+    give 0;
+}
+
+routine entryCheckPatterns(source: Text, first) -> I64 {
+    change arm = first;
+    change exhaustive = false;
+    repeat arm != 0 {
+        select entryPatternKey(source, arm[1]) {
+            2147483648 => { exhaustive = true; }
+            2147483649 => { give -5001; }
+            2147483652 => { give -3001; }
+        }
+        arm = arm[3];
+    }
+    select exhaustive { true => { give 0; } }
+    change missing = -2147483648;
+    repeat entryCoveringArm(source, first, 0, missing) != 0 { missing = missing + 1; }
+    console.write("E3003: non-exhaustive I32 select, uncovered value ");
+    console.write(missing);
+    console.write("; add a wildcard or binding arm\n");
+    give -3003;
+}
+
+routine entryArmBody(ctx, arm, depth: I64, activeLoop) -> I64 {
+    value pattern = arm[1];
+    select pattern[0] == 1 {
+        true => {
+            value name = pattern[1];
+            value slot = entryLocalSlot(ctx, name, depth + 1);
+            select slot < 0 { true => { give slot; } }
+            value move = entryInstruction(ctx, [41, entryLocalRegister(ctx, slot), 0, 0]);
+            select move < 0 { true => { give move; } }
+            entryInitLocal(ctx, slot);
+            entrySaveLocal(ctx, name, slot, (depth + 1) * 2);
+        }
+    }
+    give entryBlock(ctx, arm[2], depth, activeLoop);
+}
+
+// Check covered arms without emitting instructions or joining their edges.
+// The enclosing select restores local scope before the next arm.
+routine entryCoveredArm(ctx, arm, depth: I64, activeLoop) -> I64 {
+    change state = ctx[4];
+    value labels = state[1];
+    value trap = state[3];
+    value validation = state[5];
+    change privateLoop = 0;
+    select activeLoop != 0 {
+        true => { privateLoop = [activeLoop[0], activeLoop[1], -1, -1]; }
+    }
+    state[5] = 1;
+    value checked = entryArmBody(ctx, arm, depth, privateLoop);
+    state[1] = labels;
+    state[3] = trap;
+    state[5] = validation;
+    give checked;
+}
+
+routine entrySelect(ctx, node, depth: I64, activeLoop) -> I64 {
+    value expression = entryExpression(ctx, node[1], 0);
+    select expression < 0 { true => { give expression; } }
+    value first = node[2];
+    value coverage = entryCheckPatterns(ctx[0], first);
+    select coverage < 0 { true => { give coverage; } }
+    change state = ctx[4];
+    value outer = state[2];
+    value initial = state[4];
+    value done = entryNewLabel(ctx);
+    change following = -1;
+    change arm = first;
+    repeat arm != 0 {
+        state[2] = outer;
+        state[4] = initial;
+        value key = entryPatternKey(ctx[0], arm[1]);
+        value covering = entryCoveringArm(ctx[0], first, arm, key);
+        select covering != 0 {
+            true => {
+                value checked = entryCoveredArm(ctx, arm, depth, activeLoop);
+                select checked < 0 { true => { give checked; } }
+                console.write("W3001: unreachable select arm at byte ");
+                console.write(arm[4]);
+                console.write("\nN3002: covered by arm at byte ");
+                console.write(covering[4]);
+                console.write("\n");
+            }
+            _ => {
+                change next = 0;
+                select key != 2147483648 {
+                    true => {
+                        next = entryNewLabel(ctx);
+                        value load = entryLiteral(ctx, 1, key);
+                        select load < 0 { true => { give load; } }
+                        value compare = entryInstruction(ctx, [42, 5, 0, 1]);
+                        select compare < 0 { true => { give compare; } }
+                        value mismatch = entryConditionJump(ctx, 5, 1, next);
+                        select mismatch < 0 { true => { give mismatch; } }
+                    }
+                }
+                value body = entryArmBody(ctx, arm, depth, activeLoop);
+                select body < 0 { true => { give body; } }
+                select body == 0 {
+                    true => {
+                        following = following & state[4];
+                        select next != 0 {
+                            true => {
+                                value jump = entryJump(ctx, done);
+                                select jump < 0 { true => { give jump; } }
+                            }
+                        }
+                    }
+                }
+                select next != 0 {
+                    true => {
+                        value marker = entryLabel(ctx, next);
+                        select marker < 0 { true => { give marker; } }
+                    }
+                }
+            }
+        }
+        arm = arm[3];
+    }
+    state[2] = outer;
+    state[4] = following & ((1 << outer) - 1);
+    select following == -1 { true => { give 1; } }
+    give entryLabel(ctx, done);
+}
+
 routine entryStatement(ctx, node, depth: I64, activeLoop) -> I64 {
     select node == 0 { true => { give -5001; } }
     select node[0] {
@@ -346,6 +516,7 @@ routine entryStatement(ctx, node, depth: I64, activeLoop) -> I64 {
         17 => { give entryDeclareLocal(ctx, node, depth); }
         18 => { give entryAssign(ctx, node); }
         19 => { give entryLoop(ctx, node, depth); }
+        20 => { give entrySelect(ctx, node, depth, activeLoop); }
         _ => { give -5001; }
     }
 }
@@ -388,7 +559,7 @@ expose routine buildNativeEntry(request, machine: I64, platform: I64) -> I64 {
     select !spelling.isMain(request[1], tree[1]) || !spelling.isI32(request[1], tree[2]) {
         true => { give -3001; }
     }
-    value state = [0, 1, 0, 0, 0];
+    value state = [0, 1, 0, 0, 0, 0];
     value locals = [0, 0, 0, 0, 0, 0, 0, 0];
     value ctx = [request[1], machine, platform, request[3], state, locals];
     value result = entryBlock(ctx, tree[3], 0, 0);
