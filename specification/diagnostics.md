@@ -33,6 +33,12 @@ borrow does not live long enough, `E4004` cannot assign to immutable binding,
 `E3003` (`select-non-exhaustive`) reports that some scrutinee value is
 uncovered by the unguarded patterns. See [Patterns](patterns.md).
 
+The SABRE lexer uses E0001 for invalid UTF-8, E0002 for an unexpected
+source character, E0003 for an unterminated block comment, E0004 for a
+malformed numeric literal and E0005 for a malformed quoted literal.
+E0001 gives the starting byte of the invalid UTF-8 sequence. For E0003
+through E0005 the location is the beginning of the construct.
+
 `E3028` (`call-argument-count`) reports that a routine call supplies a
 different number of value arguments than its signature requires.
 

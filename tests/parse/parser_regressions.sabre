@@ -28,5 +28,10 @@ unit main() -> I32 {
     select postfix[1][1][0] != 30 { true => { give 17; } }
     value goodBlock = statement([138, 104, 144, 139]);
     select goodBlock[0] != 101 { true => { give 18; } }
+    // 1 | 2 == 3 && 4 << 5 + 6 follows the precedence in the grammar.
+    value mixed = expression([258, 176, 514, 200, 770, 168, 1026, 208, 1282, 216, 1538]);
+    select mixed[1] != 168 { true => { give 19; } }
+    select mixed[2][1] != 200 || mixed[2][2][1] != 176 { true => { give 20; } }
+    select mixed[3][1] != 208 || mixed[3][3][1] != 216 { true => { give 21; } }
     give 0;
 }

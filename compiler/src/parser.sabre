@@ -1,8 +1,7 @@
-// SABRE compiler - recursive-descent parser skeleton (bootstrap source).
+// Recursive-descent parser for the implemented SABRE frontend subset.
 // Tokens: I64 array, word = kind + payload * 256 (kind = t & 255, payload = t >> 8).
-// Kinds 0..6 and keywords 100..134 mirror token.sabre (sync: keep both in
-// step); symbols 136..148 punctuation, 240/241 !/~; binary 160..239 encode
-// precedence as id = 160 + (precedence - 1) * 8 + slot (1 || .. 9 */%).
+// Kinds 0..9 and keywords 100..134 mirror token.sabre. Punctuation and
+// operators use the ids emitted by lexer.sabre.
 // ctx = [cursor, tokens]; nodes are arrays; -1 is an error.
 unit sabre.compiler.parser;
 
@@ -18,8 +17,8 @@ expose routine bump(ctx) -> I64 { change c: I64 = ctx; c[0] = c[0] + 1; give c[0
 expose routine parse_primary(ctx) -> I64 {
     value kind = peek(ctx);
     select kind == 136 { 1 => { give group(ctx); } }
-    select ((kind >= 1) * (kind <= 3)) + (kind == 116) + (kind == 117) + (kind == 131) {
-        1 => { give atom(ctx, kind); }
+    select (kind >= 1 && kind <= 3) || (kind >= 7 && kind <= 9) || kind == 116 || kind == 117 || kind == 131 {
+        true => { give atom(ctx, kind); }
     }
     give 0 - 1;
 }
@@ -97,7 +96,20 @@ expose routine parse_unary(ctx) -> I64 {
 }
 
 expose routine bin_prec(kind: I64) -> I64 {
-    give (kind >= 160 && kind < 240) * ((kind - 152) / 8);
+    select kind {
+        160 => { give 1; }
+        168 => { give 2; }
+        176 => { give 4; }
+        184 => { give 5; }
+        192 => { give 6; }
+        208 => { give 7; }
+        209 => { give 7; }
+        216 => { give 8; }
+        217 => { give 8; }
+    }
+    select kind >= 200 && kind <= 205 { true => { give 3; } }
+    select kind >= 224 && kind <= 226 { true => { give 9; } }
+    give 0;
 }
 
 expose routine parse_expr(ctx) -> I64 { give bin_tail(ctx, 1, parse_unary(ctx)); }
@@ -174,4 +186,27 @@ routine block_tail(ctx) -> I64 {
     value remaining = block_tail(ctx);
     select remaining == -1 { true => { give -1; } }
     give [100, stmt, remaining];
+}
+
+routine consume(ctx, kind: I64) -> Bool {
+    select peek(ctx) != kind { true => { give false; } }
+    bump(ctx);
+    give true;
+}
+
+// One entry unit with no parameters and an optional unqualified return type.
+expose routine parseUnit(ctx) -> I64 {
+    select !consume(ctx, 100) || peek(ctx) != 1 { true => { give -1; } }
+    value name = atom(ctx, 1);
+    select !consume(ctx, 136) || !consume(ctx, 137) { true => { give -1; } }
+    change result = 0;
+    select consume(ctx, 147) {
+        true => {
+            select peek(ctx) != 1 { true => { give -1; } }
+            result = atom(ctx, 1);
+        }
+    }
+    value body = block(ctx);
+    select body == -1 || peek(ctx) != 0 { true => { give -1; } }
+    give [102, name, result, body];
 }

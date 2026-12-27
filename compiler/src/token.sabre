@@ -10,6 +10,9 @@ expose routine tok_text() -> I64 { give 3; }
 expose routine tok_keyword() -> I64 { give 4; }
 expose routine tok_symbol() -> I64 { give 5; }
 expose routine tok_newline() -> I64 { give 6; }
+expose routine tok_float() -> I64 { give 7; }
+expose routine tok_char() -> I64 { give 8; }
+expose routine tok_bytes() -> I64 { give 9; }
 
 expose routine kw_unit() -> I64 { give 100; }
 expose routine kw_routine() -> I64 { give 101; }
@@ -51,7 +54,7 @@ expose routine kw_as() -> I64 { give 132; }
 expose routine kw_attempt() -> I64 { give 133; }
 expose routine kw_in() -> I64 { give 134; }
 
-// Token kind predicates. A token kind is a base kind (0..6) or a keyword id
+// Token kind predicates. A base kind is 0..9. A reserved word has an id in
 // (100..134); a lexer may also report the generic keyword kind 4 while the
 // keyword id is carried separately. Predicates give 1 or 0.
 expose routine tok_is_eof(kind: I64) -> I64 { give kind == 0; }
@@ -61,14 +64,14 @@ expose routine tok_is_text(kind: I64) -> I64 { give kind == 3; }
 expose routine tok_is_symbol(kind: I64) -> I64 { give kind == 5; }
 expose routine tok_is_newline(kind: I64) -> I64 { give kind == 6; }
 expose routine tok_is_keyword(kind: I64) -> I64 {
-    give kind == 4 || kind >= 100;
+    give kind == 4 || (kind >= 100 && kind <= 134);
 }
 expose routine tok_is_base_kind(kind: I64) -> I64 {
-    give kind >= 0 && kind <= 6;
+    give kind >= 0 && kind <= 9;
 }
 expose routine tok_is_word(kind: I64) -> I64 {
-    give kind == 1 || kind == 4 || kind >= 100;
+    give kind == 1 || tok_is_keyword(kind);
 }
 expose routine tok_is_literal(kind: I64) -> I64 {
-    give kind == 2 || kind == 3 || kind == 116 || kind == 117;
+    give kind == 2 || kind == 3 || (kind >= 7 && kind <= 9) || kind == 116 || kind == 117;
 }

@@ -1,0 +1,375 @@
+// A token word contains the kind in its low byte and the source start in
+// the remaining bits. The parallel end array stores exclusive byte offsets.
+unit sabre.compiler.lexer;
+use sabre.compiler.keyword as keywords;
+
+record LexInput {
+    source: Text;
+    cursor: I64;
+    start: I64;
+}
+
+expose routine lexInput(source: Text) -> LexInput {
+    give LexInput { source: source, cursor: 0, start: 0 };
+}
+
+routine at(source: Text, offset: I64) -> I64 {
+    select offset >= len(source) { true => { give -1; } }
+    give source[offset];
+}
+
+routine byte(input: LexInput) -> I64 {
+    give at(input.source, input.cursor);
+}
+
+routine ahead(input: LexInput, distance: I64) -> I64 {
+    give at(input.source, input.cursor + distance);
+}
+
+routine step(input: LexInput, count: I64) {
+    change state = input;
+    state.cursor = state.cursor + count;
+}
+
+routine continuation(octet: I64) -> Bool {
+    give octet >= 128 && octet < 192;
+}
+
+// A width of zero means a bad sequence or premature end of input.
+routine scalarWidth(source: Text, offset: I64) -> I64 {
+    value first = at(source, offset);
+    select first < 0 { true => { give 0; } }
+    select first < 128 { true => { give 1; } }
+    value second = at(source, offset + 1);
+    select first < 194 || first > 244 || !continuation(second) { true => { give 0; } }
+    select first < 224 { true => { give 2; } }
+    select !continuation(at(source, offset + 2)) { true => { give 0; } }
+    select first {
+        224 => { select second < 160 { true => { give 0; } } }
+        237 => { select second >= 160 { true => { give 0; } } }
+        240 => { select second < 144 { true => { give 0; } } }
+        244 => { select second >= 144 { true => { give 0; } } }
+    }
+    select first < 240 { true => { give 3; } }
+    select continuation(at(source, offset + 3)) { true => { give 4; } }
+    give 0;
+}
+
+routine invalidUtf8(source: Text) -> I64 {
+    change index = 0;
+    repeat index < len(source) {
+        value width = scalarWidth(source, index);
+        select width == 0 { true => { give index; } }
+        index = index + width;
+    }
+    give -1;
+}
+
+routine skipBlock(input: LexInput) -> Bool {
+    step(input, 2);
+    change depth = 1;
+    repeat byte(input) >= 0 {
+        value current = byte(input);
+        value next = ahead(input, 1);
+        select current == 47 && next == 42 {
+            true => { depth = depth + 1; step(input, 2); skip; }
+        }
+        select current == 42 && next == 47 {
+            true => {
+                depth = depth - 1;
+                step(input, 2);
+                select depth == 0 { true => { give true; } }
+                skip;
+            }
+        }
+        step(input, 1);
+    }
+    give false;
+}
+
+routine skipTrivia(input: LexInput) -> Bool {
+    change state = input;
+    repeat {
+        value current = byte(state);
+        select current == 32 || (current >= 9 && current <= 13) {
+            true => { step(state, 1); skip; }
+        }
+        select current == 47 && ahead(state, 1) == 47 {
+            true => {
+                step(state, 2);
+                repeat byte(state) >= 0 && byte(state) != 10 && byte(state) != 13 {
+                    step(state, 1);
+                }
+                skip;
+            }
+        }
+        select current == 47 && ahead(state, 1) == 42 {
+            true => {
+                state.start = state.cursor;
+                select !skipBlock(state) { true => { give false; } }
+                skip;
+            }
+        }
+        give true;
+    }
+}
+
+routine letter(octet: I64) -> Bool {
+    give (octet >= 65 && octet <= 90) || (octet >= 97 && octet <= 122) || octet == 95;
+}
+
+routine decimal(octet: I64) -> Bool {
+    give octet >= 48 && octet <= 57;
+}
+
+routine digit(octet: I64) -> I64 {
+    select decimal(octet) { true => { give octet - 48; } }
+    select octet >= 65 && octet <= 70 { true => { give octet - 55; } }
+    select octet >= 97 && octet <= 102 { true => { give octet - 87; } }
+    give 16;
+}
+
+routine digits(input: LexInput, base: I64) -> Bool {
+    select digit(byte(input)) >= base { true => { give false; } }
+    step(input, 1);
+    repeat {
+        value current = byte(input);
+        select digit(current) < base {
+            true => { step(input, 1); skip; }
+        }
+        select current == 95 {
+            true => {
+                select digit(ahead(input, 1)) >= base { true => { give false; } }
+                step(input, 2);
+                skip;
+            }
+        }
+        give true;
+    }
+}
+
+routine radix(input: LexInput) -> I64 {
+    select byte(input) != 48 { true => { give 10; } }
+    select ahead(input, 1) {
+        120 => { give 16; }
+        98 => { give 2; }
+        111 => { give 8; }
+        _ => { give 10; }
+    }
+}
+
+routine number(input: LexInput) -> I64 {
+    value base = radix(input);
+    select base != 10 {
+        true => {
+            step(input, 2);
+            select digits(input, base) && !letter(byte(input)) && !decimal(byte(input)) {
+                true => { give 2; }
+            }
+            give -4;
+        }
+    }
+    select !digits(input, 10) { true => { give -4; } }
+    change kind = 2;
+    select byte(input) == 46 && decimal(ahead(input, 1)) {
+        true => {
+            kind = 7;
+            step(input, 1);
+            select !digits(input, 10) { true => { give -4; } }
+        }
+    }
+    select byte(input) == 101 || byte(input) == 69 {
+        true => {
+            kind = 7;
+            step(input, 1);
+            select byte(input) == 43 || byte(input) == 45 { true => { step(input, 1); } }
+            select !digits(input, 10) { true => { give -4; } }
+        }
+    }
+    select letter(byte(input)) { true => { give -4; } }
+    give kind;
+}
+
+routine unicodeEscape(input: LexInput) -> Bool {
+    select byte(input) != 123 { true => { give false; } }
+    step(input, 1);
+    select digit(byte(input)) >= 16 { true => { give false; } }
+    change scalar = 0;
+    repeat digit(byte(input)) < 16 {
+        scalar = scalar * 16 + digit(byte(input));
+        select scalar > 0x10FFFF { true => { give false; } }
+        step(input, 1);
+    }
+    select byte(input) != 125 || (scalar >= 0xD800 && scalar <= 0xDFFF) {
+        true => { give false; }
+    }
+    step(input, 1);
+    give true;
+}
+
+routine escape(input: LexInput, kind: I64) -> Bool {
+    value escaped = byte(input);
+    step(input, 1);
+    select escaped {
+        34 => { give true; } // "
+        39 => { give true; } // '
+        48 => { give true; } // 0
+        92 => { give true; } // backslash
+        110 => { give true; } // n
+        114 => { give true; } // r
+        116 => { give true; } // t
+        117 => { give unicodeEscape(input); }
+        120 => {
+            select kind != 9 || digit(byte(input)) >= 16 || digit(ahead(input, 1)) >= 16 {
+                true => { give false; }
+            }
+            step(input, 2);
+            give true;
+        }
+        _ => { give false; }
+    }
+}
+
+routine quoted(input: LexInput, delimiter: I64, kind: I64) -> I64 {
+    step(input, 1);
+    change count = 0;
+    repeat {
+        value current = byte(input);
+        select current {
+            -1 => { give -5; }
+            10 => { give -5; }
+            13 => { give -5; }
+        }
+        select current == delimiter {
+            true => {
+                step(input, 1);
+                select kind == 8 && count != 1 { true => { give -5; } }
+                give kind;
+            }
+        }
+        select current {
+            92 => {
+                step(input, 1);
+                select !escape(input, kind) { true => { give -5; } }
+            }
+            _ => { step(input, scalarWidth(input.source, input.cursor)); }
+        }
+        count = count + 1;
+    }
+}
+
+routine word(input: LexInput) -> I64 {
+    step(input, 1);
+    repeat letter(byte(input)) || decimal(byte(input)) { step(input, 1); }
+    select input.cursor - input.start == 1 && at(input.source, input.start) == 95 {
+        true => { give 149; }
+    }
+    value kind = keywords.keywordAt(input.source, input.start, input.cursor);
+    select kind == 0 { true => { give 1; } }
+    give kind;
+}
+
+routine matched(input: LexInput, width: I64, kind: I64) -> I64 {
+    step(input, width);
+    give kind;
+}
+
+routine singleOrAssignment(input: LexInput, next: I64, single: I64, assignment: I64) -> I64 {
+    select next == 61 { true => { give matched(input, 2, assignment); } }
+    give matched(input, 1, single);
+}
+
+routine angle(input: LexInput, current: I64, next: I64) -> I64 {
+    value upper = current == 62;
+    value comparison = 202 + 2 * upper;
+    select next == current {
+        true => {
+            select ahead(input, 2) == 61 { true => { give matched(input, 3, 158 + upper); } }
+            give matched(input, 2, 208 + upper);
+        }
+    }
+    select next == 61 { true => { give matched(input, 2, comparison + 1); } }
+    give matched(input, 1, comparison);
+}
+
+routine symbol(input: LexInput, current: I64, next: I64) -> I64 {
+    select current {
+        40 => { give matched(input, 1, 136); } // (
+        41 => { give matched(input, 1, 137); }
+        123 => { give matched(input, 1, 138); } // {
+        125 => { give matched(input, 1, 139); }
+        91 => { give matched(input, 1, 140); } // [
+        93 => { give matched(input, 1, 141); }
+        44 => { give matched(input, 1, 142); }
+        58 => { give matched(input, 1, 143); }
+        59 => { give matched(input, 1, 144); }
+        46 => { give matched(input, 1, 145); }
+        61 => {
+            select next == 62 { true => { give matched(input, 2, 146); } }
+            give singleOrAssignment(input, next, 148, 200);
+        }
+        45 => {
+            select next == 62 { true => { give matched(input, 2, 147); } }
+            give singleOrAssignment(input, next, 217, 151);
+        }
+        60 => { give angle(input, current, next); }
+        62 => { give angle(input, current, next); }
+        43 => { give singleOrAssignment(input, next, 216, 150); }
+        42 => { give singleOrAssignment(input, next, 224, 152); }
+        47 => { give singleOrAssignment(input, next, 225, 153); }
+        37 => { give singleOrAssignment(input, next, 226, 154); }
+        33 => { give singleOrAssignment(input, next, 240, 201); }
+        126 => { give matched(input, 1, 241); }
+        38 => {
+            select next == 38 { true => { give matched(input, 2, 168); } }
+            give singleOrAssignment(input, next, 192, 155);
+        }
+        124 => {
+            select next == 124 { true => { give matched(input, 2, 160); } }
+            give singleOrAssignment(input, next, 176, 156);
+        }
+        94 => { give singleOrAssignment(input, next, 184, 157); }
+        _ => { give -2; }
+    }
+}
+
+routine token(input: LexInput) -> I64 {
+    value current = byte(input);
+    value next = ahead(input, 1);
+    select current < 0 { true => { give 0; } }
+    select current {
+        98 => { select next == 34 { true => { step(input, 1); give quoted(input, 34, 9); } } }
+        34 => { give quoted(input, 34, 3); }
+        39 => { give quoted(input, 39, 8); }
+    }
+    select letter(current) { true => { give word(input); } }
+    select decimal(current) { true => { give number(input); } }
+    give symbol(input, current, next);
+}
+
+// Includes EOF in the count. On failure start holds the offending byte
+// offset and the result is one of -1 through -5 (E0001 through E0005)
+// or -9 (E5009). Earlier tokens may remain in the destination arrays.
+expose routine lex(input: LexInput, output, ends) -> I64 {
+    change state = input;
+    change tokens = output;
+    change offsets = ends;
+    value bad = invalidUtf8(state.source);
+    select bad >= 0 { true => { state.start = bad; give -1; } }
+    state.cursor = 0;
+    select byte(state) == 239 && ahead(state, 1) == 187 && ahead(state, 2) == 191 {
+        true => { step(state, 3); }
+    }
+    change count = 0;
+    repeat {
+        select !skipTrivia(state) { true => { give -3; } }
+        state.start = state.cursor;
+        select count >= len(tokens) || count >= len(offsets) { true => { give -9; } }
+        value kind = token(state);
+        select kind < 0 { true => { give kind; } }
+        tokens[count] = state.start * 256 + kind;
+        offsets[count] = state.cursor;
+        count = count + 1;
+        select kind == 0 { true => { give count; } }
+    }
+}

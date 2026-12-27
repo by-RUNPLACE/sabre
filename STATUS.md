@@ -28,7 +28,7 @@ The separate WebAssembly probe starts with an opcode stream.
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
 | stage0 seed (PE32+) | TESTED | 82432-byte (0x14200) hand-encoded PE, image 0x25000, Windows x64 | `bootstrap/stage0/README.md`, built-in exit 46 |
 | stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped; patterns are `_`, integer/Text/Char/`true`/`false`/array literals, identifier bindings scoped to the arm and `Name.Case` variant paths); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads and direct field assignment; up to 4 types and 16 fields), basic variants (declarations, `Name.Case` tagged heap values, payload fields with positional/named construction and payload patterns in select; up to 4 types, 16 cases and 32 fields), contracts (declarations with required/default members and associated types, `extend Type conforms C` with conformance checking, method dispatch with `self`; up to 4 contracts and 16 members), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `()` unit literal (represented as 0), `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 128-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads up to 65535 source bytes from a `.sabre` file, including paths with spaces, or uses the built-in source. | 725/725 tests in `tests/stage0/run_tests.ps1`; 196/196 spec cases in `tests/spec/run_spec_tests.ps1`; 30/30 programs in `tests/e2e/run_e2e_tests.ps1` |
-| Native compiler | IN DEVELOPMENT | `seed.exe --native` compiles an I32 subset to x64 and AArch64. The SABRE-written front end, resolver, diagnostics, checked IR and code generation helpers are still separate from the `sabrec` driver. | `bootstrap/stage0/README.md`, `compiler/src/`, `selfhost/` |
+| Native compiler | IN DEVELOPMENT | `seed.exe --native` compiles an I32 subset to x64 and AArch64. The SABRE driver can tokenize source and parse one supported unit. Resolver, checked IR and native code generation are still separate from this driver. | `bootstrap/stage0/README.md`, `compiler/README.md`, `selfhost/` |
 | Type checker | IN DEVELOPMENT | Rule and unification units without source-driver integration | `compiler/src/typecheck*.sabre`, `selfhost/typecheck*.sabre` |
 | Ownership / borrow checker | IN DEVELOPMENT | Native I32 locals have definite-initialization checks. State, region and error helpers are separate; a whole-program checker is pending. | `bootstrap/stage0/seed.hex`, `compiler/src/ownership.sabre`, `specification/borrowck.md` |
 | IR and optimizer | IN DEVELOPMENT | AST/HIR/SIR structures, lowering, optimizer and cache helpers. No whole-program lowering or optimizer integration. | `compiler/src/hir.sabre`, `sir_lower.sabre`, `optimizer.sabre`, `incremental.sabre` |
@@ -42,7 +42,7 @@ The separate WebAssembly probe starts with an opcode stream.
 | LSP | IN DEVELOPMENT | Server, protocol, state and dispatch source. No linked language server. | `tools/src/lsp_*.sabre` |
 | Debugger / profiler / analyzer | IN DEVELOPMENT | Debug/DAP, disassembly and profiler helpers. No linked tools. | `tools/src/` |
 | Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Both Linux runners passed the native execution corpus. Full runtime and conformance are pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
-| Windows ARM64 | IN DEVELOPMENT | The seed writes ARM64 PE images with chained frames, unwind metadata and a relocatable IAT reference. Local structural checks pass. The hosted process starts but exits with status `0xC000007B`. | `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
+| Windows ARM64 | IN DEVELOPMENT | The SABRE assembler and PE linker produced a leaf program that returned 42 on a hosted Windows ARM64 runner. The seed's direct compiler emits frames, unwind metadata and a relocatable IAT reference, with loader failures still under investigation. | `tests/linker/run_pe_image_tests.ps1`, `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
 | Other targets | IN DEVELOPMENT | The Mach-O writer produces x64/ARM64 relocatable objects. WebAssembly byte fixtures run in an engine. Freestanding x64 is planned. | `linker/src/macho_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
 | CI | IN DEVELOPMENT | Hosted Windows x64 seed and native tests have run. Cross-target execution jobs are configured. The ELF and Windows ARM64 PE export steps passed locally. | `.github/workflows/bootstrap.yml` |
@@ -54,8 +54,9 @@ execution, x64/AArch64 instruction and image structure, call fixups, ABI
 registers, unwind ranges, pattern bindings and definite-initialization diagnostics.
 The hosted Linux jobs executed 68 cases on each architecture, including
 the image built by the textual assembler and SABRE ELF linker.
-The SABRE PE linker produced an x64 image that exited 42 and an ARM64
-image that passed header, relocation and checksum checks locally.
+The SABRE PE linker produced a program that exited 42 on both Windows
+architectures. The ARM64 runner still rejected the 67 images emitted by
+the seed's direct ARM64 Windows compiler.
 The Mach-O suite checked both relocatable object layouts, their symbol and
 relocation tables, and input rejection without buffer writes. The hosted
 macOS job inspected both objects with `otool` and `nm`.
@@ -65,8 +66,9 @@ and the Windows reference version fields. The hosted Windows ARM64 job
 continues to require a successful run of the original programs.
 Stage0 passed 725 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
-and packages 30. The parse suite checked 163 source units and the parser
-token-stream fixture. The ELF tests checked headers and assembled entry
+and packages 30. The parse suite checked 164 source units and the parser
+token-stream fixture. The frontend suite passed five groups covering tokens,
+byte spans, lexical failures, syntax and the CLI. The ELF tests checked headers and assembled entry
 bytes for two machines and rejected partial AArch64 instructions. The textual assembler suite passed 15 checks, including raw encoding, ELF linking, and invalid input. The
 WebAssembly tests checked two modules. All 59 existing
 fuzz inputs replayed with zero process crashes or timeouts. The 11 benchmark

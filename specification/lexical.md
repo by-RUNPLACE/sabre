@@ -71,6 +71,8 @@ type suffix; they take their type from context. Without context they default to
 ```
 
 A float literal contains `.` or an exponent. Default type is `F64`.
+The bootstrap lexer recognizes a decimal point as part of the literal
+when it precedes a digit. A leading sign is an operator.
 
 ### Bool
 
@@ -92,6 +94,10 @@ content.
 
 `b"..."` with the same escapes plus `\xHH`. The `b` is a literal prefix, not
 an identifier. The literal type is `Bytes`.
+
+The bootstrap lexer treats line terminators inside quoted literals as
+errors and records their source spans for later decoding. An unescaped
+Unicode scalar in a Bytes literal contributes its UTF-8 bytes.
 
 ### Array
 

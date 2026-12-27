@@ -44,9 +44,27 @@ architecture-level extensions described in `../targets/`.
 
 ## Status
 
-`compiler/src` contains token and keyword tables, the AST node layer, HIR
-and SIR helpers and structured diagnostics. The parse suite invokes
-`parser.sabre` on prebuilt token arrays to check precedence, postfix forms
-and rejection of malformed syntax. The driver handles CLI options.
-Connecting it to source tokenization, checking, lowering and code
-generation is pending. See `../STATUS.md`.
+`src/lexer.sabre` scans UTF-8 source into tokens and byte spans and
+`src/parser.sabre` consumes the stream. The syntax command handles one
+parameterless unit with an optional single-name return type. Its statements
+are supported expression statements, `give`, `stop`, `skip` and nested
+blocks. The AST retains literal and name source offsets. Name lookup,
+type checking, ownership, lowering and code generation remain separate
+components. See [project status](../STATUS.md).
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_frontend.ps1 -Output sabrec.sabre
+bootstrap/stage0/seed.exe sabrec.sabre --tokens input.sabre
+bootstrap/stage0/seed.exe sabrec.sabre --check-syntax input.sabre
+```
+
+The CLI accepts source up to 3072 bytes and 128 tokens including EOF.
+`--tokens` prints kind, start offset and exclusive end offset on each
+line. Offsets start at zero and include any BOM. Base and keyword ids
+are defined in `src/token.sabre`. Punctuation and operators use the ids
+in `src/lexer.sabre`. On lexical or syntax failure the command prints
+the diagnostic identifier and byte offset and exits 1.
+
+`tests/parse/run_frontend_tests.ps1` executes the bundled frontend with
+real source files. The parser token-stream fixture also checks AST
+operator precedence and postfix forms directly.

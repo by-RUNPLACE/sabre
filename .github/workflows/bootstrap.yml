@@ -149,6 +149,12 @@ jobs:
             throw "parse suite failed with exit code $LASTEXITCODE"
           }
 
+      - name: Tokenize and parse source with the SABRE frontend
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_frontend_tests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       # Reject any file in a forbidden implementation language.
       - name: Audit implementation languages
         shell: pwsh

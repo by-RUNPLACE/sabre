@@ -1,0 +1,78 @@
+# Run the SABRE lexer and parser on source input through the compiler command.
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$seed = Join-Path $root 'bootstrap/stage0/seed.exe'
+$utf8 = [Text.UTF8Encoding]::new($false)
+
+function Check($condition, [string]$description) {
+    if (-not $condition) { throw $description }
+}
+
+function Lex([string]$source) {
+    [IO.File]::WriteAllText($inputFile, $source, $utf8)
+    $lines = @(& $seed $frontend --tokens $inputFile)
+    Check ($LASTEXITCODE -eq 0) "lexing failed: $($lines -join ' ')"
+    $lines
+}
+
+function Reject([byte[]]$source, [string]$expected, [string]$option = '--tokens') {
+    [IO.File]::WriteAllBytes($inputFile, $source)
+    $result = (& $seed $frontend $option $inputFile | Out-String).Trim()
+    Check ($LASTEXITCODE -eq 1 -and $result -ceq $expected) "expected '$expected', got '$result'"
+}
+
+$tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
+$scratch = Join-Path $tempRoot ('sabre-frontend-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $scratch | Out-Null
+$frontend = Join-Path $scratch 'sabrec.sabre'
+$inputFile = Join-Path $scratch 'source.sabre'
+try {
+    & (Join-Path $root 'bootstrap/stage0/bundle_frontend.ps1') -Output $frontend
+
+    $sample = [char]0xFEFF + "unit _ x`r`n/*a/*b*/c*/give 0x2a;`r// done`r"
+    $expected = @('100 3 7', '149 8 9', '1 10 11', '104 24 28', '2 29 33', '144 33 34', '0 43 43')
+    $actual = @(Lex $sample)
+    Check (($actual -join '|') -ceq ($expected -join '|')) "unexpected UTF-8 spans: $($actual -join ' | ')"
+    Write-Output 'PASS physical byte spans with BOM, CRLF, CR and nested comments'
+
+    $keywordList = 'unit routine value change give select repeat until use expose record variant contract extend unsafe defer true false conforms alias private foreign check meta within parallel stop skip borrow mutate take self as attempt in unitX'
+    $kinds = @((Lex $keywordList) | ForEach-Object { [int](($_ -split ' ')[0]) })
+    Check (($kinds -join ',') -ceq (((100..134) + 1 + 0) -join ',')) 'keyword token ids'
+    Write-Output 'PASS reserved words and longer identifiers'
+
+    $scalar = [char]::ConvertFromUtf32(0x1F600)
+    $literals = ('42 0b1_0 0o7 1.25e-9 1e+4 "a" b"\xFF" ' + "'$scalar'" + ' ''\u{10FFFF}''')
+    $kinds = @((Lex $literals) | ForEach-Object { [int](($_ -split ' ')[0]) })
+    Check (($kinds -join ',') -ceq '2,2,2,7,7,3,9,8,8,0') 'literal token ids'
+    $operators = '( ) { } [ ] , : ; . => -> = _ + - * / % & | ^ ~ ! == != < <= > >= || && << >> += -= *= /= %= &= |= ^= <<= >>='
+    $kinds = @((Lex $operators) | ForEach-Object { [int](($_ -split ' ')[0]) })
+    $expected = ((136..149) + @(216,217,224,225,226,192,176,184,241,240,200,201,202,203,204,205,160,168,208,209) + (150..159) + 0)
+    Check (($kinds -join ',') -ceq ($expected -join ',')) 'operator token ids or longest match'
+    Write-Output 'PASS literal kinds and longest-match operators'
+
+    Reject ([byte[]]@(47, 47, 0xF4, 0x90, 0x80, 0x80)) 'E0001: invalid UTF-8 at byte 2'
+    Reject ($utf8.GetBytes($scalar)) 'E0002: unexpected source character at byte 0'
+    Reject ($utf8.GetBytes(' /* a /* b */')) 'E0003: unterminated block comment at byte 1'
+    foreach ($bad in @('1__2', '0x', '0b102', '3e+', '7_foo', '8_')) {
+        Reject ($utf8.GetBytes($bad)) 'E0004: malformed numeric literal at byte 0'
+    }
+    foreach ($bad in @('''ab''', '''''', '"\u{D800}"', '"\xFF"', 'b"\xF"', '"unclosed')) {
+        Reject ($utf8.GetBytes($bad)) 'E0005: malformed quoted literal at byte 0'
+    }
+    Check (@(Lex ('a ' * 127)).Count -eq 128) 'EOF and capacity boundary'
+    Reject ($utf8.GetBytes('a ' * 128)) 'E5009: token capacity exceeded at byte 256'
+    Reject ($utf8.GetBytes(' ' * 3073)) 'E5009: source exceeds 3072 bytes'
+    Write-Output 'PASS invalid encodings, literals, comments and capacity diagnostics'
+
+    [IO.File]::WriteAllText($inputFile, 'unit main() -> I32 { /* through lexer */ give 2 + (3 * 4); }', $utf8)
+    $result = & $seed $frontend --check-syntax $inputFile
+    Check ($LASTEXITCODE -eq 0 -and -not $result) 'valid syntax through compiler CLI'
+    Reject ($utf8.GetBytes('unit main() { give (1; }')) 'E1001: unexpected token at byte 21' '--check-syntax'
+    Reject ($utf8.GetBytes('unit main() {} 0')) 'E1001: unexpected token at byte 15' '--check-syntax'
+    Write-Output 'PASS source reaches the parser and malformed source is rejected'
+} finally {
+    $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
+    if ((Split-Path -Parent $resolvedScratch) -eq $tempRoot) {
+        Remove-Item -LiteralPath $resolvedScratch -Recurse -Force
+    }
+}
