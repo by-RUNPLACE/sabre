@@ -254,6 +254,7 @@ routine x64Mnemonic(key: I64) -> I64 {
         0x73797363616C6C => { give 8; } // syscall
         0x63616C6C => { give 9; } // call
         0x6E6F70 => { give 12; } // nop
+        0x756432 => { give 13; } // ud2
         0x616464 => { give 64; } // add
         0x6F72 => { give 65; } // or
         0x616E64 => { give 66; } // and
@@ -282,6 +283,7 @@ routine armMnemonic(key: I64) -> I64 {
         0x616464 => { give 26; } // add
         0x737562 => { give 27; } // sub
         0x6D6F76 => { give 28; } // mov
+        0x62726B => { give 29; } // brk
         _ => { give 0; }
     }
 }
@@ -391,6 +393,10 @@ routine armOperands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
         23 => {}
         24 => { give lineEnd(input); }
         25 => { give lineEnd(input); }
+        29 => {
+            select readImmediate(input, 1) == 0 { true => { give -5003; } }
+            slot[1] = input.number;
+        }
         _ => { give readArmRegisters(input, record, kind); }
     }
     select kind == 22 || kind == 23 {

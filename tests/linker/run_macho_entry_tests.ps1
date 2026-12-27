@@ -1,0 +1,71 @@
+# Compile SABRE source and package the result as a Mach-O text object.
+param([string]$OutputDirectory)
+
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$seed = Join-Path $root 'bootstrap/stage0/seed.exe'
+$utf8 = [Text.UTF8Encoding]::new($false)
+
+function Check($condition, [string]$description) {
+    if (-not $condition) { throw $description }
+}
+
+function Build-Object([string]$target, [int]$machine, [string]$name, [string]$source, [string]$expected) {
+    $binary = Join-Path $scratch "$target-$name.bin"
+    $object = Join-Path $scratch "$target-$name.o"
+    $message = & $seed $frontend --emit-entry $target $source $binary
+    Check ($LASTEXITCODE -eq 0 -and -not $message) "$target $name compile failed: $message"
+    $message = & $seed $linker $target $binary $object
+    Check ($LASTEXITCODE -eq 0 -and -not $message) "$target $name object failed: $message"
+    $code = [IO.File]::ReadAllBytes($binary)
+    $bytes = [IO.File]::ReadAllBytes($object)
+    Check ([BitConverter]::ToString($code).Replace('-', '') -ceq $expected) "$target $name instructions"
+    Check ([BitConverter]::ToString($bytes, 320, $code.Length).Replace('-', '') -ceq $expected) "$target $name text payload"
+    Check ([BitConverter]::ToUInt32($bytes, 0) -eq 4277009103 -and [BitConverter]::ToUInt32($bytes, 4) -eq $machine) 'Mach-O magic and machine'
+    Check ([BitConverter]::ToUInt32($bytes, 12) -eq 1) 'Mach-O relocatable type'
+    Check ([BitConverter]::ToUInt32($bytes, 164) -eq 0 -and [BitConverter]::ToUInt32($bytes, 220) -eq 1) 'no relocations and one symbol'
+    $symbol = [BitConverter]::ToUInt32($bytes, 216)
+    $strings = [BitConverter]::ToUInt32($bytes, 224)
+    Check ([BitConverter]::ToUInt16($bytes, $symbol + 4) -eq 0x010F -and [BitConverter]::ToUInt64($bytes, $symbol + 8) -eq 0) 'external text symbol at zero'
+    Check ([Text.Encoding]::ASCII.GetString($bytes, $strings + 1, 5) -ceq '_main') 'entry symbol spelling'
+    Check ($bytes.Length -eq $strings + 8) 'exact file extent'
+    if ($OutputDirectory) {
+        $destination = Join-Path $OutputDirectory (Split-Path -Leaf $object)
+        Check (-not (Test-Path -LiteralPath $destination)) 'Mach-O entry output already exists'
+        Copy-Item -LiteralPath $object -Destination $destination
+    }
+    Write-Output "PASS $target $name source compiled to a Mach-O object"
+}
+
+$tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
+$scratch = Join-Path $tempRoot ('sabre-macho-entry-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $scratch | Out-Null
+$frontend = Join-Path $scratch 'sabrec.sabre'
+$linker = Join-Path $scratch 'sabre-macho.sabre'
+try {
+    & (Join-Path $root 'bootstrap/stage0/bundle_frontend.ps1') -Output $frontend
+    & (Join-Path $root 'bootstrap/stage0/bundle_macho_linker.ps1') -Output $linker
+    $sample = Join-Path $root 'examples/stage0/native_entry.sabre'
+    $trap = Join-Path $scratch 'trap.sabre'
+    [IO.File]::WriteAllText($trap, 'unit main() -> I32 { give 2147483647 + 1; }', $utf8)
+    Build-Object 'x86_64-macos' 16777223 'return' $sample '48B82A00000000000000C3'
+    Build-Object 'aarch64-macos' 16777228 'return' $sample '400580D20100A0D20000018BC0035FD6'
+    Build-Object 'x86_64-macos' 16777223 'trap' $trap '0F0B'
+    Build-Object 'aarch64-macos' 16777228 'trap' $trap '000020D4'
+
+    $inputFile = Join-Path $scratch 'bad.bin'
+    $output = Join-Path $scratch 'keep.o'
+    [IO.File]::WriteAllText($output, 'keep', $utf8)
+    foreach ($length in @(0, 3, 169)) {
+        [IO.File]::WriteAllBytes($inputFile, [byte[]]::new($length))
+        $message = & $seed $linker aarch64-macos $inputFile $output
+        Check ($LASTEXITCODE -eq 1 -and $message -match '^E50(01|09):') "invalid Mach-O code size $length accepted"
+        Check ([IO.File]::ReadAllText($output) -ceq 'keep') 'invalid Mach-O entry replaced the destination'
+    }
+    Write-Output 'PASS invalid Mach-O entry sizes preserve the destination'
+} finally {
+    $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
+    if ((Split-Path -Parent $resolvedScratch) -eq $tempRoot) {
+        Remove-Item -LiteralPath $resolvedScratch -Recurse -Force
+    }
+}

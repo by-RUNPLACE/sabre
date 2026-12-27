@@ -43,7 +43,7 @@ The separate WebAssembly probe starts with an opcode stream.
 | Debugger / profiler / analyzer | IN DEVELOPMENT | Debug/DAP, disassembly and profiler helpers. No linked tools. | `tools/src/` |
 | Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Both Linux runners passed the native execution corpus. Full runtime and conformance are pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
 | Windows ARM64 | IN DEVELOPMENT | The SABRE assembler and PE linker produced a leaf program that returned 42 on a hosted Windows ARM64 runner. The seed's direct compiler emits frames, unwind metadata and a relocatable IAT reference, with loader failures still under investigation. | `tests/linker/run_pe_image_tests.ps1`, `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
-| Other targets | IN DEVELOPMENT | The Mach-O writer produces x64/ARM64 relocatable objects. The SABRE I32 entry compiler emits WebAssembly modules that run in an independent engine. Freestanding x64 is planned. | `linker/src/macho_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
+| Other targets | IN DEVELOPMENT | The SABRE compiler and Mach-O writer build x64/ARM64 relocatable entry objects. The I32 entry compiler emits WebAssembly modules that run in an independent engine. Freestanding x64 is planned. | `linker/src/macho_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
 | CI | IN DEVELOPMENT | Hosted Windows x64 seed and native tests have run. Cross-target execution jobs are configured. The ELF and Windows ARM64 PE export steps passed locally. | `.github/workflows/bootstrap.yml` |
 
@@ -68,11 +68,13 @@ working leaf image. The seed compiler now emits 6.0 for both fields.
 The full hosted corpus is needed to verify this change.
 Stage0 passed 726 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
-and packages 30. The parse suite checked 166 source units and the parser
+and packages 30. The parse suite checked 167 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
 byte spans, lexical failures, syntax and the CLI. The entry suite compiled
 and linked 16 programs and ran the four Windows x64 outputs locally.
 Five WebAssembly modules passed runtime checks for signed values and traps.
+The Mach-O entry suite checked four compiler-produced objects and verified
+that malformed code leaves an existing destination intact.
 The ELF tests checked headers and assembled entry
 bytes for two machines and rejected partial AArch64 instructions. The textual assembler suite passed 15 checks, including raw encoding, ELF linking, and invalid input. The
 WebAssembly tests checked two modules. All 59 existing

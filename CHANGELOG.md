@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The SABRE compiler and Mach-O writer build relocatable `_main` objects from I32 entry source on macOS x64 and ARM64. The assembler supports x64 `ud2` and ARM64 `brk` for folded traps. Local tests verify all four result and trap objects, and CI sends them through the macOS object readers.
 - The native Windows ARM64 image now uses the same PE OS and subsystem version fields as the SABRE PE linker. A hosted loader comparison showed that changing only these fields from 6.0 to 10.0 reproduces `0xC000007B`.
 - `sabrec --emit-wasm` compiles the same I32 entry input to a WebAssembly module exporting `main`. The SABRE encoder writes signed LEB128 and uses `unreachable` for a folded arithmetic trap. The entry suite checks five modules with an independent engine.
 - Stage0 maps space for 512 routines and their visibility and generic metadata after the source buffer. The 513th declaration still produces a parse error. The checked-in machine-code seed keeps its original file length.

@@ -4,22 +4,30 @@ use sabre.assembler.wasm as wasm;
 
 // Submit instruction records to the SABRE assembler. Only the process
 // return convention varies with the target.
-expose routine emitEntry(path: Text, result: I64, machine: I64, linux: Bool) -> I64 {
+expose routine emitEntry(path: Text, result: I64, machine: I64, platform: I64) -> I64 {
     value bits = result & 0xFFFFFFFF;
     change records = [1, 0, result, 0, 6, 0, 0, 0];
     select machine {
         62 => {
-            select linux {
+            select platform == 2 {
                 true => { records = [1, 7, result, 0, 1, 0, 60, 0, 8, 0, 0, 0]; }
             }
         }
         183 => {
             records = [20, 0, bits & 65535, 0, 20, 1, bits >> 16, 16, 26, 0, 0, 1, 24, 0, 0, 0];
-            select linux {
+            select platform == 2 {
                 true => {
                     records = [20, 0, bits & 65535, 0, 20, 1, bits >> 16, 16, 26, 0, 0, 1,
                         20, 8, 93, 0, 21, 0, 0, 0];
                 }
+            }
+        }
+    }
+    select platform == 3 && result > 2147483647 {
+        true => {
+            select machine {
+                62 => { records = [13, 0, 0, 0]; }
+                183 => { records = [29, 0, 0, 0]; }
             }
         }
     }

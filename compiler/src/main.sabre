@@ -63,7 +63,7 @@ routine printTokens(tokens, ends, count: I64) {
     }
 }
 
-routine emit(source: Text, tree, machine: I64, linux: Bool) -> I32 {
+routine emit(source: Text, tree, machine: I64, platform: I64) -> I32 {
     value result = folding.foldMain(source, tree, tokenBuffer());
     change code = result;
     select result {
@@ -82,13 +82,14 @@ routine emit(source: Text, tree, machine: I64, linux: Bool) -> I32 {
             give 0;
         }
     }
-    select native.emitEntry(argv(3), code, machine, linux) < 0 {
+    select platform == 3 { true => { code = result; } }
+    select native.emitEntry(argv(3), code, machine, platform) < 0 {
         true => { console.write("E5001: entry instruction encoding failed\n"); give 1; }
     }
     give 0;
 }
 
-routine sourceCommand(path: Text, dump: Bool, machine: I64, linux: Bool) -> I32 {
+routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I32 {
     value source = file.read(path);
     select len(source) > 3072 {
         true => { console.write("E5009: source exceeds 3072 bytes\n"); give 1; }
@@ -110,7 +111,7 @@ routine sourceCommand(path: Text, dump: Bool, machine: I64, linux: Bool) -> I32 
             give 1;
         }
     }
-    select machine != 0 { true => { give emit(source, tree, machine, linux); } }
+    select machine != 0 { true => { give emit(source, tree, machine, platform); } }
     give 0;
 }
 
@@ -126,13 +127,13 @@ unit main() -> I32 {
         }
         2 => {
             select argv(0) {
-                "--tokens" => { give sourceCommand(argv(1), true, 0, false); }
-                "--check-syntax" => { give sourceCommand(argv(1), false, 0, false); }
+                "--tokens" => { give sourceCommand(argv(1), true, 0, 0); }
+                "--check-syntax" => { give sourceCommand(argv(1), false, 0, 0); }
             }
         }
         3 => {
             select argv(0) == "--emit-wasm" {
-                true => { give sourceCommand(argv(1), false, 32, false); }
+                true => { give sourceCommand(argv(1), false, 32, 0); }
             }
         }
         4 => {
@@ -140,10 +141,12 @@ unit main() -> I32 {
                 true => {
                     value path = argv(2);
                     select argv(1) {
-                        "x86_64-linux" => { give sourceCommand(path, false, 62, true); }
-                        "aarch64-linux" => { give sourceCommand(path, false, 183, true); }
-                        "x86_64-windows" => { give sourceCommand(path, false, 62, false); }
-                        "aarch64-windows" => { give sourceCommand(path, false, 183, false); }
+                        "x86_64-linux" => { give sourceCommand(path, false, 62, 2); }
+                        "aarch64-linux" => { give sourceCommand(path, false, 183, 2); }
+                        "x86_64-windows" => { give sourceCommand(path, false, 62, 1); }
+                        "aarch64-windows" => { give sourceCommand(path, false, 183, 1); }
+                        "x86_64-macos" => { give sourceCommand(path, false, 62, 3); }
+                        "aarch64-macos" => { give sourceCommand(path, false, 183, 3); }
                         _ => { console.write("E5001: unsupported native entry target\n"); give 1; }
                     }
                 }

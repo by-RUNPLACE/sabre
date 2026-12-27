@@ -67,6 +67,7 @@ routine x64Size(records, index: I64) -> I64 {
             give 3;
         }
         12 => { give 1; } // NOP
+        13 => { give 2; } // UD2
         _ => { give -4; }
     }
 }
@@ -94,6 +95,10 @@ routine arm64Size(records, index: I64) -> I64 {
         27 => {}
         28 => {
             select registerFits(a, 30) == 0 || registerFits(b, 30) == 0 { true => { give -4; } }
+            give 4;
+        }
+        29 => {
+            select arm64.encodeBrk(a) < 0 { true => { give -4; } }
             give 4;
         }
         _ => { give -4; }
@@ -224,6 +229,7 @@ routine emitX64(ctx, index: I64, delta: I64) {
             appendByte(out, 192 + (b % 8) * 8 + a % 8);
         }
         12 => { appendByte(out, 144); }
+        13 => { appendByte(out, 15); appendByte(out, 11); }
     }
 }
 
@@ -243,6 +249,7 @@ routine emitArm64(ctx, index: I64, delta: I64) {
         26 => { appendWord(out, arm64.encodeAddShifted64(a, b, c, 0), 4); }
         27 => { appendWord(out, arm64.encodeSubShifted64(a, b, c), 4); }
         28 => { appendWord(out, arm64.encodeMovXdXn(a, b), 4); }
+        29 => { appendWord(out, arm64.encodeBrk(a), 4); }
     }
 }
 

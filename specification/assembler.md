@@ -23,7 +23,7 @@ digits. AArch64 immediates may begin with `#`.
 | `add`, `or`, `and`, `sub`, `xor`, `cmp`, `test` | two registers |
 | `jmp`, `jmp8`, `call` | label |
 | `je`, `jne`, `jl`, `jle`, `jg`, `jge` | label |
-| `nop`, `ret`, `syscall` | none |
+| `nop`, `ret`, `syscall`, `ud2` | none |
 
 The register set is `rax rcx rdx rbx rsp rbp rsi rdi r8` through `r15`.
 `jmp8` uses a signed 8-bit displacement. The other branch and call forms
@@ -35,7 +35,7 @@ use signed 32-bit displacements from the end of the instruction.
 | `mov` | two registers |
 | `add`, `sub` | three registers |
 | `b`, `bl` | label |
-| `svc` | unsigned 16-bit immediate |
+| `svc`, `brk` | unsigned 16-bit immediate |
 | `nop`, `ret` | none |
 
 Registers are `x0` through `x30`. Each instruction uses four bytes in

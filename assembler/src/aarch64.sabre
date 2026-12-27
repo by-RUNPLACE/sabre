@@ -6,7 +6,7 @@ unit sabre.assembler.aarch64;
 // in add/sub-immediate and load/store and xzr in most other encodings.
 // Field positions follow the ARM ARM (DDI 0487). Offsets and immediates are
 // taken as given: an out-of-range value silently corrupts the word.
-// Stage0 parses this unit but does not link modules yet.
+// The SABRE assembler driver calls this unit for AArch64 instruction words.
 
 // RET: 1101011 0 010 11111 000000 Rn 00000. Rn is x30 by default.
 // Word D65F03C0.
@@ -46,6 +46,12 @@ expose routine encodeSvc(immediate: I64) -> I64 {
         0 => { give 0xD4000001 + immediate * 32; }
         _ => { give -1; }
     }
+}
+
+// BRK #imm16. Gives -1 for an immediate outside its unsigned field.
+expose routine encodeBrk(immediate: I64) -> I64 {
+    select immediate < 0 || immediate > 65535 { true => { give -1; } }
+    give 0xD4200000 + immediate * 32;
 }
 
 // MOV Xd, Xn alias of ORR Xd, XZR, Xn (logical, shifted register):

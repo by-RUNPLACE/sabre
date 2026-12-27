@@ -71,6 +71,21 @@ section layout, defined and undefined symbols, and branch relocations. Its
 optional export feeds the macOS CI inspection with `otool` and `nm`.
 Executable image writing and general object linking are pending.
 
+The entry command packages raw code from the compiler or assembler as a
+single `_main` symbol. It accepts 1 through 168 bytes, with four-byte
+instruction alignment on ARM64.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_frontend.ps1 -Output sabrec.sabre
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_macho_linker.ps1 -Output sabre-macho.sabre
+bootstrap/stage0/seed.exe sabrec.sabre --emit-entry aarch64-macos examples/stage0/native_entry.sabre entry.bin
+bootstrap/stage0/seed.exe sabre-macho.sabre aarch64-macos entry.bin example.o
+```
+
+`tests/linker/run_macho_entry_tests.ps1` checks both target machines, the
+symbol, exact text bytes and rejection paths. CI runs `otool` and `nm`
+on the resulting return and trap objects.
+
 ## Emitter: `src/emit.sabre`
 
 `emit.sabre` runs directly on the stage0 seed (source size 4073 bytes, under

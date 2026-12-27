@@ -88,6 +88,12 @@ Use the same target at both steps. The supported targets are
 Mutable state, calls, control flow, other result types and full-program
 linking are outside this entry interface.
 
+The `x86_64-macos` and `aarch64-macos` targets produce a leaf function
+that the SABRE [Mach-O writer](../linker/README.md#mach-o-object-writer)
+packages as the external `_main` symbol. A folded arithmetic trap emits
+`ud2` on x64 or `brk` on ARM64. The objects are suitable for inspection
+with the macOS object readers. Mach-O executable linking is pending.
+
 `tests/parse/run_frontend_tests.ps1` executes the bundled frontend with
 real source files. The parser token-stream fixture also checks AST
 operator precedence and postfix forms directly.

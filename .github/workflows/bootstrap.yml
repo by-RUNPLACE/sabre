@@ -140,6 +140,8 @@ jobs:
           $objects = Join-Path $env:RUNNER_TEMP 'sabre-macho'
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_macho_tests.ps1 -OutputDirectory $objects
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_macho_entry_tests.ps1 -OutputDirectory $objects
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Save Mach-O objects for macOS inspection
         uses: actions/upload-artifact@v4
@@ -300,5 +302,11 @@ jobs:
             grep -Eq '[[:space:]]T _fallback$' <<< "$symbols"
             grep -Eq '[[:space:]]U _sabre_probe$' <<< "$symbols"
             grep -q '_sabre_probe' <<< "$relocations"
+            entry_symbols=$(nm -g "$target-return.o")
+            entry_code=$(otool -tv "$target-return.o")
+            trap_code=$(otool -tv "$target-trap.o")
+            grep -Eq '[[:space:]]T _main$' <<< "$entry_symbols"
+            grep -Eq '[[:space:]]retq?([[:space:]]|$)' <<< "$entry_code"
+            grep -Eq '[[:space:]](ud2|brk)([[:space:]]|$)' <<< "$trap_code"
             printf '%s Mach-O object passed platform inspection\n' "$target"
           done
