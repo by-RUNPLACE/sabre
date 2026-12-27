@@ -8,13 +8,13 @@
 01 00 00 00 05 00 00 00                               ; 0x040 PT_LOAD: R | X
 00 00 00 00 00 00 00 00 00 00 00 40 01 00 00 00 00 00 00 40 01 00 00 00 00 20 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 10 00 00 00 00 00 00; 0x048 ELF header, adapter and seed text
 01 00 00 00 07 00 00 00                               ; 0x078 PT_LOAD: R | W | X
-00 20 00 00 00 00 00 00 00 20 00 40 01 00 00 00 00 20 00 40 01 00 00 00 00 30 01 00 00 00 00 00 00 D0 03 00 00 00 00 00 00 10 00 00 00 00 00 00; 0x080 seed data/code, zeroed source and argv buffer
+00 20 00 00 00 00 00 00 00 20 00 40 01 00 00 00 00 20 00 40 01 00 00 00 00 30 01 00 00 00 00 00 00 D0 05 00 00 00 00 00 00 10 00 00 00 00 00 00; 0x080 seed data/code, zeroed source and argv buffer
 51 E5 74 64 06 00 00 00                               ; 0x0B0 PT_GNU_STACK: R | W
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 10 00 00 00 00 00 00 00; 0x0B8 non-executable stack
 zeros 280 ; pad to 0x200
 ; ---- linuxStart @0x200 (kernel stack in rsp) ----
-48 8D 3D F9 CD 03 00                                  ; 0x200 lea rdi,[rip+commandLine] (output buffer)
-4C 8D 05 F1 ED 03 00                                  ; 0x207 lea r8,[rip+commandLineEnd] (buffer limit)
+48 8D 3D F9 CD 05 00                                  ; 0x200 lea rdi,[rip+commandLine] (0x5D000 output buffer)
+4C 8D 05 F1 ED 05 00                                  ; 0x207 lea r8,[rip+commandLineEnd] (0x5EFFF terminator slot)
 4C 8B 0C 24                                           ; 0x20E mov r9,[rsp] (argc)
 4C 8D 54 24 08                                        ; 0x212 lea r10,[rsp+8] (argv table)
 ; ---- commandArgument @0x217 ----
@@ -77,7 +77,7 @@ B8 E7 00 00 00                                        ; 0x2EA mov eax,231 (exit_
 B8 01 00 00 00                                        ; 0x2F3 mov eax,1 (stdout)
 C3                                                    ; 0x2F8 ret
 ; ---- getCommandLine @0x2F9 ----
-48 8D 05 00 CD 03 00                                  ; 0x2F9 lea rax,[rip+commandLine]
+48 8D 05 00 CD 05 00                                  ; 0x2F9 lea rax,[rip+commandLine] (0x5D000)
 C3                                                    ; 0x300 ret
 ; ---- exitProcess @0x301 ----
 89 CF                                                 ; 0x301 mov edi,ecx
