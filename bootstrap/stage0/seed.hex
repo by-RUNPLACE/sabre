@@ -16,14 +16,14 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 00  ; 0x030 e_lfanew = 0x40
 
 ; ---- PE signature and COFF header (24 bytes) ----
-50 45 00 00 64 86 02 00 00 00 00 00 00 00 00 00  ; 0x040 "PE\0\0", AMD64, 2 sections
+50 45 00 00 64 86 03 00 00 00 00 00 00 00 00 00  ; 0x040 "PE\0\0", AMD64, 3 sections
 00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
 
 ; ---- Optional header, PE32+ fixed fields (112 bytes) ----
-0B 02 00 00 00 10 00 00 00 30 01 00 00 00 00 00  ; 0x058 magic 0x20B, code 0x1000, data 0x13000
+0B 02 00 00 00 10 00 00 00 30 01 00 00 00 01 00  ; 0x058 magic 0x20B, code 0x1000, data 0x13000, uninitialized 0x10000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
-06 00 00 00 00 00 00 00 00 50 01 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x15000, headers 0x200
+06 00 00 00 00 00 00 00 00 50 02 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x25000, headers 0x200
 00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
 00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
 00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
@@ -38,15 +38,19 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 40 3C 00 00 40 00 00 00 00 00 00 00 00 00 00 00  ; 0x128 dir12 IAT 0x3C40/0x40, dir13 delay import
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x138 dir14 CLR, dir15 reserved
 
-; ---- Section headers (80 bytes) ----
+; ---- Section headers (120 bytes) ----
 2E 74 65 78 74 00 00 00 00 10 00 00 00 10 00 00  ; 0x148 .text vsize 0x1000 RVA 0x1000
 00 10 00 00 00 02 00 00 00 00 00 00 00 00 00 00  ; 0x158 raw 0x1000 at file 0x200
 00 00 00 00 20 00 00 60 2E 69 64 61 74 61 00 00  ; 0x168 code|execute|read, .idata
 00 30 01 00 00 20 00 00 00 30 01 00 00 12 00 00  ; 0x178 vsize 0x13000 RVA 0x2000 raw 0x13000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
+2E 73 6F 75 72 63 65 00 00 00 01 00 00 50 01 00  ; 0x198 .source vsize 0x10000 RVA 0x15000
+zeros 20 ; 0x1A8 .source has no raw bytes or relocation table
+80 00 00 C0                                      ; 0x1BC .source uninitialized data, read/write
+
 ; ---- Header padding to 0x200 ----
-zeros 104
+zeros 64 ; pad to file offset 0x200
 
 ; =====================================================================
 ; .text at RVA 0x1000, file 0x200
@@ -1888,8 +1892,12 @@ C3                                               ; 0x339E ret
 00                                               ; 0x339F pad
 
 ; ---- strip_comments2 @0x33A0: blanks // and nested /* */ comments and line endings ----
-41 54 41 55 41 56 4C 8D 05 53 09 00 00 4D 8D 88  ; 0x33A0
-FF 1F 00 00 45 31 D2 45 31 DB 45 31 E4 4D 39 C8  ; 0x33B0
+41 54                                            ; 0x33A0 push r12
+41 55                                            ; 0x33A2 push r13
+41 56                                            ; 0x33A4 push r14
+E9 E5 F9 00 00                                   ; 0x33A6 jmp stripSourceBounds
+zeros 9 ; 0x33AB..0x33B3
+45 31 D2 45 31 DB 45 31 E4 4D 39 C8              ; 0x33B4 initialize comment state and compare cursor
 0F 83 64 01 00 00 41 0F B6 00 45 85 DB 0F 85 94  ; 0x33C0
 00 00 00 45 85 E4 0F 85 9B 00 00 00 45 85 D2 0F  ; 0x33D0
 85 B7 00 00 00 E9 9B CA 00 00 90 90 90 3C 2F 0F ; 0x33E0 jmp strip_char_quote (0xFE85) at 0x33E5
@@ -1958,12 +1966,13 @@ C3 80 3B 00 0F 84 11 00 00 00 80 3B 22 0F 84 08  ; 0x3640
 B8 01 00 00 00 45 31 C9 C7 44 24 20 03 00 00 00  ; 0x36D0
 C7 44 24 28 80 00 00 00 48 C7 44 24 30 00 00 00  ; 0x36E0
 00 FF 15 69 05 00 00 48 83 C4 40 48 83 F8 FF 0F  ; 0x36F0
-84 4D 00 00 00 48 89 45 F8 48 8D 3D F0 05 00 00  ; 0x3700
-B9 00 20 00 00 B8 20 00 00 00 F3 AA 48 83 EC 40  ; 0x3710
-48 8B 4D F8 48 8D 15 D5 05 00 00 41 B8 00 20 00  ; 0x3720
-00 4C 8D 4D F0 48 C7 44 24 20 00 00 00 00 FF 15  ; 0x3730
-24 05 00 00 48 8B 4D F8 FF 15 22 05 00 00 48 83  ; 0x3740
-C4 40 48 8B 5D E8 E8 45 FC FF FF C9 C3           ; 0x3750
+84 4D 00 00 00 48 89 45 F8                       ; 0x3700 tail of open-failure branch; save handle
+E9 06 F6 00 00                                   ; 0x3709 jmp readDiskSource
+zeros 68 ; 0x370E..0x3751
+48 8B 5D E8                                      ; 0x3752 mov rbx,[rbp-24] (built-in source fallback)
+E8 C5 F6 00 00                                   ; 0x3756 call stripBuiltInSource
+C9                                               ; 0x375B leave
+C3                                               ; 0x375C ret
 
 00 00 00                                         ; 0x375D pad
 
@@ -6599,7 +6608,7 @@ FF 15 9B 36 FF FF                                ; 0x105CF call [CloseHandle]
 FC                                               ; 0x10607 cld
 F2 AE                                            ; 0x10608 repne scasb (reject embedded NUL)
 0F 84 46 07 00 00                                ; 0x1060A je nativeSyntax
-E8 66 20 00 00                                   ; 0x10610 call nativeCompileAll
+E8 1D 28 00 00                                   ; 0x10610 call nativeCompileUtf8
 E8 63 0A 00 00                                   ; 0x10615 call nativeTargetImage
 90 90                                            ; 0x1061A pad
 E8 EF 32 FF FF                                   ; 0x1061C call pathCopy
@@ -8312,7 +8321,159 @@ E9 6A E7 FF FF                                   ; 0x12CD3 jmp nativeArmEmit
 3C 03 91 D3 E0 00 20 20 C0 1A                    ; 0x12CF6 << XCHG EAX,ECX; SHL EAX,CL; LSLV W0,W1,W0
 3E 03 91 D3 F8 00 20 28 C0 1A                    ; 0x12D00 >> XCHG EAX,ECX; SAR EAX,CL; ASRV W0,W1,W0
 7E 02 F7 D0 00 00 E0 03 20 2A                    ; 0x12D0A ~ NOT EAX; MVN W0,W0
-zeros 748 ; pad to expanded image buffer
+; Read interpreter files into the virtual, non-executable .source section.
+; ---- readDiskSource @0x12D14 ----
+48 83 EC 40                                      ; 0x12D14 sub rsp,0x40 (ReadFile arguments and shadow space)
+48 8B 4D F8                                      ; 0x12D18 mov rcx,[rbp-8] (input handle)
+48 8D 15 DD 22 00 00                             ; 0x12D1C lea rdx,[rip+disk_source]
+41 B8 00 00 01 00                                ; 0x12D23 mov r8d,65536 (one extra byte to detect oversized input)
+4C 8D 4D F0                                      ; 0x12D29 lea r9,[rbp-16]
+48 C7 44 24 20 00 00 00 00                       ; 0x12D2D mov qword [rsp+0x20],0 (synchronous read)
+FF 15 2C 0F FF FF                                ; 0x12D36 call [ReadFile]
+89 45 E0                                         ; 0x12D3C mov [rbp-32],eax (read status)
+48 8B 4D F8                                      ; 0x12D3F mov rcx,[rbp-8]
+FF 15 27 0F FF FF                                ; 0x12D43 call [CloseHandle]
+48 83 C4 40                                      ; 0x12D49 add rsp,0x40
+83 7D E0 00                                      ; 0x12D4D cmp dword [rbp-32],0
+0F 84 29 0E FF FF                                ; 0x12D51 je io_error
+8B 4D F0                                         ; 0x12D57 mov ecx,[rbp-16] (actual bytes read)
+85 C9                                            ; 0x12D5A test ecx,ecx
+0F 84 1E 0E FF FF                                ; 0x12D5C je io_error
+81 F9 00 00 01 00                                ; 0x12D62 cmp ecx,65536
+0F 83 4A 00 00 00                                ; 0x12D68 jae sourceTooLarge
+48 8D 1D 8B 22 00 00                             ; 0x12D6E lea rbx,[rip+disk_source]
+48 89 DF                                         ; 0x12D75 mov rdi,rbx
+31 C0                                            ; 0x12D78 xor eax,eax
+88 04 0B                                         ; 0x12D7A mov [rbx+rcx],al (terminator)
+FC                                               ; 0x12D7D cld
+F2 AE                                            ; 0x12D7E repne scasb (reject a NUL within the source bytes)
+0F 84 6B F2 FE FF                                ; 0x12D80 je error_thunk
+8B 4D F0                                         ; 0x12D86 mov ecx,[rbp-16]
+E8 6B 00 00 00                                   ; 0x12D89 call stripLoadedSource
+C9                                               ; 0x12D8E leave
+C3                                               ; 0x12D8F ret
+; ---- stripSourceBounds @0x12D90 ----
+49 89 D8                                         ; 0x12D90 mov r8,rbx (source start)
+48 8D 05 66 22 00 00                             ; 0x12D93 lea rax,[rip+disk_source]
+48 39 C3                                         ; 0x12D9A cmp rbx,rax
+0F 84 0C 00 00 00                                ; 0x12D9D je stripDiskBound
+4D 8D 88 FF 1F 00 00                             ; 0x12DA3 lea r9,[r8+8191] (built-in buffer boundary)
+E9 05 06 FF FF                                   ; 0x12DAA jmp stripCommentStateInit
+; ---- stripDiskBound @0x12DAF ----
+4D 8D 0C 08                                      ; 0x12DAF lea r9,[r8+rcx] (byte after the file)
+E9 FC 05 FF FF                                   ; 0x12DB3 jmp stripCommentStateInit
+; ---- sourceTooLarge @0x12DB8 ----
+48 8D 15 11 00 00 00                             ; 0x12DB8 lea rdx,[rip+sourceCapacityText]
+41 B8 29 00 00 00                                ; 0x12DBF mov r8d,41
+41 BF 01 00 00 00                                ; 0x12DC5 mov r15d,1
+E9 56 4D FF FF                                   ; 0x12DCB jmp error_write
+; ---- sourceCapacityText @0x12DD0 ----
+45 35 30 30 39 3A 20 73 74 61 67 65 30 20 73 6F 75 72 63 65 20 65 78 63 65 65 64 73 20 36 35 35 33 35 20 62 79 74 65 73 0A ; 0x12DD0 "E5009: stage0 source exceeds 65535 bytes\n"
+; Source encoding is checked before either file-based parser runs.
+; ---- stripLoadedSource @0x12DF9 ----
+48 83 EC 38                                      ; 0x12DF9 sub rsp,0x38 (saved byte count and shadow space)
+89 4C 24 20                                      ; 0x12DFD mov [rsp+0x20],ecx
+E8 6B 00 00 00                                   ; 0x12E01 call validateSourceUtf8
+85 C0                                            ; 0x12E06 test eax,eax
+0F 85 E3 F1 FE FF                                ; 0x12E08 jne error_thunk (malformed UTF-8)
+E8 42 00 00 00                                   ; 0x12E0E call blankSourceBom
+8B 4C 24 20                                      ; 0x12E13 mov ecx,[rsp+0x20]
+48 83 C4 38                                      ; 0x12E17 add rsp,0x38
+E9 80 05 FF FF                                   ; 0x12E1B jmp strip_comments2
+; ---- stripBuiltInSource @0x12E20 ----
+48 83 EC 28                                      ; 0x12E20 sub rsp,0x28 (shadow space)
+E8 2C 00 00 00                                   ; 0x12E24 call blankSourceBom
+48 83 C4 28                                      ; 0x12E29 add rsp,0x28
+E9 6E 05 FF FF                                   ; 0x12E2D jmp strip_comments2
+; ---- nativeCompileUtf8 @0x12E32 ----
+8B 4C 24 58                                      ; 0x12E32 mov ecx,[rsp+0x58] (native caller's bytes-read value)
+48 83 EC 28                                      ; 0x12E36 sub rsp,0x28 (shadow space)
+E8 32 00 00 00                                   ; 0x12E3A call validateSourceUtf8
+85 C0                                            ; 0x12E3F test eax,eax
+0F 85 0F DF FF FF                                ; 0x12E41 jne nativeSyntax (malformed UTF-8)
+E8 09 00 00 00                                   ; 0x12E47 call blankSourceBom
+48 83 C4 28                                      ; 0x12E4C add rsp,0x28
+E9 26 F8 FF FF                                   ; 0x12E50 jmp nativeCompileAll
+; ---- blankSourceBom @0x12E55 ----
+8B 03                                            ; 0x12E55 mov eax,[rbx]
+25 FF FF FF 00                                   ; 0x12E57 and eax,0xFFFFFF
+3D EF BB BF 00                                   ; 0x12E5C cmp eax,0xBFBBEF (leading UTF-8 BOM)
+0F 85 09 00 00 00                                ; 0x12E61 jne blankSourceBomDone
+66 C7 03 20 20                                   ; 0x12E67 mov word [rbx],0x2020
+C6 43 02 20                                      ; 0x12E6C mov byte [rbx+2],0x20
+; ---- blankSourceBomDone @0x12E70 ----
+C3                                               ; 0x12E70 ret
+; ---- validateSourceUtf8 @0x12E71 ----
+49 89 D8                                         ; 0x12E71 mov r8,rbx (cursor)
+4C 8D 0C 0B                                      ; 0x12E74 lea r9,[rbx+rcx] (source end)
+; ---- utf8Next @0x12E78 ----
+4D 39 C8                                         ; 0x12E78 cmp r8,r9
+0F 83 C6 00 00 00                                ; 0x12E7B jae utf8Valid
+41 0F B6 00                                      ; 0x12E81 movzx eax,byte [r8]
+3C 80                                            ; 0x12E85 cmp al,0x80
+0F 82 B2 00 00 00                                ; 0x12E87 jb utf8Ascii
+3C C2                                            ; 0x12E8D cmp al,0xC2
+0F 82 B5 00 00 00                                ; 0x12E8F jb utf8Invalid (continuation byte or overlong lead)
+3C F4                                            ; 0x12E95 cmp al,0xF4
+0F 87 AD 00 00 00                                ; 0x12E97 ja utf8Invalid (out-of-range lead)
+41 B2 80                                         ; 0x12E9D mov r10b,0x80 (second byte lower bound)
+41 B3 BF                                         ; 0x12EA0 mov r11b,0xBF (second byte upper bound)
+BA 01 00 00 00                                   ; 0x12EA3 mov edx,1 (two-byte sequence)
+3C E0                                            ; 0x12EA8 cmp al,0xE0
+0F 82 47 00 00 00                                ; 0x12EAA jb utf8RequireBytes
+FF C2                                            ; 0x12EB0 inc edx (three-byte sequence)
+3C E0                                            ; 0x12EB2 cmp al,0xE0
+0F 84 2A 00 00 00                                ; 0x12EB4 je utf8LeadE0
+3C ED                                            ; 0x12EBA cmp al,0xED
+0F 84 2A 00 00 00                                ; 0x12EBC je utf8LeadED
+3C F0                                            ; 0x12EC2 cmp al,0xF0
+0F 82 2D 00 00 00                                ; 0x12EC4 jb utf8RequireBytes
+FF C2                                            ; 0x12ECA inc edx (four-byte sequence)
+3C F0                                            ; 0x12ECC cmp al,0xF0
+0F 84 20 00 00 00                                ; 0x12ECE je utf8LeadF0
+3C F4                                            ; 0x12ED4 cmp al,0xF4
+0F 85 1B 00 00 00                                ; 0x12ED6 jne utf8RequireBytes
+41 B3 8F                                         ; 0x12EDC mov r11b,0x8F (last Unicode plane)
+E9 13 00 00 00                                   ; 0x12EDF jmp utf8RequireBytes
+; ---- utf8LeadE0 @0x12EE4 ----
+41 B2 A0                                         ; 0x12EE4 mov r10b,0xA0 (prevent overlong three-byte sequence)
+E9 0B 00 00 00                                   ; 0x12EE7 jmp utf8RequireBytes
+; ---- utf8LeadED @0x12EEC ----
+41 B3 9F                                         ; 0x12EEC mov r11b,0x9F (exclude UTF-16 surrogates)
+E9 03 00 00 00                                   ; 0x12EEF jmp utf8RequireBytes
+; ---- utf8LeadF0 @0x12EF4 ----
+41 B2 90                                         ; 0x12EF4 mov r10b,0x90 (prevent overlong four-byte sequence)
+; ---- utf8RequireBytes @0x12EF7 ----
+49 8D 0C 10                                      ; 0x12EF7 lea rcx,[r8+rdx] (final byte of this sequence)
+4C 39 C9                                         ; 0x12EFB cmp rcx,r9
+0F 83 46 00 00 00                                ; 0x12EFE jae utf8Invalid (truncated sequence)
+41 8A 40 01                                      ; 0x12F04 mov al,[r8+1]
+44 38 D0                                         ; 0x12F08 cmp al,r10b
+0F 82 39 00 00 00                                ; 0x12F0B jb utf8Invalid
+44 38 D8                                         ; 0x12F11 cmp al,r11b
+0F 87 30 00 00 00                                ; 0x12F14 ja utf8Invalid
+49 83 C0 02                                      ; 0x12F1A add r8,2 (lead and second byte consumed)
+FF CA                                            ; 0x12F1E dec edx
+; ---- utf8Continuation @0x12F20 ----
+85 D2                                            ; 0x12F20 test edx,edx
+0F 84 50 FF FF FF                                ; 0x12F22 je utf8Next
+41 8A 00                                         ; 0x12F28 mov al,[r8]
+24 C0                                            ; 0x12F2B and al,0xC0
+3C 80                                            ; 0x12F2D cmp al,0x80
+0F 85 15 00 00 00                                ; 0x12F2F jne utf8Invalid
+49 FF C0                                         ; 0x12F35 inc r8
+FF CA                                            ; 0x12F38 dec edx
+E9 E1 FF FF FF                                   ; 0x12F3A jmp utf8Continuation
+; ---- utf8Ascii @0x12F3F ----
+49 FF C0                                         ; 0x12F3F inc r8
+E9 31 FF FF FF                                   ; 0x12F42 jmp utf8Next
+; ---- utf8Valid @0x12F47 ----
+31 C0                                            ; 0x12F47 xor eax,eax
+C3                                               ; 0x12F49 ret
+; ---- utf8Invalid @0x12F4A ----
+B8 01 00 00 00                                   ; 0x12F4A mov eax,1
+C3                                               ; 0x12F4F ret
+zeros 176 ; pad to expanded image buffer
 
 ; ---- native output PE32+ image @0x13000 (file offset in seed = 0x12200) ----
 4D 5A 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x13000 DOS header

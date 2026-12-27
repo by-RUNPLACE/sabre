@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-26. States: NOT STARTED, PLANNED, IN DEVELOPMENT, IMPLEMENTED,
+Updated 2026-12-27. States: NOT STARTED, PLANNED, IN DEVELOPMENT, IMPLEMENTED,
 TESTED, STABLE. Nothing here is STABLE.
 
 ## Summary
@@ -26,8 +26,8 @@ The separate WebAssembly probe starts with an opcode stream.
 | Subsystem | State | Details | Evidence |
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
-| stage0 seed (PE32+) | TESTED | 82432-byte (0x14200) hand-encoded PE, image 0x15000, Windows x64 | `bootstrap/stage0/README.md`, built-in exit 46 |
-| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped; patterns are `_`, integer/Text/Char/`true`/`false`/array literals, identifier bindings scoped to the arm and `Name.Case` variant paths); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads and direct field assignment; up to 4 types and 16 fields), basic variants (declarations, `Name.Case` tagged heap values, payload fields with positional/named construction and payload patterns in select; up to 4 types, 16 cases and 32 fields), contracts (declarations with required/default members and associated types, `extend Type conforms C` with conformance checking, method dispatch with `self`; up to 4 contracts and 16 members), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `()` unit literal (represented as 0), `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 128-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads a `.sabre` source file from argv (8 KiB source buffer; a quoted path is copied without its quotes, so paths with spaces load) or uses the built-in source. | 703/703 tests in `tests/stage0/run_tests.ps1`; 196/196 spec cases in `tests/spec/run_spec_tests.ps1`; 30/30 programs in `tests/e2e/run_e2e_tests.ps1` |
+| stage0 seed (PE32+) | TESTED | 82432-byte (0x14200) hand-encoded PE, image 0x25000, Windows x64 | `bootstrap/stage0/README.md`, built-in exit 46 |
+| stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 128 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped; patterns are `_`, integer/Text/Char/`true`/`false`/array literals, identifier bindings scoped to the arm and `Name.Case` variant paths); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads and direct field assignment; up to 4 types and 16 fields), basic variants (declarations, `Name.Case` tagged heap values, payload fields with positional/named construction and payload patterns in select; up to 4 types, 16 cases and 32 fields), contracts (declarations with required/default members and associated types, `extend Type conforms C` with conformance checking, method dispatch with `self`; up to 4 contracts and 16 members), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `()` unit literal (represented as 0), `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 128-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads up to 65535 source bytes from a `.sabre` file, including paths with spaces, or uses the built-in source. | 714/714 tests in `tests/stage0/run_tests.ps1`; 196/196 spec cases in `tests/spec/run_spec_tests.ps1`; 30/30 programs in `tests/e2e/run_e2e_tests.ps1` |
 | Native compiler | IN DEVELOPMENT | `seed.exe --native` compiles an I32 subset to x64 and AArch64. The SABRE-written front end, resolver, diagnostics, checked IR and code generation helpers are still separate from the `sabrec` driver. | `bootstrap/stage0/README.md`, `compiler/src/`, `selfhost/` |
 | Type checker | IN DEVELOPMENT | Rule and unification units without source-driver integration | `compiler/src/typecheck*.sabre`, `selfhost/typecheck*.sabre` |
 | Ownership / borrow checker | IN DEVELOPMENT | Native I32 locals have definite-initialization checks. State, region and error helpers are separate; a whole-program checker is pending. | `bootstrap/stage0/seed.hex`, `compiler/src/ownership.sabre`, `specification/borrowck.md` |
@@ -49,14 +49,18 @@ The separate WebAssembly probe starts with an opcode stream.
 
 ## Current verification
 
-The Windows seed exited 46. The native suite passed 126 checks covering Windows x64
+The Windows seed exited 46. The native suite passed 128 checks covering Windows x64
 execution, x64/AArch64 instruction and image structure, call fixups, ABI
 registers, unwind ranges, pattern bindings and definite-initialization diagnostics.
-The previous hosted Linux jobs executed all 58 cases on each architecture.
+The hosted Linux jobs executed all 66 cases on each architecture.
 The Mach-O suite checked both relocatable object layouts, their symbol and
 relocation tables, and input rejection without buffer writes. The hosted
 macOS job inspected both objects with `otool` and `nm`.
-Stage0 passed 703 cases, specification 196,
+Windows ARM64 loader trials returned `0xC000007B` across the normal image,
+an import-free leaf, a separate relocation section, a larger DOS header
+and the Windows reference version fields. The hosted Windows ARM64 job
+continues to require a successful run of the original programs.
+Stage0 passed 714 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
 and packages 30. The parse suite checked 160 source units and the parser
 token-stream fixture. The ELF tests checked headers and assembled entry
@@ -151,8 +155,8 @@ rebuilds have separate acceptance criteria and remain pending.
   and exit 2; the module name is not validated (`file.write`/`console.read`
   are accepted); the path scratch buffer at 0x7408 is shared with
   `quoted_path_copy` (quoted source paths) and the runtime is single-threaded.
-- The source buffer is fixed at 8192 bytes. Source or file content beyond
-  the available buffer can be truncated.
+- The interpreter reads at most 65535 source bytes from disk. Native
+  compilation accepts at most 8191 source bytes. Both reject oversized input.
 - `stop`/`skip` unwind immediately out of `select` arms, nested blocks and routine calls (the calling statement is abandoned when the call returns). A `stop` in a routine called from a loop condition abandons the loop and the enclosing block instead of resuming it.
 - `select` supports `_`, integer/Text/Char/`true`/`false`/array literal
   patterns, identifier bindings and `Name.Case` variant paths and payload patterns

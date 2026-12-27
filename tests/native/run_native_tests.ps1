@@ -84,6 +84,7 @@ try {
     Compile-Case 'precedence' 'unit main() -> I32 { give 6 * (9 - 2) + 4; }' 46 ''
     Compile-Case 'bindings' 'unit main() -> I32 { value a: I32 = 19; change b = 23; b = a + b; give b; }' 42 ''
     Compile-Case 'bases' 'unit main() -> I32 { give 0x1_F + 0b11 + 0o10; }' 42 ''
+    Compile-Case 'utf8-bom' ([string][char]0xFEFF + 'unit main() -> I32 { give 42; }') 42 ''
     Compile-Case 'comments' "unit/* start /* nested */ end */ main() -> I32 {// line$([char]10)give 14 + 28; }" 42 ''
     Compile-Case 'unary' 'unit main() -> I32 { value a = -6; give +(-a * 7); }' 42 ''
     Compile-Case 'bitwise-all' 'unit main() -> I32 { give (~-1 | ((9 ^ 1) & 15) << 2) >> 1; }' 16 ''
@@ -150,6 +151,13 @@ try {
     Compile-Case 'immutable-local' 'unit main() -> I32 { value a = 1; a = 2; give a; }' 0 'E4004:'
     Compile-Case 'duplicate-local' 'unit main() -> I32 { value a = 1; value a = 2; give a; }' 0 'E2015:'
     Compile-Case 'logical-double-token' 'unit main() -> I32 { give 1 || 2; }' 0 'E1001:'
+    $badUtf8Source = Join-Path $scratch 'bad-utf8.sabre'
+    $badUtf8Output = Join-Path $scratch 'bad-utf8.exe'
+    [byte[]]$badPrefix = @(0x2F, 0x2F, 0xE0, 0x80, 0xAF, 0x0A)
+    [IO.File]::WriteAllBytes($badUtf8Source, ($badPrefix + $utf8.GetBytes('unit main() -> I32 { give 42; }')))
+    $badUtf8 = (& $seed --native $badUtf8Source $badUtf8Output | Out-String).Trim()
+    Check ($LASTEXITCODE -eq 1 -and $badUtf8.StartsWith('E1001:') -and -not (Test-Path -LiteralPath $badUtf8Output)) 'Invalid UTF-8 hidden in a comment must reject before image creation'
+    Write-Output 'PASS invalid UTF-8 in native source is rejected'
     Compile-Case 'duplicate-typed-local' 'unit main() -> I32 { change a: I32 = 1; change a: I32 = 2; give a; }' 0 'E2015:'
     Compile-Case 'repeat-local-lifetime' 'unit main() -> I32 { repeat 0 < 0 { value gone = 1; } give gone; }' 0 'E2001:'
     Compile-Case 'repeat-condition-type' 'unit main() -> I32 { repeat 42 { stop; } give 0; }' 0 'E1001:'

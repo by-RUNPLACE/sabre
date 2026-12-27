@@ -39,8 +39,8 @@ different number of value arguments than its signature requires.
 `E4024` (`use-of-uninitialized`) reports a read from a place that is not
 initialized on every reaching path. See [Borrow checking](borrowck.md).
 
-`E5009` (`bootstrap-capacity`) reports a fixed source, parser, frame or
-output capacity in the native bootstrap compiler. See
+`E5009` (`bootstrap-capacity`) reports a fixed bootstrap capacity for
+source input, parser nesting, stack slots or output emission. See
 [Native compilation](../bootstrap/stage0/README.md#native-compilation).
 
 `W` identifiers follow the same families; `N` notes are attached to a parent

@@ -1,7 +1,7 @@
 // SABRE compiler - reserved word lookup (bootstrap compiler source).
 // Maps a Text word to its keyword id from compiler/src/token.sabre, or 0 when
-// the word is not reserved. stage0 has no module imports and cannot index a
-// Text value, so this unit mirrors the ids and compares whole words with ==.
+// the word is not reserved. The stage0 module tests run this unit separately,
+// so it mirrors the ids and compares whole words with ==.
 // The ids must stay in sync with compiler/src/token.sabre.
 
 unit sabre.compiler.keyword;

@@ -44,7 +44,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/tools/run_tools_tests.
 
 The stage0 harness copies `seed.exe`, replaces the built-in source string, runs
 the copy, and checks the exit code. It never edits `seed.hex` or the seed in
-place.
+place. It also uses separate source files to exercise disk input limits
+and source encodings.
 
 The native harness accepts `-ElfOutputDirectory <new-directory>` and
 `-WindowsArmOutputDirectory <new-directory>` to cross-compile the runnable

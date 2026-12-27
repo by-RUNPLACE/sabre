@@ -983,6 +983,12 @@ foreach ($case in $quotedCases) {
 $argFile = Join-Path $ioDir 'arg-program.sabre'
 $arg16 = (1..16 | ForEach-Object { "a$_" }) -join ' '
 $arg17 = (1..17 | ForEach-Object { "a$_" }) -join ' '
+$main42 = 'unit main() -> I32 { give 42; }'
+$maxSource = '/*' + ('x' * (65535 - $main42.Length - 4)) + '*/' + $main42
+$utf8Scalars = [string][char]0xE9 + [char]0x20AC + [char]::ConvertFromUtf32(0x1F600) + [char]::ConvertFromUtf32(0x10FFFF)
+$commentStart = [Text.Encoding]::ASCII.GetBytes('// ')
+$commentEnd = [Text.Encoding]::ASCII.GetBytes("`n" + $main42)
+$finalComment = [Text.Encoding]::ASCII.GetBytes($main42 + '// ')
 $argCases = @(
     @{ name = 'no arguments runs the built-in program'; source = $null; args = ''; exit = 46 },
     @{ name = 'argc is zero without program arguments'; source = 'unit main() -> I32 { give argc(); }'; args = ''; exit = 0 },
@@ -999,12 +1005,25 @@ $argCases = @(
     @{ name = '57th Text descriptor with arguments is a parse error'; source = "unit main() { value a = [$escaped41]; }"; args = $arg16; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'a binding shadows argc'; source = 'unit main() -> I32 { value argc = 9; give argc; }'; args = 'x'; exit = 9 },
     @{ name = 'assignment from argc keeps r15'; source = 'unit main() -> I32 { change n = 0; n = argc(); give n; }'; args = 'p q'; exit = 2 },
-    # load_source_file reads up to 8192 bytes into the source buffer.
     @{ name = 'source file over 4096 bytes'; source = $longSource; args = ''; exit = 300 }
+    @{ name = 'disk source crosses the old 8192-byte boundary'; source = ('/*' + ('x' * 9000) + '/* nested */ tail */' + $main42); args = ''; exit = 42 }
+    @{ name = '65535-byte disk source fits'; source = $maxSource; args = ''; exit = 42 }
+    @{ name = '65536-byte disk source is rejected'; source = ($maxSource + ' '); args = ''; exit = 1; output = 'E5009: stage0 source exceeds 65535 bytes' }
+    @{ name = 'disk source with embedded NUL is rejected'; source = ($main42 + [char]0 + 'junk'); args = ''; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'empty disk source is an I/O error'; source = ''; args = ''; exit = 2; output = 'SABRE: io error' }
+    @{ name = 'leading UTF-8 BOM is ignored'; source = ([string][char]0xFEFF + $main42); args = ''; exit = 42 }
+    @{ name = 'UTF-8 scalar values preserve byte lengths'; source = ('unit main() -> I32 { give len("' + $utf8Scalars + '"); }'); args = ''; exit = 13 }
+    @{ name = 'overlong UTF-8 in a comment is rejected'; bytes = [byte[]]($commentStart + @(0xC0, 0xAF) + $commentEnd); args = ''; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'UTF-8 surrogate in a comment is rejected'; bytes = [byte[]]($commentStart + @(0xED, 0xA0, 0x80) + $commentEnd); args = ''; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'UTF-8 beyond the final scalar is rejected'; bytes = [byte[]]($commentStart + @(0xF4, 0x90, 0x80, 0x80) + $commentEnd); args = ''; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'truncated UTF-8 at EOF is rejected'; bytes = [byte[]]($finalComment + @(0xE2, 0x82)); args = ''; exit = 1; output = 'SABRE: parse error' }
 )
 foreach ($case in $argCases) {
     $line = ''
-    if ($null -ne $case.source) {
+    if ($case.ContainsKey('bytes')) {
+        [IO.File]::WriteAllBytes($argFile, $case.bytes)
+        $line = '"' + $argFile + '"'
+    } elseif ($null -ne $case.source) {
         [IO.File]::WriteAllText($argFile, $case.source, $utf8)
         $line = '"' + $argFile + '"'
     }

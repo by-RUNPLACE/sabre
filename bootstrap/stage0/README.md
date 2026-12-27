@@ -108,6 +108,13 @@ source path. If there is no token or the file cannot be opened, the built-in
 program stays loaded; if `ReadFile` fails or reads zero bytes, `io_error`
 exits 2.
 
+The interpreter reads up to 65535 bytes of source from disk and rejects
+oversized files with E5009. A raw NUL in the file is a parse error. The
+disk buffer occupies a read/write, non-executable PE section. The built-in
+source and the native compiler still use the original 8192-byte slot.
+Both file-based modes validate UTF-8 before parsing and ignore a leading
+byte-order mark. Invalid UTF-8 is rejected even inside comments.
+
 - Unquoted path: `load_source_file` (0x3620) passes the command-line pointer
   directly to `CreateFileA`.
 - Quoted path: at 0x36B7 `load_source_file` jumps to `quoted_path_copy`
@@ -443,15 +450,16 @@ block are parse errors while 95 pending blocks run.
 | 0x0000 | 0x40 | DOS header, `e_lfanew = 0x40` |
 | 0x0040 | 0x18 | PE signature and COFF header |
 | 0x0058 | 0xF0 | PE32+ optional header, 16 data directories |
-| 0x0148 | 0x50 | section headers (`.text`, `.idata`) |
-| 0x0198 | 0x68 | zero padding to `SizeOfHeaders = 0x200` |
+| 0x0148 | 0x78 | section headers (`.text`, `.idata`, `.source`) |
+| 0x01C0 | 0x40 | zero padding to `SizeOfHeaders = 0x200` |
 | 0x0200 | 0x1000 | `.text`, RVA 0x1000 |
 | 0x1200 | 0x13000 | `.idata`, RVA 0x2000: imports, interpreter, heap, native compiler and target image buffers |
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
-`0x140002000`. Section alignment 0x1000, file alignment 0x200,
-`SizeOfImage` 0x15000. The file is 0x14200 bytes. ASLR is disabled and there
-are no base relocations.
+`0x140002000`. The zero-filled `.source` section starts at RVA `0x15000`
+and occupies `0x10000` mapped bytes. Section alignment is 0x1000, file
+alignment is 0x200, and `SizeOfImage` is 0x25000. The file remains 0x14200
+bytes. The seed has a fixed image base.
 
 ## Imports
 
@@ -737,6 +745,8 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x12000 | `nativeStatements` | compiles scoped `repeat` and `select`, restores binding counts on scope exit and patches the x64/AArch64 branch offsets |
 | 0x1267B | `nativeCompileAll` | collects file-level declarations, emits the entry unit and routine bodies, resolves relative calls and builds Win64 unwind ranges |
 | 0x12BE9 | `nativeBitOperator` | recognizes I32 bitwise syntax and selects x64 or AArch64 machine encodings |
+| 0x12D14 | `readDiskSource` | reads into `.source` at RVA 0x15000, validates the byte count, rejects raw NUL bytes and sets the comment scan boundaries |
+| 0x12DF9 | source encoding checks | shared UTF-8 validation for interpreter and native files, plus leading BOM handling |
 | 0x13000 | native output image | 5120-byte PE template, with a 4 KiB code section at 0x13200 and traps at 0x141D0 and 0x141E0. The ARM64 PE exit thunk is at 0x141F0. ELF emission uses the first 4608 bytes. |
 | 0x14400 | `nativeRegisterParams` | recognizes `I32` parameters, evaluates call arguments and encodes register moves for Win64, System V and AArch64 |
 | 0x1471F | `nativeInitRoot` | starts initialization dataflow; nearby routines update local assignment state and merge reaching paths |
