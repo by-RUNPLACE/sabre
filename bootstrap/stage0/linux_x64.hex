@@ -21,8 +21,8 @@ zeros 280 ; pad to 0x200
 4D 85 C9                                              ; 0x217 test r9,r9
 0F 84 6A 00 00 00                                     ; 0x21A jz commandDone
 49 8B 32                                              ; 0x220 mov rsi,[r10] (argument)
-4C 39 C7                                              ; 0x223 cmp rdi,r8
-0F 83 B9 00 00 00                                     ; 0x226 jae commandRejected
+E9 98 01 00 00                                        ; 0x223 jmp commandQuote
+90 90 90 90                                           ; 0x228 nop x4 (preserve layout)
 C6 07 22                                              ; 0x22C mov byte [rdi],34 (opening quote)
 48 FF C7                                              ; 0x22F inc rdi
 ; ---- commandByte @0x232 ----
@@ -38,8 +38,8 @@ C6 07 22                                              ; 0x22C mov byte [rdi],34 
 48 FF C6                                              ; 0x252 inc rsi
 E9 D8 FF FF FF                                        ; 0x255 jmp commandByte
 ; ---- commandClose @0x25A ----
-4C 39 C7                                              ; 0x25A cmp rdi,r8
-0F 83 82 00 00 00                                     ; 0x25D jae commandRejected
+E9 A1 01 00 00                                        ; 0x25A jmp commandMaybeClose
+90 90 90 90                                           ; 0x25F nop x4 (preserve layout)
 C6 07 22                                              ; 0x263 mov byte [rdi],34 (closing quote)
 48 FF C7                                              ; 0x266 inc rdi
 49 FF C9                                              ; 0x269 dec r9
@@ -149,4 +149,30 @@ B8 03 00 00 00                                        ; 0x3A5 mov eax,3 (close)
 0F B6 C0                                              ; 0x3B2 movzx eax,al
 5F                                                    ; 0x3B5 pop rdi
 C3                                                    ; 0x3B6 ret
-zeros 3145 ; pad to 0x1000
+zeros 9 ; pad to 0x3C0
+; ---- commandQuote @0x3C0 ----
+49 89 F3                                              ; 0x3C0 mov r11,rsi (scan this argument)
+31 D2                                                 ; 0x3C3 xor edx,edx (plain argument)
+41 80 3B 00                                           ; 0x3C5 cmp byte [r11],0 (empty argument)
+0F 84 1B 00 00 00                                     ; 0x3C9 je commandOpenQuote
+; ---- commandCheckByte @0x3CF ----
+41 8A 03                                              ; 0x3CF mov al,[r11]
+84 C0                                                 ; 0x3D2 test al,al
+0F 84 58 FE FF FF                                     ; 0x3D4 jz commandByte (plain argument)
+3C 20                                                 ; 0x3DA cmp al,32
+0F 86 08 00 00 00                                     ; 0x3DC jbe commandOpenQuote (white space)
+49 FF C3                                              ; 0x3E2 inc r11
+E9 E5 FF FF FF                                        ; 0x3E5 jmp commandCheckByte
+; ---- commandOpenQuote @0x3EA ----
+BA 01 00 00 00                                        ; 0x3EA mov edx,1 (quoted argument)
+4C 39 C7                                              ; 0x3EF cmp rdi,r8
+0F 83 ED FE FF FF                                     ; 0x3F2 jae commandRejected
+E9 2F FE FF FF                                        ; 0x3F8 jmp opening quote writer
+zeros 3 ; pad to 0x400
+; ---- commandMaybeClose @0x400 ----
+85 D2                                                 ; 0x400 test edx,edx
+0F 84 61 FE FF FF                                     ; 0x402 jz argument separator (unquoted)
+4C 39 C7                                              ; 0x408 cmp rdi,r8
+0F 83 D4 FE FF FF                                     ; 0x40B jae commandRejected
+E9 4D FE FF FF                                        ; 0x411 jmp closing quote writer
+zeros 3050 ; pad to 0x1000
