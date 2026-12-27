@@ -1,0 +1,11 @@
+// Linux AArch64. The routine returns in x0, which also holds the exit code.
+b entry
+
+answer:
+    movz x0, #42
+    ret
+
+entry:
+    bl answer
+    movz x8, #93
+    svc #0

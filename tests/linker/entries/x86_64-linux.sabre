@@ -42,6 +42,11 @@ unit main() -> I32 {
     select fixups[0] + output[0] != 0 {
         true => { give 3; }
     }
+    output[1] = 77;
+    select asm([2, [1, 0, 7, 0, 4, "undefined", 0, 0], labels, fixups, output]) != -1 {
+        true => { give 11; }
+    }
+    select output[0] != 0 || output[1] != 77 { true => { give 12; } }
     value code = [
         1, 7, 41, 0, // mov rdi, 41
         1, 0, 3, 0,  // mov rax, 3

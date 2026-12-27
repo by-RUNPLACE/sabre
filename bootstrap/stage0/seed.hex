@@ -1977,10 +1977,9 @@ C3                                               ; 0x375C ret
 00 00 00                                         ; 0x375D pad
 
 ; ---- module_call_ext @0x3760: parse module.method(args) and dispatch ----
-; Argument values live in a 16-byte stack array ([rsp] arg1, [rsp+8] arg2)
-; so a nested call in a later argument cannot clobber an earlier argument.
+; Three argument slots and an explicit-prefix flag live on the stack.
 E8 7F 3E 00 00                                   ; 0x3760 call parse_logic (0x75E4)
-48 83 EC 10                                      ; 0x3765 sub rsp,0x10 (argument array)
+48 83 EC 20                                      ; 0x3765 sub rsp,0x20 (argument array)
 48 89 04 24                                      ; 0x3769 mov [rsp],rax (arg1)
 48 C7 44 24 08 00 00 00 00                        ; 0x376D mov qword [rsp+8],0 (arg2)
 E8 32 DB FF FF                                   ; 0x3776 call skip_ws (0x12AD)
@@ -1989,8 +1988,8 @@ E8 32 DB FF FF                                   ; 0x3776 call skip_ws (0x12AD)
 48 FF C3                                         ; 0x3784 inc rbx
 E8 58 3E 00 00                                   ; 0x3787 call parse_logic (0x75E4)
 48 89 44 24 08                                   ; 0x378C mov [rsp+8],rax (arg2)
-B1 29                                            ; 0x3791 mov cl,')'
-E8 FF DA FF FF                                   ; 0x3793 call expect_char (0x1297)
+E8 BA F7 00 00                                   ; 0x3791 call moduleSaveCount (optional third argument, then expect ')')
+90 90                                            ; 0x3796 pad
 48 8D 35 03 DE FF FF                             ; 0x3798 lea rsi,[rip-0x21FD] (kw_write 0x15A2)
 B9 05 00 00 00                                   ; 0x379F mov ecx,5
 48 8B 45 F8                                      ; 0x37A4 mov rax,[rbp-8]
@@ -2109,8 +2108,8 @@ E8 B1 FF FF FF                                   ; 0x395A call file_path_copy (0
 48 8B 40 08                                      ; 0x3962 mov rax,[rax+8] (content)
 E9 95 C6 00 00                                   ; 0x3966 jmp file_save_content (0x10000)
 zeros 26 ; 0x396B..0x3984
-48 8B 10                                         ; 0x3985 mov rdx,[rax] (content data)
-48 8B 40 08                                      ; 0x3988 mov rax,[rax+8] (content length)
+E9 2D C7 00 00                                   ; 0x3985 jmp saveTextPrefix
+zeros 2 ; 0x398A..0x398B
 48 89 54 24 48                                   ; 0x398C mov [rsp+0x48],rdx
 48 89 44 24 50                                   ; 0x3991 mov [rsp+0x50],rax
 48 8D 0D 6B 3A 00 00                             ; 0x3996 lea rcx,[rip+0x3A6B] (path 0x7408)
@@ -6532,8 +6531,8 @@ E8 C4 AF FF FF                                   ; 0x10015 call is_active_text (
 4E 8D 14 C8                                      ; 0x10051 lea r10,[rax+r9*8] (array end)
 4D 39 DA                                         ; 0x10055 cmp r10,r11
 0F 87 93 1F FF FF                                ; 0x10058 ja error_thunk (array end past allocated heap)
-48 89 C1                                         ; 0x1005E mov rcx,rax (array data)
-48 8D 15 98 00 00 00                             ; 0x10061 lea rdx,[rip+save_bytes_scratch]
+E8 2E 00 00 00                                   ; 0x1005E call saveArrayPrefix
+90 90 90 90 90                                   ; 0x10063 pad
 31 C0                                            ; 0x10068 xor eax,eax (element index)
 4D 85 C9                                         ; 0x1006A test r9,r9
 74 1D                                            ; 0x1006D jz .done
@@ -6545,7 +6544,28 @@ E8 C4 AF FF FF                                   ; 0x10015 call is_active_text (
 4C 39 C8                                         ; 0x10087 cmp rax,r9
 72 E3                                            ; 0x1008A jb .copy
 E9 FB 38 FF FF                                   ; 0x1008C jmp save_buffer (rdx = bytes, rax = length)
-zeros 111 ; 0x10091..0x100FF
+; ---- saveArrayPrefix @0x10091 ----
+49 83 7F 18 00                                   ; 0x10091 cmp qword [r15+24],0
+0F 84 10 00 00 00                                ; 0x10096 je saveArrayCopy
+4D 8B 47 10                                      ; 0x1009C mov r8,[r15+16] (prefix length)
+4D 39 C8                                         ; 0x100A0 cmp r8,r9 (unsigned: also rejects negatives)
+0F 87 48 1F FF FF                                ; 0x100A3 ja error_thunk
+4D 89 C1                                         ; 0x100A9 mov r9,r8
+; ---- saveArrayCopy @0x100AC ----
+48 89 C1                                         ; 0x100AC mov rcx,rax (array data)
+48 8D 15 4A 00 00 00                             ; 0x100AF lea rdx,[rip+save_bytes_scratch]
+C3                                               ; 0x100B6 ret
+; ---- saveTextPrefix @0x100B7 ----
+48 8B 10                                         ; 0x100B7 mov rdx,[rax] (Text data)
+48 8B 40 08                                      ; 0x100BA mov rax,[rax+8] (Text byte length)
+49 83 7F 18 00                                   ; 0x100BE cmp qword [r15+24],0
+0F 84 C3 38 FF FF                                ; 0x100C3 je save_buffer
+4D 8B 47 10                                      ; 0x100C9 mov r8,[r15+16] (prefix length)
+49 39 C0                                         ; 0x100CD cmp r8,rax
+0F 87 1B 1F FF FF                                ; 0x100D0 ja error_thunk
+4C 89 C0                                         ; 0x100D6 mov rax,r8
+E9 AE 38 FF FF                                   ; 0x100D9 jmp save_buffer
+zeros 34 ; pad to save_bytes_scratch
 zeros 1024 ; 0x10100..0x104FF save_bytes_scratch
 
 ; =====================================================================
@@ -8473,7 +8493,29 @@ C3                                               ; 0x12F49 ret
 ; ---- utf8Invalid @0x12F4A ----
 B8 01 00 00 00                                   ; 0x12F4A mov eax,1
 C3                                               ; 0x12F4F ret
-zeros 176 ; pad to expanded image buffer
+; ---- moduleSaveCount @0x12F50 ----
+48 83 EC 28                                      ; 0x12F50 sub rsp,0x28 (argument parser shadow space)
+48 C7 44 24 48 00 00 00 00                       ; 0x12F54 mov qword [rsp+0x48],0 (no explicit limit)
+E8 4B E3 FE FF                                   ; 0x12F5D call skip_ws
+80 3B 2C                                         ; 0x12F62 cmp byte [rbx],','
+0F 85 37 00 00 00                                ; 0x12F65 jne moduleSaveClose
+48 8D 35 7E 09 FF FF                             ; 0x12F6B lea rsi,[rip+kw_save]
+B9 04 00 00 00                                   ; 0x12F72 mov ecx,4
+48 8B 45 F8                                      ; 0x12F77 mov rax,[rbp-8] (method name)
+48 8B 55 F0                                      ; 0x12F7B mov rdx,[rbp-16] (method length)
+E8 DA E2 FE FF                                   ; 0x12F7F call word_eq
+85 C0                                            ; 0x12F84 test eax,eax
+0F 84 65 F0 FE FF                                ; 0x12F86 je error_thunk (only save permits a third argument)
+48 FF C3                                         ; 0x12F8C inc rbx (consume comma)
+E8 50 46 FF FF                                   ; 0x12F8F call parse_logic
+48 89 44 24 40                                   ; 0x12F94 mov [rsp+0x40],rax (requested prefix length)
+48 C7 44 24 48 01 00 00 00                       ; 0x12F99 mov qword [rsp+0x48],1 (explicit limit)
+; ---- moduleSaveClose @0x12FA2 ----
+B1 29                                            ; 0x12FA2 mov cl,')'
+E8 EE E2 FE FF                                   ; 0x12FA4 call expect_char
+48 83 C4 28                                      ; 0x12FA9 add rsp,0x28
+C3                                               ; 0x12FAD ret
+zeros 82 ; pad to expanded image buffer
 
 ; ---- native output PE32+ image @0x13000 (file offset in seed = 0x12200) ----
 4D 5A 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x13000 DOS header

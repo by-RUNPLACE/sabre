@@ -11,6 +11,7 @@ Every test executes a real artifact and asserts real behavior.
 | `e2e/` | whole SABRE programs run directly by the stage0 seed |
 | `compile_fail/` | programs that must be rejected with the exact diagnostic |
 | `fuzz/` | random-input harness for the stage0 parser/interpreter with crash saving and minimization |
+| `assembler/` | textual assembly, exact instruction bytes, diagnostics and ELF output through the SABRE linker |
 | `linker/` | PE execution, ELF64 assembly and image checks, Mach-O symbol and relocation checks, and WebAssembly module byte checks |
 | `parse/` | Stage0 source-unit acceptance plus token-stream regressions using `compiler/src/parser.sabre` itself |
 | `runtime/`, `packages/`, `tools/` | Stage0 programs checking runtime, package and tool helper behavior |
@@ -33,6 +34,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/unit/run_unit_tests.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/compile_fail/run_compile_fail_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/fuzz/fuzz_stage0.ps1 -Seed 1 -Iterations 100
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_emit_test.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/assembler/run_asm_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_elf_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_macho_tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_wasm_tests.ps1

@@ -296,10 +296,11 @@ Expressions:
   error. A binding named `len` still shadows the builtin.
 - `console.write(value)` where `value` is a `Text` value or a signed integer
   (`true`/`false` print as 1/0)
-- `file.save(path, content)` and `file.read(path)`: file I/O through the
+- `file.save(path, content[, byteCount])` and `file.read(path)`: file I/O through the
   KERNEL32 imports. `save` creates or truncates `path` and writes Text bytes
   or an array of octets. Array elements are checked to be in 0..255
-  before opening the destination. `read` returns the raw file bytes through
+  before opening the destination. The optional count writes a byte prefix
+  and is checked against the content length. `read` returns the raw file bytes through
   a Text descriptor. Paths are
   copied to a NUL-terminated scratch buffer and are limited to 259 bytes.
   `read` loads into the array heap and takes at most the remaining heap, so a
@@ -747,6 +748,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x12BE9 | `nativeBitOperator` | recognizes I32 bitwise syntax and selects x64 or AArch64 machine encodings |
 | 0x12D14 | `readDiskSource` | reads into `.source` at RVA 0x15000, validates the byte count, rejects raw NUL bytes and sets the comment scan boundaries |
 | 0x12DF9 | source encoding checks | shared UTF-8 validation for interpreter and native files, plus leading BOM handling |
+| 0x12F50 | `moduleSaveCount` | parses the optional prefix count for `file.save` before closing the builtin argument list |
 | 0x13000 | native output image | 5120-byte PE template, with a 4 KiB code section at 0x13200 and traps at 0x141D0 and 0x141E0. The ARM64 PE exit thunk is at 0x141F0. ELF emission uses the first 4608 bytes. |
 | 0x14400 | `nativeRegisterParams` | recognizes `I32` parameters, evaluates call arguments and encodes register moves for Win64, System V and AArch64 |
 | 0x1471F | `nativeInitRoot` | starts initialization dataflow; nearby routines update local assignment state and merge reaching paths |

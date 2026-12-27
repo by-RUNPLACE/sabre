@@ -1199,6 +1199,10 @@ Exact facts (`bootstrap/stage0/README.md`, `STATUS.md`, `seed.hex`):
   I/O exists only as `file.save` and `file.read` (`CreateFileA`/`WriteFile`/
   `ReadFile`/`CloseHandle`). In stage0, `file.save` accepts Text or arrays
   whose elements fit in U8. Array elements are written verbatim as octets.
+  An optional third argument is the number of bytes to write from the start
+  of the Text or octet array. It must be between zero and the input length.
+  Only selected array elements are checked and written. Omitting the count
+  writes the complete input.
   Parse errors print `SABRE: parse error` and exit 1;
   Win32 failures print `SABRE: io error` and exit 2.
 - The image has only `.text` and `.idata`, no `.pdata`, no relocations, a fixed

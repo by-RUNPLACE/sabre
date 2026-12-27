@@ -1,0 +1,29 @@
+# SABRE assembler
+
+`src/text.sabre` translates assembly source into records. `src/driver.sabre`
+lays out and resolves the records before encoding x86-64 and AArch64
+machine instructions. AArch64 reuses the instruction routines in
+`src/aarch64.sabre`. `src/main.sabre` reads a text file and writes the exact
+byte extent of the assembled program.
+
+The stage0 bundler concatenates the four SABRE modules in declaration
+order. The seed executes the assembler, and the SABRE ELF writer can wrap
+its raw output in an executable.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_assembler.ps1 -Output sabre-asm.sabre
+bootstrap/stage0/seed.exe sabre-asm.sabre x86_64 examples/assembler/exit42-x64.sasm entry.bin
+bootstrap/stage0/seed.exe linker/src/elf_image.sabre x86_64-linux entry.bin example.elf
+```
+
+For AArch64, use `aarch64`, `examples/assembler/exit42-arm64.sasm`, and
+`aarch64-linux`. Both examples pass 42 to the Linux exit syscall.
+
+This command accepts up to 1024 source bytes, 32 instruction or label
+records and 32 distinct names. The supported instruction forms are in
+[the assembler specification](../specification/assembler.md).
+
+`tests/assembler/run_asm_tests.ps1` checks the machine code and ELF images,
+including forward and backward references, signed immediates and rejection
+of malformed input. CI also runs the ELF examples under the two Linux loaders.

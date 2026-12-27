@@ -15,6 +15,8 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The SABRE assembler reads `.sasm` files and emits exact x86-64 and AArch64 instruction bytes. It checks all branch fixups before emission, and the stage0 assembler bundle and SABRE ELF linker build Linux fixtures. The local assembler suite covers both architectures and malformed inputs.
+- Stage0 `file.save` accepts a checked byte count for writing a prefix of Text or octet-array content.
 - Stage0 reads interpreter source files up to 65535 bytes into a non-executable PE section and rejects oversized files and raw NUL bytes. The interpreter and native compiler validate UTF-8 and accept a leading BOM. The seed stays at 82432 bytes. The stage0 suite passed 714 cases and the native suite passed 128 checks.
 - Native I32 expressions support bitwise complement, AND, XOR, OR and masked shifts with the specification's precedence. `tests/native/run_native_tests.ps1` passed 126 checks, including x64 execution and exact x64/AArch64 instruction encodings.
 - The SABRE Mach-O object writer emits x64 and ARM64 text objects with defined and undefined external symbols and branch relocations. The local object suite passed both architectures and the rejection checks.

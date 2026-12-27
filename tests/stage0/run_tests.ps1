@@ -420,6 +420,11 @@ $cases = @(
     @{ name = 'file.save rejects scalar content'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", 42); give 0; }"; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'file.save packs octets without encoding'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [0, 13, 128, 255]); value t = file.read(`"$ioRoundT`"); give (len(t) == 4) + (t[0] == 0) + (t[1] == 13) + (t[2] == 128) + (t[3] == 255); }"; exit = 5 },
     @{ name = 'file.save handles an empty octet array'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [1]); file.save(`"$ioRoundT`", []); give len(file.read(`"$ioRoundT`")); }"; exit = 0 },
+    @{ name = 'file.save writes only a selected octet prefix'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [42, 0, 256], 2); value out = file.read(`"$ioRoundT`"); give len(out) * 100 + out[0] + out[1]; }"; exit = 242 },
+    @{ name = 'file.save accepts an evaluated Text length'; source = "unit main() -> I32 { value text = `"abcd`"; file.save(`"$ioRoundT`", text, len(text) - 2); console.write(file.read(`"$ioRoundT`")); give 0; }"; exit = 0; output = 'ab' },
+    @{ name = 'file.save rejects a negative prefix length'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [1], -1); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.save rejects a prefix past the source'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", `"a`", 2); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.read does not accept a third argument'; source = "unit main() -> I32 { give len(file.read(`"$ioRoundT`", 0, 0)); }"; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'file.save rejects an octet below zero'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [0, -1]); give 0; }"; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'file.save rejects an octet above 255'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [256]); give 0; }"; exit = 1; output = 'SABRE: parse error' },
     # Entry model: the unit body runs. A routine named main is not an entry

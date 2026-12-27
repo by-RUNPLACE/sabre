@@ -1,0 +1,12 @@
+// Linux x86-64. Jump over the routine, call it, and pass its result to exit.
+jmp entry
+
+answer:
+    mov rax, 42
+    ret
+
+entry:
+    call answer
+    mov rdi, rax
+    mov rax, 60
+    syscall

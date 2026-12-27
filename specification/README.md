@@ -47,6 +47,7 @@ The table follows the compiler pipeline, then the tooling documents.
 | `sir.md` | SIR: the SABRE intermediate representation between THIR and XIR |
 | `optimizer.md` | SIR pass manager, dataflow framework, optimization passes |
 | `codegen.md` | XIR, instruction selection, x64 ABI lowering, register allocation, frames, object emission |
+| `assembler.md` | bootstrap assembly syntax, instruction forms and fixups |
 | `abi.md` | data layout, calling conventions, symbols, targets, runtime |
 | `mangling.md` | linker-level symbol names |
 | `ffi.md` | foreign declarations, value passing, safety boundary |

@@ -49,6 +49,13 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/native/run_native_tests.ps1 -ElfOutputDirectory $elfOutput -WindowsArmOutputDirectory $armOutput
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Assemble text and link ELF with SABRE tools
+        shell: pwsh
+        run: |
+          $elfOutput = Join-Path $env:RUNNER_TEMP 'sabre-elf'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/assembler/run_asm_tests.ps1 -ExecutionDirectory $elfOutput
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Save ELF test programs for Linux runners
         uses: actions/upload-artifact@v4
         with:

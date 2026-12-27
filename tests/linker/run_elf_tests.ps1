@@ -21,7 +21,7 @@ function Test-Image([string]$target, [int]$machine, [byte[]]$entry, [string]$ass
     $sourcePath = Join-Path $scratch "assemble-$target.sabre"
     $source = "$assembler`n$fixture".Replace("`r`n", "`n")
     $utf8 = [Text.UTF8Encoding]::new($false)
-    Assert-Elf ($utf8.GetByteCount($source) -lt 8192) "$target assembler fixture exceeds the stage0 source buffer"
+    Assert-Elf ($utf8.GetByteCount($source) -lt 65536) "$target assembler fixture exceeds the stage0 source buffer"
     [IO.File]::WriteAllText($sourcePath, $source, $utf8)
     Push-Location -LiteralPath $scratch
     try {

@@ -1,0 +1,450 @@
+unit sabre.assembler.text;
+
+expose record AssemblyInput {
+    source: Text;
+    cursor: I64;
+    wordStart: I64;
+    wordEnd: I64;
+    number: I64;
+}
+
+expose routine assemblyInput(source: Text) -> AssemblyInput {
+    give AssemblyInput { source: source, cursor: 0, wordStart: 0, wordEnd: 0, number: 0 };
+}
+
+routine sourceByte(source: Text, offset: I64) -> I64 {
+    select offset >= len(source) { true => { give -1; } }
+    give source[offset];
+}
+
+routine head(input: AssemblyInput) -> I64 {
+    give sourceByte(input.source, input.cursor);
+}
+
+routine advance(input: AssemblyInput) {
+    change scan = input;
+    scan.cursor = scan.cursor + 1;
+}
+
+routine horizontal(byte: I64) -> I64 {
+    give byte == 32 || byte == 9 || byte == 11 || byte == 12;
+}
+
+routine newline(byte: I64) -> I64 {
+    give byte == 10 || byte == 13;
+}
+
+routine skipSpace(input: AssemblyInput) {
+    repeat horizontal(head(input)) { advance(input); }
+}
+
+routine wordHead(byte: I64) -> I64 {
+    give byte == 95 || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122);
+}
+
+routine wordBody(byte: I64) -> I64 {
+    give wordHead(byte) || (byte >= 48 && byte <= 57);
+}
+
+routine readName(input: AssemblyInput) -> I64 {
+    skipSpace(input);
+    select wordHead(head(input)) == 0 { true => { give 0; } }
+    change scan = input;
+    scan.wordStart = scan.cursor;
+    repeat wordBody(head(scan)) { advance(scan); }
+    scan.wordEnd = scan.cursor;
+    give 1;
+}
+
+// At most eight ASCII bytes pack in a signed I64 without allocating Text.
+routine nameKey(input: AssemblyInput) -> I64 {
+    select input.wordEnd - input.wordStart > 8 { true => { give -1; } }
+    change index = input.wordStart;
+    change key = 0;
+    repeat index < input.wordEnd {
+        key = key * 256 + input.source[index];
+        index = index + 1;
+    }
+    give key;
+}
+
+routine digitValue(byte: I64) -> I64 {
+    select byte >= 48 && byte <= 57 { true => { give byte - 48; } }
+    value folded = byte | 32;
+    select folded >= 97 && folded <= 102 { true => { give folded - 87; } }
+    give -1;
+}
+
+routine skipSign(input: AssemblyInput) -> I64 {
+    select head(input) {
+        45 => { advance(input); give 1; }
+        43 => { advance(input); }
+    }
+    give 0;
+}
+
+routine readBase(input: AssemblyInput) -> I64 {
+    select head(input) != 48 { true => { give 10; } }
+    select sourceByte(input.source, input.cursor + 1) | 32 {
+        120 => { advance(input); advance(input); give 16; }
+        98 => { advance(input); advance(input); give 2; }
+        111 => { advance(input); advance(input); give 8; }
+    }
+    give 10;
+}
+
+routine readImmediate(input: AssemblyInput, allowHash: I64) -> I64 {
+    skipSpace(input);
+    select allowHash && head(input) == 35 { true => { advance(input); } }
+    value negative = skipSign(input);
+    value base = readBase(input);
+    // Accumulating negatively admits I64.min without an overflowing positive value.
+    value limit = -9223372036854775807 - negative;
+    change digits = 0;
+    change needsDigit = 1;
+    change result = 0;
+    repeat {
+        value byte = head(input);
+        value digit = digitValue(byte);
+        select digit >= 0 && digit < base {
+            true => {
+                select result < (limit + digit) / base { true => { give 0; } }
+                result = result * base - digit;
+                digits = digits + 1;
+                needsDigit = 0;
+                advance(input);
+            }
+            _ => {
+                select byte != 95 { true => { stop; } }
+                select needsDigit { true => { give 0; } }
+                needsDigit = 1;
+                advance(input);
+            }
+        }
+    }
+    select digits == 0 || needsDigit || wordBody(head(input)) { true => { give 0; } }
+    change scan = input;
+    select negative {
+        true => { scan.number = result; }
+        _ => { scan.number = -result; }
+    }
+    give 1;
+}
+
+routine x64Register(key: I64) -> I64 {
+    select key {
+        0x726178 => { give 0; } // rax
+        0x726378 => { give 1; } // rcx
+        0x726478 => { give 2; } // rdx
+        0x726278 => { give 3; } // rbx
+        0x727370 => { give 4; } // rsp
+        0x726270 => { give 5; } // rbp
+        0x727369 => { give 6; } // rsi
+        0x726469 => { give 7; } // rdi
+        0x7238 => { give 8; } // r8
+        0x7239 => { give 9; } // r9
+        0x723130 => { give 10; } // r10
+        0x723131 => { give 11; } // r11
+        0x723132 => { give 12; } // r12
+        0x723133 => { give 13; } // r13
+        0x723134 => { give 14; } // r14
+        0x723135 => { give 15; } // r15
+        _ => { give -1; }
+    }
+}
+
+routine armRegister(input: AssemblyInput) -> I64 {
+    value start = input.wordStart;
+    value width = input.wordEnd - start;
+    select width < 2 || width > 3 || input.source[start] != 120 { true => { give -1; } }
+    value first = digitValue(input.source[start + 1]);
+    select first < 0 || first > 9 { true => { give -1; } }
+    select width == 2 { true => { give first; } }
+    value last = digitValue(input.source[start + 2]);
+    value register = first * 10 + last;
+    select first == 0 || last < 0 || last > 9 || register > 30 { true => { give -1; } }
+    give register;
+}
+
+routine readRegister(input: AssemblyInput, machine: I64) -> I64 {
+    select readName(input) == 0 { true => { give -1; } }
+    select machine { 183 => { give armRegister(input); } }
+    give x64Register(nameKey(input));
+}
+
+routine comma(input: AssemblyInput) -> I64 {
+    skipSpace(input);
+    select head(input) != 44 { true => { give 0; } }
+    advance(input);
+    give 1;
+}
+
+routine comment(input: AssemblyInput) -> I64 {
+    give head(input) == 47 && sourceByte(input.source, input.cursor + 1) == 47;
+}
+
+routine skipComment(input: AssemblyInput) -> I64 {
+    repeat head(input) >= 0 && newline(head(input)) == 0 {
+        select head(input) == 0 { true => { give -1001; } }
+        advance(input);
+    }
+    give 0;
+}
+
+routine lineEnd(input: AssemblyInput) -> I64 {
+    skipSpace(input);
+    select comment(input) { true => { give skipComment(input); } }
+    select head(input) < 0 || newline(head(input)) { true => { give 0; } }
+    give -1001;
+}
+
+routine lineBreaks(input: AssemblyInput) -> I64 {
+    repeat {
+        skipSpace(input);
+        select comment(input) {
+            true => {
+                select skipComment(input) != 0 { true => { give -1001; } }
+            }
+        }
+        select newline(head(input)) == 0 { true => { give 0; } }
+        advance(input);
+    }
+    give 0;
+}
+
+routine sameName(input: AssemblyInput, start: I64, end: I64) -> I64 {
+    value width = input.wordEnd - input.wordStart;
+    select end - start != width { true => { give 0; } }
+    change index = 0;
+    repeat index < width {
+        select input.source[start + index] != input.source[input.wordStart + index] { true => { give 0; } }
+        index = index + 1;
+    }
+    give 1;
+}
+
+// Symbols are interned by exact source spans. Their indices are assembler IDs.
+routine internName(input: AssemblyInput, symbols) -> I64 {
+    change index = 0;
+    repeat index < symbols[0] {
+        select sameName(input, symbols[1 + index * 2], symbols[2 + index * 2]) {
+            true => { give index; }
+        }
+        index = index + 1;
+    }
+    select 2 + index * 2 >= len(symbols) { true => { give -5009; } }
+    change names = symbols;
+    names[1 + index * 2] = input.wordStart;
+    names[2 + index * 2] = input.wordEnd;
+    names[0] = index + 1;
+    give index;
+}
+
+routine readLabel(input: AssemblyInput, symbols) -> I64 {
+    select readName(input) == 0 { true => { give -5003; } }
+    give internName(input, symbols);
+}
+
+routine x64Mnemonic(key: I64) -> I64 {
+    select key {
+        0x6D6F76 => { give 1; } // mov
+        0x6A6D7038 => { give 4; } // jmp8
+        0x6A6D70 => { give 5; } // jmp
+        0x726574 => { give 6; } // ret
+        0x73797363616C6C => { give 8; } // syscall
+        0x63616C6C => { give 9; } // call
+        0x6E6F70 => { give 12; } // nop
+        0x616464 => { give 64; } // add
+        0x6F72 => { give 65; } // or
+        0x616E64 => { give 66; } // and
+        0x737562 => { give 67; } // sub
+        0x786F72 => { give 68; } // xor
+        0x636D70 => { give 69; } // cmp
+        0x74657374 => { give 70; } // test
+        0x6A65 => { give 132; } // je
+        0x6A6E65 => { give 133; } // jne
+        0x6A6C => { give 140; } // jl
+        0x6A6765 => { give 141; } // jge
+        0x6A6C65 => { give 142; } // jle
+        0x6A67 => { give 143; } // jg
+        _ => { give 0; }
+    }
+}
+
+routine armMnemonic(key: I64) -> I64 {
+    select key {
+        0x6D6F767A => { give 20; } // movz
+        0x737663 => { give 21; } // svc
+        0x62 => { give 22; } // b
+        0x626C => { give 23; } // bl
+        0x726574 => { give 24; } // ret
+        0x6E6F70 => { give 25; } // nop
+        0x616464 => { give 26; } // add
+        0x737562 => { give 27; } // sub
+        0x6D6F76 => { give 28; } // mov
+        _ => { give 0; }
+    }
+}
+
+routine readX64Move(input: AssemblyInput, record) -> I64 {
+    value first = readRegister(input, 62);
+    select first < 0 || comma(input) == 0 { true => { give -5003; } }
+    change slot = record;
+    slot[1] = first;
+    skipSpace(input);
+    select wordHead(head(input)) {
+        true => {
+            slot[0] = 11;
+            slot[2] = readRegister(input, 62);
+            select slot[2] < 0 { true => { give -5003; } }
+        }
+        _ => {
+            select readImmediate(input, 0) == 0 { true => { give -5003; } }
+            slot[2] = input.number;
+        }
+    }
+    give lineEnd(input);
+}
+
+routine x64Operands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
+    change slot = record;
+    slot[0] = kind;
+    select kind {
+        0 => { give -5001; }
+        1 => { give readX64Move(input, record); }
+        4 => {}
+        5 => {}
+        9 => {}
+        _ => {
+            select kind >= 128 {
+                true => {
+                    value label = readLabel(input, symbols);
+                    select label < 0 { true => { give label; } }
+                    slot[0] = 10;
+                    slot[1] = kind - 128;
+                    slot[2] = label;
+                    give lineEnd(input);
+                }
+            }
+            select kind >= 64 {
+                true => {
+                    value first = readRegister(input, 62);
+                    select first < 0 || comma(input) == 0 { true => { give -5003; } }
+                    value second = readRegister(input, 62);
+                    select second < 0 { true => { give -5003; } }
+                    slot[0] = 3;
+                    slot[1] = kind - 64;
+                    slot[2] = first;
+                    slot[3] = second;
+                }
+            }
+            give lineEnd(input);
+        }
+    }
+    value label = readLabel(input, symbols);
+    select label < 0 { true => { give label; } }
+    slot[1] = label;
+    give lineEnd(input);
+}
+
+routine readMovz(input: AssemblyInput, record) -> I64 {
+    change slot = record;
+    slot[1] = readRegister(input, 183);
+    select slot[1] < 0 || comma(input) == 0 || readImmediate(input, 1) == 0 { true => { give -5003; } }
+    slot[2] = input.number;
+    select comma(input) {
+        true => {
+            select readImmediate(input, 1) == 0 { true => { give -5003; } }
+            slot[3] = input.number;
+        }
+    }
+    give lineEnd(input);
+}
+
+routine readArmRegisters(input: AssemblyInput, record, kind: I64) -> I64 {
+    change slot = record;
+    slot[1] = readRegister(input, 183);
+    select slot[1] < 0 || comma(input) == 0 { true => { give -5003; } }
+    slot[2] = readRegister(input, 183);
+    select slot[2] < 0 { true => { give -5003; } }
+    select kind != 28 {
+        true => {
+            select comma(input) == 0 { true => { give -5003; } }
+            slot[3] = readRegister(input, 183);
+            select slot[3] < 0 { true => { give -5003; } }
+        }
+    }
+    give lineEnd(input);
+}
+
+routine armOperands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
+    change slot = record;
+    slot[0] = kind;
+    select kind {
+        0 => { give -5001; }
+        20 => { give readMovz(input, record); }
+        21 => {
+            select readImmediate(input, 1) == 0 { true => { give -5003; } }
+            slot[1] = input.number;
+        }
+        22 => {}
+        23 => {}
+        24 => { give lineEnd(input); }
+        25 => { give lineEnd(input); }
+        _ => { give readArmRegisters(input, record, kind); }
+    }
+    select kind == 22 || kind == 23 {
+        true => {
+            value label = readLabel(input, symbols);
+            select label < 0 { true => { give label; } }
+            slot[1] = label;
+        }
+    }
+    give lineEnd(input);
+}
+
+routine parseLine(input: AssemblyInput, record, symbols, machine: I64) -> I64 {
+    select readName(input) == 0 { true => { give -1001; } }
+    skipSpace(input);
+    select head(input) == 58 {
+        true => {
+            advance(input);
+            value label = internName(input, symbols);
+            select label < 0 { true => { give label; } }
+            change slot = record;
+            slot[0] = 7;
+            slot[1] = label;
+            give lineEnd(input);
+        }
+    }
+    value key = nameKey(input);
+    select machine { 183 => { give armOperands(input, record, symbols, armMnemonic(key)); } }
+    give x64Operands(input, record, symbols, x64Mnemonic(key));
+}
+
+// symbols is [count, byteStart, byteEnd, ...]. records has four words per row.
+expose routine parseAssembly(input: AssemblyInput, records, symbols, machine: I64) -> I64 {
+    select machine != 62 && machine != 183 { true => { give -5001; } }
+    select len(symbols) == 0 { true => { give -5009; } }
+    change names = symbols;
+    names[0] = 0;
+    change output = records;
+    change row = [0, 0, 0, 0];
+    change index = 0;
+    repeat {
+        value spaces = lineBreaks(input);
+        select spaces < 0 { true => { give spaces; } }
+        select head(input) < 0 { true => { give index / 4; } }
+        select index + 4 > len(output) { true => { give -5009; } }
+        row[1] = 0;
+        row[2] = 0;
+        row[3] = 0;
+        value status = parseLine(input, row, names, machine);
+        select status < 0 { true => { give status; } }
+        output[index] = row[0];
+        output[index + 1] = row[1];
+        output[index + 2] = row[2];
+        output[index + 3] = row[3];
+        index = index + 4;
+    }
+}

@@ -1,0 +1,49 @@
+# SABRE assembler
+
+The bootstrap assembler accepts a flat instruction stream for `x86_64` or
+`aarch64` and writes a raw binary. Labels have byte offsets from the start
+of the stream. The assembler resolves all references before writing an
+output file. The linker can place a position-independent stream in an
+executable image.
+
+Each line contains one instruction, one label definition, or whitespace.
+A `//` comment extends to the end of the line. Comments may follow an
+instruction or label. Line endings are LF, CRLF or CR. Mnemonics and
+register names use lowercase ASCII. Labels are case-sensitive and use ASCII
+letters, digits and underscores, with a letter or underscore first.
+Definitions end with `:` and may precede or follow references.
+
+Operands are separated by commas. Integers use decimal or the `0x`, `0b`
+and `0o` prefixes, with optional sign and single underscores separating
+digits. AArch64 immediates may begin with `#`.
+
+| x86-64 | Operands |
+| --- | --- |
+| `mov` | register and signed I64 immediate, or two registers |
+| `add`, `or`, `and`, `sub`, `xor`, `cmp`, `test` | two registers |
+| `jmp`, `jmp8`, `call` | label |
+| `je`, `jne`, `jl`, `jle`, `jg`, `jge` | label |
+| `nop`, `ret`, `syscall` | none |
+
+The register set is `rax rcx rdx rbx rsp rbp rsi rdi r8` through `r15`.
+`jmp8` uses a signed 8-bit displacement. The other branch and call forms
+use signed 32-bit displacements from the end of the instruction.
+
+| AArch64 | Operands |
+| --- | --- |
+| `movz` | register, unsigned 16-bit immediate and optional shift (`0`, `16`, `32`, `48`) |
+| `mov` | two registers |
+| `add`, `sub` | three registers |
+| `b`, `bl` | label |
+| `svc` | unsigned 16-bit immediate |
+| `nop`, `ret` | none |
+
+Registers are `x0` through `x30`. Each instruction uses four bytes in
+little-endian order. Branch displacements are signed words measured from
+the branch instruction.
+
+The assembler reports malformed source with E1001, unsupported
+instructions with E5001, invalid operands with E5003, insufficient buffer
+capacity with E5009, unresolved labels with E6001, out-of-range branch
+displacements with E6002 and duplicate labels with E6003. The bootstrap
+executable-output command supports Linux ELF64 on both architectures.
