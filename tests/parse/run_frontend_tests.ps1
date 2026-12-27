@@ -21,6 +21,11 @@ function Reject([byte[]]$source, [string]$expected, [string]$option = '--tokens'
     Check ($LASTEXITCODE -eq 1 -and $result -ceq $expected) "expected '$expected', got '$result'"
 }
 
+function Check-SyntaxFile([string]$file) {
+    $result = & $seed $frontend --check-syntax $file
+    Check ($LASTEXITCODE -eq 0 -and -not $result) "valid syntax rejected for $file ($result)"
+}
+
 $tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
 $scratch = Join-Path $tempRoot ('sabre-frontend-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
@@ -65,11 +70,36 @@ try {
     Write-Output 'PASS invalid encodings, literals, comments and capacity diagnostics'
 
     [IO.File]::WriteAllText($inputFile, 'unit main() -> I32 { /* through lexer */ give 2 + (3 * 4); }', $utf8)
-    $result = & $seed $frontend --check-syntax $inputFile
-    Check ($LASTEXITCODE -eq 0 -and -not $result) 'valid syntax through compiler CLI'
+    Check-SyntaxFile $inputFile
+    Check-SyntaxFile (Join-Path $root 'examples/stage0/native_control.sabre')
+    $control = @'
+unit sample.stage;
+use sample.math as math;
+private routine f(borrow x: I32) -> I32 { give x as I32; }
+unit main() -> I32 {
+    change y: I32;
+    y = [1, 2,][0];
+    repeat item in [1, 2] { y += item; }
+    repeat y < 12 { y <<= 1; }
+    defer { (); }
+    unsafe { (); }
+    give f(y);
+}
+'@
+    [IO.File]::WriteAllText($inputFile, $control, $utf8)
+    Check-SyntaxFile $inputFile
     Reject ($utf8.GetBytes('unit main() { give (1; }')) 'E1001: unexpected token at byte 21' '--check-syntax'
     Reject ($utf8.GetBytes('unit main() {} 0')) 'E1001: unexpected token at byte 15' '--check-syntax'
-    Write-Output 'PASS source reaches the parser and malformed source is rejected'
+    foreach ($case in @(
+        @{ source = 'unit main() { f() = 1; }'; marker = '=' }
+        @{ source = 'unit main() { repeat {} until 1 }'; marker = '}'; last = $true }
+        @{ source = 'unit main() { select 1 {} }'; marker = '}' }
+        @{ source = 'routine f(x: ) {}'; marker = ')' }
+    )) {
+        $offset = if ($case.last) { $case.source.LastIndexOf($case.marker) } else { $case.source.IndexOf($case.marker) }
+        Reject ($utf8.GetBytes($case.source)) "E1001: unexpected token at byte $offset" '--check-syntax'
+    }
+    Write-Output 'PASS source reaches the file parser, with control flow and precise syntax rejection'
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
     if ((Split-Path -Parent $resolvedScratch) -eq $tempRoot) {

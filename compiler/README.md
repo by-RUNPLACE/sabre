@@ -45,10 +45,13 @@ architecture-level extensions described in `../targets/`.
 ## Status
 
 `src/lexer.sabre` scans UTF-8 source into tokens and byte spans and
-`src/parser.sabre` consumes the stream. The syntax command handles one
-parameterless unit with an optional single-name return type. Its statements
-are supported expression statements, `value` bindings, `give`, `stop`,
-`skip` and nested blocks. The AST retains literal and name source offsets.
+`src/parser.sabre` consumes the stream. The syntax command handles module
+headers, imports, routines and units with parameter modes and simple type
+names. In a body it accepts bindings, compound assignments, all four
+`repeat` forms, `select` with literal, binding or wildcard patterns,
+`unsafe`, `defer`, block and jump statements. Expressions include
+calls, field access, indexing, arrays, the unit literal and casts to a
+simple type name. The AST retains literal and name source offsets.
 The native entry path lowers the AST with `src/hir.sabre`, resolves local
 names and enforces I32 for its subset.
 The general resolver, type checker, ownership analysis and IR remain
