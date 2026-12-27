@@ -46,12 +46,15 @@ architecture-level extensions described in `../targets/`.
 
 `src/lexer.sabre` scans UTF-8 source into tokens and byte spans and
 `src/parser.sabre` consumes the stream. The syntax command handles module
-headers, imports, routines and units with parameter modes and simple type
-names. In a body it accepts bindings, compound assignments, all four
-`repeat` forms, `select` with literal, binding or wildcard patterns,
-`unsafe`, `defer`, block and jump statements. Expressions include
-calls, field access, indexing, arrays, the unit literal and casts to a
-simple type name. The AST retains literal and name source offsets.
+headers, imports, routines, units, records, variants, aliases, contracts,
+extensions, foreign blocks, checks and meta declarations. Type forms include
+paths, nested generics, constrained parameters, slices, arrays, routine
+types, references and Unit. In a body it accepts bindings, compound
+assignments, all four `repeat` forms, `select` with payload and array
+patterns, `within`, `parallel`, `unsafe`, `defer`, blocks and jumps.
+Expressions include calls with named arguments, field access, indexing,
+arrays, record literals, the unit literal and casts to a simple type name.
+These commands validate syntax. The AST retains literal and name source offsets.
 The native entry path lowers the AST with `src/hir.sabre`, resolves local
 names and enforces I32 for its subset.
 The general resolver, type checker, ownership analysis and IR remain

@@ -74,8 +74,9 @@ Stage0 passed 726 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
 and packages 30. The parse suite checked 168 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
-byte spans, lexical failures and file syntax, including the toolchain's
-native control-flow example. The entry suite compiled
+byte spans, lexical failures and file syntax, including the native
+control-flow example, generic declarations and complex patterns.
+The entry suite compiled
 and linked 16 programs and ran the four Windows x64 outputs locally.
 Five WebAssembly modules passed runtime checks for signed values and traps.
 The ELF object suite checked three object variants and linked three Linux

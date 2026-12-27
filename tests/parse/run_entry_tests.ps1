@@ -125,6 +125,7 @@ try {
     Build-Wasm 'zero-divisor' $division 'trap' ([byte[]]@(0))
     Reject-Entry 'give 2147483648;' 'E3001'
     Reject-Entry 'value n: U32 = 42; give n;' 'E3001'
+    Reject-Entry 'value n: Array<I32> = 42; give n;' 'E3001'
     Reject-Entry 'give missing + (1 / 0);' 'E2001'
     Reject-Entry 'value n = 1; value n = 2; give n;' 'E2015'
     Reject-Entry 'give 1 == (1 / 0);' 'E5001'

@@ -44,13 +44,18 @@ expose routine hir_kind_of(kind: I64) -> I64 {
     give hir_error();
 }
 
-// Entry declarations keep raw source offsets for names and type annotations.
-// The absence of a type annotation is -1 since byte zero is a valid offset.
+// Entry declarations keep source offsets for names and simple annotations.
+// -1 is absent. -2 is a type form outside the entry compiler's subset.
 routine lowerDeclaration(kind: I64, node) -> I64 {
     value name = ast_child1(node);
     value annotation = ast_child2(node);
     change typeOffset = -1;
-    select annotation != 0 { true => { typeOffset = ast_child1(annotation); } }
+    select annotation != 0 {
+        true => {
+            typeOffset = -2;
+            select ast_kind(annotation) == 1 { true => { typeOffset = ast_child1(annotation); } }
+        }
+    }
     give [kind, ast_child1(name), typeOffset, hir_lower(ast_child3(node))];
 }
 

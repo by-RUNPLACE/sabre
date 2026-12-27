@@ -5,8 +5,10 @@
 // token.sabre; 20 binary [op, lhs, rhs]; 21 unary [op, operand];
 // 30 call [callee, args]; 31 field [base, name]; 32 index [base, index];
 // 33 args [previous, argument] (previous 33 or 0); 34 array [args];
-// 35 unit literal []; 36 cast [operand, type]; 100 statements
-// [statement, next] (next 100 or 0); 101 block [statements];
+// 35 unit literal []; 36 cast [operand, type]; 37 record [path, fields];
+// 38 named argument or field initializer [name, expression];
+// 40 array pattern; 41 variant pattern; 42 named subpattern.
+// 100 statement list [statement, next] (next 100 or 0); 101 block [statements];
 // 102 unit [name, return type or 0, body]; 103 give [value] or [];
 // 104 jump [token kind] (126 stop, 127 skip);
 // 105 value and 106 change [name, type or 0, initializer or 0];
@@ -14,9 +16,14 @@
 // 109 repeat [form, condition or 0, body] or [3, name, sequence, body];
 // 110 select [scrutinee, reverse arm list]; 111 arm [previous, pattern, body];
 // 112 scoped statement [keyword, body];
-// 113 routine or unit [keyword, name, parameters, type or 0, body];
+// 113 routine or unit [keyword, name, generic parameters, parameters, result, body];
 // 114 parameter [mode, name, type or 0]; 115 program [previous, visibility, declaration];
 // 119 module header or import [keyword, path, alias or 0].
+// Type nodes use 50..54: generic path, unit, array or slice, routine, borrow.
+// Declaration nodes use 270..279: record, variant, alias, field, case,
+// check, generic parameter, foreign, contract and extend. Lists use node 33.
+// 280 within or parallel [keyword, name or 0, expression or 0, body];
+// 281 meta [block or routine].
 // -1 is the parser's error value, not a node.
 unit sabre.compiler.ast;
 
@@ -62,10 +69,10 @@ expose routine ast_is_atom(kind: I64) -> I64 {
 }
 expose routine ast_is_expr(kind: I64) -> I64 {
     value atom = ast_is_atom(kind);
-    give atom || kind == 20 || kind == 21 || (kind >= 30 && kind <= 32) || (kind >= 34 && kind <= 36);
+    give atom || kind == 20 || kind == 21 || (kind >= 30 && kind <= 32) || (kind >= 34 && kind <= 37);
 }
 expose routine ast_is_stmt(kind: I64) -> I64 {
-    give kind == 101 || (kind >= 103 && kind <= 107) || kind == 109 || kind == 110 || kind == 112;
+    give kind == 101 || (kind >= 103 && kind <= 107) || kind == 109 || kind == 110 || kind == 112 || kind == 280;
 }
 expose routine ast_is_list(kind: I64) -> I64 {
     give kind == 33 || kind == 100 || kind == 111 || kind == 115;

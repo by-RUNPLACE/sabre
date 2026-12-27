@@ -88,6 +88,63 @@ unit main() -> I32 {
 '@
     [IO.File]::WriteAllText($inputFile, $control, $utf8)
     Check-SyntaxFile $inputFile
+    $declarations = @'
+record Container<T conforms Display + Order> {
+    data: [core.Maybe<wrap.Cell<T>>; 4];
+}
+variant Choice<T> { None, Some(item: borrow T), }
+alias Handler<T> = routine([T], mutate T) -> T;
+routine identity<T>(x: T) -> T { give x; }
+check "types" { give (); }
+'@
+    [IO.File]::WriteAllText($inputFile, $declarations, $utf8)
+    Check-SyntaxFile $inputFile
+    $interfaces = @'
+contract Measure<T> {
+    alias Item;
+    routine measure(borrow self) -> I32;
+    routine base() -> I32 { give 2; }
+}
+extend Container<I32> conforms Measure<I32> {
+    alias Item = I32;
+    routine measure(borrow self) -> I32 { give 42; }
+}
+foreign "native" { routine touch(p: U64) -> I32; }
+'@
+    [IO.File]::WriteAllText($inputFile, $interfaces, $utf8)
+    Check-SyntaxFile $inputFile
+    $constructors = @'
+record User { name: Text; age: U32; }
+extend User {
+    routine describe(borrow self) -> Text { give "User: " + self.name; }
+}
+unit main() -> I32 {
+    value user = User { name: "Ada", age: 36 };
+    value box = Box<I32> { item: 42 };
+    console.write(user.describe());
+    give read(item: box);
+}
+'@
+    [IO.File]::WriteAllText($inputFile, $constructors, $utf8)
+    Check-SyntaxFile $inputFile
+    $patterns = @'
+meta routine meaning() -> I32 { give 42; }
+meta { (); }
+unit main() -> I32 {
+    within valueScope = acquire() { (); }
+    parallel item in [1, 2] { (); }
+    parallel { (); }
+    select result {
+        Result.Ok(payload: [42, _]) => { give 42; }
+        Result.Err(-1) => { give 1; }
+        _ => { give 0; }
+    }
+}
+'@
+    [IO.File]::WriteAllText($inputFile, $patterns, $utf8)
+    Check-SyntaxFile $inputFile
+    [IO.File]::WriteAllText($inputFile, 'unit main() { value nested: Box<Box<I32>>=1; }', $utf8)
+    Check-SyntaxFile $inputFile
     Reject ($utf8.GetBytes('unit main() { give (1; }')) 'E1001: unexpected token at byte 21' '--check-syntax'
     Reject ($utf8.GetBytes('unit main() {} 0')) 'E1001: unexpected token at byte 15' '--check-syntax'
     foreach ($case in @(
@@ -95,11 +152,14 @@ unit main() -> I32 {
         @{ source = 'unit main() { repeat {} until 1 }'; marker = '}'; last = $true }
         @{ source = 'unit main() { select 1 {} }'; marker = '}' }
         @{ source = 'routine f(x: ) {}'; marker = ')' }
+        @{ source = 'record R<T> { item: [T 4]; }'; marker = '4' }
+        @{ source = 'variant Empty<T> {}'; marker = '}' }
+        @{ source = 'foreign "c" { routine f() {} }'; marker = '{'; last = $true }
     )) {
         $offset = if ($case.last) { $case.source.LastIndexOf($case.marker) } else { $case.source.IndexOf($case.marker) }
         Reject ($utf8.GetBytes($case.source)) "E1001: unexpected token at byte $offset" '--check-syntax'
     }
-    Write-Output 'PASS source reaches the file parser, with control flow and precise syntax rejection'
+    Write-Output 'PASS file parser accepts control flow and type declarations and rejects malformed syntax'
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
     if ((Split-Path -Parent $resolvedScratch) -eq $tempRoot) {

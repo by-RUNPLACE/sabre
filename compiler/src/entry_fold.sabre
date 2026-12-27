@@ -171,7 +171,7 @@ expose routine foldMain(source: Text, tree, bindings) -> I64 {
         select stmt == 0 { true => { give 2147483650; } }
         select stmt[0] {
             16 => {
-                select stmt[2] >= 0 && !isI32(source, stmt[2]) { true => { give 2147483652; } }
+                select stmt[2] != -1 && !isI32(source, stmt[2]) { true => { give 2147483652; } }
                 value name = stmt[1];
                 select lookup(ctx, name) >= 0 { true => { give 2147483653; } }
                 value slot = ctx[2] * 2;

@@ -2,7 +2,7 @@
 // Tokens: I64 array, word = kind + payload * 256 (kind = t & 255, payload = t >> 8).
 // Kinds 0..9 and keywords 100..134 mirror token.sabre. Punctuation and
 // operators use the ids emitted by lexer.sabre.
-// ctx = [cursor, tokens]; nodes are arrays; -1 is an error.
+// ctx = [cursor, tokens, beforeBlock?]; nodes are arrays; -1 is an error.
 unit sabre.compiler.parser;
 
 expose routine peek(ctx) -> I64 {
@@ -45,7 +45,7 @@ routine atom(ctx, kind) -> I64 {
 routine group(ctx) -> I64 {
     bump(ctx);
     select consume(ctx, 137) { true => { give [35]; } }
-    value inner = parse_expr(ctx);
+    value inner = expressionMode(ctx, 0);
     select inner == -1 { true => { give -1; } }
     select peek(ctx) != 137 { true => { give -1; } }
     bump(ctx);
@@ -59,7 +59,7 @@ routine ptail(ctx, base) -> I64 {
     select kind == 140 {
         1 => {
             bump(ctx);
-            value index = parse_expr(ctx);
+            value index = expressionMode(ctx, 0);
             select index == -1 { true => { give -1; } }
             select peek(ctx) != 141 { true => { give -1; } }
             bump(ctx);
@@ -73,7 +73,69 @@ routine ptail(ctx, base) -> I64 {
             give ptail(ctx, [31, base, atom(ctx, 1)]);
         }
     }
+    select permitsRecord(ctx) && namePath(base) {
+        true => {
+            select kind == 138 { true => { give ptail(ctx, recordLiteral(ctx, base)); } }
+            select kind == 202 && recordTypeAhead(ctx) {
+                true => {
+                    bump(ctx);
+                    value path = typeArguments(ctx, base);
+                    select path == -1 || peek(ctx) != 138 { true => { give -1; } }
+                    give ptail(ctx, recordLiteral(ctx, path));
+                }
+            }
+        }
+    }
     give base;
+}
+
+routine permitsRecord(ctx) -> Bool {
+    select len(ctx) < 3 { true => { give true; } }
+    give ctx[2] == 0;
+}
+
+routine namePath(node) -> Bool {
+    select node[0] {
+        1 => { give true; }
+        31 => { give namePath(node[1]); }
+        _ => { give false; }
+    }
+}
+
+routine recordTypeAhead(ctx) -> Bool {
+    change depth = 1;
+    change distance = 1;
+    repeat {
+        value kind = peekAt(ctx, distance);
+        select kind {
+            0 => { give false; }
+            138 => { give false; }
+            139 => { give false; }
+            202 => { depth = depth + 1; }
+            204 => { depth = depth - 1; }
+            209 => { depth = depth - 2; }
+        }
+        select depth <= 0 {
+            true => { give depth == 0 && peekAt(ctx, distance + 1) == 138; }
+        }
+        distance = distance + 1;
+    }
+}
+
+routine recordLiteral(ctx, path) -> I64 {
+    bump(ctx);
+    select consume(ctx, 139) { true => { give [37, path, 0]; } }
+    change fields = 0;
+    repeat {
+        select peek(ctx) != 1 { true => { give -1; } }
+        value name = atom(ctx, 1);
+        select !consume(ctx, 143) { true => { give -1; } }
+        value initializer = expressionMode(ctx, 0);
+        select initializer == -1 { true => { give -1; } }
+        fields = [33, fields, [38, name, initializer]];
+        select consume(ctx, 139) { true => { give [37, path, fields]; } }
+        select !consume(ctx, 142) { true => { give -1; } }
+    }
 }
 
 routine call(ctx, base) -> I64 {
@@ -85,8 +147,16 @@ routine call(ctx, base) -> I64 {
 
 routine parseItems(ctx, list, closing: I64) -> I64 {
     select consume(ctx, closing) { true => { give list; } }
-    value argument = parse_expr(ctx);
+    change name = 0;
+    select closing == 137 && peek(ctx) == 1 && peekAt(ctx, 1) == 143 {
+        true => {
+            name = atom(ctx, 1);
+            bump(ctx);
+        }
+    }
+    change argument = expressionMode(ctx, 0);
     select argument == -1 { true => { give -1; } }
+    select name != 0 { true => { argument = [38, name, argument]; } }
     value node = [33, list, argument];
     select consume(ctx, closing) { true => { give node; } }
     select consume(ctx, 142) { true => { give parseItems(ctx, node, closing); } }
@@ -135,6 +205,23 @@ routine parseCast(ctx) -> I64 {
 
 expose routine parse_expr(ctx) -> I64 { give bin_tail(ctx, 1, parseCast(ctx)); }
 
+routine expressionMode(ctx, mode: I64) -> I64 {
+    change state = ctx;
+    select len(state) < 3 {
+        true => {
+            value nested = [state[0], state[1], mode];
+            value node = parse_expr(nested);
+            state[0] = nested[0];
+            give node;
+        }
+    }
+    value previous = state[2];
+    state[2] = mode;
+    value node = parse_expr(state);
+    state[2] = previous;
+    give node;
+}
+
 expose routine parse_term(ctx) -> I64 { give bin_tail(ctx, 9, parseCast(ctx)); }
 
 routine bin_tail(ctx, min, left) -> I64 {
@@ -180,6 +267,8 @@ expose routine parse_statement(ctx) -> I64 {
         12 => { give block(ctx); }
         6 => { give scopedStatement(ctx); } // unsafe
         7 => { give scopedStatement(ctx); } // defer
+        16 => { give contextStatement(ctx); } // within
+        17 => { give contextStatement(ctx); } // parallel
         0 => { give expressionStatement(ctx); }
         _ => { give 0 - 1; }
     }
@@ -193,8 +282,8 @@ routine binding(ctx) -> I64 {
     change typeName = 0;
     select consume(ctx, 143) {
         true => {
-            select peek(ctx) != 1 { true => { give -1; } }
-            typeName = atom(ctx, 1);
+            typeName = parseType(ctx);
+            select typeName == -1 { true => { give -1; } }
         }
     }
     select mutable && typeName != 0 && consume(ctx, 144) {
@@ -249,14 +338,14 @@ routine repeatStatement(ctx) -> I64 {
         true => {
             value name = atom(ctx, 1);
             bump(ctx);
-            value sequence = parse_expr(ctx);
+            value sequence = expressionMode(ctx, 1);
             select sequence == -1 { true => { give -1; } }
             value body = block(ctx);
             select body == -1 { true => { give -1; } }
             give [109, 3, name, sequence, body];
         }
     }
-    value condition = parse_expr(ctx);
+    value condition = expressionMode(ctx, 1);
     select condition == -1 { true => { give -1; } }
     value body = block(ctx);
     select body == -1 { true => { give -1; } }
@@ -266,15 +355,62 @@ routine repeatStatement(ctx) -> I64 {
 routine pattern(ctx) -> I64 {
     select consume(ctx, 149) { true => { give [149]; } }
     value kind = peek(ctx);
-    select (kind >= 1 && kind <= 3) || (kind >= 7 && kind <= 9) || kind == 116 || kind == 117 {
+    select kind == 1 {
+        true => {
+            value path = pathTail(ctx, atom(ctx, 1));
+            select path == -1 { true => { give -1; } }
+            select path[0] == 31 && consume(ctx, 136) {
+                true => {
+                    value fields = patternList(ctx, 137);
+                    select fields == -1 { true => { give -1; } }
+                    give [41, path, fields];
+                }
+            }
+            give path;
+        }
+    }
+    select kind == 140 {
+        true => {
+            bump(ctx);
+            value elements = patternList(ctx, 141);
+            select elements == -1 { true => { give -1; } }
+            give [40, elements];
+        }
+    }
+    select kind == 217 {
+        true => {
+            bump(ctx);
+            value number = peek(ctx);
+            select number != 2 && number != 7 { true => { give -1; } }
+            give [21, kind, atom(ctx, number)];
+        }
+    }
+    select kind == 2 || kind == 3 || (kind >= 7 && kind <= 9) || kind == 116 || kind == 117 {
         true => { give atom(ctx, kind); }
     }
     give -1;
 }
 
+routine patternList(ctx, closing: I64) -> I64 {
+    select consume(ctx, closing) { true => { give 0; } }
+    change items = 0;
+    repeat {
+        change name = 0;
+        select closing == 137 && peek(ctx) == 1 && peekAt(ctx, 1) == 143 {
+            true => { name = atom(ctx, 1); bump(ctx); }
+        }
+        change node = pattern(ctx);
+        select node == -1 { true => { give -1; } }
+        select name != 0 { true => { node = [42, name, node]; } }
+        items = [33, items, node];
+        select consume(ctx, closing) { true => { give items; } }
+        select !consume(ctx, 142) { true => { give -1; } }
+    }
+}
+
 routine selectStatement(ctx) -> I64 {
     bump(ctx);
-    value scrutinee = parse_expr(ctx);
+    value scrutinee = expressionMode(ctx, 1);
     select scrutinee == -1 || !consume(ctx, 138) { true => { give -1; } }
     change arms = 0;
     repeat peek(ctx) != 139 {
@@ -295,6 +431,27 @@ routine scopedStatement(ctx) -> I64 {
     value body = block(ctx);
     select body == -1 { true => { give -1; } }
     give [112, keyword, body];
+}
+
+routine contextStatement(ctx) -> I64 {
+    value keyword = peek(ctx);
+    bump(ctx);
+    change name = 0;
+    change expression = 0;
+    select keyword == 124 || peek(ctx) != 138 {
+        true => {
+            select peek(ctx) != 1 { true => { give -1; } }
+            name = atom(ctx, 1);
+            change separator = 134; // in
+            select keyword == 124 { true => { separator = 148; } } // =
+            select !consume(ctx, separator) { true => { give -1; } }
+            expression = expressionMode(ctx, 1);
+            select expression == -1 { true => { give -1; } }
+        }
+    }
+    value body = block(ctx);
+    select body == -1 { true => { give -1; } }
+    give [280, keyword, name, expression, body];
 }
 
 routine jump(ctx) -> I64 {
@@ -354,8 +511,10 @@ routine namedParameter(ctx) -> I64 {
     select peek(ctx) == 131 { true => { give [114, mode, atom(ctx, 131), 0]; } }
     select peek(ctx) != 1 { true => { give -1; } }
     value name = atom(ctx, 1);
-    select !consume(ctx, 143) || peek(ctx) != 1 { true => { give -1; } }
-    give [114, mode, name, atom(ctx, 1)];
+    select !consume(ctx, 143) { true => { give -1; } }
+    value annotation = parseType(ctx);
+    select annotation == -1 { true => { give -1; } }
+    give [114, mode, name, annotation];
 }
 
 routine parameters(ctx) -> I64 {
@@ -379,8 +538,349 @@ routine pathTail(ctx, start) -> I64 {
     give path;
 }
 
+// The lexer emits the longest operator token. In a type argument list,
+// split >>, >= and >>= one leading > at a time and advance its byte span.
+routine closeTypeArguments(ctx) -> Bool {
+    change remainder = 0;
+    select peek(ctx) {
+        204 => { bump(ctx); give true; }
+        209 => { remainder = 204; }
+        205 => { remainder = 148; }
+        159 => { remainder = 205; }
+        _ => { give false; }
+    }
+    change tokens = ctx[1];
+    value cursor = ctx[0];
+    tokens[cursor] = ((tokens[cursor] >> 8) + 1) * 256 + remainder;
+    give true;
+}
+
+routine typePath(ctx) -> I64 {
+    select peek(ctx) != 1 { true => { give -1; } }
+    value root = pathTail(ctx, atom(ctx, 1));
+    select root == -1 { true => { give -1; } }
+    select !consume(ctx, 202) { true => { give root; } } // <
+    give typeArguments(ctx, root);
+}
+
+routine typeArguments(ctx, root) -> I64 {
+    change items = 0;
+    repeat {
+        value itemType = parseType(ctx);
+        select itemType == -1 { true => { give -1; } }
+        items = [33, items, itemType];
+        select closeTypeArguments(ctx) { true => { give [50, root, items]; } }
+        select !consume(ctx, 142) { true => { give -1; } }
+    }
+}
+
+routine arrayType(ctx) -> I64 {
+    value element = parseType(ctx);
+    select element == -1 { true => { give -1; } }
+    change extent = 0;
+    select consume(ctx, 144) {
+        true => {
+            extent = parse_expr(ctx);
+            select extent == -1 { true => { give -1; } }
+        }
+    }
+    select !consume(ctx, 141) { true => { give -1; } }
+    give [52, element, extent];
+}
+
+routine typeParameters(ctx) -> I64 {
+    select consume(ctx, 137) { true => { give 0; } }
+    change items = 0;
+    repeat {
+        value itemType = parseType(ctx);
+        select itemType == -1 { true => { give -1; } }
+        items = [33, items, itemType];
+        select consume(ctx, 137) { true => { give items; } }
+        select !consume(ctx, 142) { true => { give -1; } }
+    }
+}
+
+routine optionalReturnType(ctx) -> I64 {
+    select consume(ctx, 147) { true => { give parseType(ctx); } }
+    give 0;
+}
+
+expose routine parseType(ctx) -> I64 {
+    select peek(ctx) {
+        1 => { give typePath(ctx); }
+        136 => {
+            bump(ctx);
+            select !consume(ctx, 137) { true => { give -1; } }
+            give [51];
+        }
+        140 => { bump(ctx); give arrayType(ctx); }
+        101 => {
+            bump(ctx);
+            select !consume(ctx, 136) { true => { give -1; } }
+            value inputs = typeParameters(ctx);
+            select inputs == -1 { true => { give -1; } }
+            value result = optionalReturnType(ctx);
+            select result == -1 { true => { give -1; } }
+            give [53, inputs, result];
+        }
+        128 => { give borrowType(ctx); }
+        129 => { give borrowType(ctx); }
+        _ => { give -1; }
+    }
+}
+
+routine borrowType(ctx) -> I64 {
+    value mode = peek(ctx);
+    bump(ctx);
+    value referent = parseType(ctx);
+    select referent == -1 { true => { give -1; } }
+    give [54, mode, referent];
+}
+
+routine contractList(ctx) -> I64 {
+    change names = 0;
+    repeat {
+        value contractType = typePath(ctx);
+        select contractType == -1 { true => { give -1; } }
+        names = [33, names, contractType];
+        select !consume(ctx, 216) { true => { give names; } } // +
+    }
+}
+
+routine genericParameters(ctx) -> I64 {
+    select !consume(ctx, 202) { true => { give 0; } }
+    change items = 0;
+    repeat {
+        select peek(ctx) != 1 { true => { give -1; } }
+        value name = atom(ctx, 1);
+        change traits = 0;
+        select consume(ctx, 118) {
+            true => {
+                traits = contractList(ctx);
+                select traits == -1 { true => { give -1; } }
+            }
+        }
+        items = [33, items, [276, name, traits]];
+        select closeTypeArguments(ctx) { true => { give items; } }
+        select !consume(ctx, 142) { true => { give -1; } }
+    }
+}
+
+routine fieldDeclaration(ctx) -> I64 {
+    select peek(ctx) != 1 { true => { give -1; } }
+    value name = atom(ctx, 1);
+    select !consume(ctx, 143) { true => { give -1; } }
+    value annotation = parseType(ctx);
+    select annotation == -1 { true => { give -1; } }
+    give [273, name, annotation];
+}
+
+routine recordFields(ctx) -> I64 {
+    change items = 0;
+    repeat !consume(ctx, 139) {
+        value field = fieldDeclaration(ctx);
+        select field == -1 || !consume(ctx, 144) { true => { give -1; } }
+        items = [33, items, field];
+    }
+    give items;
+}
+
+routine variantFields(ctx) -> I64 {
+    select !consume(ctx, 136) { true => { give 0; } }
+    select consume(ctx, 137) { true => { give 0; } }
+    change items = 0;
+    repeat {
+        value field = fieldDeclaration(ctx);
+        select field == -1 { true => { give -1; } }
+        items = [33, items, field];
+        select consume(ctx, 137) { true => { give items; } }
+        select !consume(ctx, 142) { true => { give -1; } }
+    }
+}
+
+routine variantCases(ctx) -> I64 {
+    change items = 0;
+    repeat {
+        select peek(ctx) != 1 { true => { give -1; } }
+        value name = atom(ctx, 1);
+        value fields = variantFields(ctx);
+        select fields == -1 { true => { give -1; } }
+        items = [33, items, [274, name, fields]];
+        select consume(ctx, 139) { true => { give items; } }
+        select !consume(ctx, 142) { true => { give -1; } }
+        select consume(ctx, 139) { true => { give items; } }
+    }
+}
+
+routine typeDeclaration(ctx) -> I64 {
+    value keyword = peek(ctx);
+    bump(ctx);
+    select peek(ctx) != 1 { true => { give -1; } }
+    value name = atom(ctx, 1);
+    value generics = genericParameters(ctx);
+    select generics == -1 { true => { give -1; } }
+    select keyword == 119 {
+        true => {
+            select !consume(ctx, 148) { true => { give -1; } }
+            value annotation = parseType(ctx);
+            select annotation == -1 || !consume(ctx, 144) { true => { give -1; } }
+            give [272, name, generics, annotation];
+        }
+    }
+    select !consume(ctx, 138) { true => { give -1; } }
+    select keyword == 110 {
+        true => {
+            value fields = recordFields(ctx);
+            select fields == -1 { true => { give -1; } }
+            give [270, name, generics, fields];
+        }
+    }
+    value cases = variantCases(ctx);
+    select cases == -1 { true => { give -1; } }
+    give [271, name, generics, cases];
+}
+
+// Tail policy: 0 requires a body, 1 allows a declaration or a body,
+// and 2 requires a declaration and excludes generic parameters.
+routine callable(ctx, keyword: I64, name, tail: I64) -> I64 {
+    change generic = 0;
+    select keyword == 101 && tail != 2 {
+        true => {
+            generic = genericParameters(ctx);
+            select generic == -1 { true => { give -1; } }
+        }
+    }
+    select !consume(ctx, 136) { true => { give -1; } }
+    value parameterList = parameters(ctx);
+    select parameterList == -1 { true => { give -1; } }
+    value result = optionalReturnType(ctx);
+    select result == -1 { true => { give -1; } }
+    select tail != 0 && consume(ctx, 144) {
+        true => { give [113, keyword, name, generic, parameterList, result, 0]; }
+    }
+    select tail == 2 { true => { give -1; } }
+    value body = block(ctx);
+    select body == -1 { true => { give -1; } }
+    give [113, keyword, name, generic, parameterList, result, body];
+}
+
+routine nestedRoutine(ctx, tail: I64) -> I64 {
+    select !consume(ctx, 101) || peek(ctx) != 1 { true => { give -1; } }
+    give callable(ctx, 101, atom(ctx, 1), tail);
+}
+
+routine foreignBlock(ctx) -> I64 {
+    bump(ctx);
+    select peek(ctx) != 3 { true => { give -1; } }
+    value library = atom(ctx, 3);
+    select !consume(ctx, 138) { true => { give -1; } }
+    change items = 0;
+    repeat !consume(ctx, 139) {
+        value item = nestedRoutine(ctx, 2);
+        select item == -1 { true => { give -1; } }
+        items = [33, items, item];
+    }
+    give [277, library, items];
+}
+
+routine associatedAlias(ctx) -> I64 {
+    bump(ctx);
+    select peek(ctx) != 1 { true => { give -1; } }
+    value name = atom(ctx, 1);
+    change annotation = 0;
+    select consume(ctx, 148) {
+        true => {
+            annotation = parseType(ctx);
+            select annotation == -1 { true => { give -1; } }
+        }
+    }
+    select !consume(ctx, 144) { true => { give -1; } }
+    give [272, name, 0, annotation];
+}
+
+routine contractBlock(ctx) -> I64 {
+    bump(ctx);
+    select peek(ctx) != 1 { true => { give -1; } }
+    value name = atom(ctx, 1);
+    value generics = genericParameters(ctx);
+    select generics == -1 || !consume(ctx, 138) { true => { give -1; } }
+    change items = 0;
+    repeat !consume(ctx, 139) {
+        change item = 0;
+        select peek(ctx) {
+            119 => { item = associatedAlias(ctx); }
+            _ => { item = nestedRoutine(ctx, 1); }
+        }
+        select item == -1 { true => { give -1; } }
+        items = [33, items, item];
+    }
+    give [278, name, generics, items];
+}
+
+routine extendBlock(ctx) -> I64 {
+    bump(ctx);
+    value receiver = parseType(ctx);
+    select receiver == -1 { true => { give -1; } }
+    change contracts = 0;
+    select consume(ctx, 118) {
+        true => {
+            contracts = contractList(ctx);
+            select contracts == -1 { true => { give -1; } }
+        }
+    }
+    select !consume(ctx, 138) { true => { give -1; } }
+    change items = 0;
+    repeat !consume(ctx, 139) {
+        value keyword = peek(ctx);
+        select keyword != 101 && keyword != 102 && keyword != 103 && keyword != 119 {
+            true => { give -1; }
+        }
+        value item = declaration(ctx);
+        select item == -1 { true => { give -1; } }
+        items = [33, items, item];
+    }
+    give [279, receiver, contracts, items];
+}
+
+routine metaDeclaration(ctx) -> I64 {
+    bump(ctx);
+    change item = 0;
+    select peek(ctx) {
+        138 => { item = block(ctx); }
+        _ => { item = nestedRoutine(ctx, 0); }
+    }
+    select item == -1 { true => { give -1; } }
+    give [281, item];
+}
+
 routine declaration(ctx) -> I64 {
     value keyword = peek(ctx);
+    select keyword {
+        121 => { give foreignBlock(ctx); }
+        112 => { give contractBlock(ctx); }
+        113 => { give extendBlock(ctx); }
+        123 => { give metaDeclaration(ctx); }
+    }
+    select keyword == 102 || keyword == 103 {
+        true => {
+            value item = binding(ctx);
+            select item == -1 || item[3] == 0 { true => { give -1; } }
+            give item;
+        }
+    }
+    select keyword == 110 || keyword == 111 || keyword == 119 {
+        true => { give typeDeclaration(ctx); }
+    }
+    select keyword == 122 {
+        true => {
+            bump(ctx);
+            select peek(ctx) != 3 { true => { give -1; } }
+            value name = atom(ctx, 3);
+            value body = block(ctx);
+            select body == -1 { true => { give -1; } }
+            give [275, name, body];
+        }
+    }
     select keyword != 100 && keyword != 101 && keyword != 108 { true => { give -1; } }
     bump(ctx);
     select peek(ctx) != 1 { true => { give -1; } }
@@ -400,19 +900,7 @@ routine declaration(ctx) -> I64 {
             give [119, keyword, path, aliasName];
         }
     }
-    select !consume(ctx, 136) { true => { give -1; } }
-    value parameterList = parameters(ctx);
-    select parameterList == -1 { true => { give -1; } }
-    change result = 0;
-    select consume(ctx, 147) {
-        true => {
-            select peek(ctx) != 1 { true => { give -1; } }
-            result = atom(ctx, 1);
-        }
-    }
-    value body = block(ctx);
-    select body == -1 { true => { give -1; } }
-    give [113, keyword, name, parameterList, result, body];
+    give callable(ctx, keyword, name, 0);
 }
 
 // Parse the supported top-level declarations for syntax checking.
