@@ -33,5 +33,12 @@ The harness compares the machine code, checks the program headers and
 rejects an AArch64 entry with a partial instruction. It runs on Windows
 and checks binary structure. The Linux loader and runtime are unverified.
 
+`run_pe_image_tests.ps1` uses the textual SABRE assembler and the SABRE
+PE linker. It checks both machine types, entry bytes, section permissions,
+ASLR flags, the base relocation and the checksum. It verifies that invalid
+input preserves an existing destination and runs the x64 result, which
+exits 42. The optional Windows ARM64 export adds the ARM64 sample to the
+workflow's execution manifest.
+
 `run_wasm_tests.ps1` invokes the SABRE module builder, then compares the
 files against byte fixtures with one-byte and multibyte section lengths.

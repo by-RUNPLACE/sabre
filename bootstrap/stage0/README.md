@@ -308,6 +308,10 @@ Expressions:
   the 56-entry text descriptor table. A Win32 failure writes
   `SABRE: io error` and exits the process with code 2. A path that is not
   Text or content that is neither Text nor an octet array is a parse error.
+  `file.saveWords(path, words, byteCount)` writes a prefix of the raw
+  little-endian I64 words in an array. The count is required and may include
+  part of a word. The packed array extent and count are checked before
+  opening the destination. This builtin is used by the stage0 PE linker.
   The module name is not validated: the method
   name (`write`, `save`, `read`) selects the builtin, so `file.write` and
   `console.read` are also accepted.
@@ -501,6 +505,7 @@ addresses are the ones the generated code actually references:
 | 0x3C00 | 128 | ILT 0x3C00 and IAT 0x3C40 (KERNEL32, 7 entries each) |
 | 0x3C80 | 64 | hint/name strings for the added imports |
 | 0x3D00 | 8192 | source text (writable; the test harness patches it) |
+| 0x5D10 | up to 0x6000 | packed file output code cave after the legacy source terminator |
 | 0xBA00 | 8 | defer count |
 | 0xBA08 | 760 | defer block pointers (95 x 8; a 96th is a parse error) |
 | 0xC000 | 8192 | array heap (bump allocator, grows upward) |
@@ -610,6 +615,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x38A0 | `dispatch_ext` | method-name dispatch: `save`, `read`, else parse error |
 | 0x3910 | `file_path_copy` | Text descriptor to NUL-terminated path at 0x7408 |
 | 0x3950 | `file_save` | `file.save`: CreateFileA/WriteFile/CloseHandle |
+| 0x5D10 | `isSaveWords`, `dispatchSaveWords`, `file_save_words` | validate and dispatch packed output to the shared file writer at 0x398C |
 | 0x3A20 | `file_read` | `file.read`: CreateFileA/ReadFile into heap/CloseHandle |
 | 0x3B0A | `unsafe_dispatch` | dispatch `unsafe` before `repeat_or_assignment`; run its block |
 | 0x3B3C | `text_create_desc` | register a Text descriptor from `r10`/`rax`; `rbx = r9+1` |
@@ -748,7 +754,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x12BE9 | `nativeBitOperator` | recognizes I32 bitwise syntax and selects x64 or AArch64 machine encodings |
 | 0x12D14 | `readDiskSource` | reads into `.source` at RVA 0x15000, validates the byte count, rejects raw NUL bytes and sets the comment scan boundaries |
 | 0x12DF9 | source encoding checks | shared UTF-8 validation for interpreter and native files, plus leading BOM handling |
-| 0x12F50 | `moduleSaveCount` | parses the optional prefix count for `file.save` before closing the builtin argument list |
+| 0x12F50 | `moduleSaveCount` | parses the optional prefix count for `file.save` and required count for `file.saveWords` before closing the builtin argument list |
 | 0x13000 | native output image | 5120-byte PE template, with a 4 KiB code section at 0x13200 and traps at 0x141D0 and 0x141E0. The ARM64 PE exit thunk is at 0x141F0. ELF emission uses the first 4608 bytes. |
 | 0x14400 | `nativeRegisterParams` | recognizes `I32` parameters, evaluates call arguments and encodes register moves for Win64, System V and AArch64 |
 | 0x1471F | `nativeInitRoot` | starts initialization dataflow; nearby routines update local assignment state and merge reaching paths |

@@ -21,7 +21,35 @@ Object sections, symbols, imports and relocations are outside this interface.
 
 `tests/linker/run_elf_tests.ps1` runs the SABRE assembler/encoder units,
 compares the generated machine instructions against known bytes and checks
-that the ELF headers and entry payloads match. Linux execution is unverified.
+that the ELF headers and entry payloads match. The bootstrap workflow also
+runs a textual assembly example on each Linux architecture.
+
+## PE32+ image writer
+
+`src/pe_image.sabre` links raw Windows entry instructions with the shared
+PE header routines in `src/image_build.sabre`. The stage0 bundler combines
+those SABRE units.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_assembler.ps1 -Output sabre-asm.sabre
+powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_pe_linker.ps1 -Output sabre-pe.sabre
+bootstrap/stage0/seed.exe sabre-asm.sabre x86_64 examples/assembler/exit42-windows-x64.sasm entry.bin
+bootstrap/stage0/seed.exe sabre-pe.sabre x86_64-windows entry.bin example.exe
+```
+
+For Windows ARM64, use `aarch64`, `examples/assembler/exit42-windows-arm64.sasm`
+and `aarch64-windows`. The linker accepts up to 504 bytes of code for a
+position-independent leaf entry. The entry returns a process status in
+EAX on x64 or W0 on ARM64. The 1536-byte image uses an executable,
+read-only `.text` section, a read-only `.reloc` section, an exact checksum,
+and ASLR and NX flags. The relocation covers an aligned preferred entry
+address slot after the code. Imports, unwind metadata and user-supplied
+object relocations require a different linking interface.
+
+`tests/linker/run_pe_image_tests.ps1` assembles both example programs,
+checks the images and runs the x64 program. CI attempts the ARM64 program
+on the Windows ARM64 runner and reports its result independently of the
+compiler's corpus.
 
 ## Mach-O object writer
 

@@ -1196,16 +1196,20 @@ Exact facts (`bootstrap/stage0/README.md`, `STATUS.md`, `seed.hex`):
 - It is single-threaded. There is no thread creation, TLS, mutex, condition
   variable, task or cancellation support.
 - Output is written to stdout through `WriteFile`; stderr is never used. File
-  I/O exists only as `file.save` and `file.read` (`CreateFileA`/`WriteFile`/
+  I/O uses `file.save`, `file.saveWords` and `file.read` (`CreateFileA`/`WriteFile`/
   `ReadFile`/`CloseHandle`). In stage0, `file.save` accepts Text or arrays
   whose elements fit in U8. Array elements are written verbatim as octets.
   An optional third argument is the number of bytes to write from the start
   of the Text or octet array. It must be between zero and the input length.
   Only selected array elements are checked and written. Omitting the count
   writes the complete input.
+  The stage0-only `file.saveWords(path, words, byteCount)` takes an array of
+  I64 words and writes the requested prefix in little-endian byte order.
+  A count from zero through eight times the array length is valid.
   Parse errors print `SABRE: parse error` and exit 1;
   Win32 failures print `SABRE: io error` and exit 2.
-- The image has only `.text` and `.idata`, no `.pdata`, no relocations, a fixed
+- The image has `.text`, `.idata` and an uninitialized `.source` section,
+  no `.pdata`, no relocations, a fixed
   image base and ASLR disabled. There is no exception handling.
 - There are no constructors or destructors. Every exit goes through
   `ExitProcess`, so no cleanup runs.

@@ -56,6 +56,13 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/assembler/run_asm_tests.ps1 -ExecutionDirectory $elfOutput
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Assemble text and link PE with SABRE tools
+        shell: pwsh
+        run: |
+          $armOutput = Join-Path $env:RUNNER_TEMP 'sabre-pe-arm64'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_pe_image_tests.ps1 -WindowsArmExecutionDirectory $armOutput
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Save ELF test programs for Linux runners
         uses: actions/upload-artifact@v4
         with:
@@ -212,14 +219,16 @@ jobs:
           }
           $manifest = @(Get-Content -LiteralPath 'manifest.tsv')
           if ($manifest.Count -eq 0) { throw 'No Windows ARM64 execution cases' }
+          $failed = 0
           foreach ($line in $manifest) {
             $file, $expected = $line -split "`t", 2
             $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path -LiteralPath $file).Path)
             $start.UseShellExecute = $false
             $start.RedirectStandardOutput = $true
             $start.RedirectStandardError = $true
-            $process = [Diagnostics.Process]::Start($start)
+            $process = $null
             try {
+              $process = [Diagnostics.Process]::Start($start)
               if (-not $process.WaitForExit(5000)) {
                 $process.Kill()
                 $process.WaitForExit()
@@ -230,10 +239,15 @@ jobs:
               if ($process.ExitCode -ne [int]$expected -or $stdout.Length -gt 0 -or $stderr.Length -gt 0) {
                 throw "$file exited $($process.ExitCode), expected $expected`n$stdout$stderr"
               }
+              Write-Output "PASS $file"
+            } catch {
+              Write-Output "FAIL $_"
+              $failed += 1
             } finally {
-              $process.Dispose()
+              if ($null -ne $process) { $process.Dispose() }
             }
           }
+          if ($failed -ne 0) { throw "$failed of $($manifest.Count) Windows ARM64 programs failed" }
           Write-Output "$($manifest.Count) native Windows ARM64 programs passed"
 
   inspect-macos:

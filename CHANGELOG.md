@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The SABRE PE32+ linker turns assembled Windows x64 and ARM64 leaf entry code into a console executable with ASLR, NX, a DIR64 relocation and a computed checksum. Its x64 example exits 42 on Windows. Stage0 writes the actual packed PE bytes through the hand-encoded `file.saveWords` builtin. The ARM64 image passes structural checks and has a separate record in the hosted execution suite.
 - The SABRE assembler reads `.sasm` files and emits exact x86-64 and AArch64 instruction bytes. It checks all branch fixups before emission, and the stage0 assembler bundle and SABRE ELF linker build Linux fixtures. The local assembler suite covers both architectures and malformed inputs.
 - Stage0 `file.save` accepts a checked byte count for writing a prefix of Text or octet-array content.
 - Stage0 reads interpreter source files up to 65535 bytes into a non-executable PE section and rejects oversized files and raw NUL bytes. The interpreter and native compiler validate UTF-8 and accept a leading BOM. The seed stays at 82432 bytes. The stage0 suite passed 714 cases and the native suite passed 128 checks.

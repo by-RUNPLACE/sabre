@@ -1,0 +1,3 @@
+// Windows ARM64 leaf entry. Preserve the link register and return in W0.
+movz x0, #42
+ret

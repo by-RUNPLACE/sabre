@@ -1,0 +1,107 @@
+// PE32+ console image for an assembled Windows leaf entry routine.
+unit sabre.linker.pe_image;
+use sabre.linker.image_build as pe;
+
+// The destination is an array of packed little-endian I64 words.
+// Return the exact file size, or -1 before writing on invalid input.
+expose routine writePe(out, code: Text, machine: I64) -> I64 {
+    value codeSize = len(code);
+    value fileSize = 1536;
+    select codeSize == 0 || codeSize > 504 || len(out) < fileSize / 8 {
+        true => { give -1; }
+    }
+    select machine {
+        0x8664 => {}
+        0xAA64 => {
+            select codeSize % 4 {
+                0 => {}
+                _ => { give -1; }
+            }
+        }
+        _ => { give -1; }
+    }
+
+    change image = out;
+    change i = 0;
+    repeat i < fileSize / 8 {
+        image[i] = 0;
+        i = i + 1;
+    }
+    value textRva = 0x1000;
+    value relocRva = 0x2000;
+    value textFile = 512;
+    value relocFile = 1024;
+    value slot = ((codeSize + 7) / 8) * 8;
+    value geometry = [
+        512, 512, 0, textRva, textRva, 4096, 512,
+        0x3000, 512, 0x0160, 1048576, 4096, 1048576, 4096
+    ];
+    value sections = [
+        0x747865742E, textRva * 4294967296 + slot + 8, textFile * 4294967296 + 512, 0, 0x6000002000000000,
+        0x636F6C65722E, relocRva * 4294967296 + 12, relocFile * 4294967296 + 512, 0, 0x4200004000000000
+    ];
+
+    pe.build_dos_header(image);
+    pe.build_pe_signature(image);
+    pe.build_coff_header(image, 2);
+    pe.write_u16(image, 68, machine);
+    pe.build_optional_header(image, geometry);
+    pe.build_section_headers(image, 2, sections);
+    pe.set_data_directory(image, 5, relocRva, 12);
+
+    i = 0;
+    repeat i < codeSize {
+        pe.write_u8(image, textFile + i, code[i]);
+        i = i + 1;
+    }
+    // A preferred entry address slot after the instructions is the only
+    // absolute address in the image. The DIR64 relocation adjusts it for ASLR.
+    pe.write_u64(image, textFile + slot, 0x140000000 + textRva);
+    pe.write_u32(image, relocFile, textRva);
+    pe.write_u32(image, relocFile + 4, 12);
+    pe.write_u16(image, relocFile + 8, 0xA000 + slot);
+    pe.build_checksum(image, fileSize);
+    give fileSize;
+}
+
+routine usage() {
+    console.write("usage: sabre-pe <x86_64-windows|aarch64-windows> <entry.bin> <output.exe>\n");
+}
+
+unit main() -> I32 {
+    select argc() {
+        0 => { usage(); give 0; }
+        3 => {}
+        _ => { usage(); give 1; }
+    }
+    change machine = 0;
+    select argv(0) {
+        "x86_64-windows" => { machine = 0x8664; }
+        "aarch64-windows" => { machine = 0xAA64; }
+        _ => { usage(); give 1; }
+    }
+    value code = file.read(argv(1));
+    select len(code) > 504 {
+        true => { console.write("sabre-pe: entry exceeds 504 bytes\n"); give 1; }
+    }
+    change image = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
+    value size = writePe(image, code, machine);
+    select size < 0 {
+        true => { console.write("sabre-pe: invalid entry code size\n"); give 1; }
+    }
+    file.saveWords(argv(2), image, size);
+    give 0;
+}

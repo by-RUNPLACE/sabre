@@ -1,0 +1,3 @@
+// Windows x64 leaf entry. Return the process exit code in EAX.
+mov rax, 42
+ret

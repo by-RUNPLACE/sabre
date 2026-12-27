@@ -427,6 +427,12 @@ $cases = @(
     @{ name = 'file.read does not accept a third argument'; source = "unit main() -> I32 { give len(file.read(`"$ioRoundT`", 0, 0)); }"; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'file.save rejects an octet below zero'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [0, -1]); give 0; }"; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'file.save rejects an octet above 255'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", [256]); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.saveWords writes little-endian words and a partial word'; source = "unit main() -> I32 { file.save(`"$ioRoundT`", `"abc`"); value padding = file.read(`"$ioRoundT`"); file.saveWords(`"$ioRoundT`", [0x0102030405060708, -1], 9); value out = file.read(`"$ioRoundT`"); give (len(out) == 9) + (out[0] == 8) + (out[7] == 1) + (out[8] == 255); }"; exit = 4 },
+    @{ name = 'file.saveWords writes a zero-byte file'; source = "unit main() -> I32 { file.saveWords(`"$ioRoundT`", [], 0); give len(file.read(`"$ioRoundT`")); }"; exit = 0 },
+    @{ name = 'file.saveWords requires a count'; source = "unit main() -> I32 { file.saveWords(`"$ioRoundT`", [1]); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.saveWords rejects Text content'; source = "unit main() -> I32 { file.saveWords(`"$ioRoundT`", `"text`", 1); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.saveWords rejects a negative count'; source = "unit main() -> I32 { file.saveWords(`"$ioRoundT`", [1], -1); give 0; }"; exit = 1; output = 'SABRE: parse error' },
+    @{ name = 'file.saveWords rejects a count beyond the packed array'; source = "unit main() -> I32 { file.saveWords(`"$ioRoundT`", [1], 9); give 0; }"; exit = 1; output = 'SABRE: parse error' },
     # Entry model: the unit body runs. A routine named main is not an entry
     # point, and `unit main;` (no block) declares nothing to execute.
     @{ name = 'unit body prints exact stdout'; source = 'unit main() { console.write("ABC"); }'; exit = 0; output = 'ABC' },

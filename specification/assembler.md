@@ -46,4 +46,8 @@ The assembler reports malformed source with E1001, unsupported
 instructions with E5001, invalid operands with E5003, insufficient buffer
 capacity with E5009, unresolved labels with E6001, out-of-range branch
 displacements with E6002 and duplicate labels with E6003. The bootstrap
-executable-output command supports Linux ELF64 on both architectures.
+executable-output commands support Linux ELF64 and Windows PE32+ on both
+architectures. For PE32+, the raw entry is a position-independent leaf
+routine conforming to the target Windows ABI. It returns the exit status
+in EAX or W0. The PE linker accepts 1 through 504 bytes of entry code and
+requires complete four-byte instructions on ARM64.

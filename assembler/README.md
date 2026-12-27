@@ -8,7 +8,8 @@ byte extent of the assembled program.
 
 The stage0 bundler concatenates the four SABRE modules in declaration
 order. The seed executes the assembler, and the SABRE ELF writer can wrap
-its raw output in an executable.
+its raw output in an executable. See the [linker guide](../linker/README.md)
+for Windows PE32+ output from the same assembler.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/inject.ps1

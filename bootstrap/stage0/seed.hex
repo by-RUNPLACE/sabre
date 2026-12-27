@@ -2049,7 +2049,7 @@ E9 42 75 00 00 90                                ; 0x389A jmp header_record (cav
 
 ; ---- dispatch_ext @0x38A0: method-name dispatch for module calls ----
 ; r15 = argument array (arg1 at [r15], arg2 at [r15+8]). The module name is
-; not checked; the method name selects the builtin (write, save, read).
+; not checked; the method name selects the builtin (write, save, read, saveWords).
 49 89 E7                                         ; 0x38A0 mov r15,rsp
 48 8D 35 46 00 00 00                              ; 0x38A3 lea rsi,[rip+0x46] (kw_save 0x38F0)
 B9 04 00 00 00                                   ; 0x38AA mov ecx,4
@@ -2065,7 +2065,7 @@ B9 04 00 00 00                                   ; 0x38CB mov ecx,4
 E8 81 D9 FF FF                                   ; 0x38D8 call word_eq (0x125E)
 85 C0                                            ; 0x38DD test eax,eax
 0F 85 3B 01 00 00                                ; 0x38DF jnz file_read (0x3A20)
-E9 07 E7 FF FF                                   ; 0x38E5 jmp error_thunk (0x1FF1)
+E9 46 24 00 00                                   ; 0x38E5 jmp dispatchSaveWords
 
 zeros 6
 
@@ -2299,9 +2299,47 @@ zeros 71
 3A 20 49 33 32 20 3D 20 32 3B 20 62 20 3D 20 62  ; ": I32 = 2; b = b"
 20 2A 20 33 3B 20 67 69 76 65 20 61 20 2B 20 62  ; " * 3; give a + b"
 3B 20 7D                                         ; "; }"
-; The rest of the 8192-byte source buffer and 0x5D00..0x6000 spare: the byte
-; at 0x5D00 is zero and terminates a source that fills the buffer.
-zeros 8877
+; The remainder of the 8192-byte source buffer, its terminator at 0x5D00,
+; and padding before file.saveWords.
+zeros 8125
+; ---- isSaveWords @0x5D10 ----
+48 8D 35 28 00 00 00                             ; 0x5D10 lea rsi,[rip+kw_saveWords]
+B9 09 00 00 00                                   ; 0x5D17 mov ecx,9
+48 8B 45 F8                                      ; 0x5D1C mov rax,[rbp-8] (method name)
+48 8B 55 F0                                      ; 0x5D20 mov rdx,[rbp-16] (method length)
+E9 35 B5 FF FF                                   ; 0x5D24 jmp word_eq
+zeros 7 ; pad to dispatchSaveWords
+; ---- dispatchSaveWords @0x5D30 ----
+E8 DB FF FF FF                                   ; 0x5D30 call isSaveWords
+85 C0                                            ; 0x5D35 test eax,eax
+0F 84 B4 C2 FF FF                                ; 0x5D37 jz error_thunk (unknown method)
+EB 09                                            ; 0x5D3D jmp file_save_words
+73 61 76 65 57 6F 72 64 73                       ; 0x5D3F "saveWords"
+; ---- file_save_words @0x5D48 ----
+49 83 7F 18 01                                   ; 0x5D48 cmp qword [r15+24],1 (explicit byte count required)
+0F 85 9E C2 FF FF                                ; 0x5D4D jne error_thunk
+48 83 EC 60                                      ; 0x5D53 sub rsp,0x60 (shared file writer frame)
+49 8B 07                                         ; 0x5D57 mov rax,[r15] (path)
+E8 B1 DB FF FF                                   ; 0x5D5A call file_path_copy
+49 8B 57 08                                      ; 0x5D5F mov rdx,[r15+8] (packed array data)
+4C 8D 05 9E 62 00 00                             ; 0x5D63 lea r8,[rip+first_array_element]
+4C 39 C2                                         ; 0x5D6A cmp rdx,r8
+0F 82 7E C2 FF FF                                ; 0x5D6D jb error_thunk (before array heap)
+4C 8B 1D 86 5F 00 00                             ; 0x5D73 mov r11,[rip+heap_ptr]
+4C 39 DA                                         ; 0x5D7A cmp rdx,r11
+0F 87 6E C2 FF FF                                ; 0x5D7D ja error_thunk (past allocated heap)
+4C 8B 4A F8                                      ; 0x5D83 mov r9,[rdx-8] (array length)
+49 81 F9 FF 03 00 00                             ; 0x5D87 cmp r9,1023 (maximum array elements)
+0F 87 5D C2 FF FF                                ; 0x5D8E ja error_thunk
+4E 8D 14 CA                                      ; 0x5D94 lea r10,[rdx+r9*8] (array end)
+4D 39 DA                                         ; 0x5D98 cmp r10,r11
+0F 87 50 C2 FF FF                                ; 0x5D9B ja error_thunk (array end past allocated heap)
+49 C1 E1 03                                      ; 0x5DA1 shl r9,3 (array byte capacity)
+49 8B 47 10                                      ; 0x5DA5 mov rax,[r15+16] (requested byte count)
+4C 39 C8                                         ; 0x5DA9 cmp rax,r9
+0F 87 3F C2 FF FF                                ; 0x5DAC ja error_thunk (count outside packed array)
+E9 D5 DB FF FF                                   ; 0x5DB2 jmp save_buffer
+zeros 585 ; pad to routine and parameter tables
 ; ---- routine and parameter tables at RVA 0x6000 (capacity 128 each) ----
 ; 0x6000 routine_count (8)
 zeros 8
@@ -8505,7 +8543,8 @@ B9 04 00 00 00                                   ; 0x12F72 mov ecx,4
 48 8B 55 F0                                      ; 0x12F7B mov rdx,[rbp-16] (method length)
 E8 DA E2 FE FF                                   ; 0x12F7F call word_eq
 85 C0                                            ; 0x12F84 test eax,eax
-0F 84 65 F0 FE FF                                ; 0x12F86 je error_thunk (only save permits a third argument)
+0F 84 22 00 00 00                                ; 0x12F86 jz moduleSaveWordsCount
+; ---- moduleSaveReadCount @0x12F8C ----
 48 FF C3                                         ; 0x12F8C inc rbx (consume comma)
 E8 50 46 FF FF                                   ; 0x12F8F call parse_logic
 48 89 44 24 40                                   ; 0x12F94 mov [rsp+0x40],rax (requested prefix length)
@@ -8515,7 +8554,12 @@ B1 29                                            ; 0x12FA2 mov cl,')'
 E8 EE E2 FE FF                                   ; 0x12FA4 call expect_char
 48 83 C4 28                                      ; 0x12FA9 add rsp,0x28
 C3                                               ; 0x12FAD ret
-zeros 82 ; pad to expanded image buffer
+; ---- moduleSaveWordsCount @0x12FAE ----
+E8 5D 2D FF FF                                   ; 0x12FAE call isSaveWords
+85 C0                                            ; 0x12FB3 test eax,eax
+0F 84 36 F0 FE FF                                ; 0x12FB5 jz error_thunk (method does not take a third argument)
+E9 CC FF FF FF                                   ; 0x12FBB jmp moduleSaveReadCount
+zeros 64 ; pad to expanded image buffer
 
 ; ---- native output PE32+ image @0x13000 (file offset in seed = 0x12200) ----
 4D 5A 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x13000 DOS header
