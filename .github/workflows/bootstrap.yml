@@ -24,10 +24,13 @@ jobs:
       - name: Run seed
         shell: pwsh
         run: |
-          ./bootstrap/stage0/seed.exe
-          if ($LASTEXITCODE -ne 46) {
-            throw "seed exited with $LASTEXITCODE, expected 46"
+          $seed = (Resolve-Path -LiteralPath 'bootstrap/stage0/seed.exe').Path
+          $process = Start-Process -FilePath $seed -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 46) {
+            throw "seed exited with $($process.ExitCode), expected 46"
           }
+          Write-Output 'seed exited 46 as expected'
+          exit 0
 
       # Bootstrap seed tests.
       - name: Run stage0 suite
