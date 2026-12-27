@@ -173,8 +173,7 @@ routine entryExpression(ctx, node, temporary: I64) -> I64 {
     }
 }
 
-// Give 0 for false, 1 for true, and -1 for a nonliteral condition.
-routine entryTruth(node) -> I64 {
+routine entryBoolLiteral(node) -> I64 {
     select node == 0 || node[0] != 2 { true => { give -1; } }
     select node[1] {
         116 => { give 1; }
@@ -183,13 +182,54 @@ routine entryTruth(node) -> I64 {
     }
 }
 
-routine entryBranchFalse(ctx, condition, label: I64) -> I64 {
-    select entryTruth(condition) {
-        0 => { give entryJump(ctx, label); }
-        1 => { give 0; }
+// Determine the guard's truth on paths where evaluation completes.
+routine entryTruth(node) -> I64 {
+    select node == 0 { true => { give -1; } }
+    select node[0] == 4 && node[1] == 240 {
+        true => {
+            value inner = entryTruth(node[2]);
+            select inner < 0 { true => { give -1; } }
+            give 1 - inner;
+        }
+    }
+    select node[0] == 5 && (node[1] == 160 || node[1] == 168) {
+        true => {
+            value shortValue = node[1] == 160;
+            value left = entryTruth(node[2]);
+            select left == shortValue { true => { give shortValue; } }
+            value right = entryTruth(node[3]);
+            select left >= 0 || right == shortValue { true => { give right; } }
+            give -1;
+        }
+    }
+    give entryBoolLiteral(node);
+}
+
+routine entryBranch(ctx, condition, label: I64, whenTrue: Bool) -> I64 {
+    value literal = entryBoolLiteral(condition);
+    select literal >= 0 {
+        true => {
+            select literal == whenTrue { true => { give entryJump(ctx, label); } }
+            give 0;
+        }
+    }
+    select condition != 0 && condition[0] == 4 && condition[1] == 240 {
+        true => { give entryBranch(ctx, condition[2], label, !whenTrue); }
     }
     select condition == 0 || condition[0] != 5 { true => { give -3001; } }
     value operator = condition[1];
+    select operator == 160 || operator == 168 {
+        true => {
+            value shortValue = operator == 160;
+            change bypass = label;
+            select shortValue != whenTrue { true => { bypass = entryNewLabel(ctx); } }
+            value left = entryBranch(ctx, condition[2], bypass, shortValue);
+            select left < 0 { true => { give left; } }
+            value right = entryBranch(ctx, condition[3], label, whenTrue);
+            select right < 0 || bypass == label { true => { give right; } }
+            give entryLabel(ctx, bypass);
+        }
+    }
     select operator < 200 || operator > 205 { true => { give -3001; } }
     value left = entryExpression(ctx, condition[2], 0);
     select left < 0 { true => { give left; } }
@@ -200,7 +240,7 @@ routine entryBranchFalse(ctx, condition, label: I64) -> I64 {
     // Branch on the inverse of ==, !=, <, <=, >, >=, respectively.
     value x64 = [5, 4, 13, 15, 14, 12][operator - 200];
     value arm = [1, 0, 10, 12, 13, 11][operator - 200];
-    give entryConditionJump(ctx, x64, arm, label);
+    give entryConditionJump(ctx, x64 ^ whenTrue, arm ^ whenTrue, label);
 }
 
 routine entryReturn(ctx) -> I64 {
@@ -307,7 +347,7 @@ routine entryLoop(ctx, node, depth: I64) -> I64 {
     select headMark < 0 { true => { give headMark; } }
     select form == 1 {
         true => {
-            value guard = entryBranchFalse(ctx, node[2], done);
+            value guard = entryBranch(ctx, node[2], done, false);
             select guard < 0 { true => { give guard; } }
         }
     }
@@ -321,7 +361,7 @@ routine entryLoop(ctx, node, depth: I64) -> I64 {
             change latch = edges[3];
             select body == 0 { true => { latch = latch & state[4]; } }
             state[4] = latch & outerMask;
-            value guard = entryBranchFalse(ctx, node[2], head);
+            value guard = entryBranch(ctx, node[2], head, false);
             select guard < 0 { true => { give guard; } }
             select entryTruth(node[2]) != 0 { true => { following = following & latch; } }
         }

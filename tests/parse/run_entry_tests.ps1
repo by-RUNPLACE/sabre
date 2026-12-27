@@ -152,6 +152,11 @@ try {
         @{ Name = 'select-covered-stop'; Expected = 42; Warns = $true; Body = 'change n: I32; repeat { select 1 { _ => { n = 42; stop; } 1 => { stop; } } } give n;' }
         @{ Name = 'select-post-test-skip'; Expected = 42; Body = 'change n: I32; repeat { select 1 { 1 => { n = 42; skip; } _ => { n = 0; } } } until true; give n;' }
         @{ Name = 'select-scrutinee-trap'; Expected = 5; Body = 'value n = 2147483647; select n + 1 { _ => { give 42; } }' }
+        @{ Name = 'guard-short-and'; Expected = 42; Body = 'value n = 2147483647; repeat n != 2147483647 && n + 1 > n { give 0; } give 42;' }
+        @{ Name = 'guard-short-or'; Expected = 42; Body = 'value n = 2147483647; repeat n == 2147483647 || n + 1 > n { give 42; } give 0;' }
+        @{ Name = 'guard-trap-on-right'; Expected = 5; Body = 'value n = 2147483647; repeat n == 0 || n + 1 > n { give 42; } give 0;' }
+        @{ Name = 'guard-init-through-stop'; Expected = 42; Body = 'change n: I32; repeat !(false || false) { n = 42; stop; } give n;' }
+        @{ Name = 'guard-post-test'; Expected = 42; Body = 'change n = 40; repeat { n += 1; } until !(n < 42 && true); give n;' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -193,6 +198,9 @@ try {
     Reject-Entry 'select 1 { n => { value n = 42; give n; } }' 'E2015'
     Reject-Entry 'select 1 { n => {} } give n;' 'E2001'
     Reject-Entry 'select 1 { _ => { give 42; } 1 => { give missing; } }' 'E2001'
+    Reject-Entry 'repeat false && 1 { give 0; } give 42;' 'E3001'
+    Reject-Entry 'repeat true || missing == 0 { give 42; }' 'E2001'
+    Reject-Entry 'change n: I32; repeat !(true && true) { n = 42; } give n;' 'E4024'
     Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; give e;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
 } finally {

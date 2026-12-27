@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- Native `repeat` guards accept Boolean negation and short-circuiting conjunction and disjunction. Both operands are checked, while generated branches evaluate the right operand only when needed.
 - Stage0 accepts up to 262143 disk source bytes on Windows and Linux x64. The machine-code seed moves its routine tables above the expanded source region and the Linux adapter relocates the argument buffer. The PE and ELF file sizes stay unchanged.
 - The SABRE entry compiler generates native branches for exhaustive I32 `select`. Literal, wildcard and immutable binding patterns run in source order. Covered arms are checked and reported without affecting control flow. Non-exhaustive selections include an uncovered value and branch joins handle definite initialization.
 - The SABRE entry compiler emits register-based I32 code for mutable bindings, assignments and `repeat` control flow through the SABRE assembler. Runtime arithmetic preserves overflow traps. Scope checking rejects immutable assignment and uninitialized reads, and the executable tests check backward branches and both explicit and loop-exit initialization.
