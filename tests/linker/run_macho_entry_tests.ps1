@@ -1,4 +1,5 @@
 # Compile SABRE source and package the result as a Mach-O text object.
+# Run with powershell -File tests/linker/run_macho_entry_tests.ps1.
 param([string]$OutputDirectory)
 
 $ErrorActionPreference = 'Stop'
@@ -19,8 +20,16 @@ function Build-Object([string]$target, [int]$machine, [string]$name, [string]$so
     Check ($LASTEXITCODE -eq 0 -and -not $message) "$target $name object failed: $message"
     $code = [IO.File]::ReadAllBytes($binary)
     $bytes = [IO.File]::ReadAllBytes($object)
-    Check ([BitConverter]::ToString($code).Replace('-', '') -ceq $expected) "$target $name instructions"
-    Check ([BitConverter]::ToString($bytes, 320, $code.Length).Replace('-', '') -ceq $expected) "$target $name text payload"
+    $hex = [BitConverter]::ToString($code).Replace('-', '')
+    if ($expected) {
+        Check ($hex -ceq $expected) "$target $name instructions"
+    } elseif ($machine -eq 16777223) {
+        Check ($hex -cmatch '0F8E' -and $hex -cmatch 'E9[0-9A-F]{6}FF') "$target loop guards and backward jump"
+    } else {
+        $words = for ($i = 0; $i -lt $code.Length; $i += 4) { [BitConverter]::ToInt32($code, $i) }
+        Check (($words | Where-Object { ($_ -band 0xFF00001F) -eq 0x5400000D }) -and ($words | Where-Object { ($_ -band 0xFE000000) -eq 0x16000000 })) "$target loop guards and backward jump"
+    }
+    Check ([BitConverter]::ToString($bytes, 320, $code.Length).Replace('-', '') -ceq $hex) "$target $name text payload"
     Check ([BitConverter]::ToUInt32($bytes, 0) -eq 4277009103 -and [BitConverter]::ToUInt32($bytes, 4) -eq $machine) 'Mach-O magic and machine'
     Check ([BitConverter]::ToUInt32($bytes, 12) -eq 1) 'Mach-O relocatable type'
     Check ([BitConverter]::ToUInt32($bytes, 164) -eq 0 -and [BitConverter]::ToUInt32($bytes, 220) -eq 1) 'no relocations and one symbol'
@@ -46,12 +55,15 @@ try {
     & (Join-Path $root 'bootstrap/stage0/bundle_frontend.ps1') -Output $frontend
     & (Join-Path $root 'bootstrap/stage0/bundle_macho_linker.ps1') -Output $linker
     $sample = Join-Path $root 'examples/stage0/native_entry.sabre'
+    $loop = Join-Path $root 'examples/stage0/native_entry_loop.sabre'
     $trap = Join-Path $scratch 'trap.sabre'
     [IO.File]::WriteAllText($trap, 'unit main() -> I32 { give 2147483647 + 1; }', $utf8)
     Build-Object 'x86_64-macos' 16777223 'return' $sample '48B82A00000000000000C3'
     Build-Object 'aarch64-macos' 16777228 'return' $sample '400580D20100A0D20000018BC0035FD6'
     Build-Object 'x86_64-macos' 16777223 'trap' $trap '0F0B'
     Build-Object 'aarch64-macos' 16777228 'trap' $trap '000020D4'
+    Build-Object 'x86_64-macos' 16777223 'loop' $loop ''
+    Build-Object 'aarch64-macos' 16777228 'loop' $loop ''
 
     $inputFile = Join-Path $scratch 'bad.bin'
     $output = Join-Path $scratch 'keep.o'

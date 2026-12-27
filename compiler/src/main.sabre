@@ -173,6 +173,7 @@ unit main() -> I32 {
                         "x86_64-macos" => { give sourceCommand(path, false, 62, 3); }
                         "aarch64-macos" => { give sourceCommand(path, false, 183, 3); }
                         "x86_64-none" => { give sourceCommand(path, false, 62, 3); }
+                        "aarch64-none" => { give sourceCommand(path, false, 183, 3); }
                         _ => { console.write("E5001: unsupported native entry target\n"); give 1; }
                     }
                 }

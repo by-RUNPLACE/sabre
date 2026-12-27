@@ -44,7 +44,7 @@ The separate WebAssembly probe starts with an opcode stream.
 | Debugger / profiler / analyzer | IN DEVELOPMENT | Debug/DAP, disassembly and profiler helpers. No linked tools. | `tools/src/` |
 | Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Both Linux runners passed the native execution corpus. Full runtime and conformance are pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
 | Windows ARM64 | IN DEVELOPMENT | The seed's direct compiler subset, the assembler example and the SABRE compiler's leaf entry subset run on Windows ARM64. The seed emits frames, unwind metadata and a relocatable IAT reference. | `tests/linker/run_pe_image_tests.ps1`, `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
-| Other targets | IN DEVELOPMENT | The SABRE compiler and Mach-O writer build x64/ARM64 relocatable entry objects. The I32 entry compiler emits WebAssembly modules that run in an independent engine and x64 freestanding ELF leaf objects. Freestanding startup is pending. | `linker/src/macho_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
+| Other targets | IN DEVELOPMENT | The SABRE compiler emits x64 and ARM64 relocatable Mach-O and freestanding ELF objects. It also emits WebAssembly modules that run in an independent engine. Mach-O executable linking and freestanding startup are pending. | `linker/src/macho_object.sabre`, `linker/src/elf_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
 | CI | IN DEVELOPMENT | Hosted Windows and Linux jobs run generated programs on x64 and ARM64, macOS inspects Mach-O objects, and the Linux x64 job builds and runs the seed and its toolchain. | `.github/workflows/bootstrap.yml` |
 
@@ -86,13 +86,11 @@ and packages 30. The parse suite checked 168 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
 byte spans, lexical failures and file syntax, including the native
 control-flow example, generic declarations and complex patterns.
-The entry suite compiled
-and linked 16 programs and ran the four Windows x64 outputs locally.
-Five WebAssembly modules passed runtime checks for signed values and traps.
-The ELF object suite checked three object variants and linked three Linux
-images, including one with an entry after the start of the text section.
-The Mach-O entry suite checked four compiler-produced objects and verified
-that malformed code leaves an existing destination intact.
+Six WebAssembly modules passed runtime checks for signed values and traps.
+The ELF object suite checked both Linux and both freestanding object variants.
+It linked five Linux test images, including separate leaf-call shims on x64
+and ARM64. The Mach-O entry suite checked six compiler-produced objects,
+including a native loop on each architecture.
 The ELF tests checked headers and assembled entry
 bytes for two machines and rejected partial AArch64 instructions. The textual
 assembler suite passed 26 checks, including branch fixups, register-based

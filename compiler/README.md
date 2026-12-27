@@ -125,9 +125,9 @@ packages as the external `_main` symbol. An arithmetic trap emits
 `ud2` on x64 or `brk` on ARM64. The objects are suitable for inspection
 with the macOS object readers. Mach-O executable linking is pending.
 
-`x86_64-none` emits a leaf function with an I32 result and no system calls.
-The [ELF object writer](../linker/README.md#relocatable-elf64-objects) exports
-it as `main` for a separate freestanding startup environment.
+`x86_64-none` and `aarch64-none` emit a leaf function with an I32 result and
+no system calls. The [ELF object writer](../linker/README.md#relocatable-elf64-objects)
+exports it as `main` for a separate freestanding startup environment.
 
 `tests/parse/run_frontend_tests.ps1` executes the bundled frontend with
 real source files. The parser token-stream fixture also checks AST

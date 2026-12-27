@@ -876,9 +876,9 @@ explicitly configured; the threshold and its statistical rule are [OPEN] T16.
 Fact: the development host is Windows x64, and the only runnable implementation
 is a Windows x64 PE32+ seed. [`abi.md`](abi.md) and
 [`../targets/README.md`](../targets/README.md) define
-`x86_64-windows` (primary, seed exists), `x86_64-linux` (ELF64, required),
-`aarch64-windows`, `aarch64-linux`, `aarch64-macos`, `wasm32` and `x86_64-none`
-(planned).
+Windows and Linux on x64 and AArch64, macOS on x64 and AArch64, `wasm32`,
+and the freestanding targets `x86_64-none` and `aarch64-none`. Freestanding
+startup and runtime conformance are pending.
 
 [DECIDED, `../targets/README.md`] A target is only listed as supported when the
 conformance suite runs on it.

@@ -28,8 +28,8 @@ the assembler and compiler examples on each Linux architecture.
 
 `src/elf_object.sabre` writes little-endian ELF64 objects with one
 executable `.text` section and a global function symbol. The Linux targets
-export `_start`; `x86_64-none` exports an OS-independent `main` leaf
-function with its I32 result in EAX.
+export `_start`. The freestanding targets export `main` as a leaf function
+with its I32 result in EAX on `x86_64-none` and W0 on `aarch64-none`.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_elf_object.ps1 -Output sabre-elf-object.sabre

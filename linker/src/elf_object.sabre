@@ -86,7 +86,7 @@ expose routine writeElfObject(out, code: Text, machine: I64, symbol: Text) -> I6
 }
 
 routine usage() {
-    console.write("usage: sabre-elf-object <x86_64-none|x86_64-linux|aarch64-linux> <entry.bin> <output.o>\n");
+    console.write("usage: sabre-elf-object <x86_64-none|aarch64-none|x86_64-linux|aarch64-linux> <entry.bin> <output.o>\n");
 }
 
 unit main() -> I32 {
@@ -99,6 +99,7 @@ unit main() -> I32 {
     change symbol = "_start";
     select argv(0) {
         "x86_64-none" => { symbol = "main"; }
+        "aarch64-none" => { machine = 183; symbol = "main"; }
         "x86_64-linux" => {}
         "aarch64-linux" => { machine = 183; }
         _ => { usage(); give 1; }

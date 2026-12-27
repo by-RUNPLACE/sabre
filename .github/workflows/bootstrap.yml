@@ -245,9 +245,7 @@ jobs:
             printf '%s ELF object passed platform inspection\n' "$file"
           }
           inspect linux-entry.o _start
-          if [[ -f bare-entry.o ]]; then
-            inspect bare-entry.o main
-          fi
+          inspect bare-entry.o main
 
       - uses: actions/checkout@v4
         if: matrix.target == 'x86_64-linux'
@@ -396,8 +394,11 @@ jobs:
             entry_symbols=$(nm -g "$target-return.o")
             entry_code=$(otool -tv "$target-return.o")
             trap_code=$(otool -tv "$target-trap.o")
+            loop_code=$(otool -tv "$target-loop.o")
             grep -Eq '[[:space:]]T _main$' <<< "$entry_symbols"
             grep -Eq '[[:space:]]retq?([[:space:]]|$)' <<< "$entry_code"
             grep -Eq '[[:space:]](ud2|brk)([[:space:]]|$)' <<< "$trap_code"
+            grep -Eq '[[:space:]](jle|b\.le)[[:space:]]' <<< "$loop_code"
+            grep -Eq '[[:space:]]retq?([[:space:]]|$)' <<< "$loop_code"
             printf '%s Mach-O object passed platform inspection\n' "$target"
           done

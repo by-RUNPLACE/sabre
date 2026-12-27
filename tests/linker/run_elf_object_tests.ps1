@@ -1,4 +1,5 @@
 # Build ELF64 relocatable objects from SABRE-compiled entry code.
+# Run with powershell -File tests/linker/run_elf_object_tests.ps1.
 param([string]$ExecutionDirectory)
 
 $ErrorActionPreference = 'Stop'
@@ -21,10 +22,37 @@ function Export-Executable([string]$target, [string]$image) {
     [IO.File]::AppendAllText($manifest, "$name`t42`n", $utf8)
 }
 
+function Build-BareHarness([string]$target, [byte[]]$functionCode) {
+    $isa = $target.Split('-')[0]
+    $arm = $isa -eq 'aarch64'
+    if ($arm) {
+        $words = for ($i = 0; $i -lt $functionCode.Length; $i += 4) { [BitConverter]::ToInt32($functionCode, $i) }
+        Check ($words -contains 0xD65F03C0 -and -not ($words -contains 0xD4000001)) 'AArch64 leaf must return and omit SVC'
+        $shim = "bl body`nmovz x8, #93`nsvc #0`nbody:`n"
+    } else {
+        Check ($functionCode -contains 0xC3 -and [BitConverter]::ToString($functionCode) -cnotmatch '0F-05') 'x64 leaf must return and omit SYSCALL'
+        $shim = "call body`nmov rdi, rax`nmov rax, 60`nsyscall`nbody:`n"
+    }
+    $folder = Join-Path $scratch "$isa-shim"
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    $source = Join-Path $folder 'entry.sasm'
+    $prefix = Join-Path $folder 'entry.bin'
+    $joined = Join-Path $folder 'linked.bin'
+    $image = Join-Path $folder 'bare-harness.elf'
+    [IO.File]::WriteAllText($source, $shim, $utf8)
+    $message = & $seed $assembler $isa $source $prefix
+    Check ($LASTEXITCODE -eq 0 -and -not $message) "$target call shim assembly: $message"
+    [IO.File]::WriteAllBytes($joined, [byte[]]([IO.File]::ReadAllBytes($prefix) + $functionCode))
+    $message = & $seed $imageWriter $target $joined $image
+    Check ($LASTEXITCODE -eq 0 -and -not $message) "$target call shim link: $message"
+    Export-Executable $target $image
+}
+
 function Test-Object([string]$target, [int]$machine, [string]$symbol, [string]$exportTarget, [string]$exportName) {
     $bin = Join-Path $scratch "$target.bin"
     $object = Join-Path $scratch "$target.o"
-    & $seed $compiler --emit-entry $target (Join-Path $root 'examples/stage0/native_entry.sabre') $bin
+    $example = if ($symbol -eq 'main') { 'native_entry_loop.sabre' } else { 'native_entry.sabre' }
+    & $seed $compiler --emit-entry $target (Join-Path $root "examples/stage0/$example") $bin
     Check ($LASTEXITCODE -eq 0) "$target failed to compile source"
     & $seed $linker $target $bin $object
     Check ($LASTEXITCODE -eq 0) "$target failed to write an ELF object"
@@ -66,6 +94,9 @@ function Test-Object([string]$target, [int]$machine, [string]$symbol, [string]$e
         Check ([BitConverter]::ToString($executable, 176, $code.Length) -ceq [BitConverter]::ToString($code)) "$target linked text"
         Export-Executable $target $image
         Write-Output "PASS $target resolved _start while linking an executable"
+    } else {
+        Build-BareHarness $exportTarget ([byte[]]$data[$offset..($offset + $code.Length - 1)])
+        Write-Output "PASS $target native loop packaged as a callable leaf"
     }
 }
 
@@ -74,13 +105,16 @@ $scratch = Join-Path $tempRoot ('sabre-elf-object-' + [guid]::NewGuid().ToString
 New-Item -ItemType Directory -Path $scratch | Out-Null
 $compiler = Join-Path $scratch 'sabrec.sabre'
 $linker = Join-Path $scratch 'sabre-elf-object.sabre'
+$assembler = Join-Path $scratch 'sabre-asm.sabre'
 $imageWriter = Join-Path $root 'linker/src/elf_image.sabre'
 try {
     & (Join-Path $root 'bootstrap/stage0/bundle_frontend.ps1') -Output $compiler
     & (Join-Path $root 'bootstrap/stage0/bundle_elf_object.ps1') -Output $linker
+    & (Join-Path $root 'bootstrap/stage0/bundle_assembler.ps1') -Output $assembler
     Test-Object 'x86_64-linux' 62 '_start' 'x86_64-linux' 'linux-entry.o'
     Test-Object 'aarch64-linux' 183 '_start' 'aarch64-linux' 'linux-entry.o'
     Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-entry.o'
+    Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-entry.o'
 
     $prefixed = Join-Path $scratch 'prefixed.bin'
     $object = Join-Path $scratch 'prefixed.o'
@@ -112,9 +146,11 @@ try {
     }
     Write-Output 'PASS invalid ELF object input preserves the destination'
 
-    $bare = Join-Path $scratch 'x86_64-none.o'
-    $message = & $seed $imageWriter --object x86_64-linux $bare $destination
-    Check ($LASTEXITCODE -eq 1 -and $message -match '^E6001:') 'an object with main was accepted as a Linux entry'
+    foreach ($isa in @('x86_64', 'aarch64')) {
+        $bare = Join-Path $scratch "$isa-none.o"
+        $message = & $seed $imageWriter --object "$isa-linux" $bare $destination
+        Check ($LASTEXITCODE -eq 1 -and $message -match '^E6001:') "$isa main accepted as a Linux process entry"
+    }
     $bytes[40] = 255
     $bytes[41] = 255
     [IO.File]::WriteAllBytes($object, $bytes)
