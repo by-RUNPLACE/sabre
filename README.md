@@ -66,7 +66,7 @@ and Text/Char values, bindings with block scoping, assignment, control flow
 routines and recursion, records, variants with payload fields, `defer`,
 `unsafe`, arrays with bounds checks, Text concatenation, file I/O and
 comments. The seed's `--native` mode compiles a subset of I32 programs with
-recursive routines and definite initialization into Windows x64 PE32+ or
+recursive routines and definite initialization into Windows x64/ARM64 PE32+ or
 Linux x64/AArch64 ELF64 images. SABRE source units also
 exercise image emission and WebAssembly. The full compiler, native runtime,
 CLI and package manager remain under development. A self-hosted rebuild

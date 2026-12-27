@@ -40,15 +40,17 @@ family reserves `--native` as the first argument.
 bootstrap/stage0/seed.exe --native examples/stage0/native_control.sabre example.exe
 ./example.exe
 echo $LASTEXITCODE
+bootstrap/stage0/seed.exe --native examples/stage0/native_control.sabre example-arm64.exe aarch64-windows
 bootstrap/stage0/seed.exe --native examples/stage0/variables.sabre variables-x64.elf x86_64-linux
 bootstrap/stage0/seed.exe --native examples/stage0/variables.sabre variables-arm64.elf aarch64-linux
 ```
 
-The Windows executable returns 42. Windows x64 is the default target
-and can also be selected with `x86_64-windows`. Linux outputs are ELF64
-with a Linux process entry and exit syscall. The available tests inspect
-their binary structure and instructions. Execution under a Linux loader
-is configured in the bootstrap workflow and awaiting a hosted run.
+The Windows x64 executable returns 42. Windows x64 is the default target
+and can also be selected with `x86_64-windows`. The seed runs on Windows x64
+and can cross-compile a Windows ARM64 PE with `aarch64-windows`. Linux
+outputs are ELF64 with a Linux process entry and exit syscall. The local
+suite inspects the cross-compiled binaries. The bootstrap workflow has jobs
+for their target loaders.
 
 The compiler accepts initialized I32 locals, optional `: I32` annotations,
 assignments to `change`, and `give`. A `change name: I32;` declaration
@@ -93,9 +95,9 @@ checking the source and emitting
 the bytes. An existing destination is refused. A failed disk write can
 leave an incomplete new file.
 
-`tests/native/run_native_tests.ps1` compiles and runs fresh Windows PE files,
-checks deterministic output and no overwrite, rejects invalid input and
-checks the Linux x64 and AArch64 instruction bytes and headers.
+`tests/native/run_native_tests.ps1` compiles and runs fresh Windows x64 PE
+files, checks deterministic output and no overwrite, rejects invalid input
+and inspects Windows ARM64 and Linux instruction bytes and headers.
 
 ## Command line
 
@@ -728,24 +730,29 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x107BA | `nativeProgram` | checks the root unit, names, declaration mutability and final return expression |
 | 0x109B9 | `nativeExpr` | precedence parser and native emission through fixed local and spill slots |
 | 0x10CC8 | `nativeEmit` | copies encoded bytes, checking the end of the code region |
-| 0x11000 | `nativeTargetArgs` | recognizes the three native target names. ARM64 lowering and image fixups follow the x64 target selection and ELF header code. |
+| 0x11000 | `nativeTargetArgs` | recognizes four native target names and records ARM64 platform selection at 0x10FF9 |
 | 0x11800 | native call and flow state | entry metadata, 64 call fixups, 16 routine addresses, the initialization and reachability state at 0x11CA0, and the entry return fixup head at 0x11CB0 |
 | 0x11E00 | ELF header template | copied over the PE headers for Linux, with the machine and segment alignment adjusted for AArch64 |
 | 0x12000 | `nativeStatements` | compiles scoped `repeat` and `select`, restores binding counts on scope exit and patches the x64/AArch64 branch offsets |
 | 0x1267B | `nativeCompileAll` | collects file-level declarations, emits the entry unit and routine bodies, resolves relative calls and builds Win64 unwind ranges |
-| 0x13000 | native output image | 5120-byte PE template, with a 4 KiB code section at 0x13200 and traps at 0x141D0 and 0x141E0. ELF emission uses the first 4608 bytes. |
+| 0x13000 | native output image | 5120-byte PE template, with a 4 KiB code section at 0x13200 and traps at 0x141D0 and 0x141E0. The ARM64 PE exit thunk is at 0x141F0. ELF emission uses the first 4608 bytes. |
 | 0x14400 | `nativeRegisterParams` | recognizes `I32` parameters, evaluates call arguments and encodes register moves for Win64, System V and AArch64 |
 | 0x1471F | `nativeInitRoot` | starts initialization dataflow; nearby routines update local assignment state and merge reaching paths |
 | 0x14A4E | `nativeRootGiveResult` | links early entry returns to one platform exit shim; shared scope logic rejects I32 bodies with reachable fallthrough |
 | 0x14B06 | `nativeSelectBegin` | tracks I32 pattern coverage and initializes arm-local bindings from the scrutinee spill |
+| 0x14CDF | Windows ARM64 image support | selects Windows stack frames and output size, emits shared epilogues and sets up the PE import thunk and exception table |
 
 The new compiler uses `rbx` as the source cursor, `r13` as the generated
 code cursor, and `r14d`/`r15d` for parse recursion and spill depth. The
-emitted program uses a fixed stack frame. The PE frame has 32 bytes of
-Win64 shadow space and unwind information. Its only import is
-`ExitProcess`. The ELF headers describe a single read/execute load
+emitted program uses a fixed stack frame. Windows x64 frames reserve 32 bytes
+of shadow space. Windows ARM64 frames link X29 and X30 and use one epilogue
+per routine. ARM64 `.pdata` starts at RVA `0x2080` with 8-byte records.
+ARM64 `.xdata` starts at RVA `0x2110` and describes the frame chain and
+out-of-line trap code. Both PE variants import only `ExitProcess`. The ELF headers describe a single read/execute load
 segment and a non-executable stack. ARM64 conditional branch offsets are
 relative to the branch instruction. [Arm A64 reference](https://support.arm.com/documentation/ddi0602/2023-12/Base-Instructions/B-cond--Branch-conditionally-)
+
+[Windows ARM64 unwind format](https://learn.microsoft.com/en-us/cpp/build/arm64-exception-handling)
 
 Per-instruction addresses and mnemonics are in `seed.hex` itself. Function
 starts are stable; addresses inside a function move when it grows.

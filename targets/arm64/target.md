@@ -1,9 +1,10 @@
 # ARM64 target
 
 Status: `seed.exe --native` lowers an I32 subset to AArch64 instructions and
-writes Linux ELF64. Headers, arithmetic and branch fixups have byte-level
-tests. Target execution and the Windows and macOS image paths remain pending
-(`STATUS.md`). `target.sabre` mirrors the target facts for stage0.
+writes Linux ELF64 and Windows ARM64 PE32+. The tests check headers,
+arithmetic and branch fixups, and verify the Windows PE import and unwind
+structures. Windows ARM64 target execution and the macOS image path remain
+pending (`STATUS.md`). `target.sabre` mirrors the target facts for stage0.
 
 ## Identity
 

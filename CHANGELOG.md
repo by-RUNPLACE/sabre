@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The hand-encoded compiler emits Windows ARM64 PE32+ with a shared ExitProcess import thunk, chained X29/X30 frames, shared routine epilogues and ARM64 exception metadata. `tests/native/run_native_tests.ps1` passed 116 checks and exported 58 cases for Windows ARM64 in addition to the two Linux targets.
 - The hand-encoded seed now compiles an I32 subset to Windows x64 PE32+ and Linux x64/AArch64 ELF64, with checked arithmetic, scoped locals, pretest and posttest loops, `stop`/`skip` and exhaustive literal `select`. Output is deterministic, fits a 4 KiB code section and refuses an existing destination. See `tests/native/run_native_tests.ps1`.
 - Native compilation collects routine signatures before emitting bodies. It supports forward calls, mutual recursion, up to four I32 arguments per call, target ABI register passing and Win64 unwind ranges. It diagnoses arity mismatches with E3028.
 - Native `change name: I32;` emits no store. The seed tracks initialization through lexical scopes, `select`, `repeat`, `stop`, `skip` and returns, reporting E4024 for unsafe reads. The compiler accepts nested returns from `main` and routines and rejects reachable fallthrough.

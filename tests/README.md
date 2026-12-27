@@ -45,12 +45,12 @@ The stage0 harness copies `seed.exe`, replaces the built-in source string, runs
 the copy, and checks the exit code. It never edits `seed.hex` or the seed in
 place.
 
-The native harness accepts `-ElfOutputDirectory <new-directory>` to compile
-the same runnable cases for both Linux targets. Each target directory holds
-its ELF files and a tab-separated manifest of filenames and expected Linux
-exit codes. The bootstrap workflow passes these artifacts to x64 and AArch64
-Linux runners and checks the exit codes there. This test path uses the system
-loader and requires no SABRE runtime installation.
+The native harness accepts `-ElfOutputDirectory <new-directory>` and
+`-WindowsArmOutputDirectory <new-directory>` to cross-compile the runnable
+cases. Each target directory holds executable images and a tab-separated
+manifest of filenames and expected exit codes. The bootstrap workflow
+passes those artifacts to the Linux x64, Linux AArch64 and Windows ARM64
+runners for execution under their system loaders.
 
 `tests/spec/manifest.txt` lists every case with its expected exit code, exact
 output or rejection.

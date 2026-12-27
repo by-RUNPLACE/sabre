@@ -7158,7 +7158,9 @@ zeros 57 ; 0x10ECF..0x10F07, spare
 ; ---- nativeLimit_text @0x10FAB ----
 45 35 30 30 39 3A 20 6E 61 74 69 76 65 20 62 6F 6F 74 73 74 72 61 70 20 63 61 70 61 63 69 74 79 20 65 78 63 65 65 64 65 64 0A ; 0x10FAB "E5009: native bootstrap capacity exceeded\n"
 zeros 35 ; 0x10FD5..0x10FF7
-zeros 8 ; 0x10FF8 target selector (0 Windows x64, 1 Linux x64, 2 Linux AArch64)
+zeros 1 ; 0x10FF8 target selector (0 Windows x64, 1 Linux x64, 2 AArch64)
+zeros 1 ; 0x10FF9 winArm (PE output when target selector is 2)
+zeros 6 ; 0x10FFA..0x10FFF
 
 ; ---- nativeTargetArgs @0x11000 ----
 48 8B 05 11 15 FF FF                             ; 0x11000 mov rax,[rip+argc]
@@ -7225,7 +7227,8 @@ F3 48 A5                                         ; 0x11108 rep movsq (replace PE
 C3                                               ; 0x11114 ret
 ; ---- nativeOutputSize @0x11115 ----
 41 B8 00 14 00 00                                ; 0x11115 mov r8d,5120 (PE)
-48 8D 05 D6 FE FF FF                             ; 0x1111B lea rax,[rip+native_target]
+E9 BF 3B 00 00                                   ; 0x1111B jmp nativeArmOutputSize
+zeros 2 ; 0x11120..0x11121
 80 38 00                                         ; 0x11122 cmp byte [rax],0
 0F 84 06 00 00 00                                ; 0x11125 je nativeOutputSizeDone
 41 B8 00 12 00 00                                ; 0x1112B mov r8d,4608 (ELF)
@@ -7237,15 +7240,26 @@ E8 DE FF FF FF                                   ; 0x11132 call nativeOutputSize
 0F 85 3E 2A FF FF                                ; 0x1113C jne ioError
 E9 68 F5 FF FF                                   ; 0x11142 jmp afterWrite
 ; ---- nativeUsageTargets @0x11147 ----
-48 8D 15 D0 03 00 00                             ; 0x11147 lea rdx,[rip+usage] at usageArm
-41 B8 61 00 00 00                                ; 0x1114E mov r8d,97
-41 BF 01 00 00 00                                ; 0x11154 mov r15d,1
-E9 C7 69 FF FF                                   ; 0x1115A jmp errorWrite
+E9 A4 3D 00 00                                   ; 0x11147 jmp nativeUsageAllTargets
+zeros 19 ; 0x1114C..0x1115E
 ; ---- linuxName @0x1115F ----
 78 38 36 5F 36 34 2D 6C 69 6E 75 78              ; 0x1115F "x86_64-linux"
 ; ---- windowsName @0x1116B ----
 78 38 36 5F 36 34 2D 77 69 6E 64 6F 77 73        ; 0x1116B "x86_64-windows"
-zeros 83 ; 0x11179..0x111CB, spare
+; ---- nativeArmWindowsArgs @0x11179 ----
+48 8B 05 B0 13 FF FF                             ; 0x11179 mov rax,[rip+argv+16]
+48 8B 50 08                                      ; 0x11180 mov rdx,[rax+8]
+48 8B 00                                         ; 0x11184 mov rax,[rax]
+48 8D 35 1E 00 00 00                             ; 0x11187 lea rsi,[rip+armWindowsName]
+B9 0F 00 00 00                                   ; 0x1118E mov ecx,15
+E8 C6 00 FF FF                                   ; 0x11193 call wordEq
+85 C0                                            ; 0x11198 test eax,eax
+0F 84 A7 FF FF FF                                ; 0x1119A je nativeUsageTargets
+C6 05 52 FE FF FF 01                             ; 0x111A0 mov byte [rip+winArm],1
+E9 47 00 00 00                                   ; 0x111A7 jmp nativeSelectArm
+; ---- armWindowsName @0x111AC ----
+61 61 72 63 68 36 34 2D 77 69 6E 64 6F 77 73     ; 0x111AC "aarch64-windows"
+zeros 17 ; spare before nativeArmArgs
 
 ; ---- nativeArmArgs @0x111CC ----
 48 8B 05 5D 13 FF FF                             ; 0x111CC mov rax,[rip+argv+16]
@@ -7255,7 +7269,8 @@ zeros 83 ; 0x11179..0x111CB, spare
 B9 0D 00 00 00                                   ; 0x111E1 mov ecx,13
 E8 73 00 FF FF                                   ; 0x111E6 call wordEq
 85 C0                                            ; 0x111EB test eax,eax
-0F 84 54 FF FF FF                                ; 0x111ED je nativeUsageTargets
+0F 84 86 FF FF FF                                ; 0x111ED je nativeArmWindowsArgs
+; ---- nativeSelectArm @0x111F3 ----
 48 8D 05 FE FD FF FF                             ; 0x111F3 lea rax,[rip+native_target]
 C6 00 02                                         ; 0x111FA mov byte [rax],2
 E9 4B F3 FF FF                                   ; 0x111FD jmp argsDone
@@ -7414,7 +7429,7 @@ E9 7C F8 FF FF                                   ; 0x11447 jmp nativeEmit
 ; ---- nativeGiveTarget @0x1144C ----
 4C 8D 1D A5 FB FF FF                             ; 0x1144C lea r11,[rip+native_target]
 41 80 3B 02                                      ; 0x11453 cmp byte [r11],2
-0F 84 0A 00 00 00                                ; 0x11457 je armGive
+0F 84 14 39 00 00                                ; 0x11457 je nativeArmRootExit
 B8 89 C1 FF 15                                   ; 0x1145D mov eax,0x15FFC189 (x64 return prefix)
 E9 10 F5 FF FF                                   ; 0x11462 jmp xGive
 ; ---- armGive @0x11467 ----
@@ -7429,7 +7444,7 @@ C3                                               ; 0x11486 ret
 ; ---- nativeArmImageTarget @0x11487 ----
 4C 8D 1D 6A FB FF FF                             ; 0x11487 lea r11,[rip+native_target]
 41 80 3B 02                                      ; 0x1148E cmp byte [r11],2
-0F 84 0C 00 00 00                                ; 0x11492 je nativeArmImage
+0F 84 02 39 00 00                                ; 0x11492 je nativeArmPlatformImage
 48 8D 05 59 FB FF FF                             ; 0x11498 lea rax,[rip+native_target]
 E9 E0 FB FF FF                                   ; 0x1149F jmp xImage
 ; ---- nativeArmImage @0x114A4 ----
@@ -7455,8 +7470,7 @@ C7 02 00 00 01 00                                ; 0x11506 mov dword [rdx],65536
 C3                                               ; 0x11510 ret
 ; ---- armLinuxName @0x11511 ----
 61 61 72 63 68 36 34 2D 6C 69 6E 75 78           ; 0x11511 "aarch64-linux"
-; ---- usageArm @0x1151E ----
-75 73 61 67 65 3A 20 73 65 65 64 2E 65 78 65 20 2D 2D 6E 61 74 69 76 65 20 3C 73 6F 75 72 63 65 2E 73 61 62 72 65 3E 20 3C 6E 65 77 2D 6F 75 74 70 75 74 3E 20 5B 78 38 36 5F 36 34 2D 77 69 6E 64 6F 77 73 7C 78 38 36 5F 36 34 2D 6C 69 6E 75 78 7C 61 61 72 63 68 36 34 2D 6C 69 6E 75 78 5D 0A ; 0x1151E "usage: seed.exe --native <source.sabre> <new-output> [x86_64-windows|x86_64-linux|aarch64-linux]\n"
+zeros 97 ; 0x1151E..0x1157E, former usage text
 ; ---- nativeArrow @0x1157F ----
 48 83 EC 28                                      ; 0x1157F sub rsp,0x28
 E8 30 F1 FF FF                                   ; 0x11583 call nativeSkip
@@ -8059,7 +8073,7 @@ E9 BA FF FF FF                                   ; 0x128C6 jmp nativeScanBody
 E8 48 1E 00 00                                   ; 0x128EC call nativeInitProcedure
 90 90                                            ; 0x128F1 pad
 41 80 3B 02                                      ; 0x128F3 cmp byte [r11],2
-0F 84 14 00 00 00                                ; 0x128F7 je nativeProcedureArm
+0F 84 FC 23 00 00                                ; 0x128F7 je nativeArmProcedureAbi
 B8 48 81 EC A8                                   ; 0x128FD mov eax,0xA8EC8148 (SUB RSP,0xA8)
 B9 07 00 00 00                                   ; 0x12902 mov ecx,7
 E8 BC E3 FF FF                                   ; 0x12907 call nativeEmit
@@ -8178,7 +8192,7 @@ E9 AD F8 FF FF                                   ; 0x12AFA jmp nativeArmCondBits
 ; ---- nativeUnwindTable @0x12AFF ----
 48 8D 05 F2 E4 FF FF                             ; 0x12AFF lea rax,[rip+native_target]
 80 38 00                                         ; 0x12B06 cmp byte [rax],0
-0F 85 79 00 00 00                                ; 0x12B09 jne nativeUnwindDone
+0F 85 15 23 00 00                                ; 0x12B09 jne nativeArmUnwindIfWindows
 48 8D 05 CA 05 00 00                             ; 0x12B0F lea rax,[rip+PEExceptionDirectory]
 C7 00 80 20 00 00                                ; 0x12B16 mov dword [rax],0x2080 (begin of table)
 48 8B 15 DD 34 FF FF                             ; 0x12B1C mov rdx,[rip+routine_count]
@@ -8650,7 +8664,7 @@ E8 12 00 00 00                                   ; 0x14A60 call nativeEntryExitB
 E9 BF BD FF FF                                   ; 0x14A65 jmp nativeStatement
 ; ---- nativeReturnAfterExpr @0x14A6A ----
 80 3D A7 CD FF FF 00                             ; 0x14A6A cmp byte [rip+inProcedure],0
-0F 85 30 FE FF FF                                ; 0x14A71 jne nativeEarlyReturn
+0F 85 A8 02 00 00                                ; 0x14A71 jne nativeArmRoutineReturn
 ; ---- nativeEntryExitBranch @0x14A77 ----
 48 83 EC 28                                      ; 0x14A77 sub rsp,0x28 (shadow space)
 E8 B7 D8 FF FF                                   ; 0x14A7B call nativeUnconditional
@@ -8669,11 +8683,11 @@ E9 F9 FD FF FF                                   ; 0x14A9F jmp nativeFlowDead
 0F 85 99 C2 FF FF                                ; 0x14AB7 jne nativeSyntax (reachable end of I32 body)
 48 FF C3                                         ; 0x14ABD inc rbx (consume closing brace)
 48 83 7D E0 02                                   ; 0x14AC0 cmp qword [rbp-32],2
-0F 84 39 00 00 00                                ; 0x14AC5 je nativeCloseProcedure
+0F 84 66 02 00 00                                ; 0x14AC5 je nativeArmCloseProcedure
 ; ---- nativeRootExitLoop @0x14ACB ----
 8B 0D DF D1 FF FF                                ; 0x14ACB mov ecx,[rip+entryGiveHead]
 85 C9                                            ; 0x14AD1 test ecx,ecx
-0F 84 73 C9 FF FF                                ; 0x14AD3 je nativeGiveTarget (emit shared OS exit shim)
+0F 84 6A 02 00 00                                ; 0x14AD3 je nativePatchedReturns (emit the shared exit or epilogue)
 48 8D 15 20 E7 FF FF                             ; 0x14AD9 lea rdx,[rip+code]
 48 01 CA                                         ; 0x14AE0 add rdx,rcx
 8B 0A                                            ; 0x14AE3 mov ecx,[rdx]
@@ -8798,4 +8812,126 @@ E8 B4 BF FF FF                                   ; 0x14CC8 call nativeSlot
 B8 89 84 24 00                                   ; 0x14CD0 mov eax,0x248489 (store binding)
 E8 A7 BF FF FF                                   ; 0x14CD5 call nativeSlot
 E9 4A BB FF FF                                   ; 0x14CDA jmp nativeStatement
-zeros 801 ; pad to image end
+; Windows ARM64 reuses AArch64 instruction selection and argument registers.
+; Only the platform entry, exit, function frames and image metadata differ.
+; ---- nativeArmOutputSize @0x14CDF ----
+80 3D 13 C3 FF FF 00                             ; 0x14CDF cmp byte [rip+winArm],0
+0F 85 0C 00 00 00                                ; 0x14CE6 jne nativeArmOutputSizeDone (PE byte count already set)
+48 8D 05 05 C3 FF FF                             ; 0x14CEC lea rax,[rip+native_target]
+E9 2A C4 FF FF                                   ; 0x14CF3 jmp nativeOutputSizeByArchitecture
+; ---- nativeArmOutputSizeDone @0x14CF8 ----
+C3                                               ; 0x14CF8 ret
+; ---- nativeArmProcedureAbi @0x14CF9 ----
+80 3D F9 C2 FF FF 00                             ; 0x14CF9 cmp byte [rip+winArm],0
+0F 84 0B DC FF FF                                ; 0x14D00 je nativeProcedureArm
+B8 FD 7B B5 A9                                   ; 0x14D06 mov eax,0xA9B57BFD (STP X29,X30,[SP,#-176]!)
+E8 32 C7 FF FF                                   ; 0x14D0B call nativeArmEmit
+B8 FD 03 00 91                                   ; 0x14D10 mov eax,0x910003FD (MOV X29,SP)
+E8 28 C7 FF FF                                   ; 0x14D15 call nativeArmEmit
+E9 0D F7 FF FF                                   ; 0x14D1A jmp nativeProcedureReadArgs
+; ---- nativeArmRoutineReturn @0x14D1F ----
+80 3D D3 C2 FF FF 00                             ; 0x14D1F cmp byte [rip+winArm],0
+0F 84 7B FB FF FF                                ; 0x14D26 je nativeEarlyReturn
+E9 46 FD FF FF                                   ; 0x14D2C jmp nativeEntryExitBranch
+; ---- nativeArmCloseProcedure @0x14D31 ----
+80 3D C1 C2 FF FF 00                             ; 0x14D31 cmp byte [rip+winArm],0
+0F 84 C6 FD FF FF                                ; 0x14D38 je nativeCloseProcedure
+E9 88 FD FF FF                                   ; 0x14D3E jmp nativeRootExitLoop (patch jumps to the shared epilogue)
+; ---- nativePatchedReturns @0x14D43 ----
+48 83 7D E0 02                                   ; 0x14D43 cmp qword [rbp-32],2 (routine body)
+0F 85 FE C6 FF FF                                ; 0x14D48 jne nativeGiveTarget
+B8 BF 03 00 91                                   ; 0x14D4E mov eax,0x910003BF (MOV SP,X29)
+E8 EA C6 FF FF                                   ; 0x14D53 call nativeArmEmit
+B8 FD 7B CB A8                                   ; 0x14D58 mov eax,0xA8CB7BFD (LDP X29,X30,[SP],#176)
+E8 E0 C6 FF FF                                   ; 0x14D5D call nativeArmEmit
+B8 C0 03 5F D6                                   ; 0x14D62 mov eax,0xD65F03C0 (RET)
+E8 D6 C6 FF FF                                   ; 0x14D67 call nativeArmEmit
+E9 93 FD FF FF                                   ; 0x14D6C jmp nativeCloseProcedure
+; ---- nativeArmRootExit @0x14D71 ----
+80 3D 81 C2 FF FF 00                             ; 0x14D71 cmp byte [rip+winArm],0
+0F 84 E9 C6 FF FF                                ; 0x14D78 je armGive
+48 8D 05 6B F4 FF FF                             ; 0x14D7E lea rax,[rip+armExitThunk]
+4C 29 E8                                         ; 0x14D85 sub rax,r13
+C1 F8 02                                         ; 0x14D88 sar eax,2 (signed branch word distance)
+0D 00 00 00 14                                   ; 0x14D8B or eax,0x14000000 (B, forward within generated .text)
+E8 AD C6 FF FF                                   ; 0x14D90 call nativeArmEmit
+E9 6A FD FF FF                                   ; 0x14D95 jmp nativeCloseProcedure
+; ---- nativeArmPlatformImage @0x14D9A ----
+80 3D 58 C2 FF FF 00                             ; 0x14D9A cmp byte [rip+winArm],0
+0F 84 FD C6 FF FF                                ; 0x14DA1 je nativeArmImage
+48 8D 0D 52 E2 FF FF                             ; 0x14DA7 lea rcx,[rip+image]
+66 C7 41 44 64 AA                                ; 0x14DAE mov word [rcx+0x44],0xAA64 (IMAGE_FILE_MACHINE_ARM64)
+C7 81 78 01 00 00 00 02 00 00                    ; 0x14DB4 mov dword [rcx+0x178],0x200 (mapped imports and unwind extent)
+48 B8 FD 7B B5 A9 FD 03 00 91                    ; 0x14DBE mov rax,ARM64 prologue
+48 89 81 00 02 00 00                             ; 0x14DC8 mov [rcx+0x200],rax
+48 8D 0D FA F3 FF FF                             ; 0x14DCF lea rcx,[rip+overflowStub]
+48 B8 A0 00 80 52 07 00 00 14                    ; 0x14DD6 mov rax,0x14000007528000A0 (MOV W0,#5; B to shared exit)
+48 89 01                                         ; 0x14DE0 mov [rcx],rax
+48 B8 80 00 80 52 03 00 00 14                    ; 0x14DE3 mov rax,0x1400000352800080 (MOV W0,#4; B to shared exit)
+48 89 41 10                                      ; 0x14DED mov [rcx+0x10],rax
+48 B8 1F 20 03 D5 1F 20 03 D5                    ; 0x14DF1 mov rax,two AArch64 NOPs
+48 89 41 08                                      ; 0x14DFB mov [rcx+8],rax
+48 89 41 18                                      ; 0x14DFF mov [rcx+0x18],rax
+48 B8 10 00 00 B0 10 1E 40 F9                    ; 0x14E03 mov rax,ADRP X16,+0x1000; LDR X16,[X16,#0x38]
+48 89 41 20                                      ; 0x14E0D mov [rcx+0x20],rax (shared ARM64 exit thunk)
+48 B8 00 02 3F D6 00 00 20 D4                    ; 0x14E11 mov rax,BLR X16; BRK #0
+48 89 41 28                                      ; 0x14E1B mov [rcx+0x28],rax
+E9 E9 C2 FF FF                                   ; 0x14E1F jmp nativeOutputPath
+; ---- nativeArmUnwindIfWindows @0x14E24 ----
+80 3D CE C1 FF FF 00                             ; 0x14E24 cmp byte [rip+winArm],0
+0F 84 57 DD FF FF                                ; 0x14E2B je nativeUnwindDone (Linux has no PE unwind table)
+56                                               ; 0x14E31 push rsi (preserve)
+57                                               ; 0x14E32 push rdi (preserve)
+48 8B 35 C6 11 FF FF                             ; 0x14E33 mov rsi,[rip+routine_count]
+48 8D 05 9F E2 FF FF                             ; 0x14E3A lea rax,[rip+PEExceptionDirectory]
+C7 00 80 20 00 00                                ; 0x14E41 mov dword [rax],0x2080 (ARM64 .pdata)
+8D 0C F5 10 00 00 00                             ; 0x14E47 lea ecx,[rsi*8+16] (entry, routines and trap fragment)
+89 48 04                                         ; 0x14E4E mov [rax+4],ecx
+48 8D 05 28 F4 FF FF                             ; 0x14E51 lea rax,[rip+ARM64 pdata]
+48 8D 15 B1 F4 FF FF                             ; 0x14E58 lea rdx,[rip+ARM64 xdata]
+4C 8D 15 BA CD FF FF                             ; 0x14E5F lea r10,[rip+procedure_entries]
+4C 8D 1D 93 D3 FF FF                             ; 0x14E66 lea r11,[rip+code-0x1000]
+BF 10 21 00 00                                   ; 0x14E6D mov edi,0x2110 (ARM64 .xdata RVA)
+41 B9 00 10 00 00                                ; 0x14E72 mov r9d,0x1000 (entry begin RVA)
+31 C9                                            ; 0x14E78 xor ecx,ecx (index)
+; ---- nativeArmUnwindNext @0x14E7A ----
+4D 89 E8                                         ; 0x14E7A mov r8,r13 (end of last body)
+48 39 F1                                         ; 0x14E7D cmp rcx,rsi
+0F 83 04 00 00 00                                ; 0x14E80 jae nativeArmUnwindRange
+4D 8B 04 CA                                      ; 0x14E86 mov r8,[r10+rcx*8] (beginning of next routine)
+; ---- nativeArmUnwindRange @0x14E8A ----
+4D 29 D8                                         ; 0x14E8A sub r8,r11 (end RVA)
+44 89 08                                         ; 0x14E8D mov [rax],r9d (begin RVA)
+89 78 04                                         ; 0x14E90 mov [rax+4],edi (xdata RVA)
+45 29 C1                                         ; 0x14E93 sub r9d,r8d
+41 F7 D9                                         ; 0x14E96 neg r9d (end minus begin)
+41 C1 E9 02                                      ; 0x14E99 shr r9d,2 (instruction count)
+41 81 C9 00 00 00 08                             ; 0x14E9D or r9d,0x08000000 (one word of unwind codes)
+85 C9                                            ; 0x14EA4 test ecx,ecx
+0F 84 07 00 00 00                                ; 0x14EA6 je nativeArmUnwindSave (entry has no epilogue)
+41 81 C9 00 00 20 00                             ; 0x14EAC or r9d,0x00200000 (single packed epilogue at index 0)
+; ---- nativeArmUnwindSave @0x14EB3 ----
+44 89 0A                                         ; 0x14EB3 mov [rdx],r9d
+C7 42 04 E1 95 E4 E3                             ; 0x14EB6 mov dword [rdx+4],0xE3E495E1 (set_fp; save_fplr_x 176; end; nop)
+48 83 C0 08                                      ; 0x14EBD add rax,8
+48 83 C2 08                                      ; 0x14EC1 add rdx,8
+83 C7 08                                         ; 0x14EC5 add edi,8
+45 89 C1                                         ; 0x14EC8 mov r9d,r8d
+48 FF C1                                         ; 0x14ECB inc rcx
+48 39 F1                                         ; 0x14ECE cmp rcx,rsi
+0F 86 A3 FF FF FF                                ; 0x14ED1 jbe nativeArmUnwindNext
+C7 00 D0 1F 00 00                                ; 0x14ED7 mov dword [rax],0x1FD0 (trap fragment)
+89 78 04                                         ; 0x14EDD mov [rax+4],edi (fragment xdata RVA)
+C7 02 0C 00 00 08                                ; 0x14EE0 mov dword [rdx],0x0800000C (12 instructions, one code word)
+C7 42 04 E5 E1 95 E4                             ; 0x14EE6 mov dword [rdx+4],0xE495E1E5 (end_c; set_fp; save_fplr_x 176; end)
+5F                                               ; 0x14EED pop rdi
+5E                                               ; 0x14EEE pop rsi
+C3                                               ; 0x14EEF ret
+; ---- nativeUsageAllTargets @0x14EF0 ----
+48 8D 15 11 00 00 00                             ; 0x14EF0 lea rdx,[rip+nativeUsageText]
+41 B8 71 00 00 00                                ; 0x14EF7 mov r8d,113
+41 BF 01 00 00 00                                ; 0x14EFD mov r15d,1
+E9 1E 2C FF FF                                   ; 0x14F03 jmp errorWrite
+; ---- nativeUsageText @0x14F08 ----
+75 73 61 67 65 3A 20 73 65 65 64 2E 65 78 65 20 2D 2D 6E 61 74 69 76 65 20 3C 73 6F 75 72 63 65 2E 73 61 62 72 65 3E 20 3C 6E 65 77 2D 6F 75 74 70 75 74 3E 20 5B 78 38 36 5F 36 34 2D 77 69 6E 64 6F 77 73 7C 78 38 36 5F 36 34 2D 6C 69 6E 75 78 7C 61 61 72 63 68 36 34 2D 6C 69 6E 75 78 7C 61 61 72 63 68 36 34 2D 77 69 6E 64 6F 77 73 5D 0A ; 0x14F08 "usage: seed.exe --native <source.sabre> <new-output> [x86_64-windows|x86_64-linux|aarch64-linux|aarch64-windows]\n"
+zeros 135 ; pad to image end

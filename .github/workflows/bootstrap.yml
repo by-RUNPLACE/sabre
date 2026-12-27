@@ -45,7 +45,8 @@ jobs:
         shell: pwsh
         run: |
           $elfOutput = Join-Path $env:RUNNER_TEMP 'sabre-elf'
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests/native/run_native_tests.ps1 -ElfOutputDirectory $elfOutput
+          $armOutput = Join-Path $env:RUNNER_TEMP 'sabre-pe-arm64'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/native/run_native_tests.ps1 -ElfOutputDirectory $elfOutput -WindowsArmOutputDirectory $armOutput
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Save ELF test programs for Linux runners
@@ -53,6 +54,13 @@ jobs:
         with:
           name: native-elf-tests
           path: ${{ runner.temp }}/sabre-elf
+          if-no-files-found: error
+
+      - name: Save PE test programs for the Windows ARM64 runner
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-pe-arm64-tests
+          path: ${{ runner.temp }}/sabre-pe-arm64
           if-no-files-found: error
 
       # Specification conformance cases from tests/spec/manifest.txt.
@@ -167,3 +175,45 @@ jobs:
           done < manifest.tsv
           (( checked > 0 ))
           printf '%s native ELF programs passed\n' "$checked"
+
+  execution-windows-arm64:
+    needs: suites-windows
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: native-pe-arm64-tests
+          path: pe-tests
+
+      - name: Run native Windows ARM64 test programs
+        shell: pwsh
+        working-directory: pe-tests/aarch64-windows
+        run: |
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') {
+            throw 'Expected an ARM64 Windows runner'
+          }
+          $manifest = @(Get-Content -LiteralPath 'manifest.tsv')
+          if ($manifest.Count -eq 0) { throw 'No Windows ARM64 execution cases' }
+          foreach ($line in $manifest) {
+            $file, $expected = $line -split "`t", 2
+            $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path -LiteralPath $file).Path)
+            $start.UseShellExecute = $false
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $process = [Diagnostics.Process]::Start($start)
+            try {
+              if (-not $process.WaitForExit(5000)) {
+                $process.Kill()
+                $process.WaitForExit()
+                throw "$file timed out"
+              }
+              $stdout = $process.StandardOutput.ReadToEnd()
+              $stderr = $process.StandardError.ReadToEnd()
+              if ($process.ExitCode -ne [int]$expected -or $stdout.Length -gt 0 -or $stderr.Length -gt 0) {
+                throw "$file exited $($process.ExitCode), expected $expected`n$stdout$stderr"
+              }
+            } finally {
+              $process.Dispose()
+            }
+          }
+          Write-Output "$($manifest.Count) native Windows ARM64 programs passed"

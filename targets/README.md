@@ -7,7 +7,7 @@ register file, ABI, instruction selection tables and object format.
 | --- | --- | --- | --- |
 | Windows x64 | `x86_64-windows` | PE32+ | hand-encoded seed and runnable native subset |
 | Linux x64 | `x86_64-linux` | ELF64 | native subset emission and assembler probe |
-| Windows ARM64 | `aarch64-windows` | PE32+ | planned |
+| Windows ARM64 | `aarch64-windows` | PE32+ | native subset emission and unwind checks |
 | Linux ARM64 | `aarch64-linux` | ELF64 | native subset emission and encoder probe |
 | macOS ARM64 | `aarch64-macos` | Mach-O | planned |
 | WebAssembly | `wasm32` | WASM | emitted opcode-based modules run |

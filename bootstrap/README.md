@@ -11,7 +11,7 @@ values, bindings with block scoping, assignment, control flow (`repeat`,
 recursion, records, variants with payload fields, `defer`, `unsafe`, arrays
 with bounds checks, file I/O and comments. The SABRE Core interpreter is
 still growing. Its `--native` mode compiles an I32 subset, producing Windows
-x64 PE and Linux x64/AArch64 ELF. See the
+x64/ARM64 PE and Linux x64/AArch64 ELF. See the
 [native bootstrap command and limits](stage0/README.md#native-compilation).
 Producing a compiler that can build itself remains a separate milestone.
 

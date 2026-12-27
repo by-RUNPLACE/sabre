@@ -6,12 +6,12 @@ TESTED, STABLE. Nothing here is STABLE.
 ## Summary
 
 The hand-encoded Windows x64 seed interprets a SABRE subset and can compile
-an I32 subset to Windows x64 PE32+ and Linux x64/AArch64 ELF64. The native
+an I32 subset to Windows x64/ARM64 PE32+ and Linux x64/AArch64 ELF64. The native
 subset covers local bindings, definite initialization, checked arithmetic,
 scoped loops, I32 selects with binding patterns and recursive routines.
 The native compiler checks reachable returns in the entry unit and routines.
-Windows output runs locally. Linux output is checked by inspecting
-its headers, instructions and branch targets. The SABRE-written compiler
+Windows x64 output runs locally. Other targets have checks for headers,
+instructions, branch targets and applicable unwind metadata. The SABRE-written compiler
 and native runtime are still unlinked. Self-hosting is pending.
 
 The intended pipeline is source → tokens → AST → resolution and types →
@@ -42,17 +42,18 @@ The separate WebAssembly probe starts with an opcode stream.
 | LSP | IN DEVELOPMENT | Server, protocol, state and dispatch source. No linked language server. | `tools/src/lsp_*.sabre` |
 | Debugger / profiler / analyzer | IN DEVELOPMENT | Debug/DAP, disassembly and profiler helpers. No linked tools. | `tools/src/` |
 | Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Independent assembler and ELF writer probes also cover x64 and AArch64. Linux execution, runtime and conformance pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
-| Other targets | IN DEVELOPMENT | Windows ARM64 and macOS x64/ARM64 have notes or helper code. WebAssembly byte fixtures run in an engine. Freestanding x64 is planned. | `targets/`, `assembler/src/wasm.sabre` |
+| Windows ARM64 | IN DEVELOPMENT | The seed writes ARM64 PE images with chained frames and unwind metadata. The native suite inspects the images. A target-loader run is pending. | `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
+| Other targets | IN DEVELOPMENT | macOS x64/ARM64 have notes or helper code. WebAssembly byte fixtures run in an engine. Freestanding x64 is planned. | `targets/`, `assembler/src/wasm.sabre` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
-| CI | IN DEVELOPMENT | Windows suites and Linux x64/AArch64 execution jobs are configured. The ELF export step passed locally. A hosted run is pending. | `.github/workflows/bootstrap.yml` |
+| CI | IN DEVELOPMENT | Hosted Windows x64 seed and native tests have run. Cross-target execution jobs are configured. The ELF and Windows ARM64 PE export steps passed locally. | `.github/workflows/bootstrap.yml` |
 
 ## Current verification
 
-The Windows seed exited 46. The native suite passed 115 checks covering Windows
+The Windows seed exited 46. The native suite passed 116 checks covering Windows x64
 execution, x64/AArch64 instruction and image structure, call fixups, ABI
 registers, unwind ranges, pattern bindings and definite-initialization diagnostics.
-The ELF export compiled 58 executable cases per Linux target for the hosted
-execution jobs.
+The cross-target export compiled 58 executable cases for each of Linux x64,
+Linux AArch64 and Windows ARM64 for the hosted execution jobs.
 Stage0 passed 703 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
 and packages 30. The parse suite checked 159 source units and the parser

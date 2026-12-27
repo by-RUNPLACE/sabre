@@ -1,7 +1,7 @@
 # Run with: powershell -NoProfile -ExecutionPolicy Bypass -File tests/native/run_native_tests.ps1
 # Compile real SABRE source with the seed. Execute the PE output and check
 # the ELF headers and machine-code shims without relying on a Linux host.
-param([string]$ElfOutputDirectory)
+param([string]$ElfOutputDirectory, [string]$WindowsArmOutputDirectory)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -48,13 +48,32 @@ function Compile-Case([string]$name, [string]$source, [int]$exitCode, [string]$d
         $nativeExit = $run.Code
         Check ($nativeExit -eq $exitCode) "$name native exit $nativeExit, expected $exitCode"
         Check ($nativeOutput.Length -eq 0) "$name unexpected native output: $nativeOutput"
-        if ($ElfOutputDirectory) { $elfCases[$name] = $exitCode -band 0xFF }
+        if ($ElfOutputDirectory -or $WindowsArmOutputDirectory) { $executionCases[$name] = $exitCode }
     }
     Write-Output "PASS $name"
 }
 
+function Export-Cases([string]$outputDirectory, [string[]]$targets) {
+    Check (-not (Test-Path -LiteralPath $outputDirectory)) 'Cross-target export directory already exists'
+    foreach ($target in $targets) {
+        $isWindows = $target.EndsWith('-windows')
+        $extension = if ($isWindows) { '.exe' } else { '.elf' }
+        $targetDirectory = (New-Item -ItemType Directory -Path (Join-Path $outputDirectory $target) -Force).FullName
+        $manifest = foreach ($name in $executionCases.Keys) {
+            $file = $name + $extension
+            $response = (& $seed --native (Join-Path $scratch "$name.sabre") (Join-Path $targetDirectory $file) $target | Out-String).Trim()
+            Check ($LASTEXITCODE -eq 0 -and $response.Length -eq 0) "${target}: could not compile ${name}: $response"
+            $code = $executionCases[$name]
+            if (-not $isWindows) { $code = $code -band 0xFF }
+            "$file`t$code"
+        }
+        [IO.File]::WriteAllText((Join-Path $targetDirectory 'manifest.tsv'), ($manifest -join "`n") + "`n", $utf8)
+        Write-Output "Exported $($executionCases.Count) native execution cases for $target"
+    }
+}
+
 $utf8 = [Text.UTF8Encoding]::new($false)
-$elfCases = [ordered]@{}
+$executionCases = [ordered]@{}
 $codeStart = 0x200
 $overflowStub = 0x11D0
 $divideByZeroStub = 0x11E0
@@ -385,19 +404,45 @@ try {
     Check ([BitConverter]::ToInt32($initArm, 0x208) -eq 0x52800540) 'AArch64 uninitialized declaration emitted a store'
     Write-Output 'PASS definite initialization precedes the first physical store on x64 and AArch64'
 
+    $windowsArm = Join-Path $scratch 'recursion-windows-arm.exe'
+    & $seed --native (Join-Path $scratch 'routine-recursion.sabre') $windowsArm aarch64-windows
+    Check ($LASTEXITCODE -eq 0) 'Windows ARM64 compilation failed'
+    $winArmBytes = [IO.File]::ReadAllBytes($windowsArm)
+    Check ($winArmBytes.Length -eq 5120 -and [BitConverter]::ToUInt16($winArmBytes, 0x44) -eq 0xAA64) 'Windows ARM64 must use a 5120-byte ARM64 PE image'
+    Check ([BitConverter]::ToUInt32($winArmBytes, 0xE0) -eq 0x2080 -and [BitConverter]::ToUInt32($winArmBytes, 0xE4) -eq 24) 'ARM64 exception directory must describe entry, routine and trap fragments'
+    Check ([BitConverter]::ToUInt32($winArmBytes, 0x178) -eq 0x200 -and [BitConverter]::ToUInt32($winArmBytes, 0x1284) -eq 0x2110) 'ARM64 .xdata must be mapped inside the image'
+    Check ([BitConverter]::ToUInt32($winArmBytes, 0x1290) -eq 0x1FD0 -and [BitConverter]::ToUInt32($winArmBytes, 0x1294) -eq 0x2120) 'Missing ARM64 out-of-line trap unwind fragment'
+    Check ([BitConverter]::ToUInt32($winArmBytes, 0x1320) -eq 0x0800000C -and [BitConverter]::ToInt32($winArmBytes, 0x1324) -eq 0xE495E1E5) 'Wrong ARM64 trap fragment unwind codes'
+    $calleeStart = [BitConverter]::ToUInt32($winArmBytes, 0x1288) - 0xE00
+    $calleeUnwind = [BitConverter]::ToUInt32($winArmBytes, 0x128C) - 0xE00
+    $entryUnwind = [BitConverter]::ToUInt32($winArmBytes, 0x1310)
+    $calleeHeader = [BitConverter]::ToUInt32($winArmBytes, $calleeUnwind)
+    Check ($codeStart + 4 * ($entryUnwind -band 0x3FFFF) -eq $calleeStart) 'ARM64 entry range must end where the next procedure starts'
+    Check (($entryUnwind -shr 18) -eq (0x08000000 -shr 18) -and ($calleeHeader -shr 18) -eq (0x08200000 -shr 18)) 'ARM64 routine should have one packed epilogue and entry none'
+    foreach ($entry in @($codeStart, $calleeStart)) {
+        Check ([BitConverter]::ToInt32($winArmBytes, $entry) -eq 0xA9B57BFD -and [BitConverter]::ToInt32($winArmBytes, $entry + 4) -eq 0x910003FD) 'ARM64 routine must create a chained 176-byte frame'
+    }
+    $epilogue = $calleeStart + 4 * ($calleeHeader -band 0x3FFFF) - 12
+    Check ([BitConverter]::ToString($winArmBytes, $epilogue, 12) -ceq 'BF-03-00-91-FD-7B-CB-A8-C0-03-5F-D6') 'ARM64 epilogue must restore the frame and link register'
+    $epilogueBranches = @(for ($at = $calleeStart; $at -lt $epilogue; $at += 4) {
+        $word = [BitConverter]::ToInt32($winArmBytes, $at)
+        if (($word -band 0xFC000000) -eq 0x14000000 -and $at + 4 * ($word -band 0x03FFFFFF) -eq $epilogue) { $at }
+    })
+    Check ($epilogueBranches.Count -ge 2) 'Both routine returns must use the declared ARM64 epilogue'
+    $armEntryExit = $calleeStart - 4
+    $armEntryBranch = [BitConverter]::ToInt32($winArmBytes, $armEntryExit)
+    Check (($armEntryBranch -band 0xFC000000) -eq 0x14000000 -and $armEntryExit + 4 * ($armEntryBranch -band 0x03FFFFFF) -eq 0x11F0) 'ARM64 entry must branch to its process exit thunk'
+    Check ([BitConverter]::ToString($winArmBytes, 0x11F0, 16) -ceq '10-00-00-B0-10-1E-40-F9-00-02-3F-D6-00-00-20-D4') 'ARM64 exit thunk must call the ExitProcess IAT entry'
+    Check ([BitConverter]::ToUInt32($winArmBytes, 0x128) -eq 0x2038 -and
+        [Text.Encoding]::ASCII.GetString($winArmBytes, 0x124A, 11) -ceq 'ExitProcess' -and
+        [Text.Encoding]::ASCII.GetString($winArmBytes, 0x1258, 12) -ceq 'KERNEL32.dll') 'ARM64 exit thunk requires the Kernel32 import and matching IAT entry'
+    Write-Output 'PASS Windows ARM64 PE headers, frame chaining, unwind ranges and shared exit'
+
     if ($ElfOutputDirectory) {
-        Check (-not (Test-Path -LiteralPath $ElfOutputDirectory)) 'ELF export directory already exists'
-        foreach ($target in @('x86_64-linux', 'aarch64-linux')) {
-            $targetDirectory = (New-Item -ItemType Directory -Path (Join-Path $ElfOutputDirectory $target) -Force).FullName
-            $manifest = foreach ($name in $elfCases.Keys) {
-                $file = "$name.elf"
-                $response = (& $seed --native (Join-Path $scratch "$name.sabre") (Join-Path $targetDirectory $file) $target | Out-String).Trim()
-                Check ($LASTEXITCODE -eq 0 -and $response.Length -eq 0) "${target}: could not compile ${name}: $response"
-                "$file`t$($elfCases[$name])"
-            }
-            [IO.File]::WriteAllText((Join-Path $targetDirectory 'manifest.tsv'), ($manifest -join "`n") + "`n", $utf8)
-            Write-Output "Exported $($elfCases.Count) native execution cases for $target"
-        }
+        Export-Cases $ElfOutputDirectory @('x86_64-linux', 'aarch64-linux')
+    }
+    if ($WindowsArmOutputDirectory) {
+        Export-Cases $WindowsArmOutputDirectory @('aarch64-windows')
     }
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
