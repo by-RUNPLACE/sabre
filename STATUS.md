@@ -7,7 +7,7 @@ TESTED, STABLE. Nothing here is STABLE.
 
 The hand-encoded Windows x64 seed interprets a SABRE subset and can compile
 an I32 subset to Windows x64/ARM64 PE32+ and Linux x64/AArch64 ELF64. The native
-subset covers local bindings, definite initialization, checked arithmetic,
+subset covers local bindings, definite initialization, checked arithmetic, bitwise operations,
 scoped loops, I32 selects with binding patterns and recursive routines.
 The native compiler checks reachable returns in the entry unit and routines.
 Windows x64 output runs locally. Other targets have checks for headers,
@@ -49,13 +49,13 @@ The separate WebAssembly probe starts with an opcode stream.
 
 ## Current verification
 
-The Windows seed exited 46. The native suite passed 116 checks covering Windows x64
+The Windows seed exited 46. The native suite passed 126 checks covering Windows x64
 execution, x64/AArch64 instruction and image structure, call fixups, ABI
 registers, unwind ranges, pattern bindings and definite-initialization diagnostics.
-The hosted Linux jobs executed all 58 cases on each architecture. The same
-58 cases were generated for Windows ARM64. The Mach-O suite checked both
-relocatable object layouts, their symbol and relocation tables, and input
-rejection without buffer writes.
+The previous hosted Linux jobs executed all 58 cases on each architecture.
+The Mach-O suite checked both relocatable object layouts, their symbol and
+relocation tables, and input rejection without buffer writes. The hosted
+macOS job inspected both objects with `otool` and `nm`.
 Stage0 passed 703 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
 and packages 30. The parse suite checked 160 source units and the parser

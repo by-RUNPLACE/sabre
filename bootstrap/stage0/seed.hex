@@ -6840,7 +6840,7 @@ C3                                               ; 0x109B8 ret
 E8 F8 00 00 00                                   ; 0x109D1 call nativePrimary
 ; ---- nativeBinary @0x109D6 ----
 E8 DD FC FF FF                                   ; 0x109D6 call nativeSkip
-41 B8 01 00 00 00                                ; 0x109DB mov r8d,1 (additive)
+41 B8 05 00 00 00                                ; 0x109DB mov r8d,5 (additive)
 3C 2B                                            ; 0x109E1 cmp al,'+'
 0F 84 28 00 00 00                                ; 0x109E3 je nativeHaveOp
 3C 2D                                            ; 0x109E9 cmp al,'-'
@@ -6852,15 +6852,15 @@ E8 DD FC FF FF                                   ; 0x109D6 call nativeSkip
 0F 84 0D 00 00 00                                ; 0x109FE je nativeHaveOp
 3C 25                                            ; 0x10A04 cmp al,'%'
 0F 84 05 00 00 00                                ; 0x10A06 je nativeHaveOp
-E9 B8 00 00 00                                   ; 0x10A0C jmp nativeExprDone
+E9 D8 21 00 00                                   ; 0x10A0C jmp nativeBitOperator
 ; ---- nativeHaveOp @0x10A11 ----
 44 3B 45 FC                                      ; 0x10A11 cmp r8d,[rbp-4]
 0F 82 AE 00 00 00                                ; 0x10A15 jb nativeExprDone
 88 45 F8                                         ; 0x10A1B mov [rbp-8],al (operator)
 44 89 45 F4                                      ; 0x10A1E mov [rbp-12],r8d (precedence)
-48 FF C3                                         ; 0x10A22 inc rbx
-41 83 FF 10                                      ; 0x10A25 cmp r15d,16
-0F 83 97 03 00 00                                ; 0x10A29 jae nativeLimit
+E9 12 22 00 00                                   ; 0x10A22 jmp nativeConsumeOperator
+zeros 8 ; 0x10A27..0x10A2E
+; ---- nativeSpillLeft @0x10A2F ----
 42 8D 14 BD 60 00 00 00                          ; 0x10A2F lea edx,[r15*4+96] (spill offset)
 B8 89 84 24 00                                   ; 0x10A37 mov eax,0x248489 (mov [rsp+disp32],eax)
 E8 40 02 00 00                                   ; 0x10A3C call nativeSlot
@@ -6879,7 +6879,7 @@ E8 1E 02 00 00                                   ; 0x10A5E call nativeSlot
 0F 84 26 00 00 00                                ; 0x10A70 je nativeSub
 3C 2A                                            ; 0x10A76 cmp al,'*'
 0F 84 32 00 00 00                                ; 0x10A78 je nativeMul
-E8 48 01 00 00                                   ; 0x10A7E call nativeDiv
+E8 04 22 00 00                                   ; 0x10A7E call nativeOtherBinary
 E9 4E FF FF FF                                   ; 0x10A83 jmp nativeBinary
 ; ---- nativeAdd @0x10A88 ----
 E9 2B 08 00 00                                   ; 0x10A88 jmp targetNativeAdd
@@ -6913,8 +6913,9 @@ E8 DD FB FF FF                                   ; 0x10AD6 call nativeSkip
 0F 84 51 00 00 00                                ; 0x10AE5 je nativeUnaryPlus
 3C 2D                                            ; 0x10AEB cmp al,'-'
 0F 84 58 00 00 00                                ; 0x10AED je nativeNeg
-8D 50 D0                                         ; 0x10AF3 lea edx,[rax-48]
-83 FA 09                                         ; 0x10AF6 cmp edx,9
+E9 66 21 00 00                                   ; 0x10AF3 jmp nativePrefixOther
+zeros 1 ; 0x10AF8
+; ---- nativeNumberTest @0x10AF9 ----
 0F 86 9A 00 00 00                                ; 0x10AF9 jbe nativeNumber
 E8 F6 06 FF FF                                   ; 0x10AFF call readWord
 E9 C1 1E 00 00                                   ; 0x10B04 jmp nativeIdentifier
@@ -6936,7 +6937,7 @@ C9                                               ; 0x10B3A leave
 C3                                               ; 0x10B3B ret
 ; ---- nativeUnaryPlus @0x10B3C ----
 48 FF C3                                         ; 0x10B3C inc rbx
-B9 03 00 00 00                                   ; 0x10B3F mov ecx,3
+B9 07 00 00 00                                   ; 0x10B3F mov ecx,7 (prefix)
 E8 70 FE FF FF                                   ; 0x10B44 call nativeExpr
 C9                                               ; 0x10B49 leave
 C3                                               ; 0x10B4A ret
@@ -6953,7 +6954,7 @@ BA 00 00 00 80                                   ; 0x10B64 mov edx,2147483648
 F7 D8                                            ; 0x10B72 neg eax (negative literal including I32.min)
 E9 31 00 00 00                                   ; 0x10B74 jmp nativeLiteral
 ; ---- nativeNegExpr @0x10B79 ----
-B9 03 00 00 00                                   ; 0x10B79 mov ecx,3
+B9 07 00 00 00                                   ; 0x10B79 mov ecx,7 (prefix)
 E8 36 FE FF FF                                   ; 0x10B7E call nativeExpr
 E9 98 07 00 00                                   ; 0x10B83 jmp targetNativeNeg
 B9 02 00 00 00                                   ; 0x10B88 mov ecx,2
@@ -8236,7 +8237,82 @@ E9 6D 4F FF FF                                   ; 0x12BB4 jmp errorWrite
 45 32 30 30 31 3A 20 75 6E 6B 6E 6F 77 6E 20 72 6F 75 74 69 6E 65 0A ; 0x12BB9 "E2001: unknown routine\n"
 ; ---- duplicateRoutineText @0x12BD0 ----
 45 32 30 31 35 3A 20 64 75 70 6C 69 63 61 74 65 20 72 6F 75 74 69 6E 65 0A ; 0x12BD0 "E2015: duplicate routine\n"
-zeros 1047 ; pad to expanded image buffer
+; Native I32 bitwise operators fit into the same expression and spill paths.
+; ---- nativeBitOperator @0x12BE9 ----
+41 B8 01 00 00 00                                ; 0x12BE9 mov r8d,1 (OR)
+3C 7C                                            ; 0x12BEF cmp al,'|'
+0F 84 34 00 00 00                                ; 0x12BF1 je nativeBitSingle
+41 FF C0                                         ; 0x12BF7 inc r8d (XOR)
+3C 5E                                            ; 0x12BFA cmp al,'^'
+0F 84 0F DE FF FF                                ; 0x12BFC je nativeHaveOp
+41 FF C0                                         ; 0x12C02 inc r8d (AND)
+3C 26                                            ; 0x12C05 cmp al,'&'
+0F 84 1E 00 00 00                                ; 0x12C07 je nativeBitSingle
+41 FF C0                                         ; 0x12C0D inc r8d (shift)
+66 81 3B 3C 3C                                   ; 0x12C10 cmp word [rbx],'<<'
+0F 84 F6 DD FF FF                                ; 0x12C15 je nativeHaveOp
+66 81 3B 3E 3E                                   ; 0x12C1B cmp word [rbx],'>>'
+0F 84 EB DD FF FF                                ; 0x12C20 je nativeHaveOp
+E9 9E DE FF FF                                   ; 0x12C26 jmp nativeExprDone
+; ---- nativeBitSingle @0x12C2B ----
+38 43 01                                         ; 0x12C2B cmp [rbx+1],al (leave && and || untouched)
+0F 84 95 DE FF FF                                ; 0x12C2E je nativeExprDone
+E9 D8 DD FF FF                                   ; 0x12C34 jmp nativeHaveOp
+; ---- nativeConsumeOperator @0x12C39 ----
+48 FF C3                                         ; 0x12C39 inc rbx (first operator byte)
+3C 3C                                            ; 0x12C3C cmp al,'<'
+0F 84 08 00 00 00                                ; 0x12C3E je nativeConsumeShiftByte
+3C 3E                                            ; 0x12C44 cmp al,'>'
+0F 85 03 00 00 00                                ; 0x12C46 jne nativeCheckSpill
+; ---- nativeConsumeShiftByte @0x12C4C ----
+48 FF C3                                         ; 0x12C4C inc rbx
+; ---- nativeCheckSpill @0x12C4F ----
+41 83 FF 10                                      ; 0x12C4F cmp r15d,16
+0F 83 6D E1 FF FF                                ; 0x12C53 jae nativeLimit
+E9 D1 DD FF FF                                   ; 0x12C59 jmp nativeSpillLeft
+; ---- nativePrefixOther @0x12C5E ----
+3C 7E                                            ; 0x12C5E cmp al,'~'
+0F 84 0B 00 00 00                                ; 0x12C60 je nativeBitNot
+8D 50 D0                                         ; 0x12C66 lea edx,[rax-48]
+83 FA 09                                         ; 0x12C69 cmp edx,9
+E9 88 DE FF FF                                   ; 0x12C6C jmp nativeNumberTest
+; ---- nativeBitNot @0x12C71 ----
+48 FF C3                                         ; 0x12C71 inc rbx
+B9 07 00 00 00                                   ; 0x12C74 mov ecx,7 (prefix)
+E8 3B DD FF FF                                   ; 0x12C79 call nativeExpr
+B0 7E                                            ; 0x12C7E mov al,'~' (NOT opcode selection)
+E8 02 00 00 00                                   ; 0x12C80 call nativeOtherBinary
+C9                                               ; 0x12C85 leave
+C3                                               ; 0x12C86 ret
+; ---- nativeOtherBinary @0x12C87 ----
+3C 2F                                            ; 0x12C87 cmp al,'/'
+0F 84 3C DF FF FF                                ; 0x12C89 je nativeDiv
+3C 25                                            ; 0x12C8F cmp al,'%'
+0F 84 34 DF FF FF                                ; 0x12C91 je nativeDiv
+4C 8D 15 3A 00 00 00                             ; 0x12C97 lea r10,[rip+nativeBitEncodings]
+; ---- nativeBitEncodingNext @0x12C9E ----
+41 38 02                                         ; 0x12C9E cmp [r10],al
+0F 84 09 00 00 00                                ; 0x12CA1 je nativeBitEncodingFound
+49 83 C2 0A                                      ; 0x12CA7 add r10,10
+E9 EE FF FF FF                                   ; 0x12CAB jmp nativeBitEncodingNext
+; ---- nativeBitEncodingFound @0x12CB0 ----
+4C 8D 1D 41 E3 FF FF                             ; 0x12CB0 lea r11,[rip+native_target]
+41 80 3B 02                                      ; 0x12CB7 cmp byte [r11],2
+0F 84 0E 00 00 00                                ; 0x12CBB je nativeBitArmWord
+41 0F B6 4A 01                                   ; 0x12CC1 movzx ecx,byte [r10+1] (x64 instruction length)
+41 8B 42 02                                      ; 0x12CC6 mov eax,[r10+2]
+E9 F9 DF FF FF                                   ; 0x12CCA jmp nativeEmit
+; ---- nativeBitArmWord @0x12CCF ----
+41 8B 42 06                                      ; 0x12CCF mov eax,[r10+6]
+E9 6A E7 FF FF                                   ; 0x12CD3 jmp nativeArmEmit
+; ---- nativeBitEncodings @0x12CD8 ----
+7C 02 09 C8 00 00 20 00 00 2A                    ; 0x12CD8 | OR EAX,ECX; ORR W0,W1,W0
+5E 02 31 C8 00 00 20 00 00 4A                    ; 0x12CE2 ^ XOR EAX,ECX; EOR W0,W1,W0
+26 02 21 C8 00 00 20 00 00 0A                    ; 0x12CEC & AND EAX,ECX; AND W0,W1,W0
+3C 03 91 D3 E0 00 20 20 C0 1A                    ; 0x12CF6 << XCHG EAX,ECX; SHL EAX,CL; LSLV W0,W1,W0
+3E 03 91 D3 F8 00 20 28 C0 1A                    ; 0x12D00 >> XCHG EAX,ECX; SAR EAX,CL; ASRV W0,W1,W0
+7E 02 F7 D0 00 00 E0 03 20 2A                    ; 0x12D0A ~ NOT EAX; MVN W0,W0
+zeros 748 ; pad to expanded image buffer
 
 ; ---- native output PE32+ image @0x13000 (file offset in seed = 0x12200) ----
 4D 5A 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; 0x13000 DOS header

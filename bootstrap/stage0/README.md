@@ -57,8 +57,9 @@ assignments to `change`, and `give`. A `change name: I32;` declaration
 allocates a local without emitting a store. Reading that local requires an
 assignment on every reaching path, including joins after `select`, `stop`
 and `skip`. An uninitialized read produces E4024. It supports integer literals
-in the specified bases, underscores, grouping, unary plus/minus and
-checked `+ - * / %`. It accepts pretest, posttest and unconditional
+in the specified bases, underscores, grouping, unary plus/minus,
+checked `+ - * / %`, and bitwise `~ & ^ | << >>`. Shift counts are masked
+to five bits and signed right shifts preserve the sign. It accepts pretest, posttest and unconditional
 `repeat` with `stop`/`skip`. Loop conditions compare two I32
 expressions. It also accepts `select` with I32 literals, wildcard patterns
 and immutable identifier bindings. The compiler evaluates the scrutinee once,
@@ -735,6 +736,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x11E00 | ELF header template | copied over the PE headers for Linux, with the machine and segment alignment adjusted for AArch64 |
 | 0x12000 | `nativeStatements` | compiles scoped `repeat` and `select`, restores binding counts on scope exit and patches the x64/AArch64 branch offsets |
 | 0x1267B | `nativeCompileAll` | collects file-level declarations, emits the entry unit and routine bodies, resolves relative calls and builds Win64 unwind ranges |
+| 0x12BE9 | `nativeBitOperator` | recognizes I32 bitwise syntax and selects x64 or AArch64 machine encodings |
 | 0x13000 | native output image | 5120-byte PE template, with a 4 KiB code section at 0x13200 and traps at 0x141D0 and 0x141E0. The ARM64 PE exit thunk is at 0x141F0. ELF emission uses the first 4608 bytes. |
 | 0x14400 | `nativeRegisterParams` | recognizes `I32` parameters, evaluates call arguments and encodes register moves for Win64, System V and AArch64 |
 | 0x1471F | `nativeInitRoot` | starts initialization dataflow; nearby routines update local assignment state and merge reaching paths |

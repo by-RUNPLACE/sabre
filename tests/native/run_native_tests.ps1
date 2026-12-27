@@ -86,6 +86,14 @@ try {
     Compile-Case 'bases' 'unit main() -> I32 { give 0x1_F + 0b11 + 0o10; }' 42 ''
     Compile-Case 'comments' "unit/* start /* nested */ end */ main() -> I32 {// line$([char]10)give 14 + 28; }" 42 ''
     Compile-Case 'unary' 'unit main() -> I32 { value a = -6; give +(-a * 7); }' 42 ''
+    Compile-Case 'bitwise-all' 'unit main() -> I32 { give (~-1 | ((9 ^ 1) & 15) << 2) >> 1; }' 16 ''
+    Compile-Case 'bitwise-precedence' 'unit main() -> I32 { give 8 | 7 ^ 3 & 1 + 2 << 1; }' 13 ''
+    Compile-Case 'shift-associative' 'unit main() -> I32 { give 64 >> 1 >> 2; }' 8 ''
+    Compile-Case 'shift-masked' 'unit main() -> I32 { give 1 << 32; }' 1 ''
+    Compile-Case 'shift-negative-count' 'unit main() -> I32 { give 1 << -1; }' -2147483648 ''
+    Compile-Case 'shift-signed-right' 'unit main() -> I32 { give -42 >> 1; }' -21 ''
+    Compile-Case 'shift-with-condition' 'unit main() -> I32 { change n = 0; repeat n >> 1 < 3 { n = n + 1; } give n; }' 6 ''
+    Compile-Case 'shift-wraps' 'unit main() -> I32 { give 1073741824 << 2; }' 0 ''
     Compile-Case 'division' 'unit main() -> I32 { give 20 + (-7 / 3) * 3 + (-7 % 3); }' 13 ''
     Compile-Case 'minimum-literal' 'unit main() -> I32 { give -2147483648 + 2147483647 + 43; }' 42 ''
     Compile-Case 'repeat-before' 'unit main() -> I32 { change i = 0; repeat i < 7 { i = i + 1; } give i * 6; }' 42 ''
@@ -141,6 +149,7 @@ try {
     Compile-Case 'unknown-local' 'unit main() -> I32 { give missing; }' 0 'E2001:'
     Compile-Case 'immutable-local' 'unit main() -> I32 { value a = 1; a = 2; give a; }' 0 'E4004:'
     Compile-Case 'duplicate-local' 'unit main() -> I32 { value a = 1; value a = 2; give a; }' 0 'E2015:'
+    Compile-Case 'logical-double-token' 'unit main() -> I32 { give 1 || 2; }' 0 'E1001:'
     Compile-Case 'duplicate-typed-local' 'unit main() -> I32 { change a: I32 = 1; change a: I32 = 2; give a; }' 0 'E2015:'
     Compile-Case 'repeat-local-lifetime' 'unit main() -> I32 { repeat 0 < 0 { value gone = 1; } give gone; }' 0 'E2001:'
     Compile-Case 'repeat-condition-type' 'unit main() -> I32 { repeat 42 { stop; } give 0; }' 0 'E1001:'
@@ -321,6 +330,22 @@ try {
     Check ($bindingStore -gt 0 -and $armBindingWords[$bindingStore - 1] -eq 0xB94063E0 -and
         $armBindingWords[$bindingStore + 1] -eq 0xB94023E0) 'AArch64 pattern must copy the saved scrutinee into the arm local and read it from there'
     Write-Output 'PASS AArch64 pattern binding copies the stored scrutinee into the arm slot'
+
+    $bitSource = Join-Path $scratch 'bitwise-all.sabre'
+    $bitX64 = [IO.File]::ReadAllBytes((Join-Path $scratch 'bitwise-all.exe'))
+    $bitX64Text = [BitConverter]::ToString($bitX64, $codeStart, $overflowStub - $codeStart)
+    foreach ($op in @('F7-D0', '31-C8', '21-C8', '91-D3-E0', '09-C8', '91-D3-F8')) {
+        Check ($bitX64Text.Contains($op)) "Missing x64 bitwise instruction $op"
+    }
+    $bitArm = Join-Path $scratch 'bitwise-all-arm.elf'
+    & $seed --native $bitSource $bitArm aarch64-linux
+    Check ($LASTEXITCODE -eq 0) 'AArch64 bitwise compilation failed'
+    $armBits = [IO.File]::ReadAllBytes($bitArm)
+    $armWords = @(for ($at = $codeStart; $at -lt $overflowStub; $at += 4) { [BitConverter]::ToInt32($armBits, $at) })
+    foreach ($word in @(0x2A2003E0, 0x4A000020, 0x0A000020, 0x1AC02020, 0x2A000020, 0x1AC02820)) {
+        Check ($armWords -contains $word) 'Missing AArch64 bitwise or variable-shift instruction'
+    }
+    Write-Output 'PASS I32 bitwise and shift encodings on x64 and AArch64'
 
     $returnsSource = Join-Path $scratch 'entry-all-arms-return.sabre'
     $returnsX64 = Join-Path $scratch 'entry-returns-x64.elf'

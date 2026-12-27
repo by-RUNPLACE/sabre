@@ -207,16 +207,46 @@ jobs:
           if ($manifest.Count -eq 0) { throw 'No Windows ARM64 execution cases' }
           function Test-LoaderStages([string]$file) {
             $image = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $file).Path)
-            foreach ($variant in @('no-unwind', 'leaf-with-imports', 'leaf-without-imports')) {
+            $systemImage = [IO.File]::ReadAllBytes((Join-Path $env:WINDIR 'System32/where.exe'))
+            $systemPe = [BitConverter]::ToUInt32($systemImage, 0x3C)
+            $systemMachine = [BitConverter]::ToUInt16($systemImage, $systemPe + 4)
+            Write-Output ('Windows reference PE machine {0:X4}, header offset {1:X}, linker version {2}.{3}' -f $systemMachine, $systemPe, $systemImage[$systemPe + 26], $systemImage[$systemPe + 27])
+            foreach ($variant in @('leaf-with-reloc-section', 'leaf-with-standard-dos-header', 'leaf-with-reference-versions')) {
               $probe = [byte[]]$image.Clone()
+              [Array]::Clear($probe, 0xD0, 8)
               [Array]::Clear($probe, 0xE0, 8)
-              if ($variant -ne 'no-unwind') {
-                [byte[]]$leaf = @(0xC0,0x05,0x80,0x52,0xC0,0x03,0x5F,0xD6) # MOV W0,#46; RET
-                [Array]::Copy($leaf, 0, $probe, 0x200, $leaf.Length)
-              }
-              if ($variant -eq 'leaf-without-imports') {
-                [Array]::Clear($probe, 0xD0, 8)
-                [Array]::Clear($probe, 0x128, 8)
+              [Array]::Clear($probe, 0x128, 8)
+              [byte[]]$leaf = @(0xC0,0x05,0x80,0x52,0xC0,0x03,0x5F,0xD6) # MOV W0,#46; RET
+              [Array]::Copy($leaf, 0, $probe, 0x200, $leaf.Length)
+              switch ($variant) {
+                'leaf-with-reloc-section' {
+                  $extended = [byte[]]::new(0x1600)
+                  [Array]::Copy($probe, $extended, $probe.Length)
+                  $probe = $extended
+                  $probe[0x46] = 3
+                  [BitConverter]::GetBytes([uint32]0x400).CopyTo($probe, 0x60)
+                  [BitConverter]::GetBytes([uint32]0x4000).CopyTo($probe, 0x90)
+                  [BitConverter]::GetBytes([uint32]0x3000).CopyTo($probe, 0xF0)
+                  [Text.Encoding]::ASCII.GetBytes('.reloc').CopyTo($probe, 0x198)
+                  [BitConverter]::GetBytes([uint32]12).CopyTo($probe, 0x1A0)
+                  [BitConverter]::GetBytes([uint32]0x3000).CopyTo($probe, 0x1A4)
+                  [BitConverter]::GetBytes([uint32]0x200).CopyTo($probe, 0x1A8)
+                  [BitConverter]::GetBytes([uint32]0x1400).CopyTo($probe, 0x1AC)
+                  [BitConverter]::GetBytes([uint32]0x42000040).CopyTo($probe, 0x1BC)
+                  [Array]::Copy($probe, 0x13D0, $probe, 0x1400, 12)
+                }
+                'leaf-with-standard-dos-header' {
+                  [Array]::Copy($probe, 0x40, $probe, 0x80, 0x158)
+                  [Array]::Clear($probe, 0, 0x80)
+                  [byte[]]$dos = @(0x4D,0x5A,0x90,0,3,0,0,0,4,0,0,0,0xFF,0xFF,0,0,0xB8,0)
+                  $dos.CopyTo($probe, 0)
+                  $probe[0x18] = 0x40
+                  $probe[0x3C] = 0x80
+                }
+                'leaf-with-reference-versions' {
+                  [Array]::Copy($systemImage, $systemPe + 26, $probe, 0x5A, 2)
+                  [Array]::Copy($systemImage, $systemPe + 64, $probe, 0x80, 16)
+                }
               }
               $diagnostic = Join-Path $env:RUNNER_TEMP ("sabre-$variant.exe")
               try {

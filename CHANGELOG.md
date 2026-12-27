@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- Native I32 expressions support bitwise complement, AND, XOR, OR and masked shifts with the specification's precedence. `tests/native/run_native_tests.ps1` passed 126 checks, including x64 execution and exact x64/AArch64 instruction encodings.
 - The SABRE Mach-O object writer emits x64 and ARM64 text objects with defined and undefined external symbols and branch relocations. The local object suite passed both architectures and the rejection checks.
 - The hand-encoded compiler emits Windows ARM64 PE32+ with a shared ExitProcess import thunk, chained X29/X30 frames, shared routine epilogues and ARM64 exception metadata. `tests/native/run_native_tests.ps1` passed 116 checks and exported 58 cases for Windows ARM64 in addition to the two Linux targets.
 - The hand-encoded seed now compiles an I32 subset to Windows x64 PE32+ and Linux x64/AArch64 ELF64, with checked arithmetic, scoped locals, pretest and posttest loops, `stop`/`skip` and exhaustive literal `select`. Output is deterministic, fits a 4 KiB code section and refuses an existing destination. See `tests/native/run_native_tests.ps1`.
