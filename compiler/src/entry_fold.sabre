@@ -19,7 +19,7 @@ routine nameByte(current: I64) -> Bool {
         || (current >= 97 && current <= 122) || current == 95;
 }
 
-routine sameName(source: Text, left: I64, right: I64) -> Bool {
+expose routine sameName(source: Text, left: I64, right: I64) -> Bool {
     change i = 0;
     repeat nameByte(octet(source, left + i)) {
         select octet(source, left + i) != octet(source, right + i) { true => { give false; } }
@@ -28,13 +28,13 @@ routine sameName(source: Text, left: I64, right: I64) -> Bool {
     give !nameByte(octet(source, right + i));
 }
 
-routine isI32(source: Text, start: I64) -> Bool {
+expose routine isI32(source: Text, start: I64) -> Bool {
     select start < 0 { true => { give false; } }
     give octet(source, start) == 73 && octet(source, start + 1) == 51
         && octet(source, start + 2) == 50 && !nameByte(octet(source, start + 3));
 }
 
-routine isMain(source: Text, start: I64) -> Bool {
+expose routine isMain(source: Text, start: I64) -> Bool {
     give octet(source, start) == 109 && octet(source, start + 1) == 97
         && octet(source, start + 2) == 105 && octet(source, start + 3) == 110
         && !nameByte(octet(source, start + 4));
@@ -58,7 +58,7 @@ routine digit(current: I64) -> I64 {
 
 // Lexer-validated integer spelling. Allow an extra magnitude only for the
 // literal immediately inside unary minus, which can represent I32.min.
-routine magnitude(source: Text, start: I64, limit: I64) -> I64 {
+expose routine magnitude(source: Text, start: I64, limit: I64) -> I64 {
     change i = start;
     change radix = 10;
     select octet(source, i) == 48 {

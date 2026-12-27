@@ -31,12 +31,17 @@ expose routine emitEntry(path: Text, result: I64, machine: I64, platform: I64) -
             }
         }
     }
-    change bytes = [
+    value bytes = [
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
     ];
-    value status = assembler.assembleFor([len(records) / 4, records, [0], [0], bytes], machine);
+    give writeEntryCode(path, [len(records) / 4, records, [0], [0], bytes], machine);
+}
+
+expose routine writeEntryCode(path: Text, layout, machine: I64) -> I64 {
+    value status = assembler.assembleFor(layout, machine);
     select status < 0 { true => { give status; } }
+    change bytes = layout[4];
     value count = bytes[0];
     change i = 0;
     repeat i < count {

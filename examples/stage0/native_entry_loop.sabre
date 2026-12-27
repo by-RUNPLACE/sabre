@@ -1,0 +1,9 @@
+unit main() -> I32 {
+    change remaining: I32 = 6;
+    change total: I32 = 0;
+    repeat remaining > 0 {
+        total += 7;
+        remaining -= 1;
+    }
+    give total;
+}

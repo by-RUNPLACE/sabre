@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The SABRE entry compiler emits register-based I32 code for mutable bindings, assignments and `repeat` control flow through the SABRE assembler. Runtime arithmetic preserves overflow traps. Scope checking rejects immutable assignment and uninitialized reads, and the executable tests check backward branches and both explicit and loop-exit initialization.
 - The file parser accepts records, variants, generic constraints, aliases, contracts, extensions, foreign signatures and meta declarations. It handles nested type closers, record literals, named arguments, variant and array patterns, and scoped and parallel statements. Native lowering checks complex type annotations against the narrower entry subset.
 - The hand-encoded Linux x64 host adapter wraps the seed's machine-code sections in ELF64 and uses direct Linux system calls for arguments, exit and file I/O. The injector places the bytes without calling a compiler, assembler or linker. CI runs the seed, its native compiler and the SABRE assembler/linker on Linux x64.
 - The textual assembler supports x64 register-based loads, stores and LEA, plus AArch64 stack addressing, comparisons and conditional branches. The AArch64 subtraction path now supplies the register encoder's shift operand. The suite validates signed displacements, immediate bounds and executes stack and branch examples in Linux CI.

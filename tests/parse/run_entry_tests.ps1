@@ -22,7 +22,27 @@ function Export-Entry([string]$directory, [string]$target, [string]$image, [int]
     [IO.File]::AppendAllText($manifest, "$name`t$expected`n", $utf8)
 }
 
-function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected) {
+function Has-BackEdge([byte[]]$code, [bool]$arm) {
+    if ($arm) {
+        for ($index = 0; $index + 4 -le $code.Length; $index += 4) {
+            $word = [BitConverter]::ToUInt32($code, $index)
+            if (($word -band 0xFE000000) -eq 0x16000000) {
+                $destination = $index + 4 * (($word -band 0x03FFFFFF) - 0x04000000)
+                if ($destination -ge 0 -and $destination -lt $index) { return $true }
+            }
+        }
+    } else {
+        for ($index = 0; $index + 5 -le $code.Length; $index++) {
+            if ($code[$index] -eq 0xE9) {
+                $destination = $index + 5 + [BitConverter]::ToInt32($code, $index + 1)
+                if ($destination -ge 0 -and $destination -lt $index) { return $true }
+            }
+        }
+    }
+    return $false
+}
+
+function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge) {
     $windows = $target.EndsWith('-windows')
     $binary = Join-Path $scratch "$target-$name.bin"
     $extension = if ($windows) { 'exe' } else { 'elf' }
@@ -33,6 +53,9 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     $message = & $seed $linker $target $binary $image
     Check ($LASTEXITCODE -eq 0 -and -not $message) "$target linker diagnostic: $message"
     $code = [IO.File]::ReadAllBytes($binary)
+    if ($RequireBackEdge) {
+        Check (Has-BackEdge $code ($target.StartsWith('aarch64-'))) "$target $name lost its machine-code loop"
+    }
     $bytes = [IO.File]::ReadAllBytes($image)
     $offset = if ($windows) { 512 } else { 176 }
     Check ([BitConverter]::ToString($code) -ceq [BitConverter]::ToString($bytes, $offset, $code.Length)) "$target linker changed the entry code"
@@ -104,17 +127,35 @@ try {
     & (Join-Path $root 'bootstrap/stage0/bundle_frontend.ps1') -Output $frontend
     & (Join-Path $root 'bootstrap/stage0/bundle_pe_linker.ps1') -Output $pe
     $example = Join-Path $root 'examples/stage0/native_entry.sabre'
+    $loop = Join-Path $root 'examples/stage0/native_entry_loop.sabre'
     $overflow = Join-Path $scratch 'overflow.sabre'
     $division = Join-Path $scratch 'division.sabre'
     $negative = Join-Path $scratch 'negative.sabre'
     [IO.File]::WriteAllText($overflow, 'unit main() -> I32 { value bad = -2147483648 / -1; give 42; }', $utf8)
     [IO.File]::WriteAllText($division, 'unit main() -> I32 { give 0x1234 % (5 - 5); }', $utf8)
     [IO.File]::WriteAllText($negative, 'unit main() -> I32 { give (~64 | (1 << 32)) >> 0; }', $utf8)
+    $runtimeCases = @(
+        @{ Name = 'runtime-add-overflow'; Expected = 5; Body = 'change n = 2147483647; n += 1; give n;' }
+        @{ Name = 'runtime-multiply'; Expected = 42; Body = 'change n = -7; n *= -6; give n;' }
+        @{ Name = 'runtime-multiply-overflow'; Expected = 5; Body = 'change n = -2147483648; n *= -1; give n;' }
+        @{ Name = 'runtime-negate-overflow'; Expected = 5; Body = 'change n = -2147483648; give -n;' }
+        @{ Name = 'runtime-post-test'; Expected = 42; Body = 'change n: I32; repeat { n = 41; skip; } until true; give n + 1;' }
+        @{ Name = 'runtime-stop'; Expected = 42; Body = 'change n: I32; repeat { value inner = 42; n = inner; stop; } give n;' }
+        @{ Name = 'runtime-shadow'; Expected = 42; Body = 'change n = 40; { change n = 0; n += 1; } n += 2; give n;' }
+    )
+    foreach ($case in $runtimeCases) {
+        $case.Path = Join-Path $scratch ($case.Name + '.sabre')
+        [IO.File]::WriteAllText($case.Path, "unit main() -> I32 { $($case.Body) }", $utf8)
+    }
     foreach ($target in @('x86_64-windows', 'aarch64-windows', 'x86_64-linux', 'aarch64-linux')) {
         Build-Entry $target entry $example 42
         Build-Entry $target checked-overflow $overflow 5
         Build-Entry $target zero-divisor $division 4
         Build-Entry $target signed-result $negative -65
+        Build-Entry $target runtime-loop $loop 42 -RequireBackEdge
+        foreach ($case in $runtimeCases) {
+            Build-Entry $target $case.Name $case.Path $case.Expected
+        }
     }
     $minimum = Join-Path $scratch 'minimum.sabre'
     [IO.File]::WriteAllText($minimum, 'unit main() -> I32 { give -2147483648; }', $utf8)
@@ -130,6 +171,10 @@ try {
     Reject-Entry 'value n = 1; value n = 2; give n;' 'E2015'
     Reject-Entry 'give 1 == (1 / 0);' 'E5001'
     Reject-Entry 'value n = 1;' 'E5001'
+    Reject-Entry 'value n = 40; n += 2; give n;' 'E4004'
+    Reject-Entry 'change n: I32; repeat false { n = 42; } give n;' 'E4024'
+    Reject-Entry 'change n: I32; n += 42; give n;' 'E4024'
+    Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; give e;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path

@@ -75,29 +75,40 @@ the diagnostic identifier and byte offset and exits 1.
 
 ### Native entry compilation
 
-`--emit-entry` compiles one `unit main() -> I32` containing pure I32
-`value` bindings followed by a `give` expression. The accepted expressions
-use integer literals, earlier bindings, grouping, unary `+`, `-`, `~`,
-arithmetic, bitwise operators and shifts. Names are resolved in order and
-duplicates are rejected. The compiler folds the program and emits a native
-return or exit syscall through the SABRE assembler. A known arithmetic
-trap becomes a program that exits 4 for a zero divisor or 5 for overflow,
-matching the seed's native subset.
+`--emit-entry` compiles one `unit main() -> I32`. The constant path folds
+immutable bindings and expressions, including division, remainder and
+shifts. Linux and Windows use status 4 for zero division and 5 for
+overflow, as in the seed's native compiler.
+
+The runtime path compiles local bindings, assignments, nested blocks,
+and pre-test, post-test and indefinite `repeat` loops with `stop` and
+`skip`. It emits checked I32 addition, subtraction, multiplication and
+negation, plus bitwise complement, AND, OR and XOR. Loop guards accept
+signed I32 comparisons and Boolean literals. Local reads require definite
+initialization. The compiler intersects initialized slots at loop exits
+and at the post-test condition reached through `skip`.
+
+The runtime path uses four live local registers and three expression
+registers on both ISAs. Its bootstrap buffers hold 32 instructions and
+labels total and up to 127 output bytes. Variable division, remainder,
+shifts, general Boolean expressions, `select`, calls, arrays and full
+program linking are outside this entry subset.
 
 ```powershell
 bootstrap/stage0/seed.exe sabrec.sabre --emit-entry x86_64-linux examples/stage0/native_entry.sabre entry.bin
 bootstrap/stage0/seed.exe linker/src/elf_image.sabre x86_64-linux entry.bin example.elf
 ```
 
+Use `examples/stage0/native_entry_loop.sabre` to exercise a runtime loop.
+It adds seven six times and exits with 42.
+
 Use the same target at both steps. The supported targets are
 `x86_64-linux`, `aarch64-linux`, `x86_64-windows` and
 `aarch64-windows`. Windows uses the [SABRE PE linker](../linker/README.md#pe32-image-writer).
-Mutable state, calls, control flow, other result types and full-program
-linking are outside this entry interface.
 
 The `x86_64-macos` and `aarch64-macos` targets produce a leaf function
 that the SABRE [Mach-O writer](../linker/README.md#mach-o-object-writer)
-packages as the external `_main` symbol. A folded arithmetic trap emits
+packages as the external `_main` symbol. An arithmetic trap emits
 `ud2` on x64 or `brk` on ARM64. The objects are suitable for inspection
 with the macOS object readers. Mach-O executable linking is pending.
 
@@ -108,9 +119,10 @@ it as `main` for a separate freestanding startup environment.
 `tests/parse/run_frontend_tests.ps1` executes the bundled frontend with
 real source files. The parser token-stream fixture also checks AST
 operator precedence and postfix forms directly.
-`tests/parse/run_entry_tests.ps1` compiles and links four programs per
-target, runs the Windows x64 output and exports the other three targets
-to their CI execution jobs.
+`tests/parse/run_entry_tests.ps1` compiles and links the constant and runtime
+fixtures, checks the loop's machine-code back edge, and executes the
+Windows x64 output. The suite exports the other three targets to their CI
+execution jobs.
 
 ### WebAssembly entry compilation
 
@@ -118,7 +130,7 @@ to their CI execution jobs.
 bootstrap/stage0/seed.exe sabrec.sabre --emit-wasm examples/stage0/native_entry.sabre example.wasm
 ```
 
-This command uses the same I32 entry frontend and emits a wasm32 module
+This command uses the constant I32 entry path and emits a wasm32 module
 exporting `main() -> I32`. A folded arithmetic trap becomes the
 WebAssembly `unreachable` instruction. The module has no imports, memory or
 host runtime. The entry suite checks the generated opcodes and runs the

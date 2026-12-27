@@ -5,6 +5,7 @@ use sabre.compiler.parser as parser;
 use sabre.compiler.hir as hir;
 use sabre.compiler.entry_fold as folding;
 use sabre.compiler.entry_emit as native;
+use sabre.compiler.entry_native as generator;
 
 routine print_usage() -> I32 {
     console.write("sabrec - SABRE compiler (bootstrap)\n");
@@ -67,6 +68,23 @@ routine printTokens(tokens, ends, count: I64) {
 routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
     value tree = hir.hir_lower(parsed[0]);
     value result = folding.foldMain(source, tree, parsed[1]);
+    select result == 2147483650 && machine != 32 {
+        true => {
+            value request = [argv(3), source, tree, parsed[1], parsed[2]];
+            value status = generator.buildNativeEntry(request, machine, platform);
+            select status {
+                0 => { give 0; }
+                -2001 => { console.write("E2001: unknown name in entry expression\n"); }
+                -2015 => { console.write("E2015: duplicate definition in entry scope\n"); }
+                -3001 => { console.write("E3001: invalid type or I32 literal in entry program\n"); }
+                -4004 => { console.write("E4004: cannot assign to immutable binding\n"); }
+                -4024 => { console.write("E4024: use of uninitialized binding\n"); }
+                -5009 => { console.write("E5009: native entry capacity exceeded\n"); }
+                _ => { console.write("E5001: unsupported native entry form\n"); }
+            }
+            give 1;
+        }
+    }
     change code = result;
     select result {
         2147483648 => { code = 5; }
@@ -117,7 +135,7 @@ routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I3
             give 1;
         }
     }
-    select machine != 0 { true => { give emit(source, [tree, tokens], machine, platform); } }
+    select machine != 0 { true => { give emit(source, [tree, tokens, ends], machine, platform); } }
     give 0;
 }
 

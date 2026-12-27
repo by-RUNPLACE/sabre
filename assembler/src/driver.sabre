@@ -7,6 +7,14 @@ use sabre.assembler.memory as x64Memory;
 // width, ...]. The output stores [count, byte, ...]. Caller buffers are distinct.
 // Status: -1 unknown label, -2 duplicate label, -3 displacement out of range,
 // -4 invalid record, -5 full buffer.
+//
+// I32 records shared by both targets:
+// 40 [dst, signed literal, 0]; 41 [dst, src, 0];
+// 42 [operation, dst, src]; 43 [unary operation, dst, 0].
+// Binary operations: add, sub, and, or, xor, cmp, mul (0..6).
+// Unary operations: checked negation, bitwise complement (0..1).
+// ARM64 multiply compares SMULL with the sign-extended low word, so its
+// overflow condition is NE. The distinct source register is scratch.
 
 routine registerFits(reg: I64, limit: I64) -> I64 {
     give reg >= 0 && reg <= limit;
@@ -42,10 +50,48 @@ routine findLabel(labels, name) -> I64 {
     give -1;
 }
 
+routine i32InstructionSize(records, index: I64, machine: I64) -> I64 {
+    value limit = 15 + 15 * (machine == 183);
+    value a = records[index + 1];
+    value b = records[index + 2];
+    value c = records[index + 3];
+    select records[index] {
+        40 => {
+            select !registerFits(a, limit) || b < -2147483648 || b > 2147483647 {
+                true => { give -4; }
+            }
+            select machine == 183 { true => { give 8; } }
+            give 5 + (a >= 8);
+        }
+        41 => {
+            select !registerFits(a, limit) || !registerFits(b, limit) { true => { give -4; } }
+            give 3 + (machine == 183);
+        }
+        42 => {
+            select a < 0 || a > 6 || !registerFits(b, limit) || !registerFits(c, limit) {
+                true => { give -4; }
+            }
+            select machine == 183 {
+                true => {
+                    select a == 6 && b == c { true => { give -4; } }
+                    give 4 + 8 * (a == 6);
+                }
+            }
+            give 3 + (a == 6);
+        }
+        43 => {
+            select a < 0 || a > 1 || !registerFits(b, limit) { true => { give -4; } }
+            give 3 + (machine == 183);
+        }
+        _ => { give -4; }
+    }
+}
+
 routine x64Size(records, index: I64) -> I64 {
     value kind = records[index];
     value a = records[index + 1];
     value b = records[index + 2];
+    select kind >= 40 { true => { give i32InstructionSize(records, index, 62); } }
     select kind >= 14 && kind <= 16 {
         true => {
             value disp = records[index + 3];
@@ -93,6 +139,7 @@ routine arm64Size(records, index: I64) -> I64 {
     value a = records[index + 1];
     value b = records[index + 2];
     value c = records[index + 3];
+    select kind >= 40 { true => { give i32InstructionSize(records, index, 183); } }
     select kind == 36 || kind == 37 {
         true => {
             select registerFits(a, 30) == 0 || registerFits(b, 31) == 0
@@ -250,10 +297,81 @@ routine verifyFixups(ctx, machine: I64) -> I64 {
     give 0;
 }
 
+routine emitX64I32(out, records, index: I64) {
+    value a = records[index + 1];
+    value b = records[index + 2];
+    select records[index] {
+        40 => {
+            select a >= 8 { true => { appendByte(out, 65); } }
+            appendByte(out, 184 + a % 8);
+            appendWord(out, b, 4);
+        }
+        41 => {
+            appendByte(out, 64 + b / 8 * 4 + a / 8);
+            appendByte(out, 137);
+            appendByte(out, 192 + (b % 8) * 8 + a % 8);
+        }
+        42 => {
+            value src = records[index + 3];
+            select a == 6 {
+                true => {
+                    appendByte(out, 64 + b / 8 * 4 + src / 8);
+                    appendByte(out, 15);
+                    appendByte(out, 175);
+                    appendByte(out, 192 + (b % 8) * 8 + src % 8);
+                }
+                _ => {
+                    appendByte(out, 64 + src / 8 * 4 + b / 8);
+                    appendByte(out, [1, 41, 33, 9, 49, 57][a]);
+                    appendByte(out, 192 + (src % 8) * 8 + b % 8);
+                }
+            }
+        }
+        43 => {
+            appendByte(out, 64 + b / 8);
+            appendByte(out, 247);
+            appendByte(out, 216 - a * 8 + b % 8);
+        }
+    }
+}
+
+routine emitArm64I32(out, records, index: I64) {
+    value a = records[index + 1];
+    value b = records[index + 2];
+    select records[index] {
+        40 => {
+            appendWord(out, 0x52800000 | ((b & 65535) << 5) | a, 4);
+            appendWord(out, 0x72A00000 | (((b >> 16) & 65535) << 5) | a, 4);
+        }
+        41 => { appendWord(out, arm64.encodeMovWdWn(a, b), 4); }
+        42 => {
+            value src = records[index + 3];
+            select a == 6 {
+                true => {
+                    appendWord(out, 0x9B207C00 | (src << 16) | (b << 5) | b, 4);
+                    appendWord(out, 0x93407C00 | (b << 5) | src, 4);
+                    appendWord(out, arm64.encodeCmp64(b, src), 4);
+                }
+                _ => {
+                    value operation = [0x2B000000, 0x6B000000, 0x0A000000, 0x2A000000, 0x4A000000, 0x6B000000][a];
+                    change destination = b;
+                    select a == 5 { true => { destination = 31; } }
+                    appendWord(out, operation | (src << 16) | (b << 5) | destination, 4);
+                }
+            }
+        }
+        43 => {
+            value operation = [0x6B0003E0, 0x2A2003E0][a];
+            appendWord(out, operation | (b << 16) | b, 4);
+        }
+    }
+}
+
 routine emitX64(ctx, index: I64, delta: I64) {
     value records = ctx[1];
     value out = ctx[4];
     value kind = records[index];
+    select kind >= 40 { true => { emitX64I32(out, records, index); give; } }
     value a = records[index + 1];
     value b = records[index + 2];
     select kind {
@@ -292,6 +410,7 @@ routine emitX64(ctx, index: I64, delta: I64) {
 routine emitArm64(ctx, index: I64, delta: I64) {
     value records = ctx[1];
     value out = ctx[4];
+    select records[index] >= 40 { true => { emitArm64I32(out, records, index); give; } }
     value a = records[index + 1];
     value b = records[index + 2];
     value c = records[index + 3];

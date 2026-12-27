@@ -50,6 +50,13 @@ The separate WebAssembly probe starts with an opcode stream.
 
 ## Current verification
 
+The SABRE-written entry compiler now emits runtime branches and checked
+I32 operations for local bindings, assignments and loops. It linked 12
+fixtures on each of the four hosted native targets in the local suite,
+ran all 12 Windows x64 outputs, and exported the other outputs to CI.
+The new fixtures check an actual back edge, overflow, shadowing and loop
+initialization paths. [Entry compiler](compiler/README.md#native-entry-compilation)
+
 The Windows seed exited 46. The native suite passed 128 checks covering Windows x64
 execution, x64/AArch64 instruction and image structure, call fixups, ABI
 registers, unwind ranges, pattern bindings and definite-initialization diagnostics.
