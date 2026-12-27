@@ -41,9 +41,9 @@ The separate WebAssembly probe starts with an opcode stream.
 | Formatter / test runner / docs | IN DEVELOPMENT | Formatter and test runner helpers. No complete tools or generator. | `tools/src/` |
 | LSP | IN DEVELOPMENT | Server, protocol, state and dispatch source. No linked language server. | `tools/src/lsp_*.sabre` |
 | Debugger / profiler / analyzer | IN DEVELOPMENT | Debug/DAP, disassembly and profiler helpers. No linked tools. | `tools/src/` |
-| Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Independent assembler and ELF writer probes also cover x64 and AArch64. Linux execution, runtime and conformance pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
-| Windows ARM64 | IN DEVELOPMENT | The seed writes ARM64 PE images with chained frames and unwind metadata. The native suite inspects the images. A target-loader run is pending. | `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
-| Other targets | IN DEVELOPMENT | macOS x64/ARM64 have notes or helper code. WebAssembly byte fixtures run in an engine. Freestanding x64 is planned. | `targets/`, `assembler/src/wasm.sabre` |
+| Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Both Linux runners passed the native execution corpus. Full runtime and conformance are pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
+| Windows ARM64 | IN DEVELOPMENT | The seed writes ARM64 PE images with chained frames, unwind metadata and a relocatable IAT reference. Local structural checks pass. The hosted process starts but exits with status `0xC000007B`. | `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
+| Other targets | IN DEVELOPMENT | The Mach-O writer produces x64/ARM64 relocatable objects. WebAssembly byte fixtures run in an engine. Freestanding x64 is planned. | `linker/src/macho_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
 | CI | IN DEVELOPMENT | Hosted Windows x64 seed and native tests have run. Cross-target execution jobs are configured. The ELF and Windows ARM64 PE export steps passed locally. | `.github/workflows/bootstrap.yml` |
 
@@ -52,11 +52,13 @@ The separate WebAssembly probe starts with an opcode stream.
 The Windows seed exited 46. The native suite passed 116 checks covering Windows x64
 execution, x64/AArch64 instruction and image structure, call fixups, ABI
 registers, unwind ranges, pattern bindings and definite-initialization diagnostics.
-The cross-target export compiled 58 executable cases for each of Linux x64,
-Linux AArch64 and Windows ARM64 for the hosted execution jobs.
+The hosted Linux jobs executed all 58 cases on each architecture. The same
+58 cases were generated for Windows ARM64. The Mach-O suite checked both
+relocatable object layouts, their symbol and relocation tables, and input
+rejection without buffer writes.
 Stage0 passed 703 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
-and packages 30. The parse suite checked 159 source units and the parser
+and packages 30. The parse suite checked 160 source units and the parser
 token-stream fixture. The ELF tests checked headers and assembled entry
 bytes for two machines and rejected partial AArch64 instructions. The
 WebAssembly tests checked two modules. All 59 existing

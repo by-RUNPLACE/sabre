@@ -1,7 +1,8 @@
 # Darwin x64 target
 
-Status: planned. Mach-O header helpers exist in `linker/src/macho.sabre`.
-The Darwin backend, image writer and linker are pending (`STATUS.md`).
+Status: `linker/src/macho_object.sabre` writes relocatable text objects with
+symbols and external branch relocations. The Darwin source backend,
+executable image writer and general linker are pending (`STATUS.md`).
 
 ## Identity
 

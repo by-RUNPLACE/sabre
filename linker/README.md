@@ -23,6 +23,26 @@ Object sections, symbols, imports and relocations are outside this interface.
 compares the generated machine instructions against known bytes and checks
 that the ELF headers and entry payloads match. Linux execution is unverified.
 
+## Mach-O object writer
+
+`src/macho_object.sabre` writes relocatable 64-bit objects with one
+`__TEXT,__text` section for x64 and ARM64. It accepts instruction bytes,
+ordered external symbol definitions and undefined symbols, and external
+PC-relative branch relocations. It emits `LC_SEGMENT_64`,
+`LC_BUILD_VERSION`, `LC_SYMTAB` and `LC_DYSYMTAB`.
+[Apple Mach-O format definitions](https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h)
+
+`writeObject` returns the number of bytes it wrote. Invalid input or an
+undersized destination returns `-1` before the buffer is modified. Symbol
+names use their final Mach-O spelling. Relocation sites are descending and
+non-overlapping, and each branch references a symbol-table index. The
+caller supplies a zero displacement in the encoded instruction.
+
+`tests/linker/run_macho_tests.ps1` checks both architectures, including
+section layout, defined and undefined symbols, and branch relocations. Its
+optional export feeds the macOS CI inspection with `otool` and `nm`.
+Executable image writing and general object linking are pending.
+
 ## Emitter: `src/emit.sabre`
 
 `emit.sabre` runs directly on the stage0 seed (source size 4073 bytes, under

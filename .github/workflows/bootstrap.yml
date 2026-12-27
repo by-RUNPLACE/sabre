@@ -115,6 +115,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_wasm_tests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $objects = Join-Path $env:RUNNER_TEMP 'sabre-macho'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_macho_tests.ps1 -OutputDirectory $objects
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Save Mach-O objects for macOS inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: macho-objects
+          path: ${{ runner.temp }}/sabre-macho
+          if-no-files-found: error
 
       # Parse-check every .sabre unit under the toolchain source directories.
       - name: Run parse suite
@@ -194,6 +204,31 @@ jobs:
           }
           $manifest = @(Get-Content -LiteralPath 'manifest.tsv')
           if ($manifest.Count -eq 0) { throw 'No Windows ARM64 execution cases' }
+          function Test-LoaderStages([string]$file) {
+            $image = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $file).Path)
+            foreach ($variant in @('no-unwind', 'leaf-with-imports', 'leaf-without-imports')) {
+              $probe = [byte[]]$image.Clone()
+              [Array]::Clear($probe, 0xE0, 8)
+              if ($variant -ne 'no-unwind') {
+                [byte[]]$leaf = @(0xC0,0x05,0x80,0x52,0xC0,0x03,0x5F,0xD6) # MOV W0,#46; RET
+                [Array]::Copy($leaf, 0, $probe, 0x200, $leaf.Length)
+              }
+              if ($variant -eq 'leaf-without-imports') {
+                [Array]::Clear($probe, 0xD0, 8)
+                [Array]::Clear($probe, 0x128, 8)
+              }
+              $diagnostic = Join-Path $env:RUNNER_TEMP ("sabre-$variant.exe")
+              try {
+                [IO.File]::WriteAllBytes($diagnostic, $probe)
+                $trial = Start-Process -FilePath $diagnostic -WindowStyle Hidden -Wait -PassThru
+                Write-Output "$variant exited $($trial.ExitCode)"
+              } catch {
+                Write-Output "$variant could not launch: $($_.Exception.Message)"
+              } finally {
+                if (Test-Path -LiteralPath $diagnostic) { Remove-Item -LiteralPath $diagnostic }
+              }
+            }
+          }
           foreach ($line in $manifest) {
             $file, $expected = $line -split "`t", 2
             $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path -LiteralPath $file).Path)
@@ -210,6 +245,7 @@ jobs:
               $stdout = $process.StandardOutput.ReadToEnd()
               $stderr = $process.StandardError.ReadToEnd()
               if ($process.ExitCode -ne [int]$expected -or $stdout.Length -gt 0 -or $stderr.Length -gt 0) {
+                if ($process.ExitCode -eq -1073741701) { Test-LoaderStages $file }
                 throw "$file exited $($process.ExitCode), expected $expected`n$stdout$stderr"
               }
             } finally {
@@ -217,3 +253,29 @@ jobs:
             }
           }
           Write-Output "$($manifest.Count) native Windows ARM64 programs passed"
+
+  inspect-macos:
+    needs: suites-windows
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: macho-objects
+          path: macho-objects
+
+      - name: Check Mach-O files with the platform readers
+        shell: bash
+        working-directory: macho-objects
+        run: |
+          for target in x86_64-macos aarch64-macos; do
+            object="$target.o"
+            header=$(otool -hv "$object")
+            symbols=$(nm -g "$object")
+            relocations=$(otool -rv "$object")
+            grep -q 'OBJECT' <<< "$header"
+            grep -Eq '[[:space:]]T _main$' <<< "$symbols"
+            grep -Eq '[[:space:]]T _fallback$' <<< "$symbols"
+            grep -Eq '[[:space:]]U _sabre_probe$' <<< "$symbols"
+            grep -q '_sabre_probe' <<< "$relocations"
+            printf '%s Mach-O object passed platform inspection\n' "$target"
+          done

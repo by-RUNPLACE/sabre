@@ -9,10 +9,10 @@ register file, ABI, instruction selection tables and object format.
 | Linux x64 | `x86_64-linux` | ELF64 | native subset emission and assembler probe |
 | Windows ARM64 | `aarch64-windows` | PE32+ | native subset emission and unwind checks |
 | Linux ARM64 | `aarch64-linux` | ELF64 | native subset emission and encoder probe |
-| macOS ARM64 | `aarch64-macos` | Mach-O | planned |
+| macOS ARM64 | `aarch64-macos` | Mach-O | relocatable text objects with symbols and branch fixups |
 | WebAssembly | `wasm32` | WASM | emitted opcode-based modules run |
 | Freestanding | `x86_64-none` | ELF64 | planned |
-| macOS x64 | `x86_64-macos` | Mach-O | planned |
+| macOS x64 | `x86_64-macos` | Mach-O | relocatable text objects with symbols and branch fixups |
 
 Rules:
 

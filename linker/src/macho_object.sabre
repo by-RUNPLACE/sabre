@@ -1,0 +1,200 @@
+// One Mach-O MH_OBJECT text section, with external symbols and branch fixups.
+unit sabre.linker.macho_object;
+
+expose record MachSymbols {
+    names: borrow [Text];
+    offsets: borrow [I64];
+    branches: borrow [I64];
+}
+
+routine put(out, offset: I64, number: I64, width: I64) {
+    change buffer = out;
+    change bits = number;
+    change index = 0;
+    repeat index < width {
+        buffer[offset + index] = bits & 255;
+        bits = bits >> 8;
+        index = index + 1;
+    }
+}
+
+routine put32(out, offset: I64, number: I64) {
+    put(out, offset, number, 4);
+}
+
+routine copyText(out, offset: I64, text: Text) {
+    change buffer = out;
+    change index = 0;
+    repeat index < len(text) {
+        buffer[offset + index] = text[index];
+        index = index + 1;
+    }
+}
+
+routine countDefinitions(names, offsets, size: I64, align: I64) -> I64 {
+    select len(names) != len(offsets) { true => { give -1; } }
+    change defined = 0;
+    change index = 0;
+    repeat index < len(names) {
+        value name = names[index];
+        value offset = offsets[index];
+        select len(name) == 0 { true => { give -1; } }
+        select offset < -1 || offset >= size { true => { give -1; } }
+        select offset >= 0 {
+            true => {
+                select index != defined || offset % align != 0 { true => { give -1; } }
+                defined = defined + 1;
+            }
+        }
+        change byteIndex = 0;
+        repeat byteIndex < len(name) {
+            select name[byteIndex] == 0 { true => { give -1; } }
+            byteIndex = byteIndex + 1;
+        }
+        change previous = 0;
+        repeat previous < index {
+            select names[previous] == name { true => { give -1; } }
+            previous = previous + 1;
+        }
+        index = index + 1;
+    }
+    give defined;
+}
+
+routine countBranches(branches, size: I64, symbols: I64, align: I64) -> I64 {
+    select len(branches) % 2 != 0 { true => { give -1; } }
+    change index = 0;
+    change end = size;
+    repeat index < len(branches) {
+        value address = branches[index];
+        value symbol = branches[index + 1];
+        select address < 0 || address > end - 4 || address % align != 0 { true => { give -1; } }
+        select symbol < 0 || symbol >= symbols || symbol >= 16777216 { true => { give -1; } }
+        end = address;
+        index = index + 2;
+    }
+    give index / 2;
+}
+
+// layout lists relocation offset/count, symbol offset/count and defined count,
+// then string offset/size. The compact array fits the seed's four-argument ABI.
+routine writeCommands(out, machine: I64, size: I64, layout) {
+    change subtype = 3;
+    select machine { 16777228 => { subtype = 0; } }
+    put32(out, 0, 0xFEEDFACF);
+    put32(out, 4, machine);
+    put32(out, 8, subtype);
+    put32(out, 12, 1);           // MH_OBJECT
+    put32(out, 16, 4);
+    put32(out, 20, 280);
+    put32(out, 24, 0x2000);      // MH_SUBSECTIONS_VIA_SYMBOLS
+
+    put32(out, 32, 25);          // LC_SEGMENT_64 with one section
+    put32(out, 36, 152);
+    put(out, 64, size, 8);
+    put(out, 72, 320, 8);
+    put(out, 80, size, 8);
+    put32(out, 88, 7);
+    put32(out, 92, 7);
+    put32(out, 96, 1);
+    copyText(out, 104, "__text");
+    copyText(out, 120, "__TEXT");
+    put(out, 144, size, 8);
+    put32(out, 152, 320);
+    put32(out, 156, 4);          // 16-byte section alignment
+    select layout[1] > 0 { true => { put32(out, 160, layout[0]); } }
+    put32(out, 164, layout[1]);
+    put32(out, 168, 0x80000400); // instruction section
+
+    put32(out, 184, 50);         // LC_BUILD_VERSION, macOS 11.0 minimum
+    put32(out, 188, 24);
+    put32(out, 192, 1);
+    put32(out, 196, 0xB0000);
+
+    put32(out, 208, 2);          // LC_SYMTAB
+    put32(out, 212, 24);
+    put32(out, 216, layout[2]);
+    put32(out, 220, layout[3]);
+    put32(out, 224, layout[5]);
+    put32(out, 228, layout[6]);
+
+    put32(out, 232, 11);         // LC_DYSYMTAB, external groups only
+    put32(out, 236, 80);
+    put32(out, 252, layout[4]);
+    put32(out, 256, layout[4]);
+    put32(out, 260, layout[3] - layout[4]);
+}
+
+routine writeSymbols(out, table: I64, strings: I64, symbols: MachSymbols) {
+    change index = 0;
+    change key = 1;
+    repeat index < len(symbols.names) {
+        value entry = table + index * 16;
+        value name = symbols.names[index];
+        value offset = symbols.offsets[index];
+        put32(out, entry, key);
+        select offset >= 0 {
+            true => {
+                put(out, entry + 4, 0x010F, 2); // N_SECT | N_EXT, section 1
+                put(out, entry + 8, offset, 8);
+            }
+            _ => { put(out, entry + 4, 1, 1); } // N_UNDF | N_EXT
+        }
+        copyText(out, strings + key, name);
+        key = key + len(name) + 1;
+        index = index + 1;
+    }
+}
+
+// names contain final Mach-O spellings. Defined offsets precede undefined -1.
+// branches contains descending (address, symbol index) pairs for external
+// 32-bit PC-relative branches. ARM64 addresses name the instruction, and x64
+// addresses name the rel32 operand. The caller supplies an instruction with
+// a zero displacement. The function returns its written extent, or -1.
+expose routine writeObject(out, code: Text, machine: I64, symbols: MachSymbols) -> I64 {
+    change alignment = 1;
+    select machine {
+        16777223 => {}
+        16777228 => { alignment = 4; }
+        _ => { give -1; }
+    }
+    value size = len(code);
+    select size == 0 || size % alignment != 0 { true => { give -1; } }
+    value names = symbols.names;
+    value branches = symbols.branches;
+    value defined = countDefinitions(names, symbols.offsets, size, alignment);
+    value relocationCount = countBranches(branches, size, len(names), alignment);
+    select defined < 0 || relocationCount < 0 { true => { give -1; } }
+
+    change stringSize = 1;
+    change index = 0;
+    repeat index < len(names) {
+        stringSize = stringSize + len(names[index]) + 1;
+        index = index + 1;
+    }
+    stringSize = (stringSize + 3) / 4 * 4;
+    value relocationStart = (320 + size + 3) / 4 * 4;
+    value symbolStart = (relocationStart + relocationCount * 8 + 7) / 8 * 8;
+    value stringStart = symbolStart + len(names) * 16;
+    value extent = stringStart + stringSize;
+    select extent > len(out) { true => { give -1; } }
+
+    change buffer = out;
+    index = 0;
+    repeat index < extent {
+        buffer[index] = 0;
+        index = index + 1;
+    }
+    value layout = [relocationStart, relocationCount, symbolStart, len(names), defined, stringStart, stringSize];
+    writeCommands(out, machine, size, layout);
+    copyText(out, 320, code);
+    index = 0;
+    repeat index < relocationCount {
+        value entry = relocationStart + index * 8;
+        put32(out, entry, branches[index * 2]);
+        put32(out, entry + 4, 0x2D000000 + branches[index * 2 + 1]);
+        index = index + 1;
+    }
+    writeSymbols(out, symbolStart, stringStart, symbols);
+    give extent;
+}
