@@ -57,6 +57,8 @@ the image built by the textual assembler and SABRE ELF linker.
 The SABRE PE linker produced a program that exited 42 on both Windows
 architectures. The ARM64 runner still rejected the 67 images emitted by
 the seed's direct ARM64 Windows compiler.
+The compiler now records the same PE linker version as the SABRE PE linker
+and calculates the checksum after filling its image metadata.
 The Mach-O suite checked both relocatable object layouts, their symbol and
 relocation tables, and input rejection without buffer writes. The hosted
 macOS job inspected both objects with `otool` and `nm`.

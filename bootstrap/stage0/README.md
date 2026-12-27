@@ -616,6 +616,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x3910 | `file_path_copy` | Text descriptor to NUL-terminated path at 0x7408 |
 | 0x3950 | `file_save` | `file.save`: CreateFileA/WriteFile/CloseHandle |
 | 0x5D10 | `isSaveWords`, `dispatchSaveWords`, `file_save_words` | validate and dispatch packed output to the shared file writer at 0x398C |
+| 0x5DC0 | `nativeArmChecksum` | set the linker version and compute the Windows ARM64 PE checksum after all image patches |
 | 0x3A20 | `file_read` | `file.read`: CreateFileA/ReadFile into heap/CloseHandle |
 | 0x3B0A | `unsafe_dispatch` | dispatch `unsafe` before `repeat_or_assignment`; run its block |
 | 0x3B3C | `text_create_desc` | register a Text descriptor from `r10`/`rax`; `rbx = r9+1` |

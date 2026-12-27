@@ -3,8 +3,10 @@
 Status: `seed.exe --native` lowers an I32 subset to AArch64 instructions and
 writes Linux ELF64 and Windows ARM64 PE32+. The tests check headers,
 arithmetic and branch fixups, and verify the Windows PE import and unwind
-structures. Windows ARM64 target execution and the macOS image path remain
-pending (`STATUS.md`). `target.sabre` mirrors the target facts for stage0.
+structures. The separate SABRE assembler and PE linker have built and
+executed a leaf program on Windows ARM64. The seed's compiled corpus
+and macOS executable linking are tracked in [project status](../../STATUS.md).
+`target.sabre` mirrors the target facts for stage0.
 
 ## Identity
 
@@ -71,8 +73,8 @@ Relocation kinds:
   `ADD_ABS_LO12_NC`, `LDST64_ABS_LO12_NC`, `JUMP26`, `CALL26`, `CONDBR19`,
   `TSTBR14`.
 
-`specification/abi.md` requires base relocations when the image is
-position-independent; the stage0 seed omits them. Code references use
+`specification/abi.md` requires base relocations for absolute addresses in an
+image that can relocate. Both PE emitters write DIR64 records. Code references use
 `PAGEBASE_REL21` plus `PAGEOFFSET_12A`/`12L` (`adrp`/`add`), direct calls use
 `BRANCH26` (`b`/`bl`), data and IAT pointers use `ADDR64`.
 

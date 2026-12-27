@@ -471,6 +471,16 @@ try {
         [Text.Encoding]::ASCII.GetString($winArmBytes, 0x1258, 12) -ceq 'KERNEL32.dll') 'ARM64 exit thunk requires the Kernel32 import and matching IAT entry'
     Check (([BitConverter]::ToUInt16($winArmBytes, 0x56) -band 1) -eq 0 -and
         ([BitConverter]::ToUInt16($winArmBytes, 0x9E) -band 0x160) -eq 0x160) 'Windows ARM64 PE must allow ASLR'
+    Check ($winArmBytes[0x5A] -eq 1 -and $winArmBytes[0x5B] -eq 0) 'Windows ARM64 PE linker version'
+    $armChecksum = [BitConverter]::ToUInt32($winArmBytes, 0x98)
+    $sum = 0
+    for ($offset = 0; $offset -lt $winArmBytes.Length; $offset += 2) {
+        if ($offset -eq 0x98 -or $offset -eq 0x9A) { continue }
+        $sum += [BitConverter]::ToUInt16($winArmBytes, $offset)
+        $sum = ($sum -band 65535) + ($sum -shr 16)
+    }
+    $sum = ($sum -band 65535) + ($sum -shr 16)
+    Check ($armChecksum -eq $sum + $winArmBytes.Length) 'Windows ARM64 PE checksum'
     Check ([BitConverter]::ToUInt32($winArmBytes, 0xF0) -eq 0x21D0 -and [BitConverter]::ToUInt32($winArmBytes, 0xF4) -eq 12 -and
         [BitConverter]::ToUInt32($winArmBytes, 0x13D0) -eq 0x2000 -and [BitConverter]::ToUInt32($winArmBytes, 0x13D4) -eq 12 -and
         [BitConverter]::ToUInt32($winArmBytes, 0x13D8) -eq 0xA1C0 -and [BitConverter]::ToUInt64($winArmBytes, 0x13C0) -eq 0x140002038) 'ARM64 base relocation must cover the preferred IAT address used by the thunk'
