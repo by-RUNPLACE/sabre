@@ -55,10 +55,13 @@ routine printTokens(tokens, ends, count: I64) {
 routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
     value tree = hir.hir_lower(parsed[0]);
     value result = folding.foldMain(source, tree, parsed[1]);
-    select result == 2147483650 && machine != 32 {
+    select result == 2147483650 {
         true => {
-            value request = [argv(3), source, tree, parsed[1], parsed[2]];
-            value status = generator.buildNativeEntry(request, machine, platform);
+            value wasm = machine == 32;
+            value request = [argv(3 - wasm), source, tree, parsed[1], parsed[2]];
+            change convention = platform;
+            select wasm { true => { convention = 3; } } // Leaf return and unreachable trap.
+            value status = generator.buildRuntimeEntry(request, machine, convention);
             select status {
                 0 => { give 0; }
                 -2001 => { console.write("E2001: unknown name in entry expression\n"); }
@@ -67,8 +70,8 @@ routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
                 -3003 => { give 1; }
                 -4004 => { console.write("E4004: cannot assign to immutable binding\n"); }
                 -4024 => { console.write("E4024: use of uninitialized binding\n"); }
-                -5009 => { console.write("E5009: native entry capacity exceeded\n"); }
-                _ => { console.write("E5001: unsupported native entry form\n"); }
+                -5009 => { console.write("E5009: entry emission capacity exceeded\n"); }
+                _ => { console.write("E5001: unsupported entry form\n"); }
             }
             give 1;
         }
@@ -77,7 +80,6 @@ routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
     select result {
         2147483648 => { code = 5; }
         2147483649 => { code = 4; }
-        2147483650 => { console.write("E5001: unsupported native entry form\n"); give 1; }
         2147483651 => { console.write("E2001: unknown name in entry expression\n"); give 1; }
         2147483652 => { console.write("E3001: expected an I32 main unit or representable I32 literal\n"); give 1; }
         2147483653 => { console.write("E2015: duplicate definition in entry unit\n"); give 1; }

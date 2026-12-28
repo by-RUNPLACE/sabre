@@ -68,7 +68,7 @@ jobs:
         run: |
           $elfOutput = Join-Path $env:RUNNER_TEMP 'sabre-elf'
           $armOutput = Join-Path $env:RUNNER_TEMP 'sabre-pe-arm64'
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_entry_tests.ps1 -ElfExecutionDirectory $elfOutput -WindowsArmExecutionDirectory $armOutput
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/parse/run_entry_tests.ps1 -ElfExecutionDirectory $elfOutput -WindowsArmExecutionDirectory $armOutput -RequireWasmEngine
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_elf_object_tests.ps1 -ExecutionDirectory $elfOutput
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

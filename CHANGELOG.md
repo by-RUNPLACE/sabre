@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The SABRE compiler emits executable WebAssembly from checked I32 and Bool entry programs with mutable locals, loops, short-circuit guards and `select`. The Wasm backend lowers native entry blocks to a structured dispatcher, uses function locals and preserves arithmetic traps. The independent engine ran 54 modules.
 - The entry compiler accepts 8192 source bytes, 512 tokens and 128 instruction or label records. The ELF writer accepts up to 847 code bytes while preserving the minimum 512-byte file size. The entry suite compiles and links a program longer than the previous ELF code limit for each hosted target.
 - The stage0 interpreter uses a 64 KiB heap in zero-filled image memory. Array indexing, aggregate matching, escaped text and file I/O use the new bounds. Interpreter tests check an 8191-element exact fit, an overflowing allocation and array-pattern matching above the old heap boundary.
 - The textual x64 assembler accepts 32-bit register operands, two-register multiplication, signed and unsigned division, `cdq` and `cqo`, and shifts and rotates with CL or immediate counts. The native compiler shares the register ALU and shift encoders with the assembler.

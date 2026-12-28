@@ -1,8 +1,9 @@
-// Register-only I32 entry lowering. Both ABIs have four volatile local
-// registers and three temporary registers in this subset.
+// Register-based entry lowering. The native ABIs use four volatile local
+// registers and three temporaries. WebAssembly maps them to function locals.
 unit sabre.compiler.entry_native;
 use sabre.compiler.entry_fold as spelling;
 use sabre.compiler.entry_emit as output;
+use sabre.compiler.entry_wasm as wasmBackend;
 
 // ctx = [source, machine, platform, rows, state, locals]
 // state = [rows used, next label, live locals, overflow edge used, init mask,
@@ -785,7 +786,7 @@ routine entryTrap(ctx, label: I64, code: I64) -> I64 {
 }
 
 // request = [output path, source, HIR unit, reusable token storage, byte storage]
-expose routine buildNativeEntry(request, machine: I64, platform: I64) -> I64 {
+expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
     value tree = request[2];
     select tree == 0 || tree[0] != 15 { true => { give -5001; } }
     select !spelling.isMain(request[1], tree[1]) || !spelling.isI32(request[1], tree[2]) {
@@ -808,6 +809,9 @@ expose routine buildNativeEntry(request, machine: I64, platform: I64) -> I64 {
             value trap = entryTrap(ctx, 1, 4);
             select trap < 0 { true => { give trap; } }
         }
+    }
+    select machine == 32 {
+        true => { give wasmBackend.buildWasmRecords(request[0], request[3], state[0], request[4]); }
     }
     value labels = output.entryBuffer();
     value fixups = output.entryBuffer();

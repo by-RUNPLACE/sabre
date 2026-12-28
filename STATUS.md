@@ -19,7 +19,8 @@ ownership → HIR and SIR → optimization → machine instructions → SABRE
 assembler and linker → target runtime. Stage0's default mode directly
 evaluates source. In native mode it lowers a restricted source subset
 directly to instructions and does its own image layout and branch fixups.
-The separate WebAssembly probe starts with an opcode stream.
+The SABRE-written entry compiler emits and runs the I32 and Bool subset
+on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter.
 
 ## Subsystems
 
@@ -88,7 +89,8 @@ and packages 30. The parse suite checked 168 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
 byte spans, lexical failures and file syntax, including the native
 control-flow example, generic declarations and complex patterns.
-Six WebAssembly modules passed runtime checks for signed values and traps.
+The entry suite ran 54 WebAssembly modules covering signed values, traps,
+scoped bindings, loops and pattern matching in an independent engine.
 The ELF object suite checked both Linux and both freestanding object variants.
 It linked five Linux test images, including separate leaf-call shims on x64
 and ARM64. The Mach-O entry suite checked six compiler-produced objects,
@@ -272,7 +274,8 @@ be accepted by the seed while violating draft typing or ownership rules.
 - [ ] compiler and conformance programs build and run on Windows x64 and ARM64
 - [ ] compiler and conformance programs build and run on Linux x64 and AArch64
 - [ ] compiler emits conforming macOS programs for x64 and ARM64 and they run under the macOS loader
-- [ ] SABRE source compiles to conforming WebAssembly modules and runs in an engine
+- [x] I32 and Bool entry programs compile to WebAssembly and run in an engine
+- [ ] full-program WebAssembly compilation and runtime conformance
 - [ ] freestanding x64 programs build and run without a hosted runtime
 - [ ] ownership checker rejects and accepts the documented test corpus
 - [ ] standard library tests pass

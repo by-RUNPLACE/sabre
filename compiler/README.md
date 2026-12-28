@@ -143,11 +143,14 @@ execution jobs.
 ### WebAssembly entry compilation
 
 ```powershell
-bootstrap/stage0/seed.exe sabrec.sabre --emit-wasm examples/stage0/native_entry.sabre example.wasm
+bootstrap/stage0/seed.exe sabrec.sabre --emit-wasm examples/stage0/native_entry_loop.sabre example.wasm
 ```
 
-This command uses the constant I32 entry path and emits a wasm32 module
-exporting `main() -> I32`. A folded arithmetic trap becomes the
-WebAssembly `unreachable` instruction. The module has no imports, memory or
-host runtime. The entry suite checks the generated opcodes and runs the
-modules in a WebAssembly engine when Node.js is available for testing.
+This command emits a wasm32 module exporting `main() -> I32`. It shares
+the native entry subset's I32 and Bool checks, scoped locals, assignments,
+short-circuit guards, loops and `select`. The backend maps the entry's
+registers to function locals and labeled control flow to a structured
+dispatcher. Checked arithmetic traps compile to `unreachable`. The module
+has no imports, memory or host runtime. The bootstrap limits the module to
+1023 bytes. The entry suite checks bytes and executes the modules with
+the WebAssembly engine in Node.js. CI requires the engine for these tests.

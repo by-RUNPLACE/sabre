@@ -1,6 +1,6 @@
 # Compile source in SABRE, assemble it and link with the SABRE PE/ELF writers.
 # Run from the repository root with powershell -File tests/parse/run_entry_tests.ps1.
-param([string]$ElfExecutionDirectory, [string]$WindowsArmExecutionDirectory)
+param([string]$ElfExecutionDirectory, [string]$WindowsArmExecutionDirectory, [switch]$RequireWasmEngine)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -9,6 +9,11 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 
 function Check($condition, [string]$description) {
     if (-not $condition) { throw $description }
+}
+
+function Check-CoverNotes($message, [int]$count) {
+    if (-not $count) { return -not $message }
+    return ($message -join "`n") -cmatch "^W3001: unreachable select arm at byte \d+(\nN3002: covered by arm at byte \d+){$count}$"
 }
 
 function Export-Entry([string]$directory, [string]$target, [string]$image, [int]$expected) {
@@ -49,9 +54,7 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     $extension = if ($windows) { 'exe' } else { 'elf' }
     $image = Join-Path $scratch "compiler-$name.$extension"
     $message = & $seed $frontend --emit-entry $target $source $binary
-    $diagnostics = if ($CoverNotes) {
-        ($message -join "`n") -cmatch "^W3001: unreachable select arm at byte \d+(\nN3002: covered by arm at byte \d+){$CoverNotes}$"
-    } else { -not $message }
+    $diagnostics = Check-CoverNotes $message $CoverNotes
     Check ($LASTEXITCODE -eq 0 -and $diagnostics) "$target compiler diagnostic: $message"
     $linker = if ($windows) { $pe } else { Join-Path $root 'linker/src/elf_image.sabre' }
     $message = & $seed $linker $target $binary $image
@@ -88,22 +91,16 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     Write-Output "PASS $target $name compiled and linked"
 }
 
-function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*') {
+function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*', [switch]$Wasm) {
     $source = Join-Path $scratch 'rejected.sabre'
     $output = Join-Path $scratch 'rejected.bin'
     [IO.File]::WriteAllText($source, "unit main() -> I32 { $body }", $utf8)
-    $message = & $seed $frontend --emit-entry x86_64-windows $source $output
+    $message = if ($Wasm) { & $seed $frontend --emit-wasm $source $output } else { & $seed $frontend --emit-entry x86_64-windows $source $output }
     Check ($LASTEXITCODE -eq 1 -and $message -like "${diagnostic}:$details") "expected $diagnostic for $body, got $message"
     Check (-not (Test-Path -LiteralPath $output)) 'rejected source produced entry code'
 }
 
-function Build-Wasm([string]$name, [string]$source, [string]$expected, [byte[]]$opcodes) {
-    $image = Join-Path $scratch "$name.wasm"
-    $message = & $seed $frontend --emit-wasm $source $image
-    Check ($LASTEXITCODE -eq 0 -and -not $message) "wasm32 $name diagnostic: $message"
-    $bytes = [IO.File]::ReadAllBytes($image)
-    Check ($bytes.Length -eq 35 + $opcodes.Length) "wasm32 $name module size"
-    Check ([BitConverter]::ToString($bytes, 34, $opcodes.Length) -ceq [BitConverter]::ToString($opcodes)) "wasm32 $name instruction bytes"
+function Verify-Wasm([string]$name, [string]$image, [string]$expected) {
     if ($engine) {
         $result = & $engine.Source -e $wasmProbe $image
         Check ($LASTEXITCODE -eq 0 -and $result -ceq $expected) "wasm32 $name returned $result, expected $expected"
@@ -113,24 +110,55 @@ function Build-Wasm([string]$name, [string]$source, [string]$expected, [byte[]]$
     }
 }
 
+function Build-Wasm([string]$name, [string]$source, [string]$expected, [byte[]]$opcodes) {
+    $image = Join-Path $scratch "$name.wasm"
+    $message = & $seed $frontend --emit-wasm $source $image
+    Check ($LASTEXITCODE -eq 0 -and -not $message) "wasm32 $name diagnostic: $message"
+    $bytes = [IO.File]::ReadAllBytes($image)
+    Check ($bytes.Length -eq 35 + $opcodes.Length) "wasm32 $name module size"
+    Check ([BitConverter]::ToString($bytes, 34, $opcodes.Length) -ceq [BitConverter]::ToString($opcodes)) "wasm32 $name instruction bytes"
+    Verify-Wasm $name $image $expected
+}
+
+function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [int]$coverNotes) {
+    $image = Join-Path $scratch "$name.wasm"
+    $message = & $seed $frontend --emit-wasm $source $image
+    $diagnostics = Check-CoverNotes $message $coverNotes
+    Check ($LASTEXITCODE -eq 0 -and $diagnostics) "wasm32 $name diagnostic: $message"
+    $bytes = [IO.File]::ReadAllBytes($image)
+    Check ([BitConverter]::ToString($bytes, 0, 8) -ceq '00-61-73-6D-01-00-00-00') "wasm32 $name module header"
+    Check ([BitConverter]::ToString($bytes) -cmatch '02-0B-7F-01-7E-03-7F') "wasm32 $name local groups and runtime loop"
+    Verify-Wasm $name $image $expected
+}
+
 $tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
+$engine = Get-Command -Name node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+Check ($engine -or -not $RequireWasmEngine) 'Node.js is required to run the WebAssembly entry suite'
 $scratch = Join-Path $tempRoot ('sabre-entry-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 $frontend = Join-Path $scratch 'sabrec.sabre'
 $pe = Join-Path $scratch 'sabre-pe.sabre'
-$engine = Get-Command -Name node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 # An independent engine runs the output. All compilation and encoding above
 # are performed by the SABRE bundle.
 $wasmProbe = @'
-const bytes = require('node:fs').readFileSync(process.argv[1]);
-const moduleImage = new WebAssembly.Module(bytes);
-const instance = new WebAssembly.Instance(moduleImage);
-try {
-    console.log(instance.exports.main());
-} catch (error) {
-    if (!(error instanceof WebAssembly.RuntimeError)) throw error;
-    console.log('trap');
-}
+const { Worker } = require('node:worker_threads');
+const worker = new Worker(`
+    const { parentPort, workerData } = require('node:worker_threads');
+    const bytes = require('node:fs').readFileSync(workerData);
+    const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
+    try {
+        parentPort.postMessage(instance.exports.main());
+    } catch (error) {
+        if (!(error instanceof WebAssembly.RuntimeError)) throw error;
+        parentPort.postMessage('trap');
+    }
+`, { eval: true, workerData: process.argv[1] });
+const timeout = setTimeout(() => process.exit(124), 5000);
+worker.on('message', result => console.log(result));
+worker.on('exit', code => {
+    clearTimeout(timeout);
+    process.exitCode = code;
+});
 '@
 try {
     & (Join-Path $root 'bootstrap/stage0/bundle_frontend.ps1') -Output $frontend
@@ -148,10 +176,10 @@ try {
     [IO.File]::WriteAllText($negative, 'unit main() -> I32 { give (~64 | (1 << 32)) >> 0; }', $utf8)
     [IO.File]::WriteAllText($minRemainder, 'unit main() -> I32 { give -2147483648 % -1; }', $utf8)
     $runtimeCases = @(
-        @{ Name = 'runtime-add-overflow'; Expected = 5; Body = 'change n = 2147483647; n += 1; give n;' }
+        @{ Name = 'runtime-add-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n = 2147483647; n += 1; give n;' }
         @{ Name = 'runtime-multiply'; Expected = 42; Body = 'change n = -7; n *= -6; give n;' }
-        @{ Name = 'runtime-multiply-overflow'; Expected = 5; Body = 'change n = -2147483648; n *= -1; give n;' }
-        @{ Name = 'runtime-negate-overflow'; Expected = 5; Body = 'change n = -2147483648; give -n;' }
+        @{ Name = 'runtime-multiply-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n = -2147483648; n *= -1; give n;' }
+        @{ Name = 'runtime-negate-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n = -2147483648; give -n;' }
         @{ Name = 'runtime-post-test'; Expected = 42; Body = 'change n: I32; repeat { n = 41; skip; } until true; give n + 1;' }
         @{ Name = 'runtime-stop'; Expected = 42; Body = 'change n: I32; repeat { value inner = 42; n = inner; stop; } give n;' }
         @{ Name = 'runtime-shadow'; Expected = 42; Body = 'change n = 40; { change n = 0; n += 1; } n += 2; give n;' }
@@ -161,18 +189,18 @@ try {
         @{ Name = 'select-covered-arm'; Expected = 42; CoverNotes = 1; Body = 'change n: I32; select 1 { 1 => { n = 42; } 0x1 => {} _ => { give 0; } } give n;' }
         @{ Name = 'select-covered-stop'; Expected = 42; CoverNotes = 1; Body = 'change n: I32; repeat { select 1 { _ => { n = 42; stop; } 1 => { stop; } } } give n;' }
         @{ Name = 'select-post-test-skip'; Expected = 42; Body = 'change n: I32; repeat { select 1 { 1 => { n = 42; skip; } _ => { n = 0; } } } until true; give n;' }
-        @{ Name = 'select-scrutinee-trap'; Expected = 5; Body = 'value n = 2147483647; select n + 1 { _ => { give 42; } }' }
+        @{ Name = 'select-scrutinee-trap'; Expected = 5; WasmResult = 'trap'; Body = 'value n = 2147483647; select n + 1 { _ => { give 42; } }' }
         @{ Name = 'guard-short-and'; Expected = 42; Body = 'value n = 2147483647; repeat n != 2147483647 && n + 1 > n { give 0; } give 42;' }
         @{ Name = 'guard-short-or'; Expected = 42; Body = 'value n = 2147483647; repeat n == 2147483647 || n + 1 > n { give 42; } give 0;' }
-        @{ Name = 'guard-trap-on-right'; Expected = 5; Body = 'value n = 2147483647; repeat n == 0 || n + 1 > n { give 42; } give 0;' }
+        @{ Name = 'guard-trap-on-right'; Expected = 5; WasmResult = 'trap'; Body = 'value n = 2147483647; repeat n == 0 || n + 1 > n { give 42; } give 0;' }
         @{ Name = 'guard-init-through-stop'; Expected = 42; Body = 'change n: I32; repeat !(false || false) { n = 42; stop; } give n;' }
         @{ Name = 'guard-post-test'; Expected = 42; Body = 'change n = 40; repeat { n += 1; } until !(n < 42 && true); give n;' }
         @{ Name = 'runtime-divide'; Expected = 42; Body = 'change n = -42; give n / -1;' }
         @{ Name = 'runtime-nested-divide'; Expected = 42; Body = 'change n = -50; give 35 - (n / 7);' }
         @{ Name = 'runtime-divide-assignment'; Expected = 42; Body = 'change n = -84; n /= -2; give n;' }
-        @{ Name = 'runtime-divide-overflow'; Expected = 5; Body = 'change n = -2147483648; n /= -1; give n;' }
-        @{ Name = 'runtime-divide-zero'; Expected = 4; Body = 'change n = 0; give 42 / n;' }
-        @{ Name = 'runtime-remainder-zero'; Expected = 4; Body = 'change n = 0; give 42 % n;' }
+        @{ Name = 'runtime-divide-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n = -2147483648; n /= -1; give n;' }
+        @{ Name = 'runtime-divide-zero'; Expected = 4; WasmResult = 'trap'; Body = 'change n = 0; give 42 / n;' }
+        @{ Name = 'runtime-remainder-zero'; Expected = 4; WasmResult = 'trap'; Body = 'change n = 0; give 42 % n;' }
         @{ Name = 'runtime-minimum-remainder'; Expected = 0; Body = 'change n = -2147483648; give n % -1;' }
         @{ Name = 'runtime-remainder-assignment'; Expected = 42; Body = 'change n = -47; n %= 7; give 47 + n;' }
         @{ Name = 'runtime-left-shift'; Expected = 42; Body = 'change n = 1; give 40 + (n << 33);' }
@@ -219,6 +247,14 @@ try {
     Build-Wasm 'minimum-remainder' $minRemainder '0' ([byte[]]@(65, 0))
     Build-Wasm 'checked-overflow' $overflow 'trap' ([byte[]]@(0))
     Build-Wasm 'zero-divisor' $division 'trap' ([byte[]]@(0))
+    Build-WasmRuntime 'runtime-loop' $loop '42'
+    Build-WasmRuntime 'runtime-select' $selection '42'
+    Build-WasmRuntime 'bool-select-exhaustive' $boolean '42'
+    foreach ($case in $runtimeCases) {
+        $expected = [string]$case.Expected
+        if ($case.WasmResult) { $expected = $case.WasmResult }
+        Build-WasmRuntime $case.Name $case.Path $expected ([int]$case.CoverNotes)
+    }
     Reject-Entry 'give 2147483648;' 'E3001'
     Reject-Entry 'value n: U32 = 42; give n;' 'E3001'
     Reject-Entry 'value n: Array<I32> = 42; give n;' 'E3001'
@@ -255,6 +291,9 @@ try {
     Reject-Entry 'select true { 1 => { give 0; } _ => { give 42; } }' 'E3001'
     Reject-Entry 'select true { ready => { ready = false; give 42; } }' 'E4004'
     Reject-Entry ('change n = 0;' + (' n += 1;' * 38) + ' give n;') 'E5009'
+    Reject-Entry 'change n: I32; give n;' 'E4024' -Wasm
+    Reject-Entry 'repeat false && 1 { give 0; } give 42;' 'E3001' -Wasm
+    Reject-Entry 'select true { true => { give 42; } }' 'E3003' '*Bool*uncovered value false*' -Wasm
     Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; give e;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
 } finally {

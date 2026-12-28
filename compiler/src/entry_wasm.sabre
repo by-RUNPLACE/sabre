@@ -1,0 +1,313 @@
+unit sabre.compiler.entry_wasm;
+use sabre.assembler.wasm as encoding;
+
+// The checked entry lowering supplies I32 register operations and labeled
+// branches. Wasm uses locals 0..6 for those registers, 7 for the next block,
+// 8/9 for compare operands, 10 for overflow, and I64 local 11 for arithmetic.
+// ctx = [byte buffer, instruction records, label positions, state].
+// state = [next byte (-1 on overflow), record count].
+routine wasmBuffer() -> I64 {
+    give [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
+}
+
+routine wasmByte(ctx, byte: I64) {
+    change state = ctx[3];
+    change code = ctx[0];
+    value position = state[0];
+    select position < 0 || position >= len(code) {
+        true => { state[0] = -1; give; }
+    }
+    code[position] = byte;
+    state[0] = position + 1;
+}
+
+routine wasmPair(ctx, first: I64, second: I64) {
+    wasmByte(ctx, first);
+    wasmByte(ctx, second);
+}
+
+routine wasmI32(ctx, number: I64) {
+    wasmByte(ctx, 0x41);
+    change state = ctx[3];
+    value position = state[0];
+    select position < 0 || position + 5 > len(ctx[0]) {
+        true => { state[0] = -1; give; }
+    }
+    state[0] = encoding.writeSleb(ctx[0], position, number);
+}
+
+routine wasmRegister(register: I64) -> I64 {
+    give register - 5 * (register >= 8);
+}
+
+routine wasmGet(ctx, register: I64) {
+    wasmPair(ctx, 0x20, wasmRegister(register));
+}
+
+routine wasmSet(ctx, register: I64) {
+    wasmPair(ctx, 0x21, wasmRegister(register));
+}
+
+routine wasmWideOperand(ctx, register: I64) {
+    wasmGet(ctx, register);
+    wasmByte(ctx, 0xAC); // i64.extend_i32_s
+}
+
+routine wasmCheckedResult(ctx, register: I64) {
+    wasmPair(ctx, 0x21, 11); // Save the complete result.
+    wasmPair(ctx, 0x20, 11);
+    wasmByte(ctx, 0xA7); // i32.wrap_i64
+    wasmPair(ctx, 0x22, wasmRegister(register));
+    wasmByte(ctx, 0xAC); // i64.extend_i32_s
+    wasmPair(ctx, 0x20, 11);
+    wasmByte(ctx, 0x52); // i64.ne
+    wasmPair(ctx, 0x21, 10);
+}
+
+routine wasmCompareOperands(ctx, left: I64, right: I64) {
+    wasmGet(ctx, left);
+    wasmPair(ctx, 0x21, 8);
+    wasmGet(ctx, right);
+    wasmPair(ctx, 0x21, 9);
+}
+
+routine wasmAlu(ctx, operation: I64, dst: I64, src: I64) {
+    select operation {
+        5 => { wasmCompareOperands(ctx, dst, src); }
+        _ => {
+            select operation <= 1 || operation == 6 {
+                true => {
+                    wasmWideOperand(ctx, dst);
+                    wasmWideOperand(ctx, src);
+                    select operation {
+                        0 => { wasmByte(ctx, 0x7C); } // i64.add
+                        1 => { wasmByte(ctx, 0x7D); } // i64.sub
+                        6 => { wasmByte(ctx, 0x7E); } // i64.mul
+                    }
+                    wasmCheckedResult(ctx, dst);
+                }
+                _ => {
+                    wasmGet(ctx, dst);
+                    wasmGet(ctx, src);
+                    wasmByte(ctx, 0x71 + operation - 2); // i32.and/or/xor
+                    wasmSet(ctx, dst);
+                }
+            }
+        }
+    }
+}
+
+routine wasmUnary(ctx, operation: I64, dst: I64) {
+    select operation {
+        0 => {
+            wasmPair(ctx, 0x42, 0); // i64.const 0
+            wasmWideOperand(ctx, dst);
+            wasmByte(ctx, 0x7D);
+            wasmCheckedResult(ctx, dst);
+        }
+        1 => {
+            wasmGet(ctx, dst);
+            wasmI32(ctx, -1);
+            wasmByte(ctx, 0x73); // i32.xor
+            wasmSet(ctx, dst);
+        }
+    }
+}
+
+// Condition selectors mirror the checked entry instruction records.
+routine wasmCondition(ctx, condition: I64) -> I64 {
+    select condition == 0 {
+        true => { wasmPair(ctx, 0x20, 10); give 0; }
+    }
+    change opcode = 0;
+    select condition {
+        4 => { opcode = 0x46; }  // eq
+        5 => { opcode = 0x47; }  // ne
+        12 => { opcode = 0x48; } // lt_s
+        13 => { opcode = 0x4E; } // ge_s
+        14 => { opcode = 0x4C; } // le_s
+        15 => { opcode = 0x4A; } // gt_s
+        _ => { give -5001; }
+    }
+    wasmPair(ctx, 0x20, 8);
+    wasmPair(ctx, 0x20, 9);
+    wasmByte(ctx, opcode);
+    give 0;
+}
+
+routine wasmDispatchAgain(ctx) {
+    wasmPair(ctx, 0x21, 7); // Set next block from the stack.
+    wasmPair(ctx, 0x0C, 1); // Branch out of the case into the loop.
+}
+
+routine wasmLabel(ctx, label: I64) -> I64 {
+    value labels = ctx[2];
+    select label < 0 || label >= len(labels) { true => { give -1; } }
+    give labels[label] - 1;
+}
+
+routine wasmRecord(ctx, index: I64) -> I64 {
+    value records = ctx[1];
+    value a = records[index + 1];
+    value b = records[index + 2];
+    value c = records[index + 3];
+    select records[index] {
+        7 => {} // Starting label.
+        10 => {
+            select wasmLabel(ctx, b) < 0 { true => { give -5001; } }
+            value checked = wasmCondition(ctx, a);
+            select checked < 0 { true => { give checked; } }
+            wasmPair(ctx, 0x04, 0x40);
+            wasmPair(ctx, 0, 0x0B); // An arithmetic trap does not need dispatch.
+        }
+        40 => { wasmI32(ctx, b); wasmSet(ctx, a); }
+        41 => { wasmGet(ctx, b); wasmSet(ctx, a); }
+        42 => { wasmAlu(ctx, a, b, c); }
+        43 => { wasmUnary(ctx, a, b); }
+        44 => {
+            wasmGet(ctx, a);
+            wasmPair(ctx, 0x21, 8);
+            wasmI32(ctx, b);
+            wasmPair(ctx, 0x21, 9);
+        }
+        45 => {
+            wasmGet(ctx, b);
+            wasmGet(ctx, c);
+            wasmByte(ctx, 0x6D + a * 2); // i32.div_s / i32.rem_s
+            wasmSet(ctx, b);
+        }
+        46 => {
+            wasmGet(ctx, b);
+            wasmGet(ctx, c);
+            wasmByte(ctx, 0x74 + a); // i32.shl / i32.shr_s
+            wasmSet(ctx, b);
+        }
+        _ => { give -5001; }
+    }
+    give 0;
+}
+
+// A case follows the original block until its first branch, return, trap
+// or the next labeled block. All cross-case jumps re-enter the dispatcher.
+routine wasmBlock(ctx, start: I64) -> I64 {
+    value records = ctx[1];
+    value limit = ctx[3][1];
+    change row = start;
+    repeat row < limit {
+        value index = 4 * row;
+        value kind = records[index];
+        select kind {
+            5 => {
+                value target = wasmLabel(ctx, records[index + 1]);
+                select target < 0 { true => { give -5001; } }
+                wasmI32(ctx, target);
+                wasmDispatchAgain(ctx);
+                give row + 1;
+            }
+            6 => { wasmGet(ctx, 0); wasmByte(ctx, 0x0F); give row + 1; }
+            13 => { wasmByte(ctx, 0); give row + 1; } // unreachable
+        }
+        select kind == 10 && records[index + 2] >= 2 {
+            true => {
+                value target = wasmLabel(ctx, records[index + 2]);
+                select target < 0 || row + 1 >= limit { true => { give -5001; } }
+                wasmI32(ctx, target);
+                wasmI32(ctx, row + 1);
+                value checked = wasmCondition(ctx, records[index + 1]);
+                select checked < 0 { true => { give checked; } }
+                wasmByte(ctx, 0x1B); // select next block by the condition
+                wasmDispatchAgain(ctx);
+                give row + 1;
+            }
+        }
+        select kind == 7 && row != start {
+            true => {
+                wasmI32(ctx, row);
+                wasmDispatchAgain(ctx);
+                give row;
+            }
+        }
+        value written = wasmRecord(ctx, index);
+        select written < 0 { true => { give written; } }
+        row = row + 1;
+    }
+    wasmByte(ctx, 0); // No well-formed entry can fall off the final block.
+    give row;
+}
+
+expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) -> I64 {
+    change labels = labelBuffer;
+    change row = 0;
+    repeat row < len(labels) { labels[row] = 0; row = row + 1; }
+    row = 0;
+    repeat row < count {
+        value offset = row * 4;
+        select records[offset] == 7 {
+            true => {
+                value label = records[offset + 1];
+                select label < 0 || label >= len(labels) || labels[label] != 0 {
+                    true => { give -5001; }
+                }
+                labels[label] = row + 1;
+            }
+        }
+        row = row + 1;
+    }
+
+    value code = wasmBuffer();
+    value state = [0, count];
+    value ctx = [code, records, labels, state];
+    wasmPair(ctx, 0x03, 0x7F); // loop with an i32 result
+    row = 0;
+    repeat row < count {
+        wasmPair(ctx, 0x20, 7);
+        wasmI32(ctx, row);
+        wasmByte(ctx, 0x46); // i32.eq
+        wasmPair(ctx, 0x04, 0x40); // if with no result
+        value next = wasmBlock(ctx, row);
+        select next < 0 { true => { give next; } }
+        wasmByte(ctx, 0x0B);
+        select state[0] < 0 { true => { give -5009; } }
+        row = next;
+    }
+    wasmPair(ctx, 0, 0x0B); // unreachable dispatch index, end loop
+    select state[0] < 0 { true => { give -5009; } }
+    value module = wasmBuffer();
+    value size = encoding.wasmI32ModuleWithLocals(module, code, state[0], [2, 11, 127, 1, 126]);
+    select size < 0 { true => { give -5009; } }
+    file.save(path, module, size);
+    give 0;
+}

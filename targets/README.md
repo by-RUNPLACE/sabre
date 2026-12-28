@@ -10,7 +10,7 @@ register file, ABI, instruction selection tables and object format.
 | Windows ARM64 | `aarch64-windows` | PE32+ | native subset executed on a hosted Windows ARM64 runner |
 | Linux ARM64 | `aarch64-linux` | ELF64 | native subset emission and encoder probe |
 | macOS ARM64 | `aarch64-macos` | Mach-O | source-to-object I32 entry subset, plus branch relocations in the object writer |
-| WebAssembly | `wasm32` | WASM | pure SABRE I32 entry programs compile to modules and run in a WebAssembly engine |
+| WebAssembly | `wasm32` | WASM | I32 entry programs with Bool locals, loops and `select` compile to modules and run in a WebAssembly engine |
 | Freestanding x64 | `x86_64-none` | ELF64 | OS-independent I32 leaf objects. Startup and freestanding runtime pending. |
 | Freestanding ARM64 | `aarch64-none` | ELF64 | OS-independent I32 leaf objects. Startup and freestanding runtime pending. |
 | macOS x64 | `x86_64-macos` | Mach-O | source-to-object I32 entry subset, plus branch relocations in the object writer |
