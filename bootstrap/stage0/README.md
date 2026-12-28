@@ -349,7 +349,7 @@ Expressions:
 - array literals `[a, b, c]`, indexing `value[index]` and element assignment
   `value[index] = expression` (including chained indexes); an array value is a
   pointer to its elements and the length is stored one word before them.
-  Arrays are allocated by a bump allocator on an 8192-byte heap at RVA 0xC000
+  Arrays are allocated by a bump allocator on a 65536-byte heap at RVA 0x70000
   (heap cursor at 0xBD00). An allocation (length word plus elements) that would
   pass the heap end prints `SABRE: heap exhausted` and exits with code 6
   (`heap_prepare` 0x7D7D); an array that exactly fills the heap is allowed.
@@ -451,9 +451,10 @@ stable diagnostic and exit 3 for index equal to the length, a negative index,
 a huge index, an empty array, a nested read, a plain element store, a negative
 store index and a chained store descent, and exit 30 for the valid last
 element. The heap cases assert exit 6 and `SABRE: heap exhausted` for a
-512-element literal, a second allocation after an exact fill and an allocation
-after a 5000-byte `file.read` filled the heap, and that a 511-element literal
-(4096 bytes exactly) still runs. The division cases assert exit 4 for `/ 0`, `% 0` and a zero divisor
+large literal, a second allocation after an exact fill and an allocation
+after `file.read` leaves insufficient space. The suite checks that 8191 elements
+fill the heap exactly and support indexing. The division cases assert exit 4
+for `/ 0`, `% 0` and a zero divisor
 from a binding, plus truncation toward zero and the dividend sign of `%`. The
 overflow cases assert exit 5 for `MAX + 1`, `0 - MIN`, a big product,
 `MIN / -1`, `MIN * -1` and `-MIN`, and that non-overflowing operations
@@ -489,11 +490,12 @@ block are parse errors while 95 pending blocks run.
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. The zero-filled `.source` section starts at RVA `0x15000`
-and occupies `0x4C000` mapped bytes. The source buffer uses the first
+and occupies `0x6B000` mapped bytes. The source buffer uses the first
 `0x40000` bytes, followed by `0x8000` bytes of routine tables and
-`0x4000` bytes of binding tables.
+`0x4000` bytes of binding tables. The aligned heap occupies the final
+`0x10000` bytes from RVA `0x70000` to `0x80000`.
 Section alignment is 0x1000, file alignment is 0x200, and
-`SizeOfImage` is 0x61000. The file remains 0x14200
+`SizeOfImage` is 0x80000. The file remains 0x14200
 bytes. The seed has a fixed image base.
 
 ## Imports
@@ -528,7 +530,7 @@ addresses are the ones the generated code actually references:
 | 0x26A8 | 8 | last return value |
 | 0x26B0 | 8 | text descriptor count |
 | 0x26B8 | 896 | text descriptors (ptr + length, 56 x 16, cap 56; registering a 57th is a parse error) |
-| 0xBD00 | 8 | heap cursor (holds the full address 0x14000C000 at run time) |
+| 0xBD00 | 8 | heap cursor (starts at address 0x140070000) |
 | 0xBD08 | 8 | loop flag (0 none, 1 skip, 2 stop) |
 | 0x2940 | 0x100 | retired routine parameter tables (live at 0x58000) |
 | 0x2A40 | grows | stage0 code cave, executable; routines and spare gaps up to 0x3C00 |
@@ -538,7 +540,7 @@ addresses are the ones the generated code actually references:
 | 0x5D10 | up to 0x6000 | packed file output code cave after the legacy source terminator |
 | 0xBA00 | 8 | defer count |
 | 0xBA08 | 760 | defer block pointers (95 x 8; a 96th is a parse error) |
-| 0xC000 | 8192 | array heap (bump allocator, grows upward) |
+| 0x70000 | 65536 | interpreter heap (bump allocator, grows upward) |
 | 0x6000 | 8 | routine count (capacity 512) |
 | 0x6008 | 102 | native x64 and ARM64 remainder emitters and quotient detours |
 | 0x55000 | 4096 | routine name pointers (512 x 8) |

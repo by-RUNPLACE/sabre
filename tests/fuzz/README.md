@@ -76,7 +76,7 @@ crashes:    0
 The runtime input is `text_index_out_of_bounds.sabre` (exit 3, `SABRE: index
 out of bounds`). No input crashes or hangs. The deep-nesting files are sized
 to stay under the source capacity and under the observed parser stack limit;
-`array_literal_512_levels.sabre` exactly fills the 8192-byte array heap.
+`array_literal_512_levels.sabre` stresses nested array allocation.
 
 ## Generator
 

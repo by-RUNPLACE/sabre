@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The stage0 interpreter uses a 64 KiB heap in zero-filled image memory. Array indexing, aggregate matching, escaped text and file I/O use the new bounds. Interpreter tests check an 8191-element exact fit, an overflowing allocation and array-pattern matching above the old heap boundary.
 - The textual x64 assembler accepts 32-bit register operands, two-register multiplication, signed and unsigned division, `cdq` and `cqo`, and shifts and rotates with CL or immediate counts. The native compiler shares the register ALU and shift encoders with the assembler.
 - The textual AArch64 assembler accepts `udiv`, `sdiv`, `lslv`, `lsrv`, `asrv`, `rorv`, `madd` and `msub` in the W and X register forms. These instructions share an encoder with the SABRE compiler. The assembler checks operand count, register width and zero-register spelling.
 - Native entry programs can declare, infer, compare and assign Bool locals. Both Boolean values can exhaust a `select` without a wildcard. Missing values get an E3003 witness, and patterns covered by the two literals report both source positions.

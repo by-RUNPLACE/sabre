@@ -20,10 +20,10 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
 
 ; ---- Optional header, PE32+ fixed fields (112 bytes) ----
-0B 02 00 00 00 10 00 00 00 30 01 00 00 C0 04 00  ; 0x058 magic 0x20B, code 0x1000, data 0x13000, uninitialized 0x4C000
+0B 02 00 00 00 10 00 00 00 30 01 00 00 B0 06 00  ; 0x058 magic 0x20B, code 0x1000, data 0x13000, uninitialized 0x6B000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
-06 00 00 00 00 00 00 00 00 10 06 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x61000, headers 0x200
+06 00 00 00 00 00 00 00 00 00 08 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x80000, headers 0x200
 00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
 00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
 00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
@@ -45,7 +45,7 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 30 01 00 00 20 00 00 00 30 01 00 00 12 00 00  ; 0x178 vsize 0x13000 RVA 0x2000 raw 0x13000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
-2E 73 6F 75 72 63 65 00 00 C0 04 00 00 50 01 00  ; 0x198 .source vsize 0x4C000 RVA 0x15000; source, routine and binding tables
+2E 73 6F 75 72 63 65 00 00 B0 06 00 00 50 01 00  ; 0x198 .source vsize 0x6B000 RVA 0x15000; source, tables and heap
 zeros 20 ; 0x1A8 .source has no raw bytes or relocation table
 80 00 00 C0                                      ; 0x1BC .source uninitialized data, read/write
 
@@ -1116,7 +1116,7 @@ E9 07 1C 00 00                                   ; 0x1F30 jmp 0x3B3C
 4C 29 C0                                         ; 0x1F38 sub rax,r8
 48 8B 3D BE 9D 00 00                             ; 0x1F3B mov rdi,[rip+heap_ptr]
 48 8D 14 07                                      ; 0x1F42 lea rdx,[rdi+rax]
-49 BB 00 E0 00 40 01 00 00 00                    ; 0x1F46 mov r11,0x14000E000
+49 BB 00 00 08 40 01 00 00 00                    ; 0x1F46 mov r11,0x140080000 (heap end)
 4C 39 DA                                         ; 0x1F50 cmp rdx,r11
 0F 87 86 18 00 00                                ; 0x1F53 ja 0x37DF
 49 89 FA                                         ; 0x1F59 mov r10,rdi
@@ -1459,7 +1459,7 @@ EB AE                                            ; 0x2D7B jmp multiply/divide lo
 zeros 114
 
 ; ---- runtime_init @0x2DFD: heap_ptr = VA of heap, then parse_top ----
-48 8D 05 FC 01 00 00                             ; 0x2DFD lea rax,[rip+0x1FC] (heap 0x3000)
+48 8D 05 FC D1 06 00                             ; 0x2DFD lea rax,[rip+0x6D1FC] (heap 0x70000)
 48 89 05 F5 8E 00 00                             ; 0x2E04 mov [rip-0x50B],rax (heap_ptr 0xBD00)
 E9 F0 EA FF FF                                   ; 0x2E0B jmp parse_top (0x1900)
 
@@ -1709,7 +1709,7 @@ zeros 14
 
 ; ---- runtime_init2 @0x3140: strip comments, set heap cursor, parse ----
 E8 5B 02 00 00                                   ; 0x3140 call strip_comments2 (cave 0x33A0)
-48 8D 05 B4 8E 00 00                             ; 0x3145 lea rax,[rip+0x8EB4] (heap 0xC000)
+48 8D 05 B4 CE 06 00                             ; 0x3145 lea rax,[rip+0x6CEB4] (heap 0x70000)
 48 89 05 AD 8B 00 00                             ; 0x314C mov [rip-0x853],rax (heap_ptr 0xBD00)
 E9 A8 E7 FF FF                                   ; 0x3153 jmp parse_top (0x1900)
 
@@ -1858,7 +1858,7 @@ C3                                               ; 0x331B ret
 
 ; ---- runtime_init3 @0x331C: strip comments, heap cursor, Bool constants, parse_top ----
 E8 FF 02 00 00                                   ; 0x331C call load_source_file (cave 0x3620)
-48 8D 05 D8 8C 00 00                             ; 0x3321 lea rax,[rip+0x8CD8] (heap 0xC000)
+48 8D 05 D8 CC 06 00                             ; 0x3321 lea rax,[rip+0x6CCD8] (heap 0x70000)
 48 89 05 D1 89 00 00                             ; 0x3328 mov [rip-0xA2F],rax (heap_ptr 0xBD00)
 48 8D 05 3E 00 00 00                             ; 0x332F lea rax,[rip+0x3E] (true 0x3374)
 BA 04 00 00 00                                   ; 0x3336 mov edx,4
@@ -2142,7 +2142,7 @@ C3                                               ; 0x3A18 ret
 zeros 7
 
 ; ---- file_read @0x3A20: file.read(path) -> Text descriptor ----
-; Reads into the array heap at heap_ptr, at most 0xE000 - heap_ptr bytes,
+; Reads at most the bytes remaining in the heap,
 ; then registers {data, length} in the 56-entry text table at 0x26B8 and
 ; advances heap_ptr past the content. The heap is not NUL-terminated.
 48 83 EC 60                                      ; 0x3A20 sub rsp,0x60
@@ -2162,7 +2162,7 @@ FF 15 FB 01 00 00                                ; 0x3A5F call [rip+0x1FB] (Crea
 48 89 44 24 40                                   ; 0x3A6F mov [rsp+0x40],rax (handle)
 48 8B 3D 85 82 00 00                             ; 0x3A74 mov rdi,[rip-0x117B] (heap_ptr 0xBD00)
 48 89 7C 24 48                                   ; 0x3A7B mov [rsp+0x48],rdi (buffer)
-48 B8 00 E0 00 40 01 00 00 00                    ; 0x3A80 mov rax,0x14000E000 (heap end)
+48 B8 00 00 08 40 01 00 00 00                    ; 0x3A80 mov rax,0x140080000 (heap end)
 48 29 F8                                         ; 0x3A8A sub rax,rdi (free heap)
 48 8B 4C 24 40                                   ; 0x3A8D mov rcx,[rsp+0x40]
 48 8B 54 24 48                                   ; 0x3A92 mov rdx,[rsp+0x48]
@@ -2322,14 +2322,14 @@ EB 09                                            ; 0x5D3D jmp file_save_words
 49 8B 07                                         ; 0x5D57 mov rax,[r15] (path)
 E8 B1 DB FF FF                                   ; 0x5D5A call file_path_copy
 49 8B 57 08                                      ; 0x5D5F mov rdx,[r15+8] (packed array data)
-4C 8D 05 9E 62 00 00                             ; 0x5D63 lea r8,[rip+first_array_element]
+4C 8D 05 9E A2 06 00                             ; 0x5D63 lea r8,[rip+0x6A29E] (first array element 0x70008)
 4C 39 C2                                         ; 0x5D6A cmp rdx,r8
 0F 82 7E C2 FF FF                                ; 0x5D6D jb error_thunk (before array heap)
 4C 8B 1D 86 5F 00 00                             ; 0x5D73 mov r11,[rip+heap_ptr]
 4C 39 DA                                         ; 0x5D7A cmp rdx,r11
 0F 87 6E C2 FF FF                                ; 0x5D7D ja error_thunk (past allocated heap)
 4C 8B 4A F8                                      ; 0x5D83 mov r9,[rdx-8] (array length)
-49 81 F9 FF 03 00 00                             ; 0x5D87 cmp r9,1023 (maximum array elements)
+49 81 F9 FF 1F 00 00                             ; 0x5D87 cmp r9,8191 (maximum array elements)
 0F 87 5D C2 FF FF                                ; 0x5D8E ja error_thunk
 4E 8D 14 CA                                      ; 0x5D94 lea r10,[rdx+r9*8] (array end)
 4D 39 DA                                         ; 0x5D98 cmp r10,r11
@@ -2596,12 +2596,12 @@ E8 60 9B FF FF                                       ; call expect_char (0x1297)
 48 8B 40 08                                          ; 0x7751 mov rax,[rax+8] (Text length)
 C9                                                   ; 0x7755 leave
 C3                                                   ; 0x7756 ret
-48 B9 00 C0 00 40 01 00 00 00                        ; 0x7757 mov rcx,0x14000C000 (heap start)
+48 B9 08 00 07 40 01 00 00 00                    ; 0x7757 mov rcx,0x140070008 (first array element)
 48 39 C8                                             ; 0x7761 cmp rax,rcx
 72 15                                                ; 0x7764 jb error
-48 B9 00 E0 00 40 01 00 00 00                        ; 0x7766 mov rcx,0x14000E000 (heap end)
+48 B9 00 00 08 40 01 00 00 00                    ; 0x7766 mov rcx,0x140080000 (heap end)
 48 39 C8                                             ; 0x7770 cmp rax,rcx
-73 06                                                ; 0x7773 jae error
+77 06                                                ; 0x7773 ja error (an empty array may start at heap end)
 48 8B 40 F8                                          ; 0x7775 mov rax,[rax-8] (array length)
 C9                                                   ; 0x7779 leave
 C3                                                   ; 0x777A ret
@@ -2977,22 +2977,22 @@ E9 91 FF FF FF                                   ; 0x7B90 jmp error_write (0x7B2
 76 65 72 66 6C 6F 77 0A                             ; 0x7BD8 "verflow\n"
 
 ; ---- bounds_check @0x7BE0: rax = array base, rcx = index; trap unless valid ----
-; An array is a pointer into the 8192-byte heap with its element count in the
+; An array is a pointer into the 65536-byte heap with its element count in the
 ; word before the elements. The index must be unsigned-below the length and the
 ; element address inside the heap. Clobbers rdx and r8 only.
-48 BA 00 C0 00 40 01 00 00 00                    ; 0x7BE0 mov rdx,0x14000C000 (heap start)
+48 BA 08 00 07 40 01 00 00 00                    ; 0x7BE0 mov rdx,0x140070008 (first array element)
 48 39 D0                                         ; 0x7BEA cmp rax,rdx
 0F 82 5A FF FF FF                                ; 0x7BED jb bounds_error (0x7B4D)
-48 BA 00 E0 00 40 01 00 00 00                    ; 0x7BF3 mov rdx,0x14000E000 (heap end)
+48 BA 00 00 08 40 01 00 00 00                    ; 0x7BF3 mov rdx,0x140080000 (heap end)
 48 39 D0                                         ; 0x7BFD cmp rax,rdx
 0F 83 47 FF FF FF                                ; 0x7C00 jae bounds_error
 48 8B 50 F8                                      ; 0x7C06 mov rdx,[rax-8] (length)
-48 81 FA 00 04 00 00                             ; 0x7C0A cmp rdx,1024 (heap words)
+48 81 FA 00 20 00 00                             ; 0x7C0A cmp rdx,8192 (heap words)
 0F 83 36 FF FF FF                                ; 0x7C11 jae bounds_error
 48 39 D1                                         ; 0x7C17 cmp rcx,rdx
 0F 83 2D FF FF FF                                ; 0x7C1A jae bounds_error
 48 8D 14 C8                                      ; 0x7C20 lea rdx,[rax+rcx*8]
-49 B8 00 E0 00 40 01 00 00 00                    ; 0x7C24 mov r8,0x14000E000
+49 B8 00 00 08 40 01 00 00 00                    ; 0x7C24 mov r8,0x140080000 (heap end)
 4C 39 C2                                         ; 0x7C2E cmp rdx,r8
 0F 83 16 FF FF FF                                ; 0x7C31 jae bounds_error
 C3                                               ; 0x7C37 ret
@@ -3109,7 +3109,7 @@ E9 2B 93 FF FF                                   ; 0x7D78 jmp 0x10A8 (consume '}
 
 ; ---- code spill 4: heap limit check ----
 ; parse_array_literal (0x2E55) calls heap_prepare before it writes the length
-; word and the elements. The bump allocator must not pass the 8192-byte heap
+; word and the elements. The bump allocator must not pass the 65536-byte heap
 ; end: SABRE: heap exhausted, exit 6.
 
 ; ---- heap_prepare @0x7D7D: trap unless the pending array fits the heap ----
@@ -3120,7 +3120,7 @@ E9 2B 93 FF FF                                   ; 0x7D78 jmp 0x10A8 (consume '}
 48 8D 41 01                                      ; 0x7D88 lea rax,[rcx+1] (length word + elements)
 48 C1 E0 03                                      ; 0x7D8C shl rax,3
 48 01 F8                                         ; 0x7D90 add rax,rdi (new cursor)
-48 BA 00 E0 00 40 01 00 00 00                    ; 0x7D93 mov rdx,0x14000E000 (heap end)
+48 BA 00 00 08 40 01 00 00 00                    ; 0x7D93 mov rdx,0x140080000 (heap end)
 48 39 D0                                         ; 0x7D9D cmp rax,rdx
 0F 87 01 00 00 00                                ; 0x7DA0 ja heap_error (0x7DA7)
 C3                                               ; 0x7DA6 ret
@@ -3908,12 +3908,12 @@ zeros 5
 48 89 45 F8                                     ; 0x8A78 mov [rbp-8],rax (left)
 48 89 4D F0                                     ; 0x8A7C mov [rbp-16],rcx (right)
 49 89 C0                                        ; 0x8A80 mov r8,rax
-49 C1 E8 0C                                     ; 0x8A83 shr r8,12
-41 81 F8 0C 00 14 00                             ; 0x8A87 cmp r8d,0x14000C (array heap)
+49 C1 E8 10                                     ; 0x8A83 shr r8,16
+49 81 F8 07 40 01 00                             ; 0x8A87 cmp r8,0x14007 (array heap)
 75 5E                                           ; 0x8A8E jne plain (0x8AEE)
 49 89 C8                                        ; 0x8A90 mov r8,rcx
-49 C1 E8 0C                                     ; 0x8A93 shr r8,12
-41 81 F8 0C 00 14 00                             ; 0x8A97 cmp r8d,0x14000C
+49 C1 E8 10                                     ; 0x8A93 shr r8,16
+49 81 F8 07 40 01 00                             ; 0x8A97 cmp r8,0x14007 (array heap)
 75 4E                                           ; 0x8A9E jne plain (0x8AEE)
 48 8B 45 F8                                     ; 0x8AA0 mov rax,[rbp-8]
 48 8B 4D F0                                     ; 0x8AA4 mov rcx,[rbp-16]
@@ -4156,7 +4156,7 @@ E8 FA FE FF FF           ; 0x8F69 call case_find (0x8E68)
 E9 9C 0C 00 00                                   ; 0x8F77 jmp variant_construct_fields_ext (0x9C18)
 90 90 90 90 90 90                                ; 0x8F7C dead (old allocation tail)
 48 8D 47 18              ; 0x8F82 lea rax,[rdi+24] (length + tag + case)
-48 BA 00 E0 00 40 01 00 00 00  ; 0x8F86 mov rdx,0x14000E000 (heap end)
+48 BA 00 00 08 40 01 00 00 00                    ; 0x8F86 mov rdx,0x140080000 (heap end)
 48 39 D0                 ; 0x8F90 cmp rax,rdx
 0F 87 2F 00 00 00        ; 0x8F93 ja 0x8FC8 (heap error)
 48 C7 07 02 00 00 00     ; 0x8F99 mov qword [rdi],2 (length)
@@ -4219,11 +4219,10 @@ E9 F1 F7 FF FF           ; 0x904D jmp 0x8843 (match: wildcard or binding)
 ; path test @0x9052
 48 8B 45 F8              ; 0x9052 mov rax,[rbp-8] (select value)
 48 89 C1                 ; 0x9056 mov rcx,rax
-48 C1 E9 0C              ; 0x9059 shr rcx,12
-81 F9 0C 00 14 00        ; 0x905D cmp ecx,0x14000C (array heap)
-0F 82 3E 00 00 00        ; 0x9063 jb 0x90A7 (skip)
-81 F9 0E 00 14 00        ; 0x9069 cmp ecx,0x14000E
-0F 83 32 00 00 00        ; 0x906F jae 0x90A7 (skip)
+48 C1 E9 10              ; 0x9059 shr rcx,16
+48 81 F9 07 40 01 00     ; 0x905D cmp rcx,0x14007 (array heap)
+0F 85 3D 00 00 00        ; 0x9064 jne 0x90A7 (skip)
+90 90 90 90 90 90 90 90 90 90 90 ; 0x906A nop x11 (preserve layout)
 48 83 78 F8 02           ; 0x9075 cmp qword [rax-8],2 (tag and case)
 0F 82 27 00 00 00        ; 0x907A jb 0x90A7 (skip)
 44 8B 10                 ; 0x9080 mov r10d,[rax] (tag)
@@ -4558,7 +4557,7 @@ C3                                               ; 0x9C17 ret
 48 8D 41 01                                      ; 0x9C51 lea    rax,[rcx+0x1]
 48 C1 E0 03                                      ; 0x9C55 shl    rax,0x3
 48 01 F8                                         ; 0x9C59 add    rax,rdi
-48 BA 00 E0 00 40 01 00 00 00                    ; 0x9C5C movabs rdx,0x14000E000
+48 BA 00 00 08 40 01 00 00 00                    ; 0x9C5C movabs rdx,0x140080000 (heap end)
 48 39 D0                                         ; 0x9C66 cmp    rax,rdx
 0F 87 44 01 00 00                                ; 0x9C69 ja     0x9db3
 48 89 0F                                         ; 0x9C6F mov    QWORD PTR [rdi],rcx
@@ -5286,11 +5285,10 @@ C3 ; 0xA88A ret (resume 0x857C)
 48 8B 45 00 ; 0xA88E mov rax,[rbp] (index_apply rbp)
 48 8B 40 F8 ; 0xA892 mov rax,[rax-8] (receiver)
 48 89 C1 ; 0xA896 mov rcx,rax
-48 C1 E9 0C ; 0xA899 shr rcx,12
-81 F9 0C 00 14 00 ; 0xA89D cmp ecx,0x14000C
-0F 82 B3 02 00 00 ; 0xA8A3 jb mof_err
-81 F9 0E 00 14 00 ; 0xA8A9 cmp ecx,0x14000E
-0F 83 A7 02 00 00 ; 0xA8AF jae mof_err
+48 C1 E9 10 ; 0xA899 shr rcx,16
+48 81 F9 07 40 01 00 ; 0xA89D cmp rcx,0x14007 (array heap)
+0F 85 B2 02 00 00 ; 0xA8A4 jne mof_err
+90 90 90 90 90 90 90 90 90 90 90 ; 0xA8AA nop x11 (preserve layout)
 31 C9 ; 0xA8B5 xor ecx,ecx
 E8 24 D3 FF FF ; 0xA8B7 call bounds_check
 44 8B 10 ; 0xA8BC mov r10d,[rax] (tag)
@@ -5705,7 +5703,7 @@ FF                                                      ; 0xAF6F
 4C 8B 51 08                                      ; 0xAF8B mov r10,[rcx+8] (left length)
 4C 03 50 08                                      ; 0xAF8F add r10,[rax+8] (total length)
 4F 8D 1C 10                                      ; 0xAF93 lea r11,[r8+r10] (new heap cursor)
-4C 8D 0D 62 30 00 00                             ; 0xAF97 lea r9,[rip+heap_end] (0xE000)
+4C 8D 0D 62 50 07 00                             ; 0xAF97 lea r9,[rip+0x75062] (heap end 0x80000)
 4D 39 CB                                         ; 0xAF9E cmp r11,r9
 0F 87 00 CE FF FF                                ; 0xAFA1 ja heap_error (exact fit is allowed)
 57                                               ; 0xAFA7 push rdi
@@ -6142,12 +6140,11 @@ zeros 73
 ; 0xBA08 defer_blocks[95] (760): source pointer of each registered defer block
 zeros 760
 ; ---- 0xBD00..0xC000 spare (768); the heap cursor moved here for the 56-entry text table ----
-; 0xBD00 heap_ptr (8, bump allocator cursor; heap at 0xC000)
-00 40 00 00 00 00 00 00                          ; 0xBD00 heap_ptr static init (runtime_init3 stores heap 0xC000)
+; 0xBD00 heap_ptr (8, bump allocator cursor; heap at 0x70000)
+00 00 07 40 01 00 00 00                          ; 0xBD00 heap_ptr static init (runtime_init3 resets it)
 ; 0xBD08 loop flag (8: 0 none, 1 skip, 2 stop) is the first word of the zeros
 zeros 760
-; ---- array heap 0xC000..0xE000 (bump allocator; cursor at 0xBD00) ----
-zeros 8192
+zeros 8192 ; 0xC000 retired array heap; live heap is at 0x70000
 ; ---- .idata tail 0xE000..0x10000 (section extended by 0x2000) ----
 ; 0xE000 retired var_lens table; live at 0x5E000
 zeros 1024
@@ -6595,14 +6592,14 @@ zeros 8 ; 0xFFF8 parenthesis depth cell
 48 89 C2                                         ; 0x10012 mov rdx,rax
 E8 C4 AF FF FF                                   ; 0x10015 call is_active_text (shadow space in file_save frame)
 0F 82 65 39 FF FF                                ; 0x1001A jc save_text (existing descriptor path)
-4C 8D 05 E1 BF FF FF                             ; 0x10020 lea r8,[rip+first_array_element] (0xC008)
+4C 8D 05 E1 FF 05 00                             ; 0x10020 lea r8,[rip+0x5FFE1] (first array element 0x70008)
 4C 39 C0                                         ; 0x10027 cmp rax,r8
 0F 82 C1 1F FF FF                                ; 0x1002A jb error_thunk (outside array heap)
 4C 8B 1D C9 BC FF FF                             ; 0x10030 mov r11,[rip+heap_ptr]
 4C 39 D8                                         ; 0x10037 cmp rax,r11
 0F 87 B1 1F FF FF                                ; 0x1003A ja error_thunk (past allocated heap)
 4C 8B 48 F8                                      ; 0x10040 mov r9,[rax-8] (array length)
-49 81 F9 FF 03 00 00                             ; 0x10044 cmp r9,1023 (maximum number of array elements)
+49 81 F9 FF 03 00 00                             ; 0x10044 cmp r9,1023 (octet output scratch limit)
 0F 87 A0 1F FF FF                                ; 0x1004B ja error_thunk
 4E 8D 14 C8                                      ; 0x10051 lea r10,[rax+r9*8] (array end)
 4D 39 DA                                         ; 0x10055 cmp r10,r11

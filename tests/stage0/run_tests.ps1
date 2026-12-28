@@ -28,8 +28,10 @@ $ioNestA = Join-Path $ioDir 'nest-a.txt'
 $ioNestB = Join-Path $ioDir 'nest-b.txt'
 $ioZero = Join-Path $ioDir 'zero.txt'
 $ioBig = Join-Path $ioDir 'big.txt'
+$ioHeapPrefix = Join-Path $ioDir 'heap-prefix.txt'
 $ioDesc = Join-Path $ioDir 'desc.txt'
-[IO.File]::WriteAllText($ioBig, ('x' * 8180))
+[IO.File]::WriteAllText($ioBig, ('x' * (65536 - 12)))
+[IO.File]::WriteAllText($ioHeapPrefix, ('x' * (65536 - 8192)))
 [IO.File]::WriteAllText($ioDesc, 'D')
 # SABRE Text literals use backslash escapes, so Windows paths embedded in
 # source programs must double every separator.
@@ -46,8 +48,8 @@ $ioBigT = $ioBig.Replace('\', '\\')
 $ioBigUnescaped = $ioBig.Replace('\', '/')
 $ioDescT = $ioDesc.Replace('\', '\\')
 
-# Heap literals: 1024 elements need 1025 words (length + elements) = 8200 bytes,
-# more than the 8192-byte heap; 1023 elements need exactly 8192.
+# Leave 8192 bytes for compact boundary fixtures in the built-in source.
+$fillHeap = 'file.read("' + $ioHeapPrefix.Replace('\', '/') + '"); '
 $heap1024 = (('1, ' * 1023) + '1')
 $heap1023 = (('1, ' * 1022) + '1')
 $heap512 = (('1, ' * 511) + '1')
@@ -256,14 +258,13 @@ $cases = @(
     @{ name = 'text index huge'; source = 'unit main() -> I32 { give "abc"[9223372036854775807]; }'; exit = 3; output = 'SABRE: index out of bounds' },
     @{ name = 'text index empty text'; source = 'unit main() -> I32 { give ""[0]; }'; exit = 3; output = 'SABRE: index out of bounds' },
     @{ name = 'text element store is rejected'; source = 'unit main() { change s = "ab"; s[0] = 65; }'; exit = 3; output = 'SABRE: index out of bounds' },
-    # Heap limit: the bump allocator traps instead of passing the 4096-byte
-    # heap end. 511 elements plus the length word fill it exactly.
-    @{ name = 'heap limit array literal'; source = "unit main() -> I32 { value a = [$heap1024]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
-    @{ name = 'heap exactly full is allowed'; source = "unit main() -> I32 { value a = [$heap1023]; give len(a); }"; exit = 1023 },
-    @{ name = 'heap limit after exact fill'; source = "unit main() -> I32 { value a = [$heap1023]; value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap limit array literal'; source = "unit main() -> I32 { $fillHeap value a = [$heap1024]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap exactly full is allowed'; source = "unit main() -> I32 { $fillHeap value a = [$heap1023]; give len(a); }"; exit = 1023 },
+    @{ name = 'heap limit after exact fill'; source = "unit main() -> I32 { $fillHeap value a = [$heap1023]; value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'many arrays over the old heap limit'; source = 'unit main() -> I32 { change i = 0; repeat i < 200 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 0 },
     @{ name = '512-element literal fits the larger heap'; source = "unit main() -> I32 { value a = [$heap512]; give len(a); }"; exit = 512 },
-    @{ name = 'heap limit in repeat'; source = 'unit main() -> I32 { change i = 0; repeat i < 300 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap limit in repeat'; source = 'unit main() -> I32 { change i = 0; repeat i < 2049 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'array patterns compare by content beyond the old heap boundary'; source = "unit main() -> I32 { $fillHeap value a = [[1], 2]; select a { [[1], 2] => { give 42; } _ => { give 0; } } }"; exit = 42 },
     @{ name = 'heap limit after file.read'; source = "unit main() -> I32 { value t = file.read(`"$ioBigT`"); value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'reject immutable element assignment'; source = 'unit main() -> I32 { value a = [1]; a[0] = 2; give a[0]; }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'stop exits repeat'; source = 'unit main() -> I32 { repeat 1 { stop; } give 7; }'; exit = 7 },
@@ -567,7 +568,7 @@ $cases = @(
     @{ name = 'reject seven digit unicode escape'; source = 'unit main() -> I32 { console.write("\u{1234567}"); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject non-hex unicode escape'; source = 'unit main() -> I32 { console.write("\u{1G}"); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject unicode escape without brace'; source = 'unit main() -> I32 { console.write("\u41"); }'; exit = 1; output = 'SABRE: parse error' },
-    @{ name = 'heap limit in escaped text'; source = "unit main() -> I32 { value a = [$heap1023]; value t = `"a\n`"; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap limit in escaped text'; source = "unit main() -> I32 { $fillHeap value a = [$heap1023]; value t = `"a\n`"; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     # Char literals evaluate to their Unicode scalar value.
     @{ name = 'char literal A'; source = "unit main() -> I32 { give 'A'; }"; exit = 65 },
     @{ name = 'char literal equals integer'; source = "unit main() -> I32 { give 'A' == 65; }"; exit = 1 },
@@ -714,7 +715,7 @@ $cases = @(
     @{ name = 'variant payload arm continues after match'; source = 'variant V { A(x: I32) } unit main() -> I32 { change r = 0; select V.A(5) { V.A(x) => { r = x; } V.A(y) => { r = 99; } } give r; }'; exit = 5 },
     @{ name = 'variant payload in routine'; source = 'variant V { A(x: I32) } routine f() -> I32 { select V.A(6) { V.A(x) => { give x; } } give 0; } unit main() -> I32 { give f(); }'; exit = 6 },
     @{ name = 'variant payload skip unwinds'; source = 'variant V { A(x: I32) } unit main() -> I32 { change i = 0; change t = 0; repeat i < 2 { i = i + 1; select V.A(i) { V.A(x) => { skip; } } t = t + 100; } give t; }'; exit = 0 },
-    @{ name = 'variant payload heap limit'; source = "variant V { A(x: I32, y: I32) } unit main() -> I32 { value a = [$heap1023]; value v = V.A(1, 2); give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'variant payload heap limit'; source = "variant V { A(x: I32, y: I32) } unit main() -> I32 { $fillHeap value a = [$heap1023]; value v = V.A(1, 2); give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'reject variant payload duplicate field'; source = 'variant V { A(x: I32, y: I32) } unit main() { value v = V.A(x: 1, x: 2); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject variant payload missing field'; source = 'variant V { A(x: I32, y: I32) } unit main() { value v = V.A(x: 1); }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject variant payload unknown field'; source = 'variant V { A(x: I32) } unit main() { value v = V.A(z: 1); }'; exit = 1; output = 'SABRE: parse error' },
@@ -1003,6 +1004,8 @@ $arg17 = (1..17 | ForEach-Object { "a$_" }) -join ' '
 $main42 = 'unit main() -> I32 { give 42; }'
 $limitProgram = 'routine endOfSource() -> I32 { give 42; } unit main() -> I32 { give endOfSource(); }'
 $maxSource = '/*' + ('x' * (262143 - $limitProgram.Length - 4)) + '*/' + $limitProgram
+$heap8191 = ('1,' * 8190) + '42'
+$heap8190 = ('1,' * 8189) + '42'
 $utf8Scalars = [string][char]0xE9 + [char]0x20AC + [char]::ConvertFromUtf32(0x1F600) + [char]::ConvertFromUtf32(0x10FFFF)
 $commentStart = [Text.Encoding]::ASCII.GetBytes('// ')
 $commentEnd = [Text.Encoding]::ASCII.GetBytes("`n" + $main42)
@@ -1027,6 +1030,9 @@ $argCases = @(
     @{ name = 'disk source crosses the old 8192-byte boundary'; source = ('/*' + ('x' * 9000) + '/* nested */ tail */' + $main42); args = ''; exit = 42 }
     @{ name = 'routine past old disk boundary runs in a 262143-byte source'; source = $maxSource; args = ''; exit = 42 }
     @{ name = '262144-byte disk source is rejected'; source = ($maxSource + ' '); args = ''; exit = 1; output = 'E5009: stage0 source beyond 262143 bytes' }
+    @{ name = '8191-element array fills heap and supports last-index read'; source = "unit main() -> I32 { value a = [$heap8191]; give a[8190]; }"; args = ''; exit = 42 }
+    @{ name = '8192-element array exceeds heap'; source = "unit main() -> I32 { value a = [$heap8191,1]; give 0; }"; args = ''; exit = 6; output = 'SABRE: heap exhausted' }
+    @{ name = 'empty array length at heap frontier'; source = "unit main() -> I32 { value a = [$heap8190]; value empty = []; give len(empty); }"; args = ''; exit = 0 }
     @{ name = 'disk source with embedded NUL is rejected'; source = ($main42 + [char]0 + 'junk'); args = ''; exit = 1; output = 'SABRE: parse error' }
     @{ name = 'empty disk source is an I/O error'; source = ''; args = ''; exit = 2; output = 'SABRE: io error' }
     @{ name = 'leading UTF-8 BOM is ignored'; source = ([string][char]0xFEFF + $main42); args = ''; exit = 42 }
