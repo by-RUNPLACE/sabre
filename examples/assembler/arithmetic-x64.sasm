@@ -1,0 +1,25 @@
+// Linux x64. Check signed quotients in both widths and several shift forms.
+mov eax, -168
+mov r8d, -4
+cdq
+idiv r8d
+mov r9d, eax
+mov ecx, 32
+shl r9d, cl
+rol r9d, 8
+ror r9d, 8
+mov rax, -84
+mov r8, -2
+cqo
+idiv r8
+imul eax, r9d
+mov r10d, 1722
+sub eax, r10d
+mov edx, 0
+mov r8d, 1
+div r8d
+shr eax, 0
+sar rax, 0
+mov edi, eax
+mov eax, 60
+syscall

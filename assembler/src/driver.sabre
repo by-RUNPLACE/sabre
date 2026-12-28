@@ -150,6 +150,22 @@ routine x64Size(records, index: I64) -> I64 {
     value kind = records[index];
     value a = records[index + 1];
     value b = records[index + 2];
+    select kind {
+        48 => {
+            select a < 0 || a > 1 || !registerFits(b, 31) { true => { give -4; } }
+            give 2 + (b < 16 || (b & 8) != 0);
+        }
+        49 => {
+            value count = records[index + 3];
+            select (a != 0 && a != 1 && a != 4 && a != 5 && a != 7)
+                || !registerFits(b, 31) || count < -1 || count > 255 { true => { give -4; } }
+            give 2 + (b < 16 || (b & 8) != 0) + (count >= 0);
+        }
+        50 => {
+            select a < 0 || a > 1 { true => { give -4; } }
+            give 1 + a;
+        }
+    }
     select kind >= 40 { true => { give i32InstructionSize(records, index, 62); } }
     select kind >= 14 && kind <= 16 {
         true => {
@@ -167,11 +183,11 @@ routine x64Size(records, index: I64) -> I64 {
             give 10;
         }
         3 => {
-            select a < 0 || a > 6 { true => { give -4; } }
+            select a < 0 || a > 15 { true => { give -4; } }
             select registerFits(b, 15) == 0 || registerFits(records[index + 3], 15) == 0 {
                 true => { give -4; }
             }
-            give 3;
+            give 3 + ((a & 7) == 7);
         }
         4 => { give 2; } // JMP rel8
         5 => { give 5; } // JMP rel32
@@ -390,20 +406,54 @@ routine emitX64I32Division(out, dst: I64, remainder: I64) {
     }
 }
 
+// Data register bit 4 selects a 32-bit operand. Emit only the REX bits
+// needed by instructions whose other operands are implicit or immediate.
+routine emitX64DataPrefix(out, register: I64) {
+    select register < 16 || (register & 8) != 0 {
+        true => { appendByte(out, 64 + 8 * (register < 16) + ((register >> 3) & 1)); }
+    }
+}
+
+routine emitX64Shift(out, operation: I64, register: I64, count: I64) {
+    emitX64DataPrefix(out, register);
+    appendByte(out, 211 - 18 * (count >= 0)); // D3: CL, C1: immediate
+    appendByte(out, 192 + 8 * operation + (register & 7));
+    select count >= 0 { true => { appendByte(out, count); } }
+}
+
 routine emitX64I32Shift(out, dst: I64, arithmetic: I64) {
-    value modrm = 224 + 24 * arithmetic; // SHL /4; SAR /7
+    value operation = 4 + 3 * arithmetic; // SHL /4; SAR /7
     select dst {
-        0 => { appendWord(out, 0xD3 + (modrm << 8), 2); }
+        0 => { emitX64Shift(out, operation, 16, -1); }
         1 => {
             appendWord(out, 0xD187, 2); // XCHG ECX,EDX
-            appendWord(out, 0xD3 + ((modrm + 2) << 8), 2);
+            emitX64Shift(out, operation, 18, -1);
             appendWord(out, 0xD187, 2);
         }
         _ => {
             appendWord(out, 0xC189, 2); // MOV ECX,EAX
-            appendWord(out, 0xD341 + ((modrm + dst % 8) << 16), 3);
+            emitX64Shift(out, operation, 16 + dst, -1);
         }
     }
+}
+
+// mode is the register ALU operation plus 8 for 32-bit operands.
+routine emitX64RegisterAlu(out, mode: I64, dst: I64, src: I64) {
+    value op = mode & 7;
+    value rex = 64 + 8 * (mode < 8);
+    select op == 7 {
+        true => {
+            appendByte(out, rex + dst / 8 * 4 + src / 8);
+            appendWord(out, 0xAF0F, 2); // IMUL r, r/m
+            appendByte(out, 192 + (dst & 7) * 8 + (src & 7));
+            give;
+        }
+    }
+    appendByte(out, rex + src / 8 * 4 + dst / 8);
+    change opcode = 1 + 8 * op + 16 * (op >= 2);
+    select op == 6 { true => { opcode = 133; } } // TEST r/m, r
+    appendByte(out, opcode);
+    appendByte(out, 192 + (src & 7) * 8 + (dst & 7));
 }
 
 routine emitX64I32(out, records, index: I64) {
@@ -422,19 +472,13 @@ routine emitX64I32(out, records, index: I64) {
         }
         42 => {
             value src = records[index + 3];
-            select a == 6 {
-                true => {
-                    appendByte(out, 64 + b / 8 * 4 + src / 8);
-                    appendByte(out, 15);
-                    appendByte(out, 175);
-                    appendByte(out, 192 + (b % 8) * 8 + src % 8);
-                }
-                _ => {
-                    appendByte(out, 64 + src / 8 * 4 + b / 8);
-                    appendByte(out, [1, 41, 33, 9, 49, 57][a]);
-                    appendByte(out, 192 + (src % 8) * 8 + b % 8);
-                }
+            change op = a;
+            select a {
+                1 => { op = 3; }
+                3 => { op = 1; }
+                6 => { op = 7; }
             }
+            emitX64RegisterAlu(out, op + 8, b, src);
         }
         43 => {
             appendByte(out, 64 + b / 8);
@@ -515,9 +559,23 @@ routine emitX64(ctx, index: I64, delta: I64) {
     value records = ctx[1];
     value out = ctx[4];
     value kind = records[index];
-    select kind >= 40 { true => { emitX64I32(out, records, index); give; } }
     value a = records[index + 1];
     value b = records[index + 2];
+    select kind {
+        48 => {
+            emitX64DataPrefix(out, b);
+            appendByte(out, 247);
+            appendByte(out, 240 + 8 * a + (b & 7)); // DIV /6 or IDIV /7
+            give;
+        }
+        49 => { emitX64Shift(out, a, b, records[index + 3]); give; }
+        50 => {
+            select a == 1 { true => { appendByte(out, 72); } }
+            appendByte(out, 153); // CDQ (99), CQO (REX.W + 99)
+            give;
+        }
+    }
+    select kind >= 40 { true => { emitX64I32(out, records, index); give; } }
     select kind {
         1 => {
             appendByte(out, 72 + a / 8);
@@ -526,11 +584,7 @@ routine emitX64(ctx, index: I64, delta: I64) {
         }
         3 => {
             value reg = records[index + 3];
-            appendByte(out, 72 + reg / 8 * 4 + b / 8);
-            change opcode = 1 + 8 * a + 16 * (a >= 2);
-            select a == 6 { true => { opcode = 133; } }
-            appendByte(out, opcode);
-            appendByte(out, 192 + (reg % 8) * 8 + b % 8);
+            emitX64RegisterAlu(out, a, b, reg);
         }
         4 => { appendByte(out, 235); appendWord(out, delta, 1); }
         5 => { appendByte(out, 233); appendWord(out, delta, 4); }

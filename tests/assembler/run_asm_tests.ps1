@@ -64,6 +64,7 @@ try {
     & $bundle -Output $assembler
     Check-Executable 'x86_64' 62 'exit42-x64.sasm' 'E90B00000048B82A00000000000000C3E8F0FFFFFF4889C748B83C000000000000000F05'
     Check-Executable 'x86_64' 62 'stack-x64.sasm' '488D6424F049B82A000000000000004C89442408488B7C2408488D64241048B83C000000000000000F05' 'assembler-x64-stack.elf'
+    Check-Executable 'x86_64' 62 'arithmetic-x64.sasm' 'B858FFFFFF41B8FCFFFFFF9941F7F84189C1B92000000041D3E141C1C10841C1C90848B8ACFFFFFFFFFFFFFF49B8FEFFFFFFFFFFFFFF489949F7F8410FAFC141BABA0600004429D0BA0000000041B80100000041F7F0C1E80048C1F8004089C7B83C0000000F05' 'assembler-x64-arithmetic.elf'
     Check-Executable 'aarch64' 183 'exit42-arm64.sasm' '03000014400580D2C0035FD6FEFFFF97A80B80D2010000D4'
     Check-Executable 'aarch64' 183 'conditional-arm64.sasm' '000080D2C10080D2E20080D2230080D2010100B40000028B210003CBC1FFFFB5440580D21F0004EB40000054200080D2A80B80D2010000D4' 'assembler-arm64-conditional.elf'
     Check-Executable 'aarch64' 183 'stack-arm64.sasm' 'FF4300D1410580D2E10700F9E00740F9FF430091A80B80D2010000D4' 'assembler-arm64-stack.elf'
@@ -81,6 +82,11 @@ try {
     $null = Check-Bytes 'x86_64' $memory '4D8B4D004D8D9C24800000004C89BD7FFFFFFF'
     Write-Output 'PASS x86_64 SIB, REX, zero displacement and signed disp32'
 
+    $registers = Join-Path $scratch 'registers.sasm'
+    [IO.File]::WriteAllText($registers, "mov r15d, 0xffff_ffff`ntest r15d, r15d`nimul r8, r15", $utf8)
+    $null = Check-Bytes 'x86_64' $registers '41BFFFFFFFFF4585FF4D0FAFC7'
+    Write-Output 'PASS x86_64 register widths, immediate bit patterns, and extended registers'
+
     Check-Rejection 'unknown-instruction' 'x86_64' 'bogus' 'E5001'
     Check-Rejection 'duplicate-label' 'x86_64' "again:`nnop`nagain:`nret" 'E6003'
     Check-Rejection 'undefined-label' 'aarch64' 'bl target' 'E6001'
@@ -89,6 +95,11 @@ try {
     Check-Rejection 'short-branch-range' 'x86_64' ("jmp8 far`n" + ('mov rax, 0' + "`n") * 13 + "far:`nret") 'E6002'
     Check-Rejection 'x64-displacement-range' 'x86_64' 'mov rax, [rbx + 2147483648]' 'E5003'
     Check-Rejection 'x64-memory-closing-bracket' 'x86_64' 'lea rax, [rbx - 8' 'E5003'
+    Check-Rejection 'x64-mixed-register-widths' 'x86_64' 'add eax, r8' 'E5003'
+    Check-Rejection 'x64-mixed-move-widths' 'x86_64' 'mov rax, r8d' 'E5003'
+    Check-Rejection 'x64-move-immediate-range' 'x86_64' 'mov eax, 0x100000000' 'E5003'
+    Check-Rejection 'x64-shift-count-range' 'x86_64' 'shr eax, 256' 'E5003'
+    Check-Rejection 'x64-shift-count-register' 'x86_64' 'sar eax, dl' 'E5003'
     Check-Rejection 'register-range' 'aarch64' 'movz x32, #0' 'E5003'
     Check-Rejection 'immediate-range' 'aarch64' 'svc #65536' 'E5003'
     Check-Rejection 'arithmetic-immediate-range' 'aarch64' 'sub sp, sp, #4096' 'E5003'

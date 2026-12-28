@@ -19,14 +19,19 @@ digits. AArch64 immediates may begin with `#`.
 
 | x86-64 | Operands |
 | --- | --- |
-| `mov` | register and signed I64 immediate, two registers, or one register and one memory address |
+| `mov` | register and immediate, two registers of the same width, or a 64-bit register and a memory address |
 | `lea` | register and memory address |
-| `add`, `or`, `and`, `sub`, `xor`, `cmp`, `test` | two registers |
+| `add`, `or`, `and`, `sub`, `xor`, `cmp`, `test`, `imul` | two registers of the same width |
+| `div`, `idiv` | one register |
+| `rol`, `ror`, `shl`, `shr`, `sar` | register and `cl` or an unsigned 8-bit immediate |
 | `jmp`, `jmp8`, `call` | label |
 | `je`, `jne`, `jl`, `jle`, `jg`, `jge` | label |
-| `nop`, `ret`, `syscall`, `ud2` | none |
+| `cdq`, `cqo`, `nop`, `ret`, `syscall`, `ud2` | none |
 
-The register set is `rax rcx rdx rbx rsp rbp rsi rdi r8` through `r15`.
+The 64-bit register set is `rax rcx rdx rbx rsp rbp rsi rdi r8` through `r15`.
+The corresponding 32-bit registers are `eax ecx edx ebx esp ebp esi edi r8d`
+through `r15d`. The signed I64 range applies to 64-bit `mov` immediates.
+For 32-bit `mov`, literals may range from −2147483648 to 4294967295.
 Memory addresses use `[base]`, `[base + displacement]` or
 `[base - displacement]`. Displacements fit in signed 32 bits. The
 encoder selects the appropriate displacement size and emits a SIB byte

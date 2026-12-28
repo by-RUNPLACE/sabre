@@ -153,6 +153,27 @@ routine x64Register(key: I64) -> I64 {
     }
 }
 
+// Register numbers 16..31 represent 32-bit operands, independently of REX.B.
+routine readX64DataRegister(input: AssemblyInput) -> I64 {
+    select !readName(input) { true => { give -1; } }
+    value key = nameKey(input);
+    value wide = x64Register(key);
+    select wide >= 0 { true => { give wide; } }
+    select key >> 16 == 101 {
+        true => {
+            value reg = x64Register(key + (13 << 16)); // eax -> rax, etc.
+            select reg >= 0 { true => { give 16 + reg; } }
+        }
+    }
+    select (key & 255) == 100 {
+        true => {
+            value reg = x64Register(key >> 8); // r8d -> r8, etc.
+            select reg >= 8 { true => { give 16 + reg; } }
+        }
+    }
+    give -1;
+}
+
 routine armRegister(input: AssemblyInput, prefix: I64) -> I64 {
     value start = input.wordStart;
     value width = input.wordEnd - start;
@@ -282,6 +303,16 @@ routine x64Mnemonic(key: I64) -> I64 {
         0x786F72 => { give 68; } // xor
         0x636D70 => { give 69; } // cmp
         0x74657374 => { give 70; } // test
+        0x696D756C => { give 71; } // imul
+        0x646976 => { give 80; } // div
+        0x69646976 => { give 81; } // idiv
+        0x636471 => { give 82; } // cdq
+        0x63716F => { give 83; } // cqo
+        0x726F6C => { give 84; } // rol
+        0x726F72 => { give 85; } // ror
+        0x73686C => { give 86; } // shl
+        0x736872 => { give 87; } // shr
+        0x736172 => { give 88; } // sar
         0x6A65 => { give 132; } // je
         0x6A6E65 => { give 133; } // jne
         0x6A6C => { give 140; } // jl
@@ -396,12 +427,14 @@ routine readX64Move(input: AssemblyInput, record) -> I64 {
             give lineEnd(input);
         }
     }
-    value first = readRegister(input, 62);
+    value first = readX64DataRegister(input);
     select first < 0 || comma(input) == 0 { true => { give -5003; } }
-    slot[1] = first;
+    value narrow = first >= 16;
+    slot[1] = first & 15;
     skipSpace(input);
     select head(input) == 91 {
         true => {
+            select narrow { true => { give -5003; } }
             slot[0] = 14;
             select readX64Address(input, slot) < 0 { true => { give -5003; } }
             give lineEnd(input);
@@ -409,13 +442,22 @@ routine readX64Move(input: AssemblyInput, record) -> I64 {
     }
     select wordHead(head(input)) {
         true => {
+            value second = readX64DataRegister(input);
+            select second < 0 || second / 16 != first / 16 { true => { give -5003; } }
             slot[0] = 11;
-            slot[2] = readRegister(input, 62);
-            select slot[2] < 0 { true => { give -5003; } }
+            select narrow { true => { slot[0] = 41; } }
+            slot[2] = second & 15;
         }
         _ => {
             select readImmediate(input, 0) == 0 { true => { give -5003; } }
             slot[2] = input.number;
+            select narrow {
+                true => {
+                    select input.number < -2147483648 || input.number > 4294967295 { true => { give -5003; } }
+                    slot[0] = 40;
+                    slot[2] = input.number - 4294967296 * (input.number > 2147483647);
+                }
+            }
         }
     }
     give lineEnd(input);
@@ -430,7 +472,46 @@ routine readX64Lea(input: AssemblyInput, row) -> I64 {
     give lineEnd(input);
 }
 
+routine readX64Special(input: AssemblyInput, row, kind: I64) -> I64 {
+    change slot = row;
+    select kind == 82 || kind == 83 {
+        true => {
+            slot[0] = 50;
+            slot[1] = kind - 82;
+            give lineEnd(input);
+        }
+    }
+    slot[2] = readX64DataRegister(input);
+    select slot[2] < 0 { true => { give -5003; } }
+    select kind <= 81 {
+        true => {
+            slot[0] = 48;
+            slot[1] = kind - 80;
+            give lineEnd(input);
+        }
+    }
+    select !comma(input) { true => { give -5003; } }
+    skipSpace(input);
+    slot[0] = 49;
+    slot[1] = [0, 1, 4, 5, 7][kind - 84];
+    select wordHead(head(input)) {
+        true => {
+            readName(input);
+            select nameKey(input) != 0x636C { true => { give -5003; } } // cl
+            slot[3] = -1;
+        }
+        _ => {
+            select !readImmediate(input, 0) || input.number < 0 || input.number > 255 {
+                true => { give -5003; }
+            }
+            slot[3] = input.number;
+        }
+    }
+    give lineEnd(input);
+}
+
 routine x64Operands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
+    select kind >= 80 && kind <= 88 { true => { give readX64Special(input, record, kind); } }
     change slot = record;
     slot[0] = kind;
     select kind {
@@ -453,14 +534,14 @@ routine x64Operands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
             }
             select kind >= 64 {
                 true => {
-                    value first = readRegister(input, 62);
+                    value first = readX64DataRegister(input);
                     select first < 0 || comma(input) == 0 { true => { give -5003; } }
-                    value second = readRegister(input, 62);
-                    select second < 0 { true => { give -5003; } }
+                    value second = readX64DataRegister(input);
+                    select second < 0 || second / 16 != first / 16 { true => { give -5003; } }
                     slot[0] = 3;
-                    slot[1] = kind - 64;
-                    slot[2] = first;
-                    slot[3] = second;
+                    slot[1] = kind - 64 + 8 * (first >= 16);
+                    slot[2] = first & 15;
+                    slot[3] = second & 15;
                 }
             }
             give lineEnd(input);
