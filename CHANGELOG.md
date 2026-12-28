@@ -67,6 +67,7 @@ Changelog; versions follow semantic versioning.
 - fuzz corpus: 30 structured hostile inputs for contracts, use paths, literals, payload/array patterns, Text escapes, deep nesting and generics; replay 30 files, 0 crashes.
 
 ### Fixed
+- The native entry compiler verifies names and types on unreachable paths after `give`, `stop` and `skip` and in unreachable loop bodies and guards. It emits no instructions or initialization edges for those paths.
 - The stage0 interpreter and the hand-encoded native emitter return zero for signed minimum modulo minus one, in agreement with the SABRE compiler and specification. The zero-divisor and quotient-overflow traps remain separate.
 
 ### Known issues

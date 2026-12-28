@@ -91,6 +91,8 @@ signed I32 comparisons and Boolean literals with `!` and short-circuiting
 `&&` and `||`. Local reads require definite
 initialization. The compiler intersects initialized slots at loop exits
 and at the post-test condition reached through `skip`.
+Unreachable statements and loop guards still undergo name and type checks
+and emit no instructions.
 
 I32 `select` evaluates the scrutinee once and tries signed integer literals,
 wildcards and immutable bindings in source order. An irrefutable arm is

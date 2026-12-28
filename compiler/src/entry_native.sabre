@@ -6,8 +6,10 @@ use sabre.compiler.entry_emit as output;
 
 // ctx = [source, machine, platform, rows, state, locals]
 // state = [rows used, next label, live locals, overflow edge used, init mask,
-//          validation only, divide-by-zero edge used]
+//          validation mode, divide-by-zero edge used]
 // Labels 0 and 1 are reserved for overflow and divide-by-zero traps.
+// Validation mode 1 checks covered patterns and their ownership flow without
+// emitting code. Mode 2 validates names and types on other unreachable paths.
 // locals contains [name offset, flags] pairs. Flags are scope * 2 + mutable.
 // A statement gives 0 if it can fall through, 1 if it terminates, or a
 // negative diagnostic identifier.
@@ -34,7 +36,7 @@ routine entryLocalRegister(ctx, slot: I64) -> I64 {
 routine entryNewLabel(ctx) -> I64 {
     change state = ctx[4];
     value label = state[1];
-    state[1] = label + 1;
+    select state[5] == 0 { true => { state[1] = label + 1; } }
     give label;
 }
 
@@ -54,6 +56,7 @@ routine entryConditionJump(ctx, x64: I64, arm: I64, label: I64) -> I64 {
 
 routine entryOverflow(ctx, arm: I64) -> I64 {
     change state = ctx[4];
+    select state[5] != 0 { true => { give 0; } }
     state[3] = 1;
     give entryConditionJump(ctx, 0, arm, 0);
 }
@@ -80,7 +83,8 @@ routine entryInitLocal(ctx, slot: I64) {
 }
 
 routine entryIsInitialized(ctx, slot: I64) -> Bool {
-    give (ctx[4][4] & (1 << slot)) != 0;
+    value state = ctx[4];
+    give state[5] == 2 || (state[4] & (1 << slot)) != 0;
 }
 
 routine entryLocalSlot(ctx, name: I64, depth: I64) -> I64 {
@@ -102,6 +106,7 @@ routine entrySaveLocal(ctx, name: I64, slot: I64, flags: I64) {
 
 routine entryDivide(ctx, remainder: Bool, dst: I64, src: I64) -> I64 {
     change state = ctx[4];
+    select state[5] != 0 { true => { give 0; } }
     state[6] = 1;
     value zero = entryInstruction(ctx, [44, src, 0, 0]);
     select zero < 0 { true => { give zero; } }
@@ -374,6 +379,7 @@ routine entryLoop(ctx, node, depth: I64) -> I64 {
     change edges = [done, next, -1, -1];
     change state = ctx[4];
     value initial = state[4];
+    value validation = state[5];
     value outerMask = (1 << state[2]) - 1;
     value headMark = entryLabel(ctx, head);
     select headMark < 0 { true => { give headMark; } }
@@ -383,7 +389,11 @@ routine entryLoop(ctx, node, depth: I64) -> I64 {
             select guard < 0 { true => { give guard; } }
         }
     }
+    value truth = entryTruth(node[2]);
+    value deadBody = form == 1 && truth == 0;
+    select deadBody { true => { state[5] = 2; } }
     value body = entryBlock(ctx, node[3], depth, edges);
+    state[5] = validation;
     select body < 0 { true => { give body; } }
     change following = edges[2];
     select form {
@@ -393,18 +403,20 @@ routine entryLoop(ctx, node, depth: I64) -> I64 {
             change latch = edges[3];
             select body == 0 { true => { latch = latch & state[4]; } }
             state[4] = latch & outerMask;
+            select latch == -1 { true => { state[5] = 2; } }
             value guard = entryBranch(ctx, node[2], head, false);
+            state[5] = validation;
             select guard < 0 { true => { give guard; } }
-            select entryTruth(node[2]) != 0 { true => { following = following & latch; } }
+            select truth != 0 { true => { following = following & latch; } }
         }
         _ => {
-            select body == 0 {
+            select body == 0 && !deadBody {
                 true => {
                     value back = entryJump(ctx, head);
                     select back < 0 { true => { give back; } }
                 }
             }
-            select form == 1 && entryTruth(node[2]) != 1 { true => { following = initial; } }
+            select form == 1 && truth != 1 { true => { following = initial; } }
         }
     }
     value endMark = entryLabel(ctx, done);
@@ -486,20 +498,14 @@ routine entryArmBody(ctx, arm, depth: I64, activeLoop) -> I64 {
 // The enclosing select restores local scope before the next arm.
 routine entryCoveredArm(ctx, arm, depth: I64, activeLoop) -> I64 {
     change state = ctx[4];
-    value labels = state[1];
-    value trap = state[3];
     value validation = state[5];
-    value divisionTrap = state[6];
     change privateLoop = 0;
     select activeLoop != 0 {
         true => { privateLoop = [activeLoop[0], activeLoop[1], -1, -1]; }
     }
-    state[5] = 1;
+    select validation == 0 { true => { state[5] = 1; } }
     value checked = entryArmBody(ctx, arm, depth, privateLoop);
-    state[1] = labels;
-    state[3] = trap;
     state[5] = validation;
-    state[6] = divisionTrap;
     give checked;
 }
 
@@ -600,16 +606,31 @@ routine entryBlock(ctx, node, depth: I64, activeLoop) -> I64 {
     change state = ctx[4];
     value outer = state[2];
     change items = node[1];
-    change result = 0;
+    value validation = state[5];
+    change terminated = 0;
+    change edges = activeLoop;
     repeat items != 0 {
-        select result == 1 { true => { give -5001; } }
-        result = entryStatement(ctx, items[1], depth + 1, activeLoop);
+        value result = entryStatement(ctx, items[1], depth + 1, edges);
         select result < 0 { true => { give result; } }
+        select result == 1 && terminated == 0 {
+            true => {
+                terminated = 1;
+                select items[2] != 0 {
+                    true => {
+                        state[5] = 2;
+                        select activeLoop != 0 {
+                            true => { edges = [activeLoop[0], activeLoop[1], -1, -1]; }
+                        }
+                    }
+                }
+            }
+        }
         items = items[2];
     }
+    state[5] = validation;
     state[2] = outer;
     state[4] = state[4] & ((1 << outer) - 1);
-    give result;
+    give terminated;
 }
 
 routine entryTrap(ctx, label: I64, code: I64) -> I64 {

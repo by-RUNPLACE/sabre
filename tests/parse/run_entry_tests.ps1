@@ -43,7 +43,7 @@ function Has-BackEdge([byte[]]$code, [bool]$arm) {
     return $false
 }
 
-function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [switch]$Warns) {
+function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [switch]$Warns, [switch]$OnlyReturn) {
     $windows = $target.EndsWith('-windows')
     $binary = Join-Path $scratch "$target-$name.bin"
     $extension = if ($windows) { 'exe' } else { 'elf' }
@@ -55,6 +55,10 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     $message = & $seed $linker $target $binary $image
     Check ($LASTEXITCODE -eq 0 -and -not $message) "$target linker diagnostic: $message"
     $code = [IO.File]::ReadAllBytes($binary)
+    if ($OnlyReturn) {
+        $size = @{ 'x86_64-windows' = 6; 'aarch64-windows' = 12; 'x86_64-linux' = 15; 'aarch64-linux' = 20 }[$target]
+        Check ($code.Length -eq $size) "$target $name includes unreachable instructions"
+    }
     if ($RequireBackEdge) {
         Check (Has-BackEdge $code ($target.StartsWith('aarch64-'))) "$target $name lost its machine-code loop"
     }
@@ -171,6 +175,10 @@ try {
         @{ Name = 'runtime-left-shift-assignment'; Expected = 42; Body = 'change n = 42; n <<= 32; give n;' }
         @{ Name = 'runtime-right-shift-assignment'; Expected = -42; Body = 'change n = -84; n >>= -31; give n;' }
         @{ Name = 'runtime-right-shift'; Expected = -42; Body = 'change n = -84; give n >> 33;' }
+        @{ Name = 'dead-after-return'; Expected = 42; OnlyReturn = $true; Body = 'give 42; give 9 / 0;' }
+        @{ Name = 'dead-post-test'; Expected = 42; OnlyReturn = $true; Body = 'repeat { give 42; } until (9 / 0) == 0;' }
+        @{ Name = 'dead-after-stop'; Expected = 42; Body = 'change n: I32; repeat { n = 42; stop; n = 0; } give n;' }
+        @{ Name = 'constant-false-loop'; Expected = 42; Body = 'change n: I32; repeat false { give n; } give 42;' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -185,7 +193,7 @@ try {
         Build-Entry $target runtime-loop $loop 42 -RequireBackEdge
         Build-Entry $target runtime-select $selection 42
         foreach ($case in $runtimeCases) {
-            Build-Entry $target $case.Name $case.Path $case.Expected -Warns:([bool]$case.Warns)
+            Build-Entry $target $case.Name $case.Path $case.Expected -Warns:([bool]$case.Warns) -OnlyReturn:([bool]$case.OnlyReturn)
         }
     }
     $minimum = Join-Path $scratch 'minimum.sabre'
@@ -217,6 +225,9 @@ try {
     Reject-Entry 'repeat false && 1 { give 0; } give 42;' 'E3001'
     Reject-Entry 'repeat true || missing == 0 { give 42; }' 'E2001'
     Reject-Entry 'change n: I32; repeat !(true && true) { n = 42; } give n;' 'E4024'
+    Reject-Entry 'give 42; give missing;' 'E2001'
+    Reject-Entry 'repeat false { give missing; } give 42;' 'E2001'
+    Reject-Entry 'repeat { give 42; } until 1;' 'E3001'
     Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; give e;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
 } finally {
