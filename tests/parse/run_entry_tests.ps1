@@ -43,13 +43,15 @@ function Has-BackEdge([byte[]]$code, [bool]$arm) {
     return $false
 }
 
-function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [switch]$Warns, [switch]$OnlyReturn) {
+function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [int]$CoverNotes, [switch]$OnlyReturn) {
     $windows = $target.EndsWith('-windows')
     $binary = Join-Path $scratch "$target-$name.bin"
     $extension = if ($windows) { 'exe' } else { 'elf' }
     $image = Join-Path $scratch "compiler-$name.$extension"
     $message = & $seed $frontend --emit-entry $target $source $binary
-    $diagnostics = if ($Warns) { ($message -join "`n") -cmatch '^W3001: unreachable select arm at byte \d+\nN3002: covered by arm at byte \d+$' } else { -not $message }
+    $diagnostics = if ($CoverNotes) {
+        ($message -join "`n") -cmatch "^W3001: unreachable select arm at byte \d+(\nN3002: covered by arm at byte \d+){$CoverNotes}$"
+    } else { -not $message }
     Check ($LASTEXITCODE -eq 0 -and $diagnostics) "$target compiler diagnostic: $message"
     $linker = if ($windows) { $pe } else { Join-Path $root 'linker/src/elf_image.sabre' }
     $message = & $seed $linker $target $binary $image
@@ -135,6 +137,7 @@ try {
     $example = Join-Path $root 'examples/stage0/native_entry.sabre'
     $loop = Join-Path $root 'examples/stage0/native_entry_loop.sabre'
     $selection = Join-Path $root 'examples/stage0/native_entry_select.sabre'
+    $boolean = Join-Path $root 'examples/stage0/native_entry_bool.sabre'
     $overflow = Join-Path $scratch 'overflow.sabre'
     $division = Join-Path $scratch 'division.sabre'
     $negative = Join-Path $scratch 'negative.sabre'
@@ -154,8 +157,8 @@ try {
         @{ Name = 'select-binding'; Expected = 42; Body = 'value n = -41; select n { 41 => { give 1; } n => { give -n + 1; } }' }
         @{ Name = 'select-terminating-arm'; Expected = 42; Body = 'change n: I32; select 2 { 1 => { give 0; } _ => { n = 42; } } give n;' }
         @{ Name = 'select-minimum'; Expected = 42; Body = 'value n = -2147483648; select n { -2147483648 => { give 42; } _ => { give 0; } }' }
-        @{ Name = 'select-covered-arm'; Expected = 42; Warns = $true; Body = 'change n: I32; select 1 { 1 => { n = 42; } 0x1 => {} _ => { give 0; } } give n;' }
-        @{ Name = 'select-covered-stop'; Expected = 42; Warns = $true; Body = 'change n: I32; repeat { select 1 { _ => { n = 42; stop; } 1 => { stop; } } } give n;' }
+        @{ Name = 'select-covered-arm'; Expected = 42; CoverNotes = 1; Body = 'change n: I32; select 1 { 1 => { n = 42; } 0x1 => {} _ => { give 0; } } give n;' }
+        @{ Name = 'select-covered-stop'; Expected = 42; CoverNotes = 1; Body = 'change n: I32; repeat { select 1 { _ => { n = 42; stop; } 1 => { stop; } } } give n;' }
         @{ Name = 'select-post-test-skip'; Expected = 42; Body = 'change n: I32; repeat { select 1 { 1 => { n = 42; skip; } _ => { n = 0; } } } until true; give n;' }
         @{ Name = 'select-scrutinee-trap'; Expected = 5; Body = 'value n = 2147483647; select n + 1 { _ => { give 42; } }' }
         @{ Name = 'guard-short-and'; Expected = 42; Body = 'value n = 2147483647; repeat n != 2147483647 && n + 1 > n { give 0; } give 42;' }
@@ -179,6 +182,15 @@ try {
         @{ Name = 'dead-post-test'; Expected = 42; OnlyReturn = $true; Body = 'repeat { give 42; } until (9 / 0) == 0;' }
         @{ Name = 'dead-after-stop'; Expected = 42; Body = 'change n: I32; repeat { n = 42; stop; n = 0; } give n;' }
         @{ Name = 'constant-false-loop'; Expected = 42; Body = 'change n: I32; repeat false { give n; } give 42;' }
+        @{ Name = 'bool-annotation'; Expected = 42; Body = 'value ready: Bool = true; repeat ready { give 42; } give 0;' }
+        @{ Name = 'bool-from-comparison'; Expected = 42; Body = 'change n = 7; value ready = n == 7; repeat ready { give 42; } give 0;' }
+        @{ Name = 'bool-initialize'; Expected = 42; Body = 'change ready: Bool; repeat { ready = true; } until ready; give 42;' }
+        @{ Name = 'bool-equality'; Expected = 42; Body = 'value ready = false; change n = 1; repeat (n == 0) == ready { give 42; } give 0;' }
+        @{ Name = 'bool-order'; Expected = 42; Body = 'repeat false < true { give 42; } give 0;' }
+        @{ Name = 'bool-shadow'; Expected = 42; Body = 'value n = 42; { value n: Bool = false; repeat n { give 0; } } give n;' }
+        @{ Name = 'bool-select-binding'; Expected = 42; Body = 'select false { ready => { repeat !ready { give 42; } give 0; } }' }
+        @{ Name = 'bool-select-expression'; Expected = 42; Body = 'change n = 6; select n == 6 { false => { give 0; } true => { give 42; } }' }
+        @{ Name = 'bool-select-covered'; Expected = 42; CoverNotes = 2; Body = 'change n: I32; select true { false => { n = 0; } true => { n = 42; } _ => {} } give n;' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -192,8 +204,9 @@ try {
         Build-Entry $target minimum-remainder $minRemainder 0
         Build-Entry $target runtime-loop $loop 42 -RequireBackEdge
         Build-Entry $target runtime-select $selection 42
+        Build-Entry $target bool-select-exhaustive $boolean 42
         foreach ($case in $runtimeCases) {
-            Build-Entry $target $case.Name $case.Path $case.Expected -Warns:([bool]$case.Warns) -OnlyReturn:([bool]$case.OnlyReturn)
+            Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn)
         }
     }
     $minimum = Join-Path $scratch 'minimum.sabre'
@@ -209,7 +222,7 @@ try {
     Reject-Entry 'value n: Array<I32> = 42; give n;' 'E3001'
     Reject-Entry 'give missing + (1 / 0);' 'E2001'
     Reject-Entry 'value n = 1; value n = 2; give n;' 'E2015'
-    Reject-Entry 'give 1 == (1 / 0);' 'E5001'
+    Reject-Entry 'give 1 == (1 / 0);' 'E3001'
     Reject-Entry 'value n = 1;' 'E5001'
     Reject-Entry 'value n = 40; n += 2; give n;' 'E4004'
     Reject-Entry 'change n: I32; repeat false { n = 42; } give n;' 'E4024'
@@ -228,6 +241,17 @@ try {
     Reject-Entry 'give 42; give missing;' 'E2001'
     Reject-Entry 'repeat false { give missing; } give 42;' 'E2001'
     Reject-Entry 'repeat { give 42; } until 1;' 'E3001'
+    Reject-Entry 'value ready: Bool = 1; give 42;' 'E3001'
+    Reject-Entry 'value n: I32 = false; give n;' 'E3001'
+    Reject-Entry 'change ready: Bool; repeat ready { give 42; } give 0;' 'E4024'
+    Reject-Entry 'value ready: Bool = true; ready = false; give 42;' 'E4004'
+    Reject-Entry 'change ready: Bool = true; ready += false; give 42;' 'E3001'
+    Reject-Entry 'repeat true == 1 { give 42; } give 0;' 'E3001'
+    Reject-Entry 'value n = 1; repeat n { give 42; } give 0;' 'E3001'
+    Reject-Entry 'select true { true => { give 42; } }' 'E3003' '*Bool*uncovered value false*'
+    Reject-Entry 'select false { false => { give 42; } }' 'E3003' '*Bool*uncovered value true*'
+    Reject-Entry 'select true { 1 => { give 0; } _ => { give 42; } }' 'E3001'
+    Reject-Entry 'select true { ready => { ready = false; give 42; } }' 'E4004'
     Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; give e;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
 } finally {

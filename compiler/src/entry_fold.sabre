@@ -34,6 +34,13 @@ expose routine isI32(source: Text, start: I64) -> Bool {
         && octet(source, start + 2) == 50 && !nameByte(octet(source, start + 3));
 }
 
+expose routine isBool(source: Text, start: I64) -> Bool {
+    select start < 0 { true => { give false; } }
+    give octet(source, start) == 66 && octet(source, start + 1) == 111
+        && octet(source, start + 2) == 111 && octet(source, start + 3) == 108
+        && !nameByte(octet(source, start + 4));
+}
+
 expose routine isMain(source: Text, start: I64) -> Bool {
     give octet(source, start) == 109 && octet(source, start + 1) == 97
         && octet(source, start + 2) == 105 && octet(source, start + 3) == 110
@@ -170,6 +177,7 @@ expose routine foldMain(source: Text, tree, bindings) -> I64 {
         select stmt == 0 { true => { give 2147483650; } }
         select stmt[0] {
             16 => {
+                select isBool(source, stmt[2]) { true => { give 2147483650; } }
                 select stmt[2] != -1 && !isI32(source, stmt[2]) { true => { give 2147483652; } }
                 value name = stmt[1];
                 select lookup(ctx, name) >= 0 { true => { give 2147483653; } }

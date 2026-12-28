@@ -145,3 +145,4 @@ Conditions require `Bool`; there is no truthiness. `==` and `!=` require the
 operand types to conform to `Equal`. `Order` is required for `< <= > >=`.
 The core library derives both for primitives and provides explicit
 implementations for aggregates; there is no implicit structural equality.
+For `Bool`, the order is `false < true`.

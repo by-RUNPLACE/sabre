@@ -1,0 +1,7 @@
+unit main() -> I32 {
+    value ready: Bool = false;
+    select ready {
+        false => { give 42; }
+        true => { give 0; }
+    }
+}
