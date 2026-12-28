@@ -1,0 +1,20 @@
+// The prebound booleans, main's binding and 169 frames occupy 510 slots.
+// The third payload binding is the 513th.
+variant Many {
+    M(a: I32, b: I32, c: I32)
+}
+
+routine limit(depth: I32) -> I32 {
+    value first = 1;
+    value second = 2;
+    repeat depth > 0 { give limit(depth - 1); }
+    select Many.M(first, second, 3) {
+        Many.M(x, y, z) => { give x + y + z; }
+    }
+    give 0;
+}
+
+unit main() -> I32 {
+    value extra = 0;
+    give limit(168 + extra);
+}

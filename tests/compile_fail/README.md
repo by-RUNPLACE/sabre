@@ -114,7 +114,7 @@ or the case instead.
 | `23_bare_operator` | `*` has no left operand |
 | `24_bad_repeat` | `repeat in { }` is not a repeat form |
 | `25_empty_select` | a `select` has no arms |
-| `26_binding_table_overflow` | 30 values plus `true`/`false` fill the 32-entry binding table; the select arm binding is the 33rd |
+| `26_binding_table_overflow` | The prebound booleans and 170 recursive frames fill the 512-entry table. The select arm attempts the 513th binding. |
 | `27_payload_missing_field` | a payload pattern omits the field `second` |
 | `28_payload_duplicate_field` | the named payload field `first` is covered twice |
 | `29_payload_unknown_field` | the named payload field `bogus` does not exist |

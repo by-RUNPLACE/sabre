@@ -144,7 +144,7 @@
 138_payload_arm_stop_in_loop.sabre | EXIT 5 | stop inside a payload arm leaves the loop body at once
 139_payload_arm_defer.sabre | EXIT 0 OUT d7 | defer inside a payload arm runs at arm exit, before the code after the select
 140_reject_payload_missing_field.sabre | REJECT | a payload pattern that does not cover every field is a parse error
-141_reject_payload_33rd_binding.sabre | REJECT | the 33rd simultaneous binding (true/false pre-bound, 28 values + 3 payload fields) is a parse error
+141_reject_payload_binding_overflow.sabre | REJECT | the third payload binding exceeds the 512 live binding slots
 142_payload_named_binding_subpattern.sabre | EXIT 8 | a named payload subpattern binds the field to a new name
 143_payload_construct_named_then_positional.sabre | EXIT 35 | a named field before a positional one still fills fields by declaration order
 144_payload_arm_nested_select.sabre | EXIT 33 | a select nested inside a payload arm matches the bound field value
