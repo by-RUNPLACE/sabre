@@ -1,0 +1,13 @@
+// Linux AArch64. Compute the exit code with W and X register instructions.
+movz x1, #168
+movz x2, #4
+sdiv w3, w1, w2
+udiv x4, x1, x2
+madd x5, x3, x2, xzr
+msub w6, w4, w2, w5
+lslv w7, w3, w6
+lsrv x7, x7, xzr
+asrv w7, w7, wzr
+rorv x0, x7, xzr
+movz x8, #93
+svc #0

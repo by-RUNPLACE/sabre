@@ -94,8 +94,8 @@ and ARM64. The Mach-O entry suite checked six compiler-produced objects,
 including a native loop on each architecture.
 The ELF tests checked headers and assembled entry
 bytes for two machines and rejected partial AArch64 instructions. The textual
-assembler suite passed 26 checks, including branch fixups, register-based
-memory access, ELF linking and invalid input. The
+assembler suite passed 31 checks, including branch fixups, register-based
+memory access, AArch64 register arithmetic, ELF linking and invalid input. The
 WebAssembly tests checked two modules. All 59 existing
 fuzz inputs replayed with zero process crashes or timeouts. The 11 benchmark
 programs passed a one-run smoke check.

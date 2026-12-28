@@ -150,3 +150,26 @@ expose routine encodeCmp64(left: I64, right: I64) -> I64 {
     select left < 0 || left > 30 || right < 0 || right > 30 { true => { give -1; } }
     give 0xEB00001F | (left << 5) | (right << 16);
 }
+
+// Operations 0..7: UDIV, SDIV, LSLV, LSRV, ASRV, RORV, MADD, MSUB.
+// The destination uses bit 5 for the X register width. The source register
+// numbers occupy successive five-bit fields, starting with Rn, then Rm,
+// then Ra for multiply-add/subtract. Register 31 denotes WZR or XZR.
+expose routine encodeRegisterArithmetic(operation: I64, destination: I64, sources: I64) -> I64 {
+    select operation < 0 || operation > 7 || destination < 0 || destination > 63
+        || sources < 0 || sources > 32767 || (operation < 6 && sources > 1023) {
+        true => { give -1; }
+    }
+    change opcode = 0x1AC02000 + (operation - 2) * 1024;
+    select operation {
+        0 => { opcode = 0x1AC00800; }
+        1 => { opcode = 0x1AC00C00; }
+        6 => { opcode = 0x1B000000; }
+        7 => { opcode = 0x1B008000; }
+    }
+    value width = (destination & 32) << 26;
+    value left = (sources & 31) << 5;
+    value right = ((sources >> 5) & 31) << 16;
+    value addend = (sources >> 10) << 10;
+    give opcode | width | left | right | addend | (destination & 31);
+}

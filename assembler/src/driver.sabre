@@ -198,6 +198,12 @@ routine arm64Size(records, index: I64) -> I64 {
     value a = records[index + 1];
     value b = records[index + 2];
     value c = records[index + 3];
+    select kind == 47 {
+        true => {
+            select arm64.encodeRegisterArithmetic(a, b, c) < 0 { true => { give -4; } }
+            give 4;
+        }
+    }
     select kind >= 40 { true => { give i32InstructionSize(records, index, 183); } }
     select kind == 36 || kind == 37 {
         true => {
@@ -490,14 +496,17 @@ routine emitArm64I32(out, records, index: I64) {
             value src = records[index + 3];
             change quotient = b;
             select a == 1 { true => { quotient = 13; } }
-            appendWord(out, 0x1AC00C00 | (src << 16) | (b << 5) | quotient, 4); // SDIV
+            appendWord(out, arm64.encodeRegisterArithmetic(1, quotient, b | (src << 5)), 4);
             select a == 1 {
-                true => { appendWord(out, 0x1B0081A0 | (src << 16) | (b << 10) | b, 4); } // MSUB Wb,W13,Wsrc,Wb
+                true => { appendWord(out, arm64.encodeRegisterArithmetic(7, b, 13 | (src << 5) | (b << 10)), 4); }
             }
         }
         46 => {
             value src = records[index + 3];
-            appendWord(out, (0x1AC02000 + (a << 11)) | (src << 16) | (b << 5) | b, 4); // LSLV / ASRV
+            appendWord(out, arm64.encodeRegisterArithmetic(2 + a * 2, b, b | (src << 5)), 4);
+        }
+        47 => {
+            appendWord(out, arm64.encodeRegisterArithmetic(a, b, records[index + 3]), 4);
         }
     }
 }

@@ -30,3 +30,5 @@ records and 32 distinct names. The supported instruction forms are in
 including forward and backward references, signed immediates and rejection
 of malformed input. CI also runs the ELF examples under the two Linux loaders,
 including register-based stack accesses and ARM64 conditional control flow.
+`examples/assembler/arithmetic-arm64.sasm` exercises 32-bit and 64-bit
+register arithmetic, variable shifts, rotation and zero-register operands.

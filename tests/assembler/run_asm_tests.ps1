@@ -67,6 +67,7 @@ try {
     Check-Executable 'aarch64' 183 'exit42-arm64.sasm' '03000014400580D2C0035FD6FEFFFF97A80B80D2010000D4'
     Check-Executable 'aarch64' 183 'conditional-arm64.sasm' '000080D2C10080D2E20080D2230080D2010100B40000028B210003CBC1FFFFB5440580D21F0004EB40000054200080D2A80B80D2010000D4' 'assembler-arm64-conditional.elf'
     Check-Executable 'aarch64' 183 'stack-arm64.sasm' 'FF4300D1410580D2E10700F9E00740F9FF430091A80B80D2010000D4' 'assembler-arm64-stack.elf'
+    Check-Executable 'aarch64' 183 'arithmetic-arm64.sasm' '011580D2820080D2230CC21A2408C29A657C029B8694021B6720C61AE724DF9AE728DF1AE02CDF9AA80B80D2010000D4' 'assembler-arm64-arithmetic.elf'
 
     $numbers = Join-Path $scratch 'numbers.sasm'
     $numericSource = "mov r14, -9223372036854775808`r`nmov r15, 0x7fff_ffff_ffff_ffff`rmov r8, 0b10_10`nmov r9, 0o52`nret // final comment"
@@ -93,6 +94,10 @@ try {
     Check-Rejection 'arithmetic-immediate-range' 'aarch64' 'sub sp, sp, #4096' 'E5003'
     Check-Rejection 'memory-offset-alignment' 'aarch64' 'ldr x0, [sp, #1]' 'E5003'
     Check-Rejection 'stack-as-shifted-register' 'aarch64' 'add sp, sp, x1' 'E5003'
+    Check-Rejection 'mixed-data-register-widths' 'aarch64' 'sdiv w0, x1, w2' 'E5003'
+    Check-Rejection 'stack-as-data-register' 'aarch64' 'msub x0, x1, x2, sp' 'E5003'
+    Check-Rejection 'missing-accumulator' 'aarch64' 'madd w0, w1, w2' 'E5003'
+    Check-Rejection 'invalid-data-register' 'aarch64' 'lslv w31, w1, w2' 'E5003'
     Check-Rejection 'integer-overflow' 'x86_64' 'mov rax, 9223372036854775808' 'E5003'
     Check-Rejection 'binary-digit-range' 'x86_64' 'mov rax, 0b12' 'E5003'
     Check-Rejection 'underscore-position' 'x86_64' 'mov rax, 0x2_' 'E5003'

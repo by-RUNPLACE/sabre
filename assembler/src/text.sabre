@@ -153,10 +153,10 @@ routine x64Register(key: I64) -> I64 {
     }
 }
 
-routine armRegister(input: AssemblyInput) -> I64 {
+routine armRegister(input: AssemblyInput, prefix: I64) -> I64 {
     value start = input.wordStart;
     value width = input.wordEnd - start;
-    select width < 2 || width > 3 || input.source[start] != 120 { true => { give -1; } }
+    select width < 2 || width > 3 || input.source[start] != prefix { true => { give -1; } }
     value first = digitValue(input.source[start + 1]);
     select first < 0 || first > 9 { true => { give -1; } }
     select width == 2 { true => { give first; } }
@@ -168,14 +168,27 @@ routine armRegister(input: AssemblyInput) -> I64 {
 
 routine readRegister(input: AssemblyInput, machine: I64) -> I64 {
     select readName(input) == 0 { true => { give -1; } }
-    select machine { 183 => { give armRegister(input); } }
+    select machine { 183 => { give armRegister(input, 120); } }
     give x64Register(nameKey(input));
 }
 
 routine readArmBase(input: AssemblyInput) -> I64 {
     select readName(input) == 0 { true => { give -1; } }
     select nameKey(input) == 0x7370 { true => { give 31; } } // sp
-    give armRegister(input);
+    give armRegister(input, 120);
+}
+
+routine readArmDataRegister(input: AssemblyInput) -> I64 {
+    select readName(input) == 0 { true => { give -1; } }
+    select nameKey(input) {
+        0x777A72 => { give 31; } // wzr
+        0x787A72 => { give 63; } // xzr
+    }
+    value prefix = input.source[input.wordStart];
+    select prefix != 119 && prefix != 120 { true => { give -1; } }
+    value register = armRegister(input, prefix);
+    select register < 0 { true => { give -1; } }
+    give register + 32 * (prefix == 120);
 }
 
 routine comma(input: AssemblyInput) -> I64 {
@@ -296,6 +309,14 @@ routine armMnemonic(key: I64) -> I64 {
         0x63626E7A => { give 33; } // cbnz
         0x6C6472 => { give 36; } // ldr
         0x737472 => { give 37; } // str
+        0x75646976 => { give 80; } // udiv
+        0x73646976 => { give 81; } // sdiv
+        0x6C736C76 => { give 82; } // lslv
+        0x6C737276 => { give 83; } // lsrv
+        0x61737276 => { give 84; } // asrv
+        0x726F7276 => { give 85; } // rorv
+        0x6D616464 => { give 86; } // madd
+        0x6D737562 => { give 87; } // msub
         _ => { give 0; }
     }
 }
@@ -517,7 +538,29 @@ routine readArmMemory(input: AssemblyInput, row) -> I64 {
     give lineEnd(input);
 }
 
+routine readArmRegisterArithmetic(input: AssemblyInput, row, operation: I64) -> I64 {
+    change slot = row;
+    value dst = readArmDataRegister(input);
+    select dst < 0 { true => { give -5003; } }
+    value count = 2 + (operation >= 6);
+    change index = 0;
+    change sources = 0;
+    repeat index < count {
+        select !comma(input) { true => { give -5003; } }
+        value src = readArmDataRegister(input);
+        select src < 0 || src / 32 != dst / 32 { true => { give -5003; } }
+        sources = sources | ((src & 31) << (5 * index));
+        index = index + 1;
+    }
+    slot[0] = 47;
+    slot[1] = operation;
+    slot[2] = dst;
+    slot[3] = sources;
+    give lineEnd(input);
+}
+
 routine armOperands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
+    select kind >= 80 && kind <= 87 { true => { give readArmRegisterArithmetic(input, record, kind - 80); } }
     change slot = record;
     slot[0] = kind;
     select kind {
