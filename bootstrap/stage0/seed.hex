@@ -20,10 +20,10 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 00 00 00 F0 00 22 00                          ; 0x050 optional size 0xF0, flags 0x22
 
 ; ---- Optional header, PE32+ fixed fields (112 bytes) ----
-0B 02 00 00 00 10 00 00 00 30 01 00 00 80 04 00  ; 0x058 magic 0x20B, code 0x1000, data 0x13000, uninitialized 0x48000
+0B 02 00 00 00 10 00 00 00 30 01 00 00 C0 04 00  ; 0x058 magic 0x20B, code 0x1000, data 0x13000, uninitialized 0x4C000
 00 10 00 00 00 10 00 00 00 00 00 40 01 00 00 00  ; 0x068 entry 0x1000, base 0x140000000
 00 10 00 00 00 02 00 00 06 00 00 00 00 00 00 00  ; 0x078 section align 0x1000, file align 0x200
-06 00 00 00 00 00 00 00 00 D0 05 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x5D000, headers 0x200
+06 00 00 00 00 00 00 00 00 10 06 00 00 02 00 00  ; 0x088 subsystem 6.0, image 0x61000, headers 0x200
 00 00 00 00 03 00 00 00 00 00 10 00 00 00 00 00  ; 0x098 console, no ASLR, stack reserve
 00 10 00 00 00 00 00 00 00 00 10 00 00 00 00 00  ; 0x0A8 stack commit, heap reserve
 00 10 00 00 00 00 00 00 00 00 00 00 10 00 00 00  ; 0x0B8 heap commit, 16 directories
@@ -45,7 +45,7 @@ B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00  ; 0x010
 00 30 01 00 00 20 00 00 00 30 01 00 00 12 00 00  ; 0x178 vsize 0x13000 RVA 0x2000 raw 0x13000 at 0x1200
 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 E0  ; 0x188 data|read|write|execute (stage0 cave)
 
-2E 73 6F 75 72 63 65 00 00 80 04 00 00 50 01 00  ; 0x198 .source vsize 0x48000 RVA 0x15000; source then routine tables
+2E 73 6F 75 72 63 65 00 00 C0 04 00 00 50 01 00  ; 0x198 .source vsize 0x4C000 RVA 0x15000; source, routine and binding tables
 zeros 20 ; 0x1A8 .source has no raw bytes or relocation table
 80 00 00 C0                                      ; 0x1BC .source uninitialized data, read/write
 
@@ -165,9 +165,9 @@ E8 05 22 00 00                                   ; 0x1176 call parse_compare_sav
 4C 89 E8                                         ; 0x117E mov rax,r13
 4C 89 F2                                         ; 0x1181 mov rdx,r14
 E8 C7 78 00 00                                   ; 0x1184 call add_var_checked (extended 0x8A50)
-48 8D 3D 70 D2 00 00                             ; 0x1189 lea rdi,[rip+0xD270] (var_values 0xE400)
+48 8D 3D 70 DE 05 00                             ; 0x1189 lea rdi,[rip+0x5DE70] (var_values 0x5F000)
 4C 89 3C C7                                      ; 0x1190 mov [rdi+rax*8],r15
-48 8D 3D 65 D6 00 00                             ; 0x1194 lea rdi,[rip+0xD665] (var_mut 0xE800)
+48 8D 3D 65 EE 05 00                             ; 0x1194 lea rdi,[rip+0x5EE65] (var_mut 0x60000)
 48 8B 4D F8                                      ; 0x119B mov rcx,[rbp-8]
 48 89 0C C7                                      ; 0x119F mov [rdi+rax*8],rcx
 B1 3B                                            ; 0x11A3 mov cl,';'
@@ -184,13 +184,13 @@ E8 11 01 00 00                                   ; 0x11B6 call find_var (0x11B6)
 48 83 F8 FF                                      ; 0x11BB cmp rax,-1
 0F 84 2C 0E 00 00                                ; 0x11BF je error_thunk (0x11BF)
 49 89 C7                                         ; 0x11C5 mov r15,rax
-48 8D 3D 31 D6 00 00                             ; 0x11C8 lea rdi,[rip+0xD631] (var_mut 0xE800)
+48 8D 3D 31 EE 05 00                             ; 0x11C8 lea rdi,[rip+0x5EE31] (var_mut 0x60000)
 4A 83 3C FF 00                                   ; 0x11CF cmp qword [rdi+r15*8],0
 0F 84 17 0E 00 00                                ; 0x11D4 je error_thunk (0x11D4)
 B1 3D                                            ; 0x11DA mov cl,'='
 E8 B6 00 00 00                                   ; 0x11DC call expect_char (0x11DC)
 E8 1A 04 00 00                                   ; 0x11E1 call parse_compare (0x11E1)
-48 8D 3D 13 D2 00 00                             ; 0x11E6 lea rdi,[rip+0xD213] (var_values 0xE400)
+48 8D 3D 13 DE 05 00                             ; 0x11E6 lea rdi,[rip+0x5DE13] (var_values 0x5F000)
 4A 89 04 FF                                      ; 0x11ED mov [rdi+r15*8],rax
 B1 3B                                            ; 0x11F1 mov cl,';'
 E8 9F 00 00 00                                   ; 0x11F3 call expect_char (0x11F3)
@@ -270,8 +270,8 @@ E9 E5 FF FF FF                                   ; 0x12C6 jmp 0x12C6
 C3                                               ; 0x12CB ret
 
 ; ---- find_var @0x12C0: rax = name ptr, rdx = len; rax = index or -1 ----
-48 8D 3D 41 0E 00 00                             ; 0x12CC lea rdi,[rip+0x12CC] (var_names 0x12CC)
-48 8D 35 26 CD 00 00                             ; 0x12D3 lea rsi,[rip+0xCD26] (var_lens 0xE000)
+48 8D 3D 2D BD 05 00                             ; 0x12CC lea rdi,[rip+0x5BD2D] (var_names 0x5D000)
+48 8D 35 26 CD 05 00                             ; 0x12D3 lea rsi,[rip+0x5CD26] (var_lens 0x5E000)
 48 8B 0D 2B 0E 00 00                             ; 0x12DA mov rcx,[rip+0x12DA] (var_count 0x12DA)
 49 89 C8                                         ; 0x12E1 mov r8,rcx (scan newest first)
 49 FF C8                                         ; 0x12E4 dec r8
@@ -297,12 +297,12 @@ C3                                               ; 0x132E ret
 C3                                               ; 0x1336 ret
 
 ; ---- add_var @0x132B: rax = name ptr, rdx = len; rax = new index ----
-48 8D 3D D6 0D 00 00                             ; 0x1337 lea rdi,[rip+0x1337] (var_names 0x1337)
+48 8D 3D C2 BC 05 00                             ; 0x1337 lea rdi,[rip+0x5BCC2] (var_names 0x5D000)
 48 8B 0D C7 0D 00 00                             ; 0x133E mov rcx,[rip+0x133E] (var_count 0x133E)
 48 89 04 CF                                      ; 0x1345 mov [rdi+rcx*8],rax
-48 8D 3D B0 CC 00 00                             ; 0x1349 lea rdi,[rip+0xCCB0] (var_lens 0xE000)
+48 8D 3D B0 CC 05 00                             ; 0x1349 lea rdi,[rip+0x5CCB0] (var_lens 0x5E000)
 48 89 14 CF                                      ; 0x1350 mov [rdi+rcx*8],rdx
-48 8D 3D A5 D0 00 00                             ; 0x1354 lea rdi,[rip+0xD0A5] (var_values 0xE400)
+48 8D 3D A5 DC 05 00                             ; 0x1354 lea rdi,[rip+0x5DCA5] (var_values 0x5F000)
 48 C7 04 CF 00 00 00 00                          ; 0x135B mov qword [rdi+rcx*8],0
 48 FF C1                                         ; 0x1363 inc rcx
 48 89 0D 9F 0D 00 00                             ; 0x1366 mov [rip+0x1366],rcx (var_count 0x1366)
@@ -386,7 +386,7 @@ E8 98 08 00 00                                   ; 0x1463 call parse_ident_or_te
 E9 81 7A 00 00                                   ; 0x1468 jmp record_variant_or_resolve (0x8EEE)
 48 83 F8 FF                                      ; 0x146D cmp rax,-1
 0F 84 7A 0B 00 00                                ; 0x1471 je error_thunk (0x1471)
-48 8D 3D 82 CF 00 00                             ; 0x1477 lea rdi,[rip+0xCF82] (var_values 0xE400)
+48 8D 3D 82 DB 05 00                             ; 0x1477 lea rdi,[rip+0x5DB82] (var_values 0x5F000)
 48 8B 04 C7                                      ; 0x147E mov rax,[rdi+rax*8]
 E9 2B 00 00 00                                   ; 0x1482 jmp 0x1482
 48 FF C3                                         ; 0x1487 inc rbx
@@ -815,7 +815,7 @@ C3                                               ; 0x1B43 ret
 48 8B 05 5D 0B 00 00                             ; 0x1B44 mov rax,[rip+0xB5D] (return_value 0x26A8)
 C9                                               ; 0x1B4B leave
 C3                                               ; 0x1B4C ret
-48 8D 3D AC C8 00 00                             ; 0x1B4D lea rdi,[rip+0xC8AC] (var_values 0xE400)
+48 8D 3D AC D4 05 00                             ; 0x1B4D lea rdi,[rip+0x5D4AC] (var_values 0x5F000)
 48 8B 04 C7                                      ; 0x1B54 mov rax,[rdi+rax*8]
 C9                                               ; 0x1B58 leave
 C3                                               ; 0x1B59 ret
@@ -1199,7 +1199,7 @@ zeros 10
 
 ; bootstrap symbol tables (zero-initialized, RW):
 ;   0x210C var_count (8)
-;   0x2114 var_names[128] (1024: the old 32-entry block now holds all 128 names)
+;   0x2114 retired name-pointer table; the live table starts at 0x5D000
 ;   0x2518 argc (8) and argv[16] at 0x2520 (128) live in the retired routine
 ;          table (was 16 entries; the live table is at 0x6000)
 ;   0x26A0 call_stack_top (8)
@@ -1345,7 +1345,7 @@ E8 E6 E5 FF FF                                   ; 0x2C0F call read_word (0x11FA
 48 FF C3                                         ; 0x2C1F inc rbx
 E8 29 5E 00 00                                   ; 0x2C22 call add_var_checked (extended 0x8A50)
 4A 8B 14 FC                                      ; 0x2C27 mov rdx,[rsp+r15*8]
-48 8D 3D CE B7 00 00                             ; 0x2C2B lea rdi,[rip+0xB7CE] (var_values 0xE400)
+48 8D 3D CE C3 05 00                             ; 0x2C2B lea rdi,[rip+0x5C3CE] (var_values 0x5F000)
 48 89 14 C7                                      ; 0x2C32 mov [rdi+rax*8],rdx
 49 FF C7                                         ; 0x2C36 inc r15
 E9 B9 FF FF FF                                   ; 0x2C39 jmp 0x2BF7
@@ -1384,7 +1384,7 @@ E8 A1 51 00 00                                   ; 0x2C9A call give_return (0x7E
 C9                                               ; 0x2CA1 leave
 C3                                               ; 0x2CA2 ret
 ; variable load @0x2CA3
-48 8D 3D 56 B7 00 00                             ; 0x2CA3 lea rdi,[rip+0xB756] (var_values 0xE400)
+48 8D 3D 56 C3 05 00                             ; 0x2CA3 lea rdi,[rip+0x5C356] (var_values 0x5F000)
 48 8B 04 C7                                      ; 0x2CAA mov rax,[rdi+rax*8]
 C9                                               ; 0x2CAD leave
 C3                                               ; 0x2CAE ret
@@ -1544,7 +1544,7 @@ E8 D9 E3 FF FF                                   ; 0x2EEE call find_var (0x12CC)
 48 83 F8 FF                                      ; 0x2EF3 cmp rax,-1
 0F 84 F4 F0 FF FF                                ; 0x2EF7 je error_thunk (0x1FF1)
 49 89 C7                                         ; 0x2EFD mov r15,rax
-48 8D 3D F9 B8 00 00                             ; 0x2F00 lea rdi,[rip+0xB8F9] (var_mut 0xE800)
+48 8D 3D F9 D0 05 00                             ; 0x2F00 lea rdi,[rip+0x5D0F9] (var_mut 0x60000)
 4A 83 3C FF 00                                   ; 0x2F07 cmp qword [rdi+r15*8],0
 0F 84 DF F0 FF FF                                ; 0x2F0C je error_thunk (0x1FF1)
 80 3B 5B                                         ; 0x2F12 cmp byte [rbx],'['
@@ -1554,7 +1554,7 @@ E8 62 48 00 00                                   ; 0x2F1E call parse_logic_keep_
 48 89 45 F8                                      ; 0x2F23 mov [rbp-8],rax (index)
 B1 5D                                            ; 0x2F27 mov cl,']'
 E8 69 E3 FF FF                                   ; 0x2F29 call expect_char (0x1297)
-48 8D 3D CB B4 00 00                             ; 0x2F2E lea rdi,[rip+0xB4CB] (var_values 0xE400)
+48 8D 3D CB C0 05 00                             ; 0x2F2E lea rdi,[rip+0x5C0CB] (var_values 0x5F000)
 4A 8B 04 FF                                      ; 0x2F35 mov rax,[rdi+r15*8] (base)
 48 89 45 F0                                      ; 0x2F39 mov [rbp-16],rax
 ; chain loop @0x2F3D: descend while another [index] follows
@@ -1583,7 +1583,7 @@ C3                                               ; 0x2F8F ret
 B1 3D                                            ; 0x2F90 mov cl,'='
 E8 00 E3 FF FF                                   ; 0x2F92 call expect_char (0x1297)
 E8 E9 47 00 00                                   ; 0x2F97 call parse_logic_keep_r15 (0x7785)
-48 8D 3D 5D B4 00 00                             ; 0x2F9C lea rdi,[rip+0xB45D] (var_values 0xE400)
+48 8D 3D 5D C0 05 00                             ; 0x2F9C lea rdi,[rip+0x5C05D] (var_values 0x5F000)
 4A 89 04 FF                                      ; 0x2FA3 mov [rdi+r15*8],rax
 B1 3B                                            ; 0x2FA7 mov cl,';'
 E8 E9 E2 FF FF                                   ; 0x2FA9 call expect_char (0x1297)
@@ -1813,7 +1813,7 @@ E8 9C 43 00 00                                   ; 0x3243 call parse_logic (0x75
 48 8B 45 E8                                      ; 0x3280 mov rax,[rbp-24]
 48 8B 55 E0                                      ; 0x3284 mov rdx,[rbp-32]
 E8 C3 57 00 00                                   ; 0x3288 call add_var_checked (extended 0x8A50)
-48 8D 3D 6C B1 00 00                             ; 0x328D lea rdi,[rip+0xB16C] (var_values 0xE400)
+48 8D 3D 6C BD 05 00                             ; 0x328D lea rdi,[rip+0x5BD6C] (var_values 0x5F000)
 48 8B 55 C8                                      ; 0x3294 mov rdx,[rbp-56]
 48 89 14 C7                                      ; 0x3298 mov [rdi+rax*8],rdx
 48 8B 5D F0                                      ; 0x329C mov rbx,[rbp-16]
@@ -1863,12 +1863,12 @@ E8 FF 02 00 00                                   ; 0x331C call load_source_file 
 48 8D 05 3E 00 00 00                             ; 0x332F lea rax,[rip+0x3E] (true 0x3374)
 BA 04 00 00 00                                   ; 0x3336 mov edx,4
 E8 10 57 00 00                                   ; 0x333B call add_var_checked (extended 0x8A50)
-48 8D 3D B9 B0 00 00                             ; 0x3340 lea rdi,[rip+0xB0B9] (var_values 0xE400)
+48 8D 3D B9 BC 05 00                             ; 0x3340 lea rdi,[rip+0x5BCB9] (var_values 0x5F000)
 48 C7 04 C7 01 00 00 00                          ; 0x3347 mov qword [rdi+rax*8],1
 48 8D 05 22 00 00 00                             ; 0x334F lea rax,[rip+0x22] (false 0x3378)
 BA 05 00 00 00                                   ; 0x3356 mov edx,5
 E8 F0 56 00 00                                   ; 0x335B call add_var_checked (extended 0x8A50)
-48 8D 3D 99 B0 00 00                             ; 0x3360 lea rdi,[rip+0xB099] (var_values 0xE400)
+48 8D 3D 99 BC 05 00                             ; 0x3360 lea rdi,[rip+0x5BC99] (var_values 0x5F000)
 48 C7 04 C7 00 00 00 00                          ; 0x3367 mov qword [rdi+rax*8],0
 E9 8C E5 FF FF                                   ; 0x336F jmp parse_top (0x1900)
 ; Bool constant names @0x3374
@@ -3613,7 +3613,7 @@ E8 7E 8C FF FF                                   ; 0x862A call 0x12AD
 E8 C6 8B FF FF                                   ; 0x862F call 0x11FA
 48 89 45 E8                                      ; 0x8634 mov [rbp-0x18],rax
 48 89 55 E0                                      ; 0x8638 mov [rbp-0x20],rdx
-48 8D 3D BD 5D 00 00                             ; 0x863C lea rdi,[rip+0x5DBD] (var_values 0xE400)
+48 8D 3D BD 69 05 00                             ; 0x863C lea rdi,[rip+0x569BD] (var_values 0x5F000)
 4A 8B 04 FF                                      ; 0x8643 mov rax,[rdi+r15*8]
 48 89 45 F0                                      ; 0x8647 mov [rbp-0x10],rax
 31 C9                                            ; 0x864B xor ecx,ecx
@@ -3763,10 +3763,10 @@ E8 35 02 00 00                                  ; 0x8836 call values_equal_ext (
 48 8B 45 F0                                     ; 0x8861 mov rax,[rbp-16]
 48 8B 55 D8                                     ; 0x8865 mov rdx,[rbp-40]
 E8 E2 01 00 00                                   ; 0x8869 call add_var_checked (extended 0x8A50)
-48 8D 3D 8B 5B 00 00                            ; 0x886E lea rdi,[rip+0x5B8B] (var_values 0xE400)
+48 8D 3D 8B 67 05 00                             ; 0x886E lea rdi,[rip+0x5678B] (var_values 0x5F000)
 48 8B 4D F8                                     ; 0x8875 mov rcx,[rbp-8]
 48 89 0C C7                                     ; 0x8879 mov [rdi+rax*8],rcx
-48 8D 3D 7C 5F 00 00                            ; 0x887D lea rdi,[rip+0x5F7C] (var_mut 0xE800)
+48 8D 3D 7C 77 05 00                             ; 0x887D lea rdi,[rip+0x5777C] (var_mut 0x60000)
 48 C7 04 C7 00 00 00 00                          ; 0x8884 mov qword [rdi+rax*8],0 (immutable)
 ; after bind @0x888C
 B1 7B                                           ; 0x888C mov cl,'{'
@@ -3793,7 +3793,7 @@ zeros 5
 ; Each intermediate field must hold a record; the final field is stored.
 80 3B 2E                                        ; 0x88D0 cmp byte [rbx],'.'
 0F 85 B7 A6 FF FF                               ; 0x88D3 jne 0x2F90 (plain assignment)
-48 8D 3D 20 5B 00 00                            ; 0x88D9 lea rdi,[rip+0x5B20] (var_values 0xE400)
+48 8D 3D 20 67 05 00                             ; 0x88D9 lea rdi,[rip+0x56720] (var_values 0x5F000)
 4A 8B 04 FF                                     ; 0x88E0 mov rax,[rdi+r15*8] (root value)
 48 89 45 F0                                    ; 0x88E4 mov [rbp-0x10],rax (current record)
 ; chain loop @0x88E8
@@ -3889,11 +3889,10 @@ E8 82 F4 FF FF                                  ; 0x8A34 call run_defers (0x7EBB
 C9                                              ; 0x8A47 leave
 C3                                              ; 0x8A48 ret
 zeros 7
-; ---- add_var_checked @0x8A50: parse error when the 128-entry table is full ----
+; ---- add_var_checked @0x8A50: parse error when the 512-entry table is full ----
 ; Every add_var call site targets this wrapper. Registers are untouched except
 ; by the jump, so the caller's rax (name) and rdx (length) reach add_var.
-; The cap is an imm32: cmp qword [rip], imm8 would sign-extend 0x80 to -128.
-48 81 3D B1 96 FF FF 80 00 00 00                 ; 0x8A50 cmp qword [rip-0x694F],0x80 (var_count 0x210C, cap 128)
+48 81 3D B1 96 FF FF 00 02 00 00                 ; 0x8A50 cmp qword [rip-0x694F],0x200 (var_count 0x210C, cap 512)
 73 05                                           ; 0x8A5B jae full (0x8A62)
 E9 D5 88 FF FF                                  ; 0x8A5D jmp add_var (0x1337)
 48 83 EC 08                                     ; 0x8A62 sub rsp,8 (align before error_thunk)
@@ -4693,9 +4692,9 @@ E8 EC EB FF FF                                   ; 0x9E5F call   0x8a50
 48 8B 17                                         ; 0x9E76 mov    rdx,QWORD PTR [rdi]
 48 8B 4D F8                                      ; 0x9E79 mov    rcx,QWORD PTR [rbp-0x8]
 48 8B 54 D1 10                                   ; 0x9E7D mov    rdx,QWORD PTR [rcx+rdx*8+0x10]
-48 8D 3D 77 45 00 00                             ; 0x9E82 lea rdi,[rip+0x4577] (var_values 0xE400)
+48 8D 3D 77 51 05 00                             ; 0x9E82 lea rdi,[rip+0x55177] (var_values 0x5F000)
 48 89 14 C7                                      ; 0x9E89 mov    QWORD PTR [rdi+rax*8],rdx
-48 8D 3D 6C 49 00 00                             ; 0x9E8D lea rdi,[rip+0x496C] (var_mut 0xE800)
+48 8D 3D 6C 61 05 00                             ; 0x9E8D lea rdi,[rip+0x5616C] (var_mut 0x60000)
 48 C7 04 C7 00 00 00 00                          ; 0x9E94 mov    QWORD PTR [rdi+rax*8],0x0
 48 FF 45 98                                      ; 0x9E9C inc    QWORD PTR [rbp-0x68]
 EB 96                                            ; 0x9EA0 jmp    0x9e38
@@ -5390,7 +5389,7 @@ E9 2F 00 00 00 ; 0xAA67 jmp mof_call
 48 8D 05 49 F4 FF FF ; 0xAA9B mof_call: lea rax,[rip+kw_self]
 BA 04 00 00 00 ; 0xAAA2 mov edx,4
 E8 A4 DF FF FF ; 0xAAA7 call add_var_checked
-48 8D 3D 4D 39 00 00 ; 0xAAAC lea rdi,[rip+0x394D] (var_values 0xE400)
+48 8D 3D 4D 45 05 00                             ; 0xAAAC lea rdi,[rip+0x5454D] (var_values 0x5F000)
 48 8B 4D 00 ; 0xAAB3 mov rcx,[rbp]
 48 8B 49 F8 ; 0xAAB7 mov rcx,[rcx-8] (receiver)
 48 89 0C C7 ; 0xAABB mov [rdi+rax*8],rcx
@@ -6150,11 +6149,11 @@ zeros 760
 ; ---- array heap 0xC000..0xE000 (bump allocator; cursor at 0xBD00) ----
 zeros 8192
 ; ---- .idata tail 0xE000..0x10000 (section extended by 0x2000) ----
-; 0xE000 var_lens[128]   (1024)
+; 0xE000 retired var_lens table; live at 0x5E000
 zeros 1024
-; 0xE400 var_values[128] (1024)
+; 0xE400 retired var_values table; live at 0x5F000
 zeros 1024
-; 0xE800 var_mut[128]    (1024)
+; 0xE800 retired var_mut table; live at 0x60000
 zeros 1024
 ; ---- module support tables at 0xEC00 ----
 ; 0xEC00 use_count (8)
@@ -6887,14 +6886,14 @@ E8 8C 3E 00 00                                   ; 0x108E4 call nativeDeclarator
 48 8B 45 F8                                      ; 0x108E9 mov rax,[rbp-8]
 48 8B 55 F0                                      ; 0x108ED mov rdx,[rbp-16]
 E8 41 0A FF FF                                   ; 0x108F1 call addVar
-48 8D 0D 03 DF FF FF                             ; 0x108F6 lea rcx,[rip+var_mut]
+48 8D 0D 03 F7 04 00                             ; 0x108F6 lea rcx,[rip+0x4F703] (var_mut 0x60000)
 E9 A9 3E 00 00                                   ; 0x108FD jmp nativeRecordBinding
 zeros 7 ; 0x10902 detour padding
 ; ---- nativeAssign @0x10909 ----
 E8 BE 09 FF FF                                   ; 0x10909 call findVar
 48 83 F8 FF                                      ; 0x1090E cmp rax,-1
 0F 84 5A 04 00 00                                ; 0x10912 je nativeUnknown
-48 8D 0D E1 DE FF FF                             ; 0x10918 lea rcx,[rip+var_mut]
+48 8D 0D E1 F6 04 00                             ; 0x10918 lea rcx,[rip+0x4F6E1] (var_mut 0x60000)
 48 83 3C C1 00                                   ; 0x1091F cmp qword [rcx+rax*8],0
 0F 84 80 04 00 00                                ; 0x10924 je nativeImmutable
 48 89 45 F8                                      ; 0x1092A mov [rbp-8],rax (local slot)
@@ -8685,7 +8684,7 @@ E8 CF C2 FF FF                                   ; 0x14497 call nativeWord
 48 8B 45 F8                                      ; 0x144AC mov rax,[rbp-8]
 48 8B 55 F0                                      ; 0x144B0 mov rdx,[rbp-16]
 E8 49 03 00 00                                   ; 0x144B4 call nativeAddParameter
-48 8D 15 40 A3 FF FF                             ; 0x144B9 lea rdx,[rip+var_mut]
+48 8D 15 40 BB 04 00                             ; 0x144B9 lea rdx,[rip+0x4BB40] (var_mut 0x60000)
 48 C7 04 C2 00 00 00 00                          ; 0x144C0 mov qword [rdx+rax*8],0 (immutable parameter)
 8B 4D E0                                         ; 0x144C8 mov ecx,[rbp-32]
 BA 01 00 00 00                                   ; 0x144CB mov edx,1 (callee argument into accumulator)
@@ -9161,7 +9160,7 @@ E8 57 C0 FF FF                                   ; 0x14C95 call nativeCheckName
 48 8B 45 F8                                      ; 0x14C9A mov rax,[rbp-8]
 48 8B 55 F0                                      ; 0x14C9E mov rdx,[rbp-16]
 E8 5B FB FF FF                                   ; 0x14CA2 call nativeAddParameter (add initialized local)
-48 8D 15 52 9B FF FF                             ; 0x14CA7 lea rdx,[rip+var_mut]
+48 8D 15 52 B3 04 00                             ; 0x14CA7 lea rdx,[rip+0x4B352] (var_mut 0x60000)
 48 C7 04 C2 00 00 00 00                          ; 0x14CAE mov qword [rdx+rax*8],0 (immutable pattern binding)
 8D 04 85 20 00 00 00                             ; 0x14CB6 lea eax,[rax*4+32] (binding slot)
 89 45 F8                                         ; 0x14CBD mov [rbp-8],eax

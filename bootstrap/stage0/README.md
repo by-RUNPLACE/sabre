@@ -372,12 +372,12 @@ unary minus: an overflow prints `SABRE: integer overflow` and exits with code
 remainder by zero print `SABRE: division by zero` and exit 4.
 `MIN / -1` prints `SABRE: integer overflow` and exits 5. Remainder by `-1`
 returns zero, including `MIN % -1`. Type annotations are parsed and ignored:
-every value is a 64-bit integer. Up to 128 bindings live at once in one flat
+every value is a 64-bit integer. Up to 512 bindings live at once in one flat
 table; lookup scans newest first, so parameters and later bindings shadow
 earlier ones. Every block saves the binding count on entry and restores it on
 exit (`block_init_ext`/`block_exit_ext`), so block bindings are lexically
 scoped; a select arm binding is restored the same way. Duplicate names are not
-rejected. A 129th simultaneous binding is a parse error (`add_var_checked`
+rejected. A 513th simultaneous binding is a parse error (`add_var_checked`
 0x8A50), not silent table corruption.
 
 ## Tests
@@ -489,10 +489,11 @@ block are parse errors while 95 pending blocks run.
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. The zero-filled `.source` section starts at RVA `0x15000`
-and occupies `0x48000` mapped bytes. The source buffer uses the first
-`0x40000` bytes. The routine tables use the remaining `0x8000` bytes.
+and occupies `0x4C000` mapped bytes. The source buffer uses the first
+`0x40000` bytes, followed by `0x8000` bytes of routine tables and
+`0x4000` bytes of binding tables.
 Section alignment is 0x1000, file alignment is 0x200, and
-`SizeOfImage` is 0x5D000. The file remains 0x14200
+`SizeOfImage` is 0x61000. The file remains 0x14200
 bytes. The seed has a fixed image base.
 
 ## Imports
@@ -518,10 +519,10 @@ addresses are the ones the generated code actually references:
 | RVA | Size | Purpose |
 | --- | --- | --- |
 | 0x210C | 8 | binding count |
-| 0x2114 | 1024 | name pointers (128 x 8) |
-| 0xE000 | 1024 | name lengths (128 x 8) |
-| 0xE400 | 1024 | values (128 x 8) |
-| 0xE800 | 1024 | mutable flags (128 x 8) |
+| 0x5D000 | 4096 | binding name pointers (512 x 8) |
+| 0x5E000 | 4096 | binding name lengths (512 x 8) |
+| 0x5F000 | 4096 | binding values (512 x 8) |
+| 0x60000 | 4096 | binding mutable flags (512 x 8) |
 | 0x2518 | 0x188 | retired routine table (was 16 x 8 name/length/body; live table at 0x6000) |
 | 0x26A0 | 8 | call stack top |
 | 0x26A8 | 8 | last return value |
@@ -723,7 +724,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x89A0 | chain dispatch | after `name.field`, scans to `=`, `;`, `{`, `}`, `(` or NUL to pick assignment or expression |
 | 0x8A00 | `block_init_ext` | save the scope's defer base and binding count, enter the statement loop |
 | 0x8A30 | `block_exit_ext` | run the scope's deferred blocks, restore its binding count, consume `}`, return |
-| 0x8A50 | `add_var_checked` | parse error when the 32-entry binding table is full, else `add_var` |
+| 0x8A50 | `add_var_checked` | parse error when the 512-entry binding table is full, else `add_var` |
 | 0x8A70 | `values_equal_ext` | pattern equality: two array-heap values compare by length and elements recursively, else `values_equal` |
 | 0x8B00 | variant tables | variant count, 4 name pointers/lengths, 4 case starts/counts, case total, 16 case name pointers/lengths |
 | 0x8D00 | `variant_or_private_ext` | top-level `variant` keyword dispatch, else visibility/unit |

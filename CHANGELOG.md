@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The machine-code seed supports 512 simultaneous bindings across routine calls. The larger tables live in the zero-filled image area shared by the PE seed and Linux adapter. Fixture programs verify a writable final slot, explicit rejection past the limit and both sides of the recursion limit.
 - The compiler and SABRE ELF object writer support freestanding AArch64 leaf functions with the `aarch64-none` target. The ELF suite calls both freestanding architectures through SABRE-assembled Linux test shims. The Mach-O suite also inspects native loops for both macOS architectures.
 - The SABRE assembler and entry compiler emit signed division, remainder and masked shifts with variable operands on x64 and AArch64. Compound assignments use the same operations. Division emits explicit overflow and zero-divisor edges, and the constant and runtime paths agree that `I32::MIN % -1` is zero.
 - Native `repeat` guards accept Boolean negation and short-circuiting conjunction and disjunction. Both operands are checked, while generated branches evaluate the right operand only when needed.

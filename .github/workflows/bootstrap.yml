@@ -298,6 +298,15 @@ jobs:
           run_expect 1 ./seed-linux 'seed host/source limit.sabre' > 'seed host/source diagnostic'
           grep -Fxq 'E5009: stage0 source beyond 262143 bytes' 'seed host/source diagnostic'
 
+          {
+            printf 'unit main() -> I32 {'
+            for ((slot = 0; slot < 509; slot++)); do
+              printf 'value b%d=1;' "$slot"
+            done
+            printf 'change n=b508; n=n+len(argv(0)); give n;}\n'
+          } > 'seed host/bindings.sabre'
+          run_expect 42 ./seed-linux 'seed host/bindings.sabre' '12345678901234567890123456789012345678901'
+
           cat > 'seed host/native.sabre' <<'SABRE'
           routine add(a: I32, b: I32) -> I32 { give a + b; }
           unit main() -> I32 { give add(19, 23); }
