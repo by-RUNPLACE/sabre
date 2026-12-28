@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The entry compiler accepts 8192 source bytes, 512 tokens and 128 instruction or label records. The ELF writer accepts up to 847 code bytes while preserving the minimum 512-byte file size. The entry suite compiles and links a program longer than the previous ELF code limit for each hosted target.
 - The stage0 interpreter uses a 64 KiB heap in zero-filled image memory. Array indexing, aggregate matching, escaped text and file I/O use the new bounds. Interpreter tests check an 8191-element exact fit, an overflowing allocation and array-pattern matching above the old heap boundary.
 - The textual x64 assembler accepts 32-bit register operands, two-register multiplication, signed and unsigned division, `cdq` and `cqo`, and shifts and rotates with CL or immediate counts. The native compiler shares the register ALU and shift encoders with the assembler.
 - The textual AArch64 assembler accepts `udiv`, `sdiv`, `lslv`, `lsrv`, `asrv`, `rorv`, `madd` and `msub` in the W and X register forms. These instructions share an encoder with the SABRE compiler. The assembler checks operand count, register width and zero-register spelling.

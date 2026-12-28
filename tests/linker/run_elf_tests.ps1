@@ -78,6 +78,21 @@ try {
     Test-Image 'x86_64-linux' 62 $x64Entry 'driver'
     Test-Image 'aarch64-linux' 183 ([byte[]](0x40, 0x05, 0x80, 0xD2, 0xA8, 0x0B, 0x80, 0xD2, 1, 0, 0, 0xD4)) 'aarch64'
 
+    $largeInput = Join-Path $scratch 'large.bin'
+    $largeOutput = Join-Path $scratch 'large.elf'
+    $large = [byte[]]($x64Entry + @(0x90) * (847 - $x64Entry.Length))
+    [IO.File]::WriteAllBytes($largeInput, $large)
+    & $seed $writer 'x86_64-linux' $largeInput $largeOutput
+    Assert-Elf ($LASTEXITCODE -eq 0) 'ELF raw entry at the size limit failed'
+    $elf = [IO.File]::ReadAllBytes($largeOutput)
+    Assert-Elf ($elf.Length -eq 1023 -and [BitConverter]::ToUInt64($elf, 96) -eq 1023) 'ELF large entry file and segment extent'
+    Assert-Elf ([BitConverter]::ToString($elf, 176, $large.Length) -ceq [BitConverter]::ToString($large)) 'ELF large entry bytes changed'
+    [IO.File]::WriteAllBytes($largeInput, [byte[]]($large + 0x90))
+    $message = & $seed $writer 'x86_64-linux' $largeInput $largeOutput
+    Assert-Elf ($LASTEXITCODE -eq 1 -and $message -like 'E5009:*') 'The 848-byte entry must be rejected'
+    Assert-Elf ([BitConverter]::ToString([IO.File]::ReadAllBytes($largeOutput)) -ceq [BitConverter]::ToString($elf)) 'A rejected entry changed the prior ELF image'
+    Write-Output 'PASS exact ELF entry capacity and destination preservation'
+
     $invalidEntry = Join-Path $scratch 'invalid.bin'
     $rejectedImage = Join-Path $scratch 'invalid.elf'
     [IO.File]::WriteAllBytes($invalidEntry, [byte[]](0xC3))

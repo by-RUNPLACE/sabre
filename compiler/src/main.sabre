@@ -36,19 +36,6 @@ routine lexicalDiagnostic(result: I64, offset: I64) {
     console.write("\n");
 }
 
-routine tokenBuffer() -> I64 {
-    give [
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-    ];
-}
-
 routine printTokens(tokens, ends, count: I64) {
     value separator = " ";
     value newline = "\n";
@@ -112,12 +99,12 @@ routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
 
 routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I32 {
     value source = file.read(path);
-    select len(source) > 3072 {
-        true => { console.write("E5009: source exceeds 3072 bytes\n"); give 1; }
+    select len(source) > 8192 {
+        true => { console.write("E5009: source exceeds 8192 bytes\n"); give 1; }
     }
     value input = scanner.lexInput(source);
-    value tokens = tokenBuffer();
-    value ends = tokenBuffer();
+    value tokens = native.entryBuffer();
+    value ends = native.entryBuffer();
     value count = scanner.lex(input, tokens, ends);
     select count < 0 { true => { lexicalDiagnostic(count, input.start); give 1; } }
     select dump { true => { printTokens(tokens, ends, count); give 0; } }

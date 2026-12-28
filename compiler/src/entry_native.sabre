@@ -809,15 +809,8 @@ expose routine buildNativeEntry(request, machine: I64, platform: I64) -> I64 {
             select trap < 0 { true => { give trap; } }
         }
     }
-    value labels = [
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-    ];
-    value fixups = [
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-    ];
+    value labels = output.entryBuffer();
+    value fixups = output.entryBuffer();
     change bytes = request[4];
     bytes[0] = 0;
     value assembled = output.writeEntryCode(request[0], [state[0], request[3], labels, fixups, bytes], machine);

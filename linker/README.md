@@ -13,9 +13,10 @@ an output path. It accepts `x86_64-linux` and `aarch64-linux`.
 bootstrap/stage0/seed.exe linker/src/elf_image.sabre x86_64-linux entry.bin program.elf
 ```
 
-The 512-byte file has one read/execute load segment, a non-executable GNU
-stack entry and the supplied code at file offset 176. Entry code is limited
-to 336 bytes. AArch64 requires a whole number of four-byte instructions.
+The file has one read/execute load segment, a non-executable GNU stack entry
+and the supplied code at file offset 176. Files smaller than 512 bytes are
+padded to 512 bytes. The entry can contain up to 847 bytes. AArch64 requires
+a whole number of four-byte instructions.
 The supplied code must implement its own Linux entry and syscall behavior.
 Object sections, symbols, imports and relocations are outside this interface.
 

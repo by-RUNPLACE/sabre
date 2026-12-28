@@ -50,12 +50,13 @@ The separate WebAssembly probe starts with an opcode stream.
 
 ## Current verification
 
-The SABRE-written entry compiler linked 52 fixtures per native target in
-`tests/parse/run_entry_tests.ps1` and ran the 52 Windows x64 outputs locally.
+The SABRE-written entry compiler linked 53 fixtures per native target in
+`tests/parse/run_entry_tests.ps1` and ran the 53 Windows x64 outputs locally.
 The suite checks machine-code back edges, overflow, scope, first-match order,
 non-exhaustiveness, covered arms, short-circuiting guards, definite
 initialization, signed division and remainder, masked shifts, Bool typing
-and matching, and validation of unreachable code without emission.
+and matching, code longer than 336 bytes, and validation of unreachable code
+without emission.
 [Entry compiler](compiler/README.md#native-entry-compilation)
 
 The Windows seed exited 46. The native suite passed 129 checks covering Windows x64

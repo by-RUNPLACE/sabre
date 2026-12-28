@@ -64,9 +64,10 @@ try {
     foreach ($bad in @('''ab''', '''''', '"\u{D800}"', '"\xFF"', 'b"\xF"', '"unclosed')) {
         Reject ($utf8.GetBytes($bad)) 'E0005: malformed quoted literal at byte 0'
     }
-    Check (@(Lex ('a ' * 127)).Count -eq 128) 'EOF and capacity boundary'
-    Reject ($utf8.GetBytes('a ' * 128)) 'E5009: token capacity exceeded at byte 256'
-    Reject ($utf8.GetBytes(' ' * 3073)) 'E5009: source exceeds 3072 bytes'
+    Check (@(Lex ('a ' * 511)).Count -eq 512) 'EOF and capacity boundary'
+    Reject ($utf8.GetBytes('a ' * 512)) 'E5009: token capacity exceeded at byte 1024'
+    Check (@(Lex (' ' * 8192)).Count -eq 1) '8192-byte source boundary'
+    Reject ($utf8.GetBytes(' ' * 8193)) 'E5009: source exceeds 8192 bytes'
     Write-Output 'PASS invalid encodings, literals, comments and capacity diagnostics'
 
     [IO.File]::WriteAllText($inputFile, 'unit main() -> I32 { /* through lexer */ give 2 + (3 * 4); }', $utf8)

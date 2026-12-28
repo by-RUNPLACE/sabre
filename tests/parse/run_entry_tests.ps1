@@ -43,7 +43,7 @@ function Has-BackEdge([byte[]]$code, [bool]$arm) {
     return $false
 }
 
-function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [int]$CoverNotes, [switch]$OnlyReturn) {
+function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [int]$CoverNotes, [switch]$OnlyReturn, [int]$MinimumBytes) {
     $windows = $target.EndsWith('-windows')
     $binary = Join-Path $scratch "$target-$name.bin"
     $extension = if ($windows) { 'exe' } else { 'elf' }
@@ -57,6 +57,7 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     $message = & $seed $linker $target $binary $image
     Check ($LASTEXITCODE -eq 0 -and -not $message) "$target linker diagnostic: $message"
     $code = [IO.File]::ReadAllBytes($binary)
+    Check ($code.Length -ge $MinimumBytes) "$target $name did not emit the expected amount of code"
     if ($OnlyReturn) {
         $size = @{ 'x86_64-windows' = 6; 'aarch64-windows' = 12; 'x86_64-linux' = 15; 'aarch64-linux' = 20 }[$target]
         Check ($code.Length -eq $size) "$target $name includes unreachable instructions"
@@ -191,6 +192,7 @@ try {
         @{ Name = 'bool-select-binding'; Expected = 42; Body = 'select false { ready => { repeat !ready { give 42; } give 0; } }' }
         @{ Name = 'bool-select-expression'; Expected = 42; Body = 'change n = 6; select n == 6 { false => { give 0; } true => { give 42; } }' }
         @{ Name = 'bool-select-covered'; Expected = 42; CoverNotes = 2; Body = 'change n: I32; select true { false => { n = 0; } true => { n = 42; } _ => {} } give n;' }
+        @{ Name = 'runtime-long-entry'; Expected = 42; MinimumBytes = 337; Body = ('change n = -12;' + (' n += 2;' * 27) + ' give n;') }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -206,7 +208,7 @@ try {
         Build-Entry $target runtime-select $selection 42
         Build-Entry $target bool-select-exhaustive $boolean 42
         foreach ($case in $runtimeCases) {
-            Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn)
+            Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn) -MinimumBytes ([int]$case.MinimumBytes)
         }
     }
     $minimum = Join-Path $scratch 'minimum.sabre'
@@ -252,6 +254,7 @@ try {
     Reject-Entry 'select false { false => { give 42; } }' 'E3003' '*Bool*uncovered value true*'
     Reject-Entry 'select true { 1 => { give 0; } _ => { give 42; } }' 'E3001'
     Reject-Entry 'select true { ready => { ready = false; give 42; } }' 'E4004'
+    Reject-Entry ('change n = 0;' + (' n += 1;' * 38) + ' give n;') 'E5009'
     Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; give e;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
 } finally {

@@ -66,7 +66,7 @@ bootstrap/stage0/seed.exe sabrec.sabre --tokens input.sabre
 bootstrap/stage0/seed.exe sabrec.sabre --check-syntax input.sabre
 ```
 
-The CLI accepts source up to 3072 bytes and 128 tokens including EOF.
+The CLI accepts source up to 8192 bytes and 512 tokens including EOF.
 `--tokens` prints kind, start offset and exclusive end offset on each
 line. Offsets start at zero and include any BOM. Base and keyword ids
 are defined in `src/token.sabre`. Punctuation and operators use the ids
@@ -103,8 +103,9 @@ edges. The compiler intersects definite initialization across reachable arms
 that continue after the `select`.
 
 The runtime path uses four live local registers and three expression
-registers on both ISAs. Its bootstrap buffers hold 32 instructions and
-labels total and up to 127 output bytes. Aggregate patterns, calls, arrays
+registers on both ISAs. Its bootstrap buffers hold 128 instruction and label
+records total and up to 511 output bytes. The image and object writers apply
+their own size limits. Aggregate patterns, calls, arrays
 and full program linking are outside this entry subset. `main` returns I32.
 
 ```powershell
