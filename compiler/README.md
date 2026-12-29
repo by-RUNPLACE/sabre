@@ -161,9 +161,8 @@ defer chain. Each `give` preserves its result through cleanup and resumes at
 the call site. The emitter also supports an inlined routine calling itself as
 the entire expression in `give` when its defer chain is empty. This tail call
 evaluates all new arguments before rebinding parameters and branches back to
-the routine body. Non-tail recursion, mutual recursion and tail calls with
-active cleanup require a function ABI and stack frames, and produce E5001
-during emission.
+the routine body. Native non-tail recursion, mutual recursion and tail calls
+with active cleanup still produce E5001 during emission.
 
 The runtime path supports eight live locals and three expression temporaries.
 x64 keeps four locals in general-purpose registers and four in volatile
@@ -224,11 +223,15 @@ bootstrap/stage0/seed.exe sabrec.sabre --emit-wasm examples/stage0/native_entry_
 This command emits a wasm32 module exporting `main() -> I32` as a status
 function. A Unit source entry produces status zero. The compiler shares
 the native entry subset's type checks, scoped locals, assignments,
-short-circuit guards, loops, `select`, scalar calls and scope cleanup. The backend maps the entry's
-registers to function locals and labeled control flow to structured blocks
-selected by a WebAssembly `br_table`. Checked arithmetic traps compile to
-`unreachable`. The module
-has no imports, memory or host runtime. The encoder packs its 4096-byte
+short-circuit guards, loops, `select`, scalar calls and scope cleanup. When
+recursion or inlining capacity requires separate functions, the compiler emits
+typed WebAssembly calls and a function-local register set for each reachable
+body. Direct and mutual recursion use the WebAssembly call stack. Named
+arguments retain source evaluation order, and a wide result remains valid
+through deferred cleanup. `examples/stage0/wasm_recursive_routines.sabre`
+demonstrates non-tail recursion. The backend maps labeled control flow to
+structured blocks selected by `br_table`. Checked arithmetic traps compile to
+`unreachable`. The module has no imports, memory or host runtime. The encoder packs its 4096-byte
 workspace into 512 bootstrap words and writes the finished module through
 the bootstrap's packed file output. The entry suite checks bytes and executes the modules with
 the WebAssembly engine in Node.js. CI requires the engine for these tests.

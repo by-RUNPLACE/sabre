@@ -6,9 +6,10 @@ use sabre.assembler.driver as wasmFile;
 // branches. Wasm uses locals 0..10 for those registers, 11 for the next
 // block, 12/13 for compare operands, 14 for overflow, 15 for a saved return
 // value, and I64 local 16 for arithmetic. Wide code adds register locals
-// 17..27 and saved operands in 28 and 29.
+// 17..27, saved operands in 28 and 29, and a saved return in 30.
 // ctx = [packed code, instruction records, layout, state, LEB128 scratch].
-// state = [next byte (-1 on overflow), record count, loop depth, label count].
+// state = [next byte (-1 on overflow), record count, loop depth, label count,
+//          first record offset, parameter count].
 // Layout stores block ID to start row, start row to ID + 1, then label and
 // block ID pairs. Each region uses the checked record count as its bound.
 // Store eight code bytes per stage0 array word. This leaves heap space for
@@ -68,27 +69,31 @@ routine wasmRegister(register: I64) -> I64 {
     give register - 5 * (register >= 8);
 }
 
+routine wasmLocal(ctx, opcode: I64, slot: I64) {
+    wasmPair(ctx, opcode, slot + ctx[3][5]);
+}
+
 routine wasmGet(ctx, register: I64) {
-    wasmPair(ctx, 0x20, wasmRegister(register));
+    wasmLocal(ctx, 0x20, wasmRegister(register));
 }
 
 routine wasmSet(ctx, register: I64) {
-    wasmPair(ctx, 0x21, wasmRegister(register));
+    wasmLocal(ctx, 0x21, wasmRegister(register));
 }
 
 routine wasmGetWide(ctx, register: I64) {
-    wasmPair(ctx, 0x20, 17 + wasmRegister(register));
+    wasmLocal(ctx, 0x20, 17 + wasmRegister(register));
 }
 
 routine wasmSetWide(ctx, register: I64) {
-    wasmPair(ctx, 0x21, 17 + wasmRegister(register));
+    wasmLocal(ctx, 0x21, 17 + wasmRegister(register));
 }
 
 routine wasmWideCompare(ctx, left: I64, right: I64) {
     wasmGetWide(ctx, left);
-    wasmPair(ctx, 0x21, 28);
+    wasmLocal(ctx, 0x21, 28);
     wasmGetWide(ctx, right);
-    wasmPair(ctx, 0x21, 29);
+    wasmLocal(ctx, 0x21, 29);
 }
 
 routine wasmWideOperand(ctx, register: I64, unsigned: Bool) {
@@ -97,21 +102,21 @@ routine wasmWideOperand(ctx, register: I64, unsigned: Bool) {
 }
 
 routine wasmCheckedResult(ctx, register: I64, unsigned: Bool) {
-    wasmPair(ctx, 0x21, 16); // Save the complete result.
-    wasmPair(ctx, 0x20, 16);
+    wasmLocal(ctx, 0x21, 16); // Save the complete result.
+    wasmLocal(ctx, 0x20, 16);
     wasmByte(ctx, 0xA7); // i32.wrap_i64
-    wasmPair(ctx, 0x22, wasmRegister(register));
+    wasmLocal(ctx, 0x22, wasmRegister(register));
     wasmByte(ctx, 0xAC + unsigned); // i64.extend_i32_s/u
-    wasmPair(ctx, 0x20, 16);
+    wasmLocal(ctx, 0x20, 16);
     wasmByte(ctx, 0x52); // i64.ne
-    wasmPair(ctx, 0x21, 14);
+    wasmLocal(ctx, 0x21, 14);
 }
 
 routine wasmCompareOperands(ctx, left: I64, right: I64) {
     wasmGet(ctx, left);
-    wasmPair(ctx, 0x21, 12);
+    wasmLocal(ctx, 0x21, 12);
     wasmGet(ctx, right);
-    wasmPair(ctx, 0x21, 13);
+    wasmLocal(ctx, 0x21, 13);
 }
 
 // The low three bits select the operation. Bit 3 selects unsigned checks.
@@ -161,14 +166,14 @@ routine wasmUnary(ctx, operation: I64, dst: I64) {
 }
 
 routine wasmWideMulOverflow(ctx, dst: I64, unsigned: Bool) {
-    wasmPair(ctx, 0x20, 29);
+    wasmLocal(ctx, 0x20, 29);
     wasmByte(ctx, 0x50); // i64.eqz
     wasmPair(ctx, 0x04, 0x7F);
     wasmI32(ctx, 0);
     wasmByte(ctx, 0x05);
     select !unsigned {
         true => {
-            wasmPair(ctx, 0x20, 29);
+            wasmLocal(ctx, 0x20, 29);
             wasmI64(ctx, -1);
             wasmByte(ctx, 0x51);
             wasmGetWide(ctx, dst);
@@ -181,9 +186,9 @@ routine wasmWideMulOverflow(ctx, dst: I64, unsigned: Bool) {
         }
     }
     wasmGetWide(ctx, dst);
-    wasmPair(ctx, 0x20, 29);
+    wasmLocal(ctx, 0x20, 29);
     wasmByte(ctx, 0x7F + unsigned); // i64.div_s/u
-    wasmPair(ctx, 0x20, 28);
+    wasmLocal(ctx, 0x20, 28);
     wasmByte(ctx, 0x52); // The quotient must recover the other operand.
     select !unsigned { true => { wasmByte(ctx, 0x0B); } }
     wasmByte(ctx, 0x0B);
@@ -213,21 +218,21 @@ routine wasmWideAlu(ctx, mode: I64, dst: I64, src: I64) {
             select unsigned {
                 true => {
                     select operation {
-                        0 => { wasmGetWide(ctx, dst); wasmPair(ctx, 0x20, 28); }
-                        _ => { wasmPair(ctx, 0x20, 28); wasmPair(ctx, 0x20, 29); }
+                        0 => { wasmGetWide(ctx, dst); wasmLocal(ctx, 0x20, 28); }
+                        _ => { wasmLocal(ctx, 0x20, 28); wasmLocal(ctx, 0x20, 29); }
                     }
                     wasmByte(ctx, 0x54); // i64.lt_u
                 }
                 _ => {
                     // Signed add: (a ^ result) & (b ^ result).
                     // Signed sub: (a ^ b) & (a ^ result).
-                    wasmPair(ctx, 0x20, 28);
+                    wasmLocal(ctx, 0x20, 28);
                     select operation {
                         0 => { wasmGetWide(ctx, dst); }
-                        _ => { wasmPair(ctx, 0x20, 29); }
+                        _ => { wasmLocal(ctx, 0x20, 29); }
                     }
                     wasmByte(ctx, 0x85);
-                    wasmPair(ctx, 0x20, 29 - operation);
+                    wasmLocal(ctx, 0x20, 29 - operation);
                     wasmGetWide(ctx, dst);
                     wasmByte(ctx, 0x85);
                     wasmByte(ctx, 0x83);
@@ -237,7 +242,7 @@ routine wasmWideAlu(ctx, mode: I64, dst: I64, src: I64) {
             }
         }
     }
-    wasmPair(ctx, 0x21, 14);
+    wasmLocal(ctx, 0x21, 14);
 }
 
 routine wasmWideUnary(ctx, operation: I64, register: I64) {
@@ -246,7 +251,7 @@ routine wasmWideUnary(ctx, operation: I64, register: I64) {
             wasmGetWide(ctx, register);
             wasmI64(ctx, -9223372036854775807 - 1);
             wasmByte(ctx, 0x51);
-            wasmPair(ctx, 0x21, 14);
+            wasmLocal(ctx, 0x21, 14);
             wasmI64(ctx, 0);
             wasmGetWide(ctx, register);
             wasmByte(ctx, 0x7D);
@@ -263,7 +268,7 @@ routine wasmWideUnary(ctx, operation: I64, register: I64) {
 // Condition selectors mirror the checked entry instruction records.
 routine wasmCondition(ctx, condition: I64) -> I64 {
     select condition == 0 {
-        true => { wasmPair(ctx, 0x20, 14); give 0; }
+        true => { wasmLocal(ctx, 0x20, 14); give 0; }
     }
     change opcode = 0;
     value wide = condition >= 16;
@@ -280,14 +285,14 @@ routine wasmCondition(ctx, condition: I64) -> I64 {
         15 => { opcode = 0x4A; } // gt_s
         _ => { give -5001; }
     }
-    wasmPair(ctx, 0x20, 12 + 16 * wide);
-    wasmPair(ctx, 0x20, 13 + 16 * wide);
+    wasmLocal(ctx, 0x20, 12 + 16 * wide);
+    wasmLocal(ctx, 0x20, 13 + 16 * wide);
     wasmByte(ctx, opcode + 11 * wide);
     give 0;
 }
 
 routine wasmDispatchAgain(ctx) {
-    wasmPair(ctx, 0x21, 11); // Set next block from the stack.
+    wasmLocal(ctx, 0x21, 11); // Set next block from the stack.
     wasmByte(ctx, 0x0C);
     wasmIndex(ctx, ctx[3][2]); // Branch past the remaining case blocks.
 }
@@ -312,6 +317,31 @@ routine wasmLabel(ctx, label: I64) -> I64 {
     give wasmFindLabel(ctx[2], ctx[3][1], ctx[3][3], label);
 }
 
+routine wasmWideType(type: I64) -> Bool {
+    give type == 10 || type == 11;
+}
+
+routine wasmCall(ctx, function, firstSlot: I64, temporary: I64) {
+    value signature = function[0];
+    change parameter = signature[2];
+    repeat parameter != 0 {
+        value register = 8 + firstSlot + parameter[3];
+        select parameter[1] {
+            3 => { wasmI32(ctx, 0); }
+            10 => { wasmGetWide(ctx, register); }
+            11 => { wasmGetWide(ctx, register); }
+            _ => { wasmGet(ctx, register); }
+        }
+        parameter = parameter[2];
+    }
+    wasmByte(ctx, 0x10);
+    wasmIndex(ctx, function[3]);
+    select wasmWideType(signature[1]) {
+        true => { wasmSetWide(ctx, temporary); }
+        _ => { wasmSet(ctx, temporary); }
+    }
+}
+
 routine wasmRecord(ctx, index: I64) -> I64 {
     value records = ctx[1];
     value a = records[index + 1];
@@ -332,9 +362,9 @@ routine wasmRecord(ctx, index: I64) -> I64 {
         43 => { wasmUnary(ctx, a, b); }
         44 => {
             wasmGet(ctx, a);
-            wasmPair(ctx, 0x21, 12);
+            wasmLocal(ctx, 0x21, 12);
             wasmI32(ctx, b);
-            wasmPair(ctx, 0x21, 13);
+            wasmLocal(ctx, 0x21, 13);
         }
         45 => {
             wasmGet(ctx, b);
@@ -349,8 +379,8 @@ routine wasmRecord(ctx, index: I64) -> I64 {
             wasmSet(ctx, b);
         }
         51 => {
-            wasmPair(ctx, 0x20, 15 * a);
-            wasmPair(ctx, 0x21, 15 * (1 - a));
+            wasmLocal(ctx, 0x20, 15 * a);
+            wasmLocal(ctx, 0x21, 15 * (1 - a));
         }
         53 => { wasmAlu(ctx, a + 8, b, c); }
         56 => {
@@ -375,12 +405,12 @@ routine wasmRecord(ctx, index: I64) -> I64 {
         63 => { wasmWideUnary(ctx, a, b); }
         64 => {
             wasmGetWide(ctx, a);
-            wasmPair(ctx, 0x21, 28);
+            wasmLocal(ctx, 0x21, 28);
             select b {
                 1 => { wasmI64(ctx, -9223372036854775807 - 1); }
                 _ => { wasmI64(ctx, b); }
             }
-            wasmPair(ctx, 0x21, 29);
+            wasmLocal(ctx, 0x21, 29);
         }
         65 => {
             wasmGetWide(ctx, b);
@@ -408,6 +438,20 @@ routine wasmRecord(ctx, index: I64) -> I64 {
             wasmGet(ctx, b); wasmSet(ctx, a);
             wasmGetWide(ctx, b); wasmSetWide(ctx, a);
         }
+        69 => { wasmCall(ctx, a, b, c); }
+        70 => {
+            wasmPair(ctx, 0x20, b); // An incoming parameter, before register locals.
+            select c {
+                true => { wasmSetWide(ctx, a); }
+                _ => { wasmSet(ctx, a); }
+            }
+        }
+        71 => {
+            select a {
+                true => { wasmLocal(ctx, 0x20, 30); wasmSetWide(ctx, 0); }
+                _ => { wasmGetWide(ctx, 0); wasmLocal(ctx, 0x21, 30); }
+            }
+        }
         _ => { give -5001; }
     }
     give 0;
@@ -418,9 +462,10 @@ routine wasmRecord(ctx, index: I64) -> I64 {
 routine wasmBlock(ctx, start: I64) -> I64 {
     value records = ctx[1];
     value limit = ctx[3][1];
+    value base = ctx[3][4];
     change row = start;
     repeat row < limit {
-        value index = 4 * row;
+        value index = base + 4 * row;
         value kind = records[index];
         select kind {
             5 => {
@@ -430,7 +475,14 @@ routine wasmBlock(ctx, start: I64) -> I64 {
                 wasmDispatchAgain(ctx);
                 give row + 1;
             }
-            6 => { wasmGet(ctx, 0); wasmByte(ctx, 0x0F); give row + 1; }
+            6 => {
+                select records[index + 1] {
+                    true => { wasmGetWide(ctx, 0); }
+                    _ => { wasmGet(ctx, 0); }
+                }
+                wasmByte(ctx, 0x0F);
+                give row + 1;
+            }
             13 => { wasmByte(ctx, 0); give row + 1; } // unreachable
         }
         select kind == 10 && records[index + 2] >= 3 {
@@ -462,9 +514,10 @@ routine wasmBlock(ctx, start: I64) -> I64 {
     give row;
 }
 
-expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) -> I64 {
-    select count <= 0 || count > len(records) / 4 { true => { give -5001; } }
-    change layout = labelBuffer;
+routine wasmLayoutFunction(ctx, first: I64, count: I64) -> I64 {
+    value records = ctx[1];
+    select first < 0 || count <= 0 || first + count > len(records) / 4 { true => { give -5001; } }
+    change layout = ctx[2];
     select count * 4 > len(layout) { true => { give -5009; } }
     change row = 0;
     repeat row < count * 4 { layout[row] = 0; row = row + 1; }
@@ -474,7 +527,7 @@ expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) ->
     change labels = 0;
     change startsBlock = true;
     repeat row < count {
-        value offset = row * 4;
+        value offset = (first + row) * 4;
         value kind = records[offset];
         select kind >= 60 { true => { wide = true; } }
         select startsBlock || kind == 7 {
@@ -500,17 +553,33 @@ expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) ->
         row = row + 1;
     }
 
-    value code = wasmFile.workspace();
-    value prefix = 64; // Leave room for the module header and local declarations.
-    change state = [prefix, count, 0, labels];
-    value ctx = [code, records, layout, state, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
-    wasmPair(ctx, 0x03, 0x7F); // loop with an i32 result
+    change state = ctx[3];
+    state[1] = count;
+    state[3] = labels;
+    state[4] = first * 4;
+    give [blockCount, wide];
+}
+
+routine wasmFunction(ctx, function) -> I64 {
+    value blocks = wasmLayoutFunction(ctx, function[1], function[2]);
+    select blocks < 0 { true => { give blocks; } }
+    value blockCount = blocks[0];
+    change state = ctx[3];
+    value signature = function[0];
+    change wideReturn = false;
+    state[5] = 0;
+    select signature != 0 {
+        true => { state[5] = signature[5]; wideReturn = wasmWideType(signature[1]); }
+    }
+    value wide = blocks[1] || wideReturn;
+    wasmCopyBytes(ctx, [2, 16, 127, 1 + 13 * wide + wideReturn, 126], 5);
+    wasmPair(ctx, 0x03, 0x7F - wideReturn);
     change id = 0;
     repeat id <= blockCount {
         wasmPair(ctx, 0x02, 0x40); // One block per destination and a default block.
         id = id + 1;
     }
-    wasmPair(ctx, 0x20, 11);
+    wasmLocal(ctx, 0x20, 11);
     wasmByte(ctx, 0x0E); // br_table
     wasmIndex(ctx, blockCount);
     id = 0;
@@ -520,26 +589,103 @@ expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) ->
     repeat id < blockCount {
         wasmByte(ctx, 0x0B);
         state[2] = blockCount - id;
-        value emitted = wasmBlock(ctx, layout[id]);
+        value emitted = wasmBlock(ctx, ctx[2][id]);
         select emitted < 0 { true => { give emitted; } }
         select state[0] < 0 { true => { give -5009; } }
         id = id + 1;
     }
     wasmByte(ctx, 0x0B); // Close the default block.
     wasmPair(ctx, 0, 0x0B); // unreachable dispatch index, end loop
-    select state[0] < 0 { true => { give -5009; } }
-    value limit = state[0];
-    value headerSize = encoding.writeI32EntryHeader(layout, limit - prefix, [2, 16, 127, 1 + 13 * wide, 126]);
-    select headerSize < 0 || headerSize > prefix { true => { give -5009; } }
-    state[0] = 0;
-    wasmCopyBytes(ctx, layout, headerSize);
-    row = prefix;
-    repeat row < limit {
-        wasmByte(ctx, wasmPackedByte(code, row));
-        row = row + 1;
-    }
     wasmByte(ctx, 0x0B); // End the function body.
     select state[0] < 0 { true => { give -5009; } }
+    give 0;
+}
+
+// Module sections and function bodies are bounded by the 4096-byte workspace.
+// Reserve two bytes for each length and compact to its canonical LEB128 size.
+routine wasmStartSpan(ctx) -> I64 {
+    wasmPair(ctx, 0, 0);
+    give ctx[3][0];
+}
+
+routine wasmFinishSpan(ctx, start: I64) -> I64 {
+    change state = ctx[3];
+    value end = state[0];
+    select start < 2 || end < start { true => { give -5009; } }
+    value scratch = ctx[4];
+    value width = encoding.writeUleb(scratch, 0, end - start);
+    value code = ctx[0];
+    wasmStoreByte(code, start - 2, scratch[0]);
+    select width == 2 {
+        true => { wasmStoreByte(code, start - 1, scratch[1]); }
+        _ => {
+            change position = start;
+            repeat position < end {
+                wasmStoreByte(code, position - 1, wasmPackedByte(code, position));
+                position = position + 1;
+            }
+            state[0] = end - 1;
+        }
+    }
+    give 0;
+}
+
+routine wasmFunctionType(ctx, signature) {
+    wasmByte(ctx, 0x60);
+    select signature == 0 { true => { wasmCopyBytes(ctx, [0, 1, 127], 3); give; } }
+    wasmIndex(ctx, signature[5]);
+    change parameter = signature[2];
+    repeat parameter != 0 {
+        wasmByte(ctx, 127 - wasmWideType(parameter[1]));
+        parameter = parameter[2];
+    }
+    wasmPair(ctx, 1, 127 - wasmWideType(signature[1]));
+}
+
+// Module arrays are [instruction records, label workspace, first function,
+// function count]. Each function supplies its signature and record slice.
+expose routine buildWasmProgram(path: Text, program) -> I64 {
+    value code = wasmFile.workspace();
+    value state = [0, 0, 0, 0, 0, 0];
+    value ctx = [code, program[0], program[1], state, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
+    wasmCopyBytes(ctx, encoding.wasmMagic(), 4);
+    wasmCopyBytes(ctx, encoding.wasmVersion(), 4);
+    wasmByte(ctx, 1);
+    value types = wasmStartSpan(ctx);
+    value functionCount = program[3];
+    wasmIndex(ctx, functionCount);
+    change function = program[2];
+    repeat function != 0 { wasmFunctionType(ctx, function[0]); function = function[4]; }
+    value typeSize = wasmFinishSpan(ctx, types);
+    select typeSize < 0 { true => { give typeSize; } }
+
+    wasmByte(ctx, 3);
+    value functions = wasmStartSpan(ctx);
+    wasmIndex(ctx, functionCount);
+    change index = 0;
+    repeat index < functionCount { wasmIndex(ctx, index); index = index + 1; }
+    value functionSize = wasmFinishSpan(ctx, functions);
+    select functionSize < 0 { true => { give functionSize; } }
+    wasmCopyBytes(ctx, [7, 8, 1, 4, 109, 97, 105, 110, 0, 0], 10); // Export main (function zero).
+
+    wasmByte(ctx, 10);
+    value bodies = wasmStartSpan(ctx);
+    wasmIndex(ctx, functionCount);
+    function = program[2];
+    repeat function != 0 {
+        value body = wasmStartSpan(ctx);
+        value emitted = wasmFunction(ctx, function);
+        select emitted < 0 { true => { give emitted; } }
+        value bodySize = wasmFinishSpan(ctx, body);
+        select bodySize < 0 { true => { give bodySize; } }
+        function = function[4];
+    }
+    value bodiesSize = wasmFinishSpan(ctx, bodies);
+    select bodiesSize < 0 { true => { give bodiesSize; } }
     file.saveWords(path, code, state[0]);
     give 0;
+}
+
+expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) -> I64 {
+    give buildWasmProgram(path, [records, labelBuffer, [0, 0, count, 0, 0], 1]);
 }

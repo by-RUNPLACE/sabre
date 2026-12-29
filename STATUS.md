@@ -22,7 +22,8 @@ directly to instructions and does its own image layout and branch fixups.
 The SABRE-written entry compiler emits and runs entries with signed and
 unsigned 8-, 16-, 32- and 64-bit integers, Bool, Unit, Char, inlined same-file
 calls and direct tail recursion on x64, ARM64 and WebAssembly. It runs on the
-stage0 interpreter.
+stage0 interpreter. WebAssembly also emits separate scalar functions, including
+non-tail recursion and mutually recursive routines.
 
 ## Subsystems
 
@@ -47,7 +48,7 @@ stage0 interpreter.
 | Debugger / profiler / analyzer | IN DEVELOPMENT | Debug/DAP, disassembly and profiler helpers. No linked tools. | `tools/src/` |
 | Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Both Linux runners passed the native execution corpus. Full runtime and conformance are pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
 | Windows ARM64 | IN DEVELOPMENT | The seed's direct compiler subset, the assembler example and the SABRE compiler's leaf entry subset run on Windows ARM64. The seed emits frames, unwind metadata and a relocatable IAT reference. | `tests/linker/run_pe_image_tests.ps1`, `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
-| Other targets | IN DEVELOPMENT | The SABRE compiler emits x64 and ARM64 relocatable Mach-O and freestanding ELF objects. It also emits WebAssembly modules that run in an independent engine. Mach-O executable linking and freestanding startup are pending. | `linker/src/macho_object.sabre`, `linker/src/elf_object.sabre`, `targets/`, `assembler/src/wasm.sabre` |
+| Other targets | IN DEVELOPMENT | The SABRE compiler emits x64 and ARM64 relocatable Mach-O and freestanding ELF objects. Its standalone WebAssembly modules support typed calls, including non-tail and mutual recursion with scalar parameters and results. Mach-O executable linking and freestanding startup are pending. | `linker/src/macho_object.sabre`, `linker/src/elf_object.sabre`, `compiler/src/entry_wasm.sabre`, `targets/` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
 | CI | IN DEVELOPMENT | Hosted Windows and Linux jobs run generated programs on x64 and ARM64, macOS inspects Mach-O objects, and the Linux x64 job builds and runs the seed and its toolchain. | `.github/workflows/bootstrap.yml` |
 
@@ -62,8 +63,9 @@ and matching, native code longer than 511 bytes, nested cleanup, eight live loca
 Unit entry status, Char escape equivalence and Unicode scalar order, integer
 arithmetic and pattern matching at four widths, checked scalar casts,
 inlined calls with named arguments and scoped cleanup, direct tail recursion,
-and validation of unreachable code without emission. The same suite executes 191 WebAssembly
-modules in an independent engine.
+and validation of unreachable code without emission. The same suite executes
+198 WebAssembly modules in an independent engine, including direct and mutual
+recursion with independent frames and checked operations in recursive bodies.
 [Entry compiler](compiler/README.md#native-entry-compilation)
 
 The Windows seed exited 46. The native suite passed 129 checks covering Windows x64

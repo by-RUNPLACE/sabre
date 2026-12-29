@@ -1,0 +1,11 @@
+routine fibonacci(n: I32) -> I32 {
+    select n {
+        0 => { give 0; }
+        1 => { give 1; }
+        _ => { give fibonacci(n - 1) + fibonacci(n - 2); }
+    }
+}
+
+unit main() -> I32 {
+    give fibonacci(9) + 8;
+}

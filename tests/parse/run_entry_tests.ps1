@@ -142,7 +142,7 @@ function Build-Wasm([string]$name, [string]$source, [string]$expected, [byte[]]$
     Verify-Wasm $name $image $expected
 }
 
-function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [int]$coverNotes, [int]$minimumBytes) {
+function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [int]$coverNotes, [int]$minimumBytes, [int]$functionCount) {
     $image = Join-Path $scratch "$name.wasm"
     $message = & $seed $frontend --emit-wasm $source $image
     $diagnostics = Check-CoverNotes $message $coverNotes
@@ -151,6 +151,11 @@ function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [i
     Check ($bytes.Length -ge $minimumBytes) "wasm32 $name did not produce the expected module size"
     Check ([BitConverter]::ToString($bytes, 0, 8) -ceq '00-61-73-6D-01-00-00-00') "wasm32 $name module header"
     Check ([BitConverter]::ToString($bytes) -cmatch '02-10-7F-(01|0E)-7E-03-7F(-02-40){2,}-20-0B-0E') "wasm32 $name local groups and branch table"
+    if ($functionCount) {
+        Check ($bytes[8] -eq 1 -and $bytes[9] -lt 128 -and $bytes[10] -eq $functionCount) "wasm32 $name type count"
+        $functions = 10 + $bytes[9]
+        Check ($bytes[$functions] -eq 3 -and $bytes[$functions + 2] -eq $functionCount) "wasm32 $name function count"
+    }
     Verify-Wasm $name $image $expected
 }
 
@@ -197,6 +202,7 @@ try {
     $wide = Join-Path $root 'examples/stage0/native_entry_wide.sabre'
     $calls = Join-Path $root 'examples/stage0/check_routines.sabre'
     $tailCall = Join-Path $root 'examples/stage0/native_entry_tail_call.sabre'
+    $wasmRecursion = Join-Path $root 'examples/stage0/wasm_recursive_routines.sabre'
     $threeBytes = [char]0x7BB1
     $fourBytes = [char]::ConvertFromUtf32(0x1F9EA)
     $overflow = Join-Path $scratch 'overflow.sabre'
@@ -434,13 +440,27 @@ try {
         if ($case.WasmResult) { $expected = $case.WasmResult }
         Build-WasmRuntime $case.Name $case.Path $expected ([int]$case.CoverNotes) ([int]$case.WasmMinimumBytes)
     }
+    Build-WasmRuntime 'recursive-fibonacci' $wasmRecursion '42' 0 0 2
+    $wasmFunctions = @(
+        @{ Name = 'mutual-recursion'; Count = 3; Result = '42'; Program = 'routine even(n: I32) -> Bool { select n { 0 => { give true; } _ => { give odd(n - 1); } } } routine odd(n: I32) -> Bool { select n { 0 => { give false; } _ => { give even(n - 1); } } } unit main() -> I32 { select even(14) && odd(7) { true => { give 42; } false => { give 0; } } }' }
+        @{ Name = 'recursive-wide-return-with-cleanup'; Count = 2; Result = '42'; Program = 'routine step(n: I32, total: U64) -> U64 { change count = n; defer { count += 1; } select n { 0 => { give total; } _ => { give 1 + step(total: total + 1, n: n - 1); } } } unit main() -> I32 { value total = step(3, 0x100000024); select total { 0x10000002a => { give 42; } _ => { give 0; } } }' }
+        @{ Name = 'recursive-unit-parameters'; Count = 2; Result = '42'; Program = 'routine run(n: I32, blank: Unit) -> Unit { select n { 0 => { give blank; } _ => { run(blank: (), n: n - 1); give blank; } } } unit main() -> I32 { run(7, ()); give 42; }' }
+        @{ Name = 'recursive-deferred-call-preserves-outer-value'; Count = 3; Result = '42'; Program = 'routine audit(n: I32) -> Unit { select n { 0 => { give; } _ => { audit(n - 1); give; } } } routine result() -> U64 { defer { audit(2); } give 0x10000002a; } unit main() -> I32 { select result() { 0x10000002a => { give 42; } _ => { give 0; } } }' }
+        @{ Name = 'recursive-trap-with-pending-cleanup'; Count = 2; Result = 'trap'; Program = 'routine step(n: I32) -> I32 { defer {} select n { 0 => { give 42 / 0; } _ => { give step(n - 1); } } } unit main() -> I32 { give step(7); }' }
+        @{ Name = 'separate-functions-preserve-live-locals'; Count = 2; Result = '42'; Program = 'routine f(a: I32, b: I32, c: I32, d: I32) -> I32 { give a + b + c + d; } unit main() -> I32 { value w = 38; value x = 1; value y = 1; value z = 2; give f(w, x, y, z); }' }
+    )
+    foreach ($case in $wasmFunctions) {
+        $path = Join-Path $scratch ($case.Name + '.sabre')
+        [IO.File]::WriteAllText($path, $case.Program, $utf8)
+        Build-WasmRuntime $case.Name $path $case.Result 0 0 $case.Count
+    }
+    Reject-Program 'routine left() -> I32 { give right(); } routine right() -> I32 { give left(); } unit main() -> I32 { give left(); }' 'E5001'
+    Reject-Program 'routine next(n: I32) -> I32 { select n { 0 => { give 42; } _ => { give 1 + next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001'
+    Reject-Program 'routine next(n: I32) -> I32 { defer {} select n { 0 => { give 42; } _ => { give next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001'
     foreach ($useWasm in @($false, $true)) {
         Reject-Program 'routine other() -> I32 { give local; } unit main() -> I32 { value local = 42; give other(); }' 'E2001' -Wasm:$useWasm
         Reject-Program 'routine unused() -> I32 { give false; } unit main() -> I32 { give 42; }' 'E3001' -Wasm:$useWasm
-        Reject-Program 'routine left() -> I32 { give right(); } routine right() -> I32 { give left(); } unit main() -> I32 { give left(); }' 'E5001' -Wasm:$useWasm
-        Reject-Program 'routine next(n: I32) -> I32 { select n { 0 => { give 42; } _ => { give 1 + next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001' -Wasm:$useWasm
-        Reject-Program 'routine next(n: I32) -> I32 { defer {} select n { 0 => { give 42; } _ => { give next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001' -Wasm:$useWasm
-        Reject-Program 'routine f(a: I32, b: I32, c: I32, d: I32) -> I32 { give a; } unit main() -> I32 { value w = 1; value x = 2; value y = 3; value z = 4; give f(w, x, y, z); }' 'E5009' -Wasm:$useWasm
+        Reject-Program 'routine f(a: I32, b: I32, c: I32, d: I32) -> I32 { give a; } unit main() -> I32 { value w = 1; value x = 2; value y = 3; value z = 4; value extra = 5; give f(w, x, y, z); }' 'E5009' -Wasm:$useWasm
     }
     Reject-Entry 'give 2147483648;' 'E3001'
     Reject-Entry 'value n: U32 = 42; give n;' 'E3001'
