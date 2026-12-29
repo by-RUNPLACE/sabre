@@ -33,8 +33,11 @@ unit main() -> I32 {
     change labels = [0];
     change fixups = [0, 0, 0, 0];
     change output = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    select asm([1, [2, 0, 0, 0], labels, fixups, output]) != -4 {
+    select asm([1, [39, 0, 0, 0], labels, fixups, output]) != -4 {
         true => { give 1; }
+    }
+    select asm([1, [2, 4, 1, 128], labels, fixups, output]) != -4 {
+        true => { give 13; }
     }
     select asm([1, [4, "undefined", 0, 0], labels, fixups, output]) != -1 {
         true => { give 2; }
