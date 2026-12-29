@@ -130,7 +130,7 @@ The runtime path supports eight live locals and three expression temporaries.
 x64 keeps four locals in general-purpose registers and four in volatile
 XMM registers. AArch64 uses eight volatile general-purpose registers. The
 bootstrap buffers hold 128 instruction and label
-records total and up to 511 output bytes. The image and object writers apply
+records total and up to 1280 native output bytes. The image and object writers apply
 their own size limits. Aggregate patterns, calls, arrays
 and full program linking are outside this entry subset.
 
@@ -182,6 +182,7 @@ the native entry subset's type checks, scoped locals, assignments,
 short-circuit guards, loops, `select` and scope cleanup. The backend maps the entry's
 registers to function locals and labeled control flow to a structured
 dispatcher. Checked arithmetic traps compile to `unreachable`. The module
-has no imports, memory or host runtime. The bootstrap limits the module to
-1023 bytes. The entry suite checks bytes and executes the modules with
+has no imports, memory or host runtime. The encoder uses one 4096-byte
+workspace with a reserved header prefix and writes the finished module
+through the bootstrap's packed file output. The entry suite checks bytes and executes the modules with
 the WebAssembly engine in Node.js. CI requires the engine for these tests.

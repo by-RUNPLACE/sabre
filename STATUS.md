@@ -51,12 +51,12 @@ on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter.
 
 ## Current verification
 
-The SABRE-written entry compiler linked 111 fixtures per native target in
-`tests/parse/run_entry_tests.ps1` and ran the 111 Windows x64 outputs locally.
+The SABRE-written entry compiler linked 112 fixtures per native target in
+`tests/parse/run_entry_tests.ps1` and ran the 112 Windows x64 outputs locally.
 The suite checks machine-code back edges, overflow, scope, first-match order,
 non-exhaustiveness, covered arms, short-circuiting guards, definite
 initialization, signed division and remainder, masked shifts, Bool typing
-and matching, code longer than 336 bytes, nested cleanup, eight live locals,
+and matching, native code longer than 511 bytes, nested cleanup, eight live locals,
 Unit entry status, Char escape equivalence and Unicode scalar order, U32
 arithmetic and pattern matching, checked scalar casts,
 and validation of unreachable code without emission.
@@ -93,8 +93,9 @@ and packages 30. The parse suite checked 170 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
 byte spans, lexical failures and file syntax, including the native
 control-flow example, generic declarations and complex patterns.
-The entry suite ran 112 WebAssembly modules covering signed and unsigned values,
+The entry suite ran 113 WebAssembly modules covering signed and unsigned values,
 traps, scoped bindings, loops, pattern matching, cleanup and Char in an independent engine.
+The largest fixture crosses the former 1023-byte output limit.
 The ELF object suite checked both Linux and both freestanding object variants.
 It linked seven Linux test images, including leaf-call shims for loop and
 unsigned programs on x64 and ARM64. The Mach-O entry suite checked eight

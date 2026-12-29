@@ -120,12 +120,13 @@ function Build-Wasm([string]$name, [string]$source, [string]$expected, [byte[]]$
     Verify-Wasm $name $image $expected
 }
 
-function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [int]$coverNotes) {
+function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [int]$coverNotes, [int]$minimumBytes) {
     $image = Join-Path $scratch "$name.wasm"
     $message = & $seed $frontend --emit-wasm $source $image
     $diagnostics = Check-CoverNotes $message $coverNotes
     Check ($LASTEXITCODE -eq 0 -and $diagnostics) "wasm32 $name diagnostic: $message"
     $bytes = [IO.File]::ReadAllBytes($image)
+    Check ($bytes.Length -ge $minimumBytes) "wasm32 $name did not produce the expected module size"
     Check ([BitConverter]::ToString($bytes, 0, 8) -ceq '00-61-73-6D-01-00-00-00') "wasm32 $name module header"
     Check ([BitConverter]::ToString($bytes) -cmatch '02-10-7F-01-7E-03-7F') "wasm32 $name local groups and runtime loop"
     Verify-Wasm $name $image $expected
@@ -226,6 +227,7 @@ try {
         @{ Name = 'bool-select-expression'; Expected = 42; Body = 'change n = 6; select n == 6 { false => { give 0; } true => { give 42; } }' }
         @{ Name = 'bool-select-covered'; Expected = 42; CoverNotes = 2; Body = 'change n: I32; select true { false => { n = 0; } true => { n = 42; } _ => {} } give n;' }
         @{ Name = 'runtime-long-entry'; Expected = 42; MinimumBytes = 337; Body = ('change n = -12;' + (' n += 2;' * 27) + ' give n;') }
+        @{ Name = 'runtime-large-entry'; Expected = 42; MinimumBytes = 512; WasmMinimumBytes = 1024; Body = ('change n = -34;' + (' n += 2;' * 38) + ' give n;') }
         @{ Name = 'defer-lifo'; Expected = 42; Body = 'change n = 0; { defer { n *= 2; } defer { n += 1; } n = 20; } give n;' }
         @{ Name = 'defer-return-value'; Expected = 42; Body = 'change n = 2; defer { n = 17 + (n / 2); } give n + 40;' }
         @{ Name = 'defer-return-trap'; Expected = 5; WasmResult = 'trap'; Body = 'change n = 2147483647; defer { n += 1; } give 42;' }
@@ -321,7 +323,7 @@ try {
     foreach ($case in $runtimeCases) {
         $expected = [string]$case.Expected
         if ($case.WasmResult) { $expected = $case.WasmResult }
-        Build-WasmRuntime $case.Name $case.Path $expected ([int]$case.CoverNotes)
+        Build-WasmRuntime $case.Name $case.Path $expected ([int]$case.CoverNotes) ([int]$case.WasmMinimumBytes)
     }
     Reject-Entry 'give 2147483648;' 'E3001'
     Reject-Entry 'value n: U32 = 42; give n;' 'E3001'
@@ -358,7 +360,8 @@ try {
     Reject-Entry 'select false { false => { give 42; } }' 'E3003' '*Bool*uncovered value true*'
     Reject-Entry 'select true { 1 => { give 0; } _ => { give 42; } }' 'E3001'
     Reject-Entry 'select true { ready => { ready = false; give 42; } }' 'E4004'
-    Reject-Entry ('change n = 0;' + (' n += 1;' * 38) + ' give n;') 'E5009'
+    Reject-Entry ('change n = 0;' + (' n += 1;' * 43) + ' give n;') 'E5009'
+    Reject-Entry ('change n = 0;' + (' n += 1;' * 43) + ' give n;') 'E5009' -Wasm
     Reject-Entry 'change n: I32; give n;' 'E4024' -Wasm
     Reject-Entry 'repeat false && 1 { give 0; } give 42;' 'E3001' -Wasm
     Reject-Entry 'select true { true => { give 42; } }' 'E3003' '*Bool*uncovered value false*' -Wasm

@@ -1120,7 +1120,7 @@ routine entryTrap(ctx, label: I64, code: I64) -> I64 {
     give entryReturn(ctx);
 }
 
-// request = [output path, source, HIR unit, reusable token storage, byte storage]
+// request = [output path, source, HIR unit, reusable token and end storage]
 expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
     value tree = request[2];
     select tree == 0 || tree[0] != 15 { true => { give -5001; } }
@@ -1165,8 +1165,7 @@ expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
     }
     value labels = output.entryBuffer();
     value fixups = output.entryBuffer();
-    change bytes = request[4];
-    bytes[0] = 0;
+    value bytes = output.entryCodeBuffer();
     value assembled = output.writeEntryCode(request[0], [state[0], request[3], labels, fixups, bytes], machine);
     select assembled {
         0 => { give 0; }

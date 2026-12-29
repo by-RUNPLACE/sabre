@@ -6,6 +6,10 @@ expose routine entryBuffer() -> I64 {
     give assembler.workspace();
 }
 
+expose routine entryCodeBuffer() -> I64 {
+    give assembler.codeWorkspace();
+}
+
 // Submit instruction records to the SABRE assembler. Only the process
 // return convention varies with the target.
 expose routine emitEntry(path: Text, result: I64, machine: I64, platform: I64) -> I64 {

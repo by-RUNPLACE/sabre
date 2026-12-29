@@ -113,11 +113,19 @@ expose routine wasmI32Module(buffer: I64, instructions: I64) -> I64 {
 
 // declarations is the encoded local declaration vector, including its count.
 expose routine wasmI32ModuleWithLocals(buffer, instructions, count: I64, declarations) -> I64 {
-    select count < 0 || count > len(instructions) { true => { give -1; } }
+    give wasmI32ModuleFrom(buffer, instructions, [0, count], declarations);
+}
+
+// region = [source offset, byte count]. A caller can reserve a prefix and
+// produce the header into the same buffer before moving the body forward.
+expose routine wasmI32ModuleFrom(buffer, instructions, region, declarations) -> I64 {
+    value start = region[0];
+    value count = region[1];
+    select start < 0 || count < 0 || count > len(instructions) - start { true => { give -1; } }
     value bodySize = len(declarations) + count + 1; // Includes the final end.
     value codeSize = 1 + ulebWidth(bodySize) + bodySize; // One function.
     value fileSize = 30 + ulebWidth(codeSize) + codeSize;
-    select len(buffer) < fileSize {
+    select len(buffer) < fileSize || (count != 0 && buffer == instructions && start < fileSize - count - 1) {
         true => { give -1; }
     }
 
@@ -133,7 +141,7 @@ expose routine wasmI32ModuleWithLocals(buffer, instructions, count: I64, declara
     o = writeBytes(buffer, o, declarations);
     change index = 0;
     repeat index < count {
-        o = writeByte(buffer, o, instructions[index]);
+        o = writeByte(buffer, o, instructions[start + index]);
         index = index + 1;
     }
     give writeByte(buffer, o, 11);
