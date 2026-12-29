@@ -135,7 +135,7 @@ source path. If there is no token or the file cannot be opened, the built-in
 program stays loaded; if `ReadFile` fails or reads zero bytes, `io_error`
 exits 2.
 
-The interpreter reads up to 262143 bytes of source from disk and rejects
+The interpreter reads up to 1048575 bytes of source from disk and rejects
 oversized files with E5009. A raw NUL in the file is a parse error. The
 disk buffer occupies a read/write, non-executable PE section. The built-in
 source and the native compiler still use the original 8192-byte slot.
@@ -490,12 +490,12 @@ block are parse errors while 95 pending blocks run.
 
 Image base `0x140000000`. `.text` loads at `0x140001000`, `.idata` at
 `0x140002000`. The zero-filled `.source` section starts at RVA `0x15000`
-and occupies `0x6B000` mapped bytes. The source buffer uses the first
-`0x40000` bytes, followed by `0x8000` bytes of routine tables and
-`0x4000` bytes of binding tables. The aligned heap occupies the final
-`0x10000` bytes from RVA `0x70000` to `0x80000`.
+and occupies `0x16B000` mapped bytes. It holds `0x8000` bytes of routine
+tables, `0x4000` bytes of binding tables and the `0x10000`-byte heap from
+RVA `0x70000` to `0x80000`. The disk source buffer starts at RVA `0x80000`
+and has `0x100000` bytes, including the source terminator.
 Section alignment is 0x1000, file alignment is 0x200, and
-`SizeOfImage` is 0x80000. The file remains 0x14200
+`SizeOfImage` is 0x180000. The file remains 0x14200
 bytes. The seed has a fixed image base.
 
 ## Imports
@@ -542,6 +542,7 @@ addresses are the ones the generated code actually references:
 | 0xBA00 | 8 | defer count |
 | 0xBA08 | 760 | defer block pointers (95 x 8; a 96th is a parse error) |
 | 0x70000 | 65536 | interpreter heap (bump allocator, grows upward) |
+| 0x80000 | 1048576 | disk source buffer with a terminating byte |
 | 0x6000 | 8 | routine count (capacity 512) |
 | 0x6008 | 102 | native x64 and ARM64 remainder emitters and quotient detours |
 | 0x55000 | 4096 | routine name pointers (512 x 8) |

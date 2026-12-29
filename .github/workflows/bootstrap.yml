@@ -291,13 +291,13 @@ jobs:
           limit_program='routine endOfSource() -> I32 { give 42; } unit main() -> I32 { give endOfSource(); }'
           {
             printf '/*'
-            head -c "$((262143 - ${#limit_program} - 4))" /dev/zero | tr '\0' x
+            head -c "$((1048575 - ${#limit_program} - 4))" /dev/zero | tr '\0' x
             printf '*/%s' "$limit_program"
           } > 'seed host/source limit.sabre'
           run_expect 42 ./seed-linux 'seed host/source limit.sabre'
           printf ' ' >> 'seed host/source limit.sabre'
           run_expect 1 ./seed-linux 'seed host/source limit.sabre' > 'seed host/source diagnostic'
-          grep -Fxq 'E5009: stage0 source beyond 262143 bytes' 'seed host/source diagnostic'
+          grep -Fxq 'E5009: stage0 source limit 1048575 bytes' 'seed host/source diagnostic'
 
           {
             printf 'unit main() -> I32 {'

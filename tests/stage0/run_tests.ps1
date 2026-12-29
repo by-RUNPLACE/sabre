@@ -1003,7 +1003,7 @@ $arg16 = (1..16 | ForEach-Object { "a$_" }) -join ' '
 $arg17 = (1..17 | ForEach-Object { "a$_" }) -join ' '
 $main42 = 'unit main() -> I32 { give 42; }'
 $limitProgram = 'routine endOfSource() -> I32 { give 42; } unit main() -> I32 { give endOfSource(); }'
-$maxSource = '/*' + ('x' * (262143 - $limitProgram.Length - 4)) + '*/' + $limitProgram
+$maxSource = '/*' + ('x' * (1048575 - $limitProgram.Length - 4)) + '*/' + $limitProgram
 $heap8191 = ('1,' * 8190) + '42'
 $heap8190 = ('1,' * 8189) + '42'
 $utf8Scalars = [string][char]0xE9 + [char]0x20AC + [char]::ConvertFromUtf32(0x1F600) + [char]::ConvertFromUtf32(0x10FFFF)
@@ -1033,8 +1033,8 @@ $argCases = @(
     @{ name = 'assignment from argc keeps r15'; source = 'unit main() -> I32 { change n = 0; n = argc(); give n; }'; args = 'p q'; exit = 2 },
     @{ name = 'source file over 4096 bytes'; source = $longSource; args = ''; exit = 300 }
     @{ name = 'disk source crosses the old 8192-byte boundary'; source = ('/*' + ('x' * 9000) + '/* nested */ tail */' + $main42); args = ''; exit = 42 }
-    @{ name = 'routine past old disk boundary runs in a 262143-byte source'; source = $maxSource; args = ''; exit = 42 }
-    @{ name = '262144-byte disk source is rejected'; source = ($maxSource + ' '); args = ''; exit = 1; output = 'E5009: stage0 source beyond 262143 bytes' }
+    @{ name = 'routine at end of a 1048575-byte disk source'; source = $maxSource; args = ''; exit = 42 }
+    @{ name = '1048576-byte disk source is rejected'; source = ($maxSource + ' '); args = ''; exit = 1; output = 'E5009: stage0 source limit 1048575 bytes' }
     @{ name = '8191-element array fills heap and supports last-index read'; source = "unit main() -> I32 { value a = [$heap8191]; give a[8190]; }"; args = ''; exit = 42 }
     @{ name = '8192-element array exceeds heap'; source = "unit main() -> I32 { value a = [$heap8191,1]; give 0; }"; args = ''; exit = 6; output = 'SABRE: heap exhausted' }
     @{ name = 'empty array length at heap frontier'; source = "unit main() -> I32 { value a = [$heap8190]; value empty = []; give len(empty); }"; args = ''; exit = 0 }

@@ -36,7 +36,8 @@ if ($Linux) {
     if ($seed.Length -ne 0x14200 -or $hostImage.Length -ne 0x1000 -or
         [BitConverter]::ToUInt32($seed, 0x15C) -ne 0x200 -or
         [BitConverter]::ToUInt32($seed, 0x184) -ne 0x1200 -or
-        [BitConverter]::ToUInt32($seed, 0x90) -ne 0x80000) {
+        [BitConverter]::ToUInt32($seed, 0x90) -ne 0x180000 -or
+        [BitConverter]::ToUInt64($hostImage, 0xA0) -ne 0x17E000) {
         throw 'The Linux host adapter requires the documented stage0 image layout'
     }
     $image = [byte[]]::new(0x15000)
