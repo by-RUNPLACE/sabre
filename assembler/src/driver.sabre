@@ -17,6 +17,8 @@ use sabre.assembler.memory as x64Memory;
 // R8D..R11D with an EAX source for compound assignment (ECX is scratch).
 // Nested x64 division uses XMM0 to preserve EAX without touching the stack.
 // ARM64 compare-with-minimum and remainder use volatile W13 as scratch.
+// 51 [save/restore, 0, 0] preserves the I32 return value across cleanup
+// in volatile XMM1 or W14, independent of arithmetic scratch registers.
 // Binary operations: add, sub, and, or, xor, cmp, mul (0..6).
 // Unary operations: checked negation, bitwise complement (0..1).
 // ARM64 multiply compares SMULL with the sign-extended low word, so its
@@ -140,6 +142,10 @@ routine i32InstructionSize(records, index: I64, machine: I64) -> I64 {
             select a < 0 || a > 1 || !registerFits(b, limit) || !registerFits(c, limit) {
                 true => { give -4; }
             }
+            give 4;
+        }
+        51 => {
+            select a != 0 && a != 1 { true => { give -4; } }
             give 4;
         }
         _ => { give -4; }
@@ -494,6 +500,7 @@ routine emitX64I32(out, records, index: I64) {
         }
         45 => { emitX64I32Division(out, b, a); }
         46 => { emitX64I32Shift(out, b, a); }
+        51 => { appendWord(out, 0xC86E0F66 + a * 0x100000, 4); } // MOVD XMM1,EAX and back
     }
 }
 
@@ -552,6 +559,7 @@ routine emitArm64I32(out, records, index: I64) {
         47 => {
             appendWord(out, arm64.encodeRegisterArithmetic(a, b, records[index + 3]), 4);
         }
+        51 => { appendWord(out, arm64.encodeMovWdWn(14 * (1 - a), 14 * a), 4); }
     }
 }
 

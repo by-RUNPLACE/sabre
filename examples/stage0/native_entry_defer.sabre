@@ -1,0 +1,8 @@
+unit main() -> I32 {
+    change result: I32;
+    repeat {
+        defer { result = 42; }
+        stop;
+    }
+    give result;
+}

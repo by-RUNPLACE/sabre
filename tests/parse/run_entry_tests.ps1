@@ -127,7 +127,7 @@ function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [i
     Check ($LASTEXITCODE -eq 0 -and $diagnostics) "wasm32 $name diagnostic: $message"
     $bytes = [IO.File]::ReadAllBytes($image)
     Check ([BitConverter]::ToString($bytes, 0, 8) -ceq '00-61-73-6D-01-00-00-00') "wasm32 $name module header"
-    Check ([BitConverter]::ToString($bytes) -cmatch '02-0B-7F-01-7E-03-7F') "wasm32 $name local groups and runtime loop"
+    Check ([BitConverter]::ToString($bytes) -cmatch '02-0C-7F-01-7E-03-7F') "wasm32 $name local groups and runtime loop"
     Verify-Wasm $name $image $expected
 }
 
@@ -167,6 +167,7 @@ try {
     $loop = Join-Path $root 'examples/stage0/native_entry_loop.sabre'
     $selection = Join-Path $root 'examples/stage0/native_entry_select.sabre'
     $boolean = Join-Path $root 'examples/stage0/native_entry_bool.sabre'
+    $cleanup = Join-Path $root 'examples/stage0/native_entry_defer.sabre'
     $overflow = Join-Path $scratch 'overflow.sabre'
     $division = Join-Path $scratch 'division.sabre'
     $negative = Join-Path $scratch 'negative.sabre'
@@ -221,6 +222,16 @@ try {
         @{ Name = 'bool-select-expression'; Expected = 42; Body = 'change n = 6; select n == 6 { false => { give 0; } true => { give 42; } }' }
         @{ Name = 'bool-select-covered'; Expected = 42; CoverNotes = 2; Body = 'change n: I32; select true { false => { n = 0; } true => { n = 42; } _ => {} } give n;' }
         @{ Name = 'runtime-long-entry'; Expected = 42; MinimumBytes = 337; Body = ('change n = -12;' + (' n += 2;' * 27) + ' give n;') }
+        @{ Name = 'defer-lifo'; Expected = 42; Body = 'change n = 0; { defer { n *= 2; } defer { n += 1; } n = 20; } give n;' }
+        @{ Name = 'defer-return-value'; Expected = 42; Body = 'change n = 2; defer { n = 17 + (n / 2); } give n + 40;' }
+        @{ Name = 'defer-return-trap'; Expected = 5; WasmResult = 'trap'; Body = 'change n = 2147483647; defer { n += 1; } give 42;' }
+        @{ Name = 'defer-skip-initializes'; Expected = 42; Body = 'change n: I32; repeat { defer { n = 42; } skip; } until n == 42; give n;' }
+        @{ Name = 'defer-select-binding'; Expected = 42; Body = 'change n: I32; select 42 { answer => { defer { n = answer; } } } give n;' }
+        @{ Name = 'defer-capture-at-exit'; Expected = 42; Body = 'change n: I32; change result = 0; { defer { result = n; } n = 42; } give result;' }
+        @{ Name = 'defer-nesting'; Expected = 42; Body = 'change n = 39; { defer { defer { n += 2; } n += 1; } } give n;' }
+        @{ Name = 'defer-lexical-capture'; Expected = 42; Body = 'change n = 0; value earlier = 40; { defer { n = earlier + 2; } value earlier = 0; } give n;' }
+        @{ Name = 'defer-sibling-return'; Expected = 42; Body = 'defer { value scratch = 0; } value result = 42; select 2 { 1 => { give result; } _ => { give result; } }' }
+        @{ Name = 'unsafe-scope-defer'; Expected = 42; Body = 'change n = 40; unsafe { defer { n += 2; } } give n;' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -235,6 +246,7 @@ try {
         Build-Entry $target runtime-loop $loop 42 -RequireBackEdge
         Build-Entry $target runtime-select $selection 42
         Build-Entry $target bool-select-exhaustive $boolean 42
+        Build-Entry $target defer-stop-initializes $cleanup 42
         foreach ($case in $runtimeCases) {
             Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn) -MinimumBytes ([int]$case.MinimumBytes)
         }
@@ -250,6 +262,7 @@ try {
     Build-WasmRuntime 'runtime-loop' $loop '42'
     Build-WasmRuntime 'runtime-select' $selection '42'
     Build-WasmRuntime 'bool-select-exhaustive' $boolean '42'
+    Build-WasmRuntime 'defer-stop-initializes' $cleanup '42'
     foreach ($case in $runtimeCases) {
         $expected = [string]$case.Expected
         if ($case.WasmResult) { $expected = $case.WasmResult }
@@ -294,6 +307,18 @@ try {
     Reject-Entry 'change n: I32; give n;' 'E4024' -Wasm
     Reject-Entry 'repeat false && 1 { give 0; } give 42;' 'E3001' -Wasm
     Reject-Entry 'select true { true => { give 42; } }' 'E3003' '*Bool*uncovered value false*' -Wasm
+    Reject-Entry 'defer { n = 42; } change n = 0; give n;' 'E2001'
+    Reject-Entry 'change n: I32; { defer { value copy = n; } } give 42;' 'E4024'
+    Reject-Entry 'change n: I32; defer { n = 42; } give n;' 'E4024'
+    Reject-Entry 'defer { give 42; } give 0;' 'E5001'
+    $never = Join-Path $scratch 'defer-never.sabre'
+    $neverBin = Join-Path $scratch 'defer-never.bin'
+    [IO.File]::WriteAllText($never, 'unit main() -> I32 { change n = 0; defer { repeat { n = 1; } } give 42; }', $utf8)
+    $message = & $seed $frontend --emit-entry x86_64-windows $never $neverBin
+    Check ($LASTEXITCODE -eq 0 -and -not $message) "diverging defer: $message"
+    $neverCode = [IO.File]::ReadAllBytes($neverBin)
+    Check ((Has-BackEdge $neverCode $false) -and $neverCode -notcontains 0xC3) 'diverging defer must loop without returning'
+    Write-Output 'PASS diverging cleanup omits the unreachable return'
     Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; give e;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
 } finally {

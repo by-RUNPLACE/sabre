@@ -102,6 +102,14 @@ offsets, is checked for validity, and contributes no code or initialization
 edges. The compiler intersects definite initialization across reachable arms
 that continue after the `select`.
 
+`defer` runs registered blocks in reverse order on normal scope exit and
+through `give`, `stop` and `skip`. A deferred block resolves names visible
+at registration and reads their values at cleanup. A `give` evaluates and
+saves its result before cleanup begins. Definite initialization includes
+assignments on cleanup edges. Control that escapes a deferred body is
+outside this subset. `unsafe` provides a scoped block here, while raw
+pointers and foreign operations remain outside the entry compiler.
+
 The runtime path uses four live local registers and three expression
 registers on both ISAs. Its bootstrap buffers hold 128 instruction and label
 records total and up to 511 output bytes. The image and object writers apply
@@ -117,6 +125,7 @@ Use `examples/stage0/native_entry_loop.sabre` to exercise a runtime loop.
 It adds seven six times and exits with 42. `native_entry_select.sabre` exits
 with 42 after initializing an I32 binding in a matched arm.
 `native_entry_bool.sabre` uses an exhaustive Boolean selection.
+`native_entry_defer.sabre` initializes the result on a `stop` cleanup edge.
 
 Use the same target at both steps. The supported targets are
 `x86_64-linux`, `aarch64-linux`, `x86_64-windows` and
@@ -148,7 +157,7 @@ bootstrap/stage0/seed.exe sabrec.sabre --emit-wasm examples/stage0/native_entry_
 
 This command emits a wasm32 module exporting `main() -> I32`. It shares
 the native entry subset's I32 and Bool checks, scoped locals, assignments,
-short-circuit guards, loops and `select`. The backend maps the entry's
+short-circuit guards, loops, `select` and scope cleanup. The backend maps the entry's
 registers to function locals and labeled control flow to a structured
 dispatcher. Checked arithmetic traps compile to `unreachable`. The module
 has no imports, memory or host runtime. The bootstrap limits the module to

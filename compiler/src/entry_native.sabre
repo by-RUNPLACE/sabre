@@ -7,7 +7,7 @@ use sabre.compiler.entry_wasm as wasmBackend;
 
 // ctx = [source, machine, platform, rows, state, locals]
 // state = [rows used, next label, live locals, overflow edge used, init mask,
-//          validation mode, divide-by-zero edge used]
+//          validation mode, divide-by-zero edge used, defer head, cleanup depth]
 // Labels 0 and 1 are reserved for overflow and divide-by-zero traps.
 // Validation mode 1 checks covered patterns and their ownership flow without
 // emitting code. Mode 2 validates names and types on other unreachable paths.
@@ -453,12 +453,14 @@ routine entryAssign(ctx, node) -> I64 {
 
 // Loop edges carry the intersection of definitely initialized slots along
 // their predecessors. -1 is the identity and also means no predecessor.
-// loop = [stop target, skip target, stop mask, skip mask].
+// loop = [stop target, skip target, stop mask, skip mask, enclosing defers].
 routine entryLoopControl(ctx, activeLoop, continuing: Bool) -> I64 {
     select activeLoop == 0 { true => { give -5001; } }
     change edges = activeLoop;
     change index = 0;
     select continuing { true => { index = 1; } }
+    value cleanup = entryDrain(ctx, edges[4]);
+    select cleanup != 0 { true => { give cleanup; } }
     edges[2 + index] = edges[2 + index] & ctx[4][4];
     value status = entryJump(ctx, edges[index]);
     select status < 0 { true => { give status; } }
@@ -472,7 +474,7 @@ routine entryLoop(ctx, node, depth: I64) -> I64 {
     value done = entryNewLabel(ctx);
     change next = head;
     select form == 2 { true => { next = entryNewLabel(ctx); } }
-    change edges = [done, next, -1, -1];
+    change edges = [done, next, -1, -1, ctx[4][7]];
     change state = ctx[4];
     value initial = state[4];
     value validation = state[5];
@@ -620,7 +622,7 @@ routine entryCoveredArm(ctx, arm, site) -> I64 {
     value activeLoop = site[2];
     change privateLoop = 0;
     select activeLoop != 0 {
-        true => { privateLoop = [activeLoop[0], activeLoop[1], -1, -1]; }
+        true => { privateLoop = [activeLoop[0], activeLoop[1], -1, -1, activeLoop[4]]; }
     }
     select validation == 0 { true => { state[5] = 1; } }
     value checked = entryArmBody(ctx, arm, [site[0], site[1], privateLoop]);
@@ -716,18 +718,86 @@ routine entrySelect(ctx, node, depth: I64, activeLoop) -> I64 {
     give entryLabel(ctx, done);
 }
 
+// A defer entry records the previous registration, its HIR body, the
+// visible-local frontier at registration and the enclosing lexical depth.
+routine entryRunDefer(ctx, deferred) -> I64 {
+    change context = ctx;
+    change state = ctx[4];
+    value savedLocals = ctx[5];
+    value savedCount = state[2];
+    value savedMask = state[4];
+    value savedHead = state[7];
+    value frontier = deferred[2];
+    value captureMask = (1 << frontier) - 1;
+    // Cleanup may use registers vacated by later bindings. Keep the lexical
+    // table for other branches, and retain initialization changes to captures.
+    context[5] = [savedLocals[0], savedLocals[1], savedLocals[2], savedLocals[3],
+        savedLocals[4], savedLocals[5], savedLocals[6], savedLocals[7]];
+    state[2] = frontier;
+    state[4] = savedMask & captureMask;
+    state[7] = deferred[0];
+    state[8] = state[8] + 1;
+    value cleaned = entryBlock(ctx, deferred[1], deferred[3], 0);
+    state[8] = state[8] - 1;
+    state[7] = savedHead;
+    state[4] = (savedMask & ~captureMask) | (state[4] & captureMask);
+    state[2] = savedCount;
+    context[5] = savedLocals;
+    give cleaned;
+}
+
+routine entryRegisterDefer(ctx, body, depth: I64) -> I64 {
+    change state = ctx[4];
+    value deferred = [state[7], body, state[2], depth];
+    value validation = state[5];
+    value initial = state[4];
+    // Resolve and type-check the body at registration. Check initialization
+    // only when lowering an exit that actually executes this cleanup.
+    state[5] = 2;
+    value checked = entryRunDefer(ctx, deferred);
+    state[4] = initial;
+    state[5] = validation;
+    select checked < 0 { true => { give checked; } }
+    state[7] = deferred;
+    give 0;
+}
+
+routine entryDrain(ctx, limit) -> I64 {
+    change current = ctx[4][7];
+    repeat current != limit {
+        select current == 0 { true => { give -5001; } }
+        value cleaned = entryRunDefer(ctx, current);
+        select cleaned != 0 { true => { give cleaned; } }
+        current = current[0];
+    }
+    give 0;
+}
+
+routine entryGive(ctx, node) -> I64 {
+    select ctx[4][8] != 0 { true => { give -5001; } }
+    select len(node) != 2 { true => { give -3001; } }
+    value result = entryExpression(ctx, node[1], 0);
+    select result < 0 { true => { give result; } }
+    select ctx[4][7] != 0 {
+        true => {
+            value saved = entryInstruction(ctx, [51, 0, 0, 0]);
+            select saved < 0 { true => { give saved; } }
+            value cleaned = entryDrain(ctx, 0);
+            select cleaned != 0 { true => { give cleaned; } }
+            value restored = entryInstruction(ctx, [51, 1, 0, 0]);
+            select restored < 0 { true => { give restored; } }
+        }
+    }
+    value exitCode = entryReturn(ctx);
+    select exitCode < 0 { true => { give exitCode; } }
+    give 1;
+}
+
 routine entryStatement(ctx, node, depth: I64, activeLoop) -> I64 {
     select node == 0 { true => { give -5001; } }
     select node[0] {
         9 => { give entryBlock(ctx, node, depth, activeLoop); }
-        10 => {
-            select len(node) != 2 { true => { give -3001; } }
-            value result = entryExpression(ctx, node[1], 0);
-            select result < 0 { true => { give result; } }
-            value exitCode = entryReturn(ctx);
-            select exitCode < 0 { true => { give exitCode; } }
-            give 1;
-        }
+        10 => { give entryGive(ctx, node); }
         11 => { give entryLoopControl(ctx, activeLoop, false); }
         12 => { give entryLoopControl(ctx, activeLoop, true); }
         16 => { give entryDeclareLocal(ctx, node, depth); }
@@ -735,6 +805,13 @@ routine entryStatement(ctx, node, depth: I64, activeLoop) -> I64 {
         18 => { give entryAssign(ctx, node); }
         19 => { give entryLoop(ctx, node, depth); }
         20 => { give entrySelect(ctx, node, depth, activeLoop); }
+        23 => {
+            select node[1] {
+                114 => { give entryBlock(ctx, node[2], depth, activeLoop); } // unsafe
+                115 => { give entryRegisterDefer(ctx, node[2], depth); } // defer
+            }
+            give -5001;
+        }
         _ => { give -5001; }
     }
 }
@@ -745,6 +822,7 @@ routine entryBlock(ctx, node, depth: I64, activeLoop) -> I64 {
     value outer = state[2];
     change items = node[1];
     value validation = state[5];
+    value deferBase = state[7];
     change terminated = 0;
     change edges = activeLoop;
     repeat items != 0 {
@@ -757,7 +835,7 @@ routine entryBlock(ctx, node, depth: I64, activeLoop) -> I64 {
                     true => {
                         state[5] = 2;
                         select activeLoop != 0 {
-                            true => { edges = [activeLoop[0], activeLoop[1], -1, -1]; }
+                            true => { edges = [activeLoop[0], activeLoop[1], -1, -1, activeLoop[4]]; }
                         }
                     }
                 }
@@ -765,6 +843,14 @@ routine entryBlock(ctx, node, depth: I64, activeLoop) -> I64 {
         }
         items = items[2];
     }
+    select terminated == 0 {
+        true => {
+            value cleaned = entryDrain(ctx, deferBase);
+            select cleaned < 0 { true => { give cleaned; } }
+            terminated = cleaned;
+        }
+    }
+    state[7] = deferBase;
     state[5] = validation;
     state[2] = outer;
     state[4] = state[4] & ((1 << outer) - 1);
@@ -792,7 +878,7 @@ expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
     select !spelling.isMain(request[1], tree[1]) || !spelling.isI32(request[1], tree[2]) {
         true => { give -3001; }
     }
-    value state = [0, 2, 0, 0, 0, 0, 0];
+    value state = [0, 2, 0, 0, 0, 0, 0, 0, 0];
     value locals = [0, 0, 0, 0, 0, 0, 0, 0];
     value ctx = [request[1], machine, platform, request[3], state, locals];
     value result = entryBlock(ctx, tree[3], 0, 0);

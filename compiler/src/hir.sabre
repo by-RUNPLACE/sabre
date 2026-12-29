@@ -29,6 +29,7 @@ expose routine hir_repeat() -> I64 { give 19; }
 expose routine hir_select() -> I64 { give 20; }
 expose routine hir_arm() -> I64 { give 21; }
 expose routine hir_wildcard() -> I64 { give 22; }
+expose routine hir_scoped() -> I64 { give 23; }
 
 // HIR kind for an AST expression or statement kind, or the error kind 0.
 // A jump (104) maps to 0 here: hir_jump_kind decides stop against skip.
@@ -52,6 +53,7 @@ expose routine hir_kind_of(kind: I64) -> I64 {
     select kind == 109 { 1 => { give hir_repeat(); } }
     select kind == 110 { 1 => { give hir_select(); } }
     select kind == 111 { 1 => { give hir_arm(); } }
+    select kind == 112 { 1 => { give hir_scoped(); } }
     select kind == 149 { 1 => { give hir_wildcard(); } }
     give hir_error();
 }
@@ -136,6 +138,7 @@ expose routine hir_lower(node: I64) -> I64 {
         }
     }
     select kind == 110 { 1 => { give [hir_select(), hir_lower(node[1]), lowerArms(node[2])]; } }
+    select kind == 112 { 1 => { give [hir_scoped(), node[1], hir_lower(node[2])]; } }
     select kind == 149 { 1 => { give [hir_wildcard()]; } }
     give hir_error();
 }
