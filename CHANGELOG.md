@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- `sabrec check` checks entry-unit names, types, pattern coverage and definite initialization without producing an artifact. It accepts up to 62 live source locals and does not apply the emitter's temporary or instruction limits.
 - The WebAssembly entry backend assigns dense block IDs and dispatches with a structured branch table. It reuses the frontend workspace for label and block metadata.
 - The entry compiler supports I64 and U64 literals across their full ranges, checked arithmetic, shifts, casts and pattern matching. Native code preserves wide local and temporary values, and WebAssembly uses I64 instructions and locals when required.
 - The assembler supports x64 32-bit register transfers to and from memory, plus AArch64 unsigned-offset byte, halfword, word and doubleword transfers. Tests verify exact scaled offsets and preservation of adjacent bytes.

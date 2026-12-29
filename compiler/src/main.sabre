@@ -10,6 +10,7 @@ use sabre.compiler.entry_native as generator;
 routine print_usage() -> I32 {
     console.write("sabrec - SABRE compiler (bootstrap)\n");
     console.write("usage: sabrec --tokens|--check-syntax <source.sabre>\n");
+    console.write("       sabrec check <source.sabre>\n");
     console.write("       sabrec --emit-entry <target> <source.sabre> <output.bin>\n");
     console.write("       sabrec --emit-wasm <source.sabre> <output.wasm>\n");
     console.write("options:\n");
@@ -17,6 +18,7 @@ routine print_usage() -> I32 {
     console.write("  --version        show version\n");
     console.write("  --tokens         print token kind, start and end byte offsets\n");
     console.write("  --check-syntax   parse a file using the bootstrap grammar subset\n");
+    console.write("  check            type-check and validate an entry unit\n");
     console.write("  --emit-entry     emit flat machine code for an entry unit\n");
     console.write("  --emit-wasm      emit a wasm32 module for an entry unit\n");
     give 0;
@@ -52,15 +54,19 @@ routine printTokens(tokens, ends, count: I64) {
     }
 }
 
-routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
+routine processEntry(source: Text, parsed, machine: I64, platform: I64) -> I32 {
     value tree = hir.hir_lower(parsed[0]);
-    value result = folding.foldMain(source, tree, parsed[1]);
+    value wasmTarget = machine == 32;
+    value checking = platform == 0 && !wasmTarget;
+    change result = 2147483650;
+    select !checking { true => { result = folding.foldMain(source, tree, parsed[1]); } }
     select result == 2147483650 {
         true => {
-            value wasm = machine == 32;
-            value request = [argv(3 - wasm), source, tree, parsed[1], parsed[2]];
+            change path = 0;
+            select !checking { true => { path = argv(3 - wasmTarget); } }
+            value request = [path, source, tree, parsed[1], parsed[2]];
             change convention = platform;
-            select wasm { true => { convention = 3; } } // Leaf return and unreachable trap.
+            select wasmTarget { true => { convention = 3; } } // Leaf return and unreachable trap.
             value status = generator.buildRuntimeEntry(request, machine, convention);
             select status {
                 0 => { give 0; }
@@ -70,7 +76,7 @@ routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
                 -3003 => { give 1; }
                 -4004 => { console.write("E4004: cannot assign to immutable binding\n"); }
                 -4024 => { console.write("E4024: use of uninitialized binding\n"); }
-                -5009 => { console.write("E5009: entry emission capacity exceeded\n"); }
+                -5009 => { console.write("E5009: entry workspace capacity exceeded\n"); }
                 _ => { console.write("E5001: unsupported entry form\n"); }
             }
             give 1;
@@ -125,7 +131,7 @@ routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I3
             give 1;
         }
     }
-    select machine != 0 { true => { give emit(source, [tree, tokens, ends], machine, platform); } }
+    select machine != 0 { true => { give processEntry(source, [tree, tokens, ends], machine, platform); } }
     give 0;
 }
 
@@ -143,6 +149,7 @@ unit main() -> I32 {
             select argv(0) {
                 "--tokens" => { give sourceCommand(argv(1), true, 0, 0); }
                 "--check-syntax" => { give sourceCommand(argv(1), false, 0, 0); }
+                "check" => { give sourceCommand(argv(1), false, 62, 0); }
             }
         }
         3 => {

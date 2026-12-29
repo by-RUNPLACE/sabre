@@ -7,7 +7,7 @@ use sabre.compiler.lexer as scanner;
 use sabre.compiler.entry_emit as output;
 use sabre.compiler.entry_wasm as wasmBackend;
 
-// ctx = [source, machine, platform, rows, state, locals, result type]
+// ctx = [source, machine, platform, rows, state, locals, result type, check only]
 // state = [rows used, next label, live locals, overflow edge used, init mask,
 //          validation mode, divide-by-zero edge used, defer head, cleanup depth,
 //          invalid-cast edge used]
@@ -435,7 +435,7 @@ routine entryUnary(ctx, node, temporary: I64, type: I64) -> I64 {
 
 routine entryExpression(ctx, node, temporary: I64, type: I64) -> I64 {
     select node == 0 { true => { give -5001; } }
-    select temporary >= 3 { true => { give -5009; } }
+    select temporary >= 3 && !ctx[7] { true => { give -5009; } }
     value register = temporary;
     select node[0] {
         1 => { give entryTypedLocal(ctx, node[1], register, type); }
@@ -654,7 +654,7 @@ routine entryBranch(ctx, condition, destination: I64, temporary: I64) -> I64 {
             change register = entryLocalRegister(ctx, slot);
             select entryUsesXmm(ctx, slot) {
                 true => {
-                    select temporary >= 3 { true => { give -5009; } }
+                    select temporary >= 3 && !ctx[7] { true => { give -5009; } }
                     value loaded = entryTransferLocal(ctx, slot, temporary, false);
                     select loaded < 0 { true => { give loaded; } }
                     register = temporary;
@@ -710,7 +710,7 @@ routine entryBranch(ctx, condition, destination: I64, temporary: I64) -> I64 {
 routine entryTypedValue(ctx, node, temporary: I64, type: I64) -> I64 {
     select entryIntegerWidth(type) != 0 { true => { give entryExpression(ctx, node, temporary, type); } }
     select node == 0 { true => { give -3001; } }
-    select temporary >= 3 { true => { give -5009; } }
+    select temporary >= 3 && !ctx[7] { true => { give -5009; } }
     select node[0] == 25 { true => { give entryCast(ctx, node, temporary, type); } }
     select type == 3 {
         true => {
@@ -1209,7 +1209,31 @@ routine entrySelect(ctx, node, depth: I64, activeLoop) -> I64 {
     give entryLabel(ctx, done);
 }
 
-routine entryLocals() -> I64 {
+routine entryLocals(checking: Bool) -> I64 {
+    // The check mode uses the same definite-initialization mask with room
+    // for 62 source locals, independent of the physical register set.
+    select checking {
+        true => {
+            give [
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0
+            ];
+        }
+    }
     give [
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
@@ -1229,9 +1253,9 @@ routine entryRunDefer(ctx, deferred) -> I64 {
     value captureMask = (1 << frontier) - 1;
     // Cleanup may use registers vacated by later bindings. Keep the lexical
     // table for other branches, and retain initialization changes to captures.
-    change copied = entryLocals();
+    change copied = entryLocals(ctx[7]);
     change field = 0;
-    repeat field < len(copied) { copied[field] = savedLocals[field]; field = field + 1; }
+    repeat field < frontier * 4 { copied[field] = savedLocals[field]; field = field + 1; }
     context[5] = copied;
     state[2] = frontier;
     state[4] = savedMask & captureMask;
@@ -1385,7 +1409,7 @@ routine entryTrap(ctx, label: I64, code: I64) -> I64 {
     give entryReturn(ctx);
 }
 
-// request = [output path, source, HIR unit, reusable token and end storage]
+// request = [output path or zero for check, source, HIR unit, token and end storage]
 expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
     value tree = request[2];
     select tree == 0 || tree[0] != 15 { true => { give -5001; } }
@@ -1393,9 +1417,10 @@ expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
     select !spelling.isMain(request[1], tree[1]) || type < 0 {
         true => { give -3001; }
     }
-    value state = [0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
-    value locals = entryLocals();
-    value ctx = [request[1], machine, platform, request[3], state, locals, type];
+    value checking = request[0] == 0;
+    value state = [0, 3, 0, 0, 0, checking, 0, 0, 0, 0];
+    value locals = entryLocals(checking);
+    value ctx = [request[1], machine, platform, request[3], state, locals, type, checking];
     value result = entryBlock(ctx, tree[3], 0, 0);
     select result < 0 { true => { give result; } }
     select result == 0 {
@@ -1407,6 +1432,7 @@ expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
             select returned < 0 { true => { give returned; } }
         }
     }
+    select checking { true => { give 0; } }
     select state[3] != 0 {
         true => {
             value trap = entryTrap(ctx, 0, 5);

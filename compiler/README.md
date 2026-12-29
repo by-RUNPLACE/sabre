@@ -73,6 +73,21 @@ are defined in `src/token.sabre`. Punctuation and operators use the ids
 in `src/lexer.sabre`. On lexical or syntax failure the command prints
 the diagnostic identifier and byte offset and exits 1.
 
+### Semantic checking
+
+`sabrec check <source.sabre>` runs the entry subset's name resolution, type
+checks, pattern coverage and definite-initialization analysis without creating
+an output file. The check accepts 62 live source locals and is independent of
+the register and instruction capacities of the native emitter. Compile-time
+errors exit 1, and checked operations that can trap at runtime are valid source.
+
+```powershell
+bootstrap/stage0/seed.exe sabrec.sabre check examples/stage0/native_entry_wide.sabre
+```
+
+The command currently checks a single `unit main` and emits text diagnostics.
+Module analysis and JSON diagnostics remain pending.
+
 ### Native entry compilation
 
 `--emit-entry` compiles one zero-argument `unit main` returning I32 or Unit.

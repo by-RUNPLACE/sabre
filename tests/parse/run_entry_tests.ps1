@@ -100,6 +100,20 @@ function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*'
     Check (-not (Test-Path -LiteralPath $output)) 'rejected source produced entry code'
 }
 
+function Check-Entry([string]$name, [string]$body, [string]$diagnostic, [int]$coverNotes) {
+    $source = Join-Path $scratch 'checked.sabre'
+    [IO.File]::WriteAllText($source, "unit main() -> I32 { $body }", $utf8)
+    $before = @(Get-ChildItem -LiteralPath $scratch -File).Count
+    $message = & $seed $frontend check $source
+    if ($diagnostic) {
+        Check ($LASTEXITCODE -eq 1 -and $message -like "${diagnostic}:*") "check $name expected $diagnostic, got $message"
+    } else {
+        Check ($LASTEXITCODE -eq 0 -and (Check-CoverNotes $message $coverNotes)) "check $name diagnostic: $message"
+    }
+    Check (@(Get-ChildItem -LiteralPath $scratch -File).Count -eq $before) "check $name created output"
+    Write-Output "PASS check $name"
+}
+
 function Verify-Wasm([string]$name, [string]$image, [string]$expected) {
     if ($engine) {
         $result = & $engine.Source -e $wasmProbe $image
@@ -482,6 +496,18 @@ try {
     Write-Output 'PASS diverging cleanup omits the unreachable return'
     Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; change f = 6; change g = 7; change h = 8; change i = 9; give i;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
+
+    $bindings = (0..61 | ForEach-Object { "value n${_} = 1;" }) -join ' '
+    Check-Entry '62 source locals' "$bindings give n61;"
+    Check-Entry 'semantic local limit' "$bindings value extra = 1; give extra;" 'E5009'
+    Check-Entry 'nested expression beyond register count' 'value n: I64 = 6; give (n + (n + (n + (n + (n + (n + n)))))) as I32;'
+    Check-Entry 'body beyond assembler record count' ('change n = 0;' + (' n += 1;' * 43) + ' give n;')
+    Check-Entry 'valid program with a runtime trap' 'change n: U8 = 255; n += 1; give 42;'
+    Check-Entry 'definite initialization' 'change n: U64; give n as I32;' 'E4024'
+    Check-Entry 'immutable binding' 'value n: I64 = 1; n = 42; give n as I32;' 'E4004'
+    Check-Entry 'cleanup initializes a binding' 'change n: I64; { defer { n = 42; } } give n as I32;'
+    Check-Entry 'dead code still checks types' 'give 42; give false;' 'E3001'
+    Check-Entry 'match coverage warning' 'select true { false => { give 0; } true => { give 42; } _ => {} }' -coverNotes 2
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
     if ((Split-Path -Parent $resolvedScratch) -eq $tempRoot) {
