@@ -53,15 +53,9 @@ A module header names a module path, so it may be dotted. An executable unit
 name is a single identifier; a dotted name followed by `(` is ill-formed
 (E1001). `unit main;` is a module header named `main`, not an executable unit.
 
-The current grammar ([`grammar.ebnf`](grammar.ebnf)) has only
-
-```
-unit_decl = "unit", identifier, "(", [ parameters ], ")", [ "->", type ], block ;
-```
-
-so it does not yet contain the module-header form or dotted unit names. Until
-the grammar is extended, the module-header examples in this document are
-illustrative, and the executable-unit example is valid SABRE.
+The grammar distinguishes `module_header` from `unit_decl`. Headers may use
+dotted paths, while callable units have simple identifiers.
+[`grammar.ebnf`](grammar.ebnf)
 
 At most one module header is allowed per file. Two headers in one file, even
 with the same path, are E2012. The header MAY appear anywhere at the top level;

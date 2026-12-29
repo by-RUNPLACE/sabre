@@ -7,10 +7,11 @@ use sabre.compiler.lexer as scanner;
 use sabre.compiler.entry_emit as output;
 use sabre.compiler.entry_wasm as wasmBackend;
 use sabre.compiler.hir as checkHir;
+use sabre.compiler.entry_modules as entryModules;
 
 // ctx = [source, machine, platform, rows, state, locals, result type,
 //        check only, signatures, visible-local floor, inline call, quiet,
-//        function queue, current native function, Windows exit labels]
+//        function queue, current native function, Windows exit labels, module]
 // state = [rows used, next label, live locals, overflow edge used, init mask,
 //          validation mode, divide-by-zero edge used, defer head, cleanup depth,
 //          invalid-cast edge used, Windows trap propagation edge used]
@@ -542,30 +543,61 @@ routine entryAnnotationType(source: Text, start: I64) -> I64 {
     give -3001;
 }
 
-routine entryFindRoutine(source: Text, signatures, offset: I64) -> I64 {
+routine entryFindRoutine(source: Text, signatures, offset: I64, module) -> I64 {
     change signature = signatures;
     repeat signature != 0 {
-        select spelling.sameName(source, offset, signature[0]) { true => { give signature; } }
+        select signature[8][0] == module[0] && spelling.sameNameAcross(source, offset, module[1], signature[0]) {
+            true => { give signature; }
+        }
         signature = signature[4];
     }
     give 0;
 }
 
+routine entryQualifiedModule(ctx, node) -> I64 {
+    select node == 0 { true => { give 0; } }
+    select node[0] {
+        1 => { give entryModules.entryImport(ctx[15], node[1]); }
+        7 => {
+            value owner = entryQualifiedModule(ctx, node[1]);
+            select owner != 0 { true => { give entryModules.entryExportedImport(owner, ctx[0], node[2][1]); } }
+        }
+    }
+    give 0;
+}
+
 routine entryCallSignature(ctx, node) -> I64 {
-    select !ctx[7] && ctx[8] == 0 { true => { give -5001; } }
+    select ctx[15] == 0 { true => { give -5001; } }
     value callee = node[1];
-    select callee == 0 || callee[0] != 1 { true => { give -5001; } }
-    value name = callee[1];
-    select entryFindLocal(ctx, name) >= 0 { true => { give -3001; } }
-    value signature = entryFindRoutine(ctx[0], ctx[8], name);
+    select callee == 0 { true => { give -5001; } }
+    change module = ctx[15];
+    change name = 0;
+    select callee[0] {
+        1 => {
+            name = callee[1];
+            select entryFindLocal(ctx, name) >= 0 { true => { give -3001; } }
+        }
+        7 => {
+            module = entryQualifiedModule(ctx, callee[1]);
+            select module == 0 { true => { give -2001; } }
+            name = callee[2][1];
+        }
+        _ => { give -5001; }
+    }
+    value signature = entryFindRoutine(ctx[0], ctx[8], name, module);
     select signature == 0 { true => { give -2001; } }
+    select module[0] != ctx[15][0] && !signature[9] { true => { give -2014; } }
     give signature;
 }
 
-routine entryFindParameter(source: Text, parameters, offset: I64) -> I64 {
+routine entrySameRoutine(left, right) -> Bool {
+    give left[0] == right[0] && left[8][0] == right[8][0];
+}
+
+routine entryFindParameter(source: Text, parameters, offset: I64, definition: Text) -> I64 {
     change parameter = parameters;
     repeat parameter != 0 {
-        select spelling.sameName(source, offset, parameter[0]) { true => { give parameter; } }
+        select spelling.sameNameAcross(source, offset, definition, parameter[0]) { true => { give parameter; } }
         parameter = parameter[2];
     }
     give 0;
@@ -580,7 +612,7 @@ routine entryCallArguments(ctx, arguments, signature, placement: I64) -> I64 {
         change parameter = 0;
         select arg[2] >= 0 {
             true => {
-                parameter = entryFindParameter(ctx[0], signature[2], arg[2]);
+                parameter = entryFindParameter(ctx[0], signature[2], arg[2], signature[8][1]);
                 select parameter == 0 { true => { give -2001; } }
             }
             _ => {
@@ -633,7 +665,7 @@ routine entryTailReturn(ctx, node, inlineCall) -> I64 {
     change frame = inlineCall;
     value signature = entryCallSignature(ctx, node);
     select signature < 0 { true => { give signature; } }
-    select signature != frame[1] { true => { give 0; } }
+    select !entrySameRoutine(signature, frame[1]) { true => { give 0; } }
     change state = ctx[4];
     value outer = state[2];
     value reserved = entryReserveCallLocals(ctx, outer + signature[5]);
@@ -675,7 +707,7 @@ routine entryInlineCall(ctx, arguments, signature, temporary: I64) -> I64 {
     select temporary >= 3 { true => { give -5009; } }
     change ancestor = ctx[10];
     repeat ancestor != 0 {
-        select ancestor[1] == signature {
+        select entrySameRoutine(ancestor[1], signature) {
             true => {
                 select ctx[2] != 1 { true => { give -5010; } } // Retry with separate functions.
                 give -5001;
@@ -695,10 +727,12 @@ routine entryInlineCall(ctx, arguments, signature, temporary: I64) -> I64 {
     select supplied < 0 { true => { give supplied; } }
 
     change context = ctx;
-    value caller = [state[4], state[7], state[8], ctx[6], ctx[9], ctx[10]];
+    value caller = [state[4], state[7], state[8], ctx[6], ctx[9], ctx[10], ctx[0], ctx[15]];
     value join = entryNewLabel(ctx);
     state[7] = 0;
     state[8] = 0;
+    context[0] = signature[8][1];
+    context[15] = signature[8];
     context[6] = signature[1];
     context[9] = firstParameter;
     // [parent, signature, return label, result slot, parameter base,
@@ -732,6 +766,8 @@ routine entryInlineCall(ctx, arguments, signature, temporary: I64) -> I64 {
     context[6] = caller[3];
     context[9] = caller[4];
     context[10] = caller[5];
+    context[0] = caller[6];
+    context[15] = caller[7];
     give 0;
 }
 
@@ -1885,7 +1921,7 @@ routine entryCheckParameters(source: Text, parameters) -> I64 {
         value current = input[2];
         select current[1] != 0 || current[2][0] != 1 { true => { give -5001; } }
         value name = current[2][1];
-        select entryFindParameter(source, ordered, name) != 0 { true => { give -2015; } }
+        select entryFindParameter(source, ordered, name, source) != 0 { true => { give -2015; } }
         value type = entryAnnotationType(source, checkHir.hir_type_offset(current[3]));
         select type < 0 { true => { give type; } }
         select count >= 62 { true => { give -5009; } }
@@ -1905,27 +1941,41 @@ routine entryCheckParameters(source: Text, parameters) -> I64 {
 
 // Take all callable signatures before checking any body. A checked source
 // file may be a library, and a routine may refer forward or call itself.
-routine entrySignatures(source: Text, declarations) -> I64 {
-    change item = declarations;
-    change signatures = 0;
+routine entryModuleSignatures(module, known) -> I64 {
+    value source = module[1];
+    change item = module[2];
+    change signatures = known;
     repeat item != 0 {
         value declaration = item[3];
-        select declaration[0] == 119 && declaration[1] == 100 && item[1] == 0 {
+        select declaration[0] == 119 && (declaration[1] == 100 || declaration[1] == 108) {
             true => { item = item[1]; skip; }
         }
         select declaration[0] != 113 || declaration[3] != 0 { true => { give -5001; } }
         value name = declaration[2][1];
-        select entryFindRoutine(source, signatures, name) != 0 { true => { give -2015; } }
+        select entryFindRoutine(source, signatures, name, module) != 0 { true => { give -2015; } }
         value result = entryAnnotationType(source, checkHir.hir_type_offset(declaration[5]));
         select result < 0 { true => { give result; } }
         value parameters = entryCheckParameters(source, declaration[4]);
         select parameters < 0 { true => { give parameters; } }
-        select declaration[1] == 100 && spelling.isMain(source, name) {
+        select module[0] == 0 && declaration[1] == 100 && spelling.isMain(source, name) {
             true => {
                 select parameters[1] != 0 || (result != 1 && result != 3) { true => { give -3001; } }
             }
         }
-        signatures = [name, result, parameters[0], checkHir.hir_lower(declaration[6]), signatures, parameters[1], declaration[1] == 100, 0];
+        signatures = [name, result, parameters[0], checkHir.hir_lower(declaration[6]), signatures,
+            parameters[1], declaration[1] == 100, 0, module, item[2] == 109];
+        item = item[1];
+    }
+    give signatures;
+}
+
+routine entrySignatures(files) -> I64 {
+    change item = entryModules.indexEntryModules(files);
+    select item < 0 { true => { give item; } }
+    change signatures = 0;
+    repeat item != 0 {
+        signatures = entryModuleSignatures(item[0], signatures);
+        select signatures < 0 { true => { give signatures; } }
         item = item[1];
     }
     give signatures;
@@ -1936,6 +1986,8 @@ routine entryCheckRoutine(ctx, signature) -> I64 {
     change state = ctx[4];
     state[2] = 0;
     state[4] = 0;
+    context[0] = signature[8][1];
+    context[15] = signature[8];
     context[6] = signature[1];
     change parameter = signature[2];
     repeat parameter != 0 {
@@ -1951,7 +2003,7 @@ routine entryCheckRoutine(ctx, signature) -> I64 {
 
 routine entryCheckSignatures(source: Text, signatures) -> I64 {
     value state = [0, 3, 0, 0, 0, 1, 0, 0, 0, 0];
-    value ctx = [source, 62, 0, 0, state, entryLocals(true), 3, true, signatures, 0, 0, false, 0, 0];
+    value ctx = [source, 62, 0, 0, state, entryLocals(true), 3, true, signatures, 0, 0, false, 0, 0, 0, 0];
     change signature = signatures;
     repeat signature != 0 {
         value checked = entryCheckRoutine(ctx, signature);
@@ -1962,9 +2014,13 @@ routine entryCheckSignatures(source: Text, signatures) -> I64 {
 }
 
 expose routine checkEntryProgram(source: Text, declarations) -> I64 {
-    value signatures = entrySignatures(source, declarations);
+    give checkEntryFiles([source, declarations, 0]);
+}
+
+expose routine checkEntryFiles(files) -> I64 {
+    value signatures = entrySignatures(files);
     select signatures < 0 { true => { give signatures; } }
-    give entryCheckSignatures(source, signatures);
+    give entryCheckSignatures(files[0], signatures);
 }
 
 // request = [output path, source, HIR unit or declarations, token and end storage]
@@ -1975,20 +2031,25 @@ expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
     select !spelling.isMain(request[1], tree[1]) || type < 0 {
         true => { give -3001; }
     }
-    give writeEntryUnit(request, machine, platform, [tree[3], type + 3 * (type == 0), 0]);
+    give writeEntryUnit(request, machine, platform, [tree[3], type + 3 * (type == 0), 0, 0]);
 }
 
 expose routine buildEntryProgram(request, machine: I64, platform: I64) -> I64 {
+    value files = [request[1], request[2], 0];
+    give buildEntryFiles([request[0], request[1], files, request[3], request[4]], machine, platform);
+}
+
+expose routine buildEntryFiles(request, machine: I64, platform: I64) -> I64 {
     value source = request[1];
-    value signatures = entrySignatures(source, request[2]);
+    value signatures = entrySignatures(request[2]);
     select signatures < 0 { true => { give signatures; } }
     change signature = signatures;
     repeat signature != 0 {
-        select signature[6] && spelling.isMain(source, signature[0]) {
+        select signature[8][0] == 0 && signature[6] && spelling.isMain(source, signature[0]) {
             true => {
                 value checked = entryCheckSignatures(source, signatures);
                 select checked < 0 { true => { give checked; } }
-                value status = writeEntryUnit(request, machine, platform, [signature[3], signature[1], signatures]);
+                value status = writeEntryUnit(request, machine, platform, [signature[3], signature[1], signatures, signature[8]]);
                 select platform != 1 && (status == -5010 || status == -5009) {
                     true => { give writeEntryRoutines(request, machine, platform, [signatures, signature]); }
                 }
@@ -1997,7 +2058,7 @@ expose routine buildEntryProgram(request, machine: I64, platform: I64) -> I64 {
         }
         signature = signature[4];
     }
-    give -3001;
+    give -2018;
 }
 
 routine entryEmitBody(ctx, body) -> I64 {
@@ -2065,6 +2126,8 @@ routine entrySeparateRoutine(ctx, function) -> I64 {
     descriptor[1] = state[0];
     state[2] = 0;
     state[4] = 0;
+    context[0] = signature[8][1];
+    context[15] = signature[8];
     context[6] = signature[1];
     value wasmTarget = ctx[1] == 32;
     value windowsTarget = ctx[2] == 4;
@@ -2122,7 +2185,7 @@ routine writeEntryRoutines(request, machine: I64, platform: I64, program) -> I64
     signature[7] = mainFunction;
     value queue = [mainFunction, 1];
     value state = [0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    change ctx = [request[1], machine, platform, request[3], state, entryLocals(false), 3, false, program[0], 0, 0, true, queue, 0, 0];
+    change ctx = [request[1], machine, platform, request[3], state, entryLocals(false), 3, false, program[0], 0, 0, true, queue, 0, 0, 0];
     select platform == 2 {
         true => {
             // Linux enters at an aligned process stack with no return address.
@@ -2153,7 +2216,7 @@ routine writeEntryRoutines(request, machine: I64, platform: I64, program) -> I64
 routine writeEntryUnit(request, machine: I64, platform: I64, entryInfo) -> I64 {
     value state = [0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
     value hasSignatures = entryInfo[2] != 0;
-    value ctx = [request[1], machine, platform, request[3], state, entryLocals(false), entryInfo[1], false, entryInfo[2], 0, 0, hasSignatures, 0, 0];
+    value ctx = [request[1], machine, platform, request[3], state, entryLocals(false), entryInfo[1], false, entryInfo[2], 0, 0, hasSignatures, 0, 0, 0, entryInfo[3]];
     value generated = entryEmitBody(ctx, entryInfo[0]);
     select generated < 0 { true => { give generated; } }
     value traps = entryEmitTraps(ctx);

@@ -17,6 +17,7 @@ top_level       = visibility, declaration ;
 visibility      = [ "expose" | "private" ] ;
 
 declaration     = use_decl
+                | module_header
                 | alias_decl
                 | foreign_decl
                 | unit_decl
@@ -31,6 +32,7 @@ declaration     = use_decl
 
 use_decl        = "use", module_path, [ "as", identifier ], ";" ;
 module_path     = identifier, { ".", identifier } ;
+module_header   = "unit", module_path, ";" ;
 
 alias_decl      = "alias", identifier, [ generic_params ], "=", type, ";" ;
 

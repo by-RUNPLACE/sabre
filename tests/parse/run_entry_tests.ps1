@@ -62,12 +62,12 @@ function Test-WindowsEntry([string]$image, [string]$name, [int]$expected) {
     }
 }
 
-function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [int]$CoverNotes, [switch]$OnlyReturn, [int]$MinimumBytes) {
+function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [int]$CoverNotes, [switch]$OnlyReturn, [int]$MinimumBytes, [string[]]$Modules) {
     $windows = $target.EndsWith('-windows')
     $binary = Join-Path $scratch "$target-$name.bin"
     $extension = if ($windows) { 'exe' } else { 'elf' }
     $image = Join-Path $scratch "compiler-$name.$extension"
-    $message = & $seed $frontend --emit-entry $target $source $binary
+    $message = & $seed $frontend --emit-entry $target $source $binary @Modules
     $diagnostics = Check-CoverNotes $message $CoverNotes
     Check ($LASTEXITCODE -eq 0 -and $diagnostics) "$target compiler diagnostic: $message"
     $linker = if ($windows) { $pe } else { Join-Path $root 'linker/src/elf_image.sabre' }
@@ -95,9 +95,9 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     Write-Output "PASS $target $name compiled and linked"
 }
 
-function Build-PeEntry([string]$target, [string]$name, [string]$source, [int]$expected, [int]$frameCount) {
+function Build-PeEntry([string]$target, [string]$name, [string]$source, [int]$expected, [int]$frameCount, [string[]]$Modules) {
     $image = Join-Path $scratch "compiler-pe-$name.exe"
-    $message = & $seed $frontend --emit-pe $target $source $image
+    $message = & $seed $frontend --emit-pe $target $source $image @Modules
     Check ($LASTEXITCODE -eq 0 -and -not $message) "$target $name PE diagnostic: $message"
     $bytes = [IO.File]::ReadAllBytes($image)
     $arm = $target -eq 'aarch64-windows'
@@ -162,11 +162,11 @@ function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*'
     Reject-Program "unit main() $Signature { $body }" $diagnostic $details -Wasm:$Wasm
 }
 
-function Check-Program([string]$name, [string]$program, [string]$diagnostic, [int]$coverNotes) {
+function Check-Program([string]$name, [string]$program, [string]$diagnostic, [int]$coverNotes, [string[]]$Modules) {
     $source = Join-Path $scratch 'checked.sabre'
     [IO.File]::WriteAllText($source, $program, $utf8)
     $before = @(Get-ChildItem -LiteralPath $scratch -File).Count
-    $message = & $seed $frontend check $source
+    $message = & $seed $frontend check $source @Modules
     if ($diagnostic) {
         Check ($LASTEXITCODE -eq 1 -and $message -like "${diagnostic}:*") "check $name expected $diagnostic, got $message"
     } else {
@@ -200,9 +200,9 @@ function Build-Wasm([string]$name, [string]$source, [string]$expected, [byte[]]$
     Verify-Wasm $name $image $expected
 }
 
-function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [int]$coverNotes, [int]$minimumBytes, [int]$functionCount) {
+function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [int]$coverNotes, [int]$minimumBytes, [int]$functionCount, [string[]]$Modules) {
     $image = Join-Path $scratch "$name.wasm"
-    $message = & $seed $frontend --emit-wasm $source $image
+    $message = & $seed $frontend --emit-wasm $source $image @Modules
     $diagnostics = Check-CoverNotes $message $coverNotes
     Check ($LASTEXITCODE -eq 0 -and $diagnostics) "wasm32 $name diagnostic: $message"
     $bytes = [IO.File]::ReadAllBytes($image)
@@ -523,6 +523,35 @@ try {
         foreach ($target in $linuxTargets) { Build-Entry $target $case.Name $path $status }
         foreach ($target in $windowsTargets) { Build-PeEntry $target $case.Name $path $status $case.Count }
     }
+    $moduleExamples = Join-Path $root 'examples/stage0/modules'
+    $moduleMain = Join-Path $moduleExamples 'main.sabre'
+    $moduleFacade = Join-Path $moduleExamples 'facade.sabre'
+    $moduleMath = Join-Path $moduleExamples 'math.sabre'
+    $moduleFiles = @($moduleFacade, $moduleMath)
+    $parityMain = Join-Path $scratch 'parity-main.sabre'
+    $parityLibrary = Join-Path $scratch 'parity-math.sabre'
+    [IO.File]::WriteAllText($parityMain, 'unit parity; use parity.math; expose routine even(n: I32) -> Bool { select n { 0 => { give true; } _ => { give math.odd(n - 1); } } } unit main() -> I32 { select even(6) && math.odd(5) { true => { give 42; } false => { give 0; } } }', $utf8)
+    [IO.File]::WriteAllText($parityLibrary, 'unit parity.math; expose use parity as root; expose routine odd(n: I32) -> Bool { select n { 0 => { give false; } _ => { give root.even(n - 1); } } }', $utf8)
+    foreach ($target in ($windowsTargets + $linuxTargets)) {
+        Build-Entry $target 'module-reexports' $moduleMain 42 -Modules $moduleFiles
+    }
+    foreach ($target in $windowsTargets) {
+        Build-PeEntry $target 'module-mutual-recursion' $parityMain 42 3 -Modules @($parityLibrary)
+    }
+    foreach ($target in $linuxTargets) {
+        Build-Entry $target 'module-mutual-recursion' $parityMain 42 -Modules @($parityLibrary)
+    }
+    Build-WasmRuntime 'module-reexports' $moduleMain '42' 0 0 1 -Modules $moduleFiles
+    Build-WasmRuntime 'module-mutual-recursion' $parityMain '42' 0 0 3 -Modules @($parityLibrary)
+
+    Check-Program 'module header after a declaration' 'routine constant() -> I32 { give 42; } unit late.header;' ''
+    Check-Program 'module reexports and mixed sources' ([IO.File]::ReadAllText($moduleMain)) '' -Modules $moduleFiles
+    Check-Program 'module missing import' 'unit root; use nowhere;' 'E2010'
+    Check-Program 'module duplicate header' 'unit first; unit second;' 'E2012'
+    Check-Program 'module duplicate path across files' 'unit sabre.examples.modules.math;' 'E2012' -Modules @($moduleMath)
+    Check-Program 'module duplicate alias' 'use sabre.examples.modules.math as m; use sabre.examples.modules.math as m;' 'E2013' -Modules @($moduleMath)
+    Check-Program 'module private routine' 'use sabre.examples.modules.math; routine inspect_call() -> U64 { give math.add(40, 2); }' 'E2014' -Modules @($moduleMath)
+    Check-Program 'module unknown named parameter' 'use sabre.examples.modules.math; routine inspect_call() -> U64 { give math.combine(unknown: 2, base: 40); }' 'E2001' -Modules @($moduleMath)
     Reject-Program 'routine left() -> I32 { give right(); } routine right() -> I32 { give left(); } unit main() -> I32 { give left(); }' 'E5001'
     Reject-Program 'routine next(n: I32) -> I32 { select n { 0 => { give 42; } _ => { give 1 + next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001'
     Reject-Program 'routine next(n: I32) -> I32 { defer {} select n { 0 => { give 42; } _ => { give next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001'

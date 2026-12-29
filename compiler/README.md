@@ -75,7 +75,7 @@ the diagnostic identifier and byte offset and exits 1.
 
 ### Semantic checking
 
-`sabrec check <source.sabre>` resolves names and checks scalar types, calls,
+`sabrec check <source.sabre> [module.sabre ...]` resolves names and checks scalar types, calls,
 pattern coverage and definite initialization without creating an output file.
 It accepts 62 live source locals per routine and is independent of the native
 emitter's register and instruction capacities. Compile-time errors exit 1,
@@ -86,17 +86,29 @@ bootstrap/stage0/seed.exe sabrec.sabre check examples/stage0/native_entry_wide.s
 bootstrap/stage0/seed.exe sabrec.sabre check examples/stage0/check_routines.sabre
 ```
 
-The checker collects all routine and unit signatures in the file before
+The checker collects routine and unit signatures across the supplied files before
 checking bodies. Forward calls, recursive signatures and library files
 without a `main` are valid. It checks value parameters and evaluates argument
 types in source order. Named arguments bind the specified parameter, and
 positional arguments bind the next unused parameter in declaration order.
-Cross-file resolution, generic signatures and JSON diagnostics remain pending.
+When compiling several files, put the root source first and give each
+additional file a `unit` module header. A `use` path binds the last segment
+or the name after `as`, and calls may reach an exposed routine through an
+exposed module alias. The compiler checks the supplied sources and emits
+reachable routines. Package discovery, generic signatures and JSON diagnostics
+remain pending.
+
+```powershell
+bootstrap/stage0/seed.exe sabrec.sabre check examples/stage0/modules/main.sabre examples/stage0/modules/facade.sabre examples/stage0/modules/math.sabre
+```
+
+For `--emit-entry`, `--emit-wasm` and `--emit-pe`, place any additional source
+paths after the output argument.
 
 ### Native entry compilation
 
 `--emit-entry` compiles a zero-argument `unit main` returning I32 or Unit
-and any reachable same-file scalar routines it calls.
+and any reachable scalar routines in the root or imported sources.
 Omitting the result type, writing `-> Unit`, or writing `-> ()` selects Unit.
 A Unit entry returns status zero on `give;`, on a Unit-valued `give`, or on
 reaching the end of the body. The constant I32 path folds

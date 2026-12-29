@@ -1,0 +1,11 @@
+unit sabre.examples.modules;
+use sabre.examples.modules.facade;
+use sabre.examples.modules.facade.math as arithmetic;
+
+unit main() -> I32 {
+    value result = facade.math.combine(delta: 2, base: 0x100000028);
+    select result {
+        0x10000002a => { give arithmetic.status(result); }
+        _ => { give 0; }
+    }
+}

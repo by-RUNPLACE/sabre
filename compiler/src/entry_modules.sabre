@@ -1,0 +1,145 @@
+// Index explicitly supplied source modules before resolving any use declaration.
+unit sabre.compiler.entry_modules;
+use sabre.compiler.entry_fold as names;
+
+// A file is [source, AST declarations, next file]. A module stores its
+// ordinal, source, declarations, module path and resolved import list.
+routine moduleHeader(declarations) -> I64 {
+    change item = declarations;
+    change path = 0;
+    repeat item != 0 {
+        value header = item[3];
+        select header[0] == 119 && header[1] == 100 {
+            true => {
+                select path != 0 { true => { give -2012; } }
+                path = header[2];
+            }
+        }
+        item = item[1];
+    }
+    give path;
+}
+
+routine sameModulePath(left: Text, path, right: Text, other) -> Bool {
+    select path[0] != other[0] { true => { give false; } }
+    select path[0] == 31 {
+        true => { give sameModulePath(left, path[1], right, other[1]) && sameModulePath(left, path[2], right, other[2]); }
+    }
+    give names.sameNameAcross(left, path[1], right, other[1]);
+}
+
+routine exactModule(index, source: Text, path) -> I64 {
+    change item = index;
+    repeat item != 0 {
+        value candidate = item[0];
+        select candidate[3] != 0 && sameModulePath(source, path, candidate[1], candidate[3]) {
+            true => { give candidate; }
+        }
+        item = item[1];
+    }
+    give 0;
+}
+
+routine modulePathEnd(path) -> I64 {
+    select path[0] == 31 { true => { give path[2][1]; } }
+    give path[1];
+}
+
+// An alias is [source offset, target path, exposed, module, next, resolving].
+routine importBinding(module, source: Text, offset: I64) -> I64 {
+    change binding = module[4];
+    repeat binding != 0 {
+        select names.sameNameAcross(module[1], binding[0], source, offset) { true => { give binding; } }
+        binding = binding[4];
+    }
+    give 0;
+}
+
+expose routine entryImport(module, offset: I64) -> I64 {
+    value binding = importBinding(module, module[1], offset);
+    select binding != 0 { true => { give binding[3]; } }
+    give 0;
+}
+
+expose routine entryExportedImport(module, source: Text, offset: I64) -> I64 {
+    value binding = importBinding(module, source, offset);
+    select binding != 0 && binding[2] { true => { give binding[3]; } }
+    give 0;
+}
+
+routine collectEntryImports(module) -> I64 {
+    change scope = module;
+    value source = scope[1];
+    change item = scope[2];
+    repeat item != 0 {
+        value declaration = item[3];
+        select declaration[0] == 119 && declaration[1] == 108 {
+            true => {
+                value path = declaration[2];
+                change aliasOffset = modulePathEnd(path);
+                select declaration[3] != 0 { true => { aliasOffset = declaration[3][1]; } }
+                select importBinding(scope, source, aliasOffset) != 0 { true => { give -2013; } }
+                scope[4] = [aliasOffset, path, item[2] == 109, 0, scope[4], false];
+            }
+        }
+        item = item[1];
+    }
+    give 0;
+}
+
+routine resolveEntryPath(index, source: Text, path) -> I64 {
+    value existing = exactModule(index, source, path);
+    select existing != 0 { true => { give existing; } }
+    select path[0] != 31 { true => { give -2010; } }
+    value owner = resolveEntryPath(index, source, path[1]);
+    select owner < 0 { true => { give owner; } }
+    value binding = importBinding(owner, source, path[2][1]);
+    select binding == 0 || !binding[2] { true => { give -2010; } }
+    give resolveEntryBinding(owner[1], binding, index);
+}
+
+routine resolveEntryBinding(source: Text, binding, index) -> I64 {
+    change aliasValue = binding;
+    select aliasValue[3] != 0 { true => { give aliasValue[3]; } }
+    select aliasValue[5] { true => { give -2010; } }
+    aliasValue[5] = true;
+    value target = resolveEntryPath(index, source, aliasValue[1]);
+    aliasValue[5] = false;
+    select target < 0 { true => { give target; } }
+    aliasValue[3] = target;
+    give target;
+}
+
+expose routine indexEntryModules(files) -> I64 {
+    change file = files;
+    change index = 0;
+    change ordinal = 0;
+    repeat file != 0 {
+        value source = file[0];
+        value tree = file[1];
+        value path = moduleHeader(tree);
+        select path < 0 { true => { give path; } }
+        select path == 0 {
+            true => { select ordinal != 0 { true => { give -2010; } } }
+            _ => { select exactModule(index, source, path) != 0 { true => { give -2012; } } }
+        }
+        value module = [ordinal, source, tree, path, 0];
+        value imports = collectEntryImports(module);
+        select imports < 0 { true => { give imports; } }
+        index = [module, index];
+        ordinal = ordinal + 1;
+        file = file[2];
+    }
+    change item = index;
+    repeat item != 0 {
+        value module = item[0];
+        change binding = module[4];
+        repeat binding != 0 {
+            value resolved = resolveEntryBinding(module[1], binding, index);
+            select resolved < 0 { true => { give resolved; } }
+            binding = binding[4];
+        }
+        item = item[1];
+    }
+    give index;
+}

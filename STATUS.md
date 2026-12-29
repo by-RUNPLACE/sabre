@@ -20,8 +20,9 @@ assembler and linker → target runtime. Stage0's default mode directly
 evaluates source. In native mode it lowers a restricted source subset
 directly to instructions and does its own image layout and branch fixups.
 The SABRE-written entry compiler emits and runs entries with signed and
-unsigned 8-, 16-, 32- and 64-bit integers, Bool, Unit, Char, inlined same-file
-calls and direct tail recursion on x64, ARM64 and WebAssembly. It runs on the
+unsigned 8-, 16-, 32- and 64-bit integers, Bool, Unit, Char, inlined
+calls and direct tail recursion on x64, ARM64 and WebAssembly. It resolves
+scalar calls between explicitly supplied modules and runs on the
 stage0 interpreter. Windows PE, Linux ELF, Mach-O, freestanding ELF
 objects and WebAssembly also support separate scalar functions, including
 non-tail and mutual recursion.
@@ -31,11 +32,11 @@ non-tail and mutual recursion.
 | Subsystem | State | Details | Evidence |
 | --- | --- | --- | --- |
 | Language specification | IN DEVELOPMENT | draft 0.1: grammar, lexical, types, ownership, semantics, ABI, diagnostics, tooling | `specification/` |
-| stage0 seed (PE32+) | TESTED | 82432-byte (0x14200) hand-encoded PE, image 0x180000, Windows x64 | `bootstrap/stage0/README.md`, built-in exit 46 |
+| stage0 seed (PE32+) | TESTED | 82432-byte (0x14200) hand-encoded PE, image 0x300000, Windows x64 | `bootstrap/stage0/README.md`, built-in exit 46 |
 | stage0 seed (Linux ELF64) | TESTED | 86016-byte ELF image with a hand-encoded x64 host adapter and the shared machine-code seed. Arguments, file I/O, native compilation, assembly and linking passed on Linux x64. | `bootstrap/stage0/linux_x64.hex`, `.github/workflows/bootstrap.yml` |
 | stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 512 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped; patterns are `_`, integer/Text/Char/`true`/`false`/array literals, identifier bindings scoped to the arm and `Name.Case` variant paths); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads and direct field assignment; up to 4 types and 16 fields), basic variants (declarations, `Name.Case` tagged heap values, payload fields with positional/named construction and payload patterns in select; up to 4 types, 16 cases and 32 fields), contracts (declarations with required/default members and associated types, `extend Type conforms C` with conformance checking, method dispatch with `self`; up to 4 contracts and 16 members), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `()` unit literal (represented as 0), `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 512-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads up to 1048575 source bytes from a `.sabre` file, including paths with spaces, or uses the built-in source. | 736/736 tests in `tests/stage0/run_tests.ps1`; 197/197 spec cases in `tests/spec/run_spec_tests.ps1`; 30/30 programs in `tests/e2e/run_e2e_tests.ps1` |
 | Native compiler | IN DEVELOPMENT | `seed.exe --native` compiles a restricted I32 subset. The SABRE driver lowers typed entry programs through HIR and uses the SABRE assembler for scalar arithmetic, control flow, deferred cleanup, inlined calls and separate recursive functions on x64 and AArch64. Its `--emit-pe` path links Windows frames with unwind metadata. General checked IR and the external function ABI remain pending. | `bootstrap/stage0/README.md`, `compiler/README.md`, `selfhost/` |
-| Type checker | IN DEVELOPMENT | `sabrec check` resolves names and signatures across a file. It checks scalar types, positional and named routine calls, pattern coverage and definite initialization without generating code. General rule and unification units remain separate. | `compiler/src/entry_native.sabre`, `compiler/src/typecheck*.sabre`, `selfhost/typecheck*.sabre` |
+| Type checker | IN DEVELOPMENT | `sabrec check` resolves names and signatures in explicitly supplied modules, including qualified imports, re-exports and routine visibility. It checks scalar types, positional and named routine calls, pattern coverage and definite initialization without generating code. General rule and unification units remain separate. | `compiler/src/entry_modules.sabre`, `compiler/src/entry_native.sabre`, `compiler/src/typecheck*.sabre`, `selfhost/typecheck*.sabre` |
 | Ownership / borrow checker | IN DEVELOPMENT | Native I32 locals have definite-initialization checks. State, region and error helpers are separate; a whole-program checker is pending. | `bootstrap/stage0/seed.hex`, `compiler/src/ownership.sabre`, `specification/borrowck.md` |
 | IR and optimizer | IN DEVELOPMENT | AST/HIR/SIR structures, lowering, optimizer and cache helpers. No whole-program lowering or optimizer integration. | `compiler/src/hir.sabre`, `sir_lower.sabre`, `optimizer.sabre`, `incremental.sabre` |
 | Object writer / linker | IN DEVELOPMENT | SABRE ELF64 and PE32+ writers link raw x64 and AArch64 entry streams. The PE writer also links compiler-produced functions with `.pdata` and `.xdata`. The ELF linker resolves `_start` from a SABRE single-text object and packages the executable. General relocations, multi-object linking and runtime integration are pending. | `linker/src/`, `tests/linker/` |
@@ -55,8 +56,8 @@ non-tail and mutual recursion.
 
 ## Current verification
 
-The SABRE-written entry compiler linked 199 fixtures per Windows target and
-198 per Linux target in `tests/parse/run_entry_tests.ps1`. It ran the 199
+The SABRE-written entry compiler linked 201 fixtures per Windows target and
+200 per Linux target in `tests/parse/run_entry_tests.ps1`. It ran the 201
 Windows x64 outputs locally, including the framed PE programs.
 The suite checks machine-code back edges, overflow, scope, first-match order,
 non-exhaustiveness, covered arms, short-circuiting guards, definite
@@ -66,8 +67,8 @@ Unit entry status, Char escape equivalence and Unicode scalar order, integer
 arithmetic and pattern matching at four widths, checked scalar casts,
 inlined calls with named arguments and scoped cleanup, direct tail recursion,
 and validation of unreachable code without emission. The same suite executes
-199 WebAssembly modules in an independent engine, including direct and mutual
-recursion with independent frames and checked operations in recursive bodies.
+201 WebAssembly modules in an independent engine, including recursion across
+files, re-exported routines and checked operations in recursive bodies.
 [Entry compiler](compiler/README.md#native-entry-compilation)
 
 The Windows seed exited 46. The native suite passed 129 checks covering Windows x64
@@ -90,8 +91,10 @@ programs from the SABRE compiler.
 The Mach-O suite checked both relocatable object layouts, their symbol and
 relocation tables, and input rejection without buffer writes. The hosted
 macOS job inspected both objects with `otool` and `nm`.
-The executable suite locally verified the Mach-O entry bytes and every SHA-256
-page hash in four generated programs per architecture.
+The macOS Intel and ARM64 runners verified signatures and executed four
+programs each. The local suite also verifies the Mach-O entry bytes and each
+SHA-256 page hash of the cross-module fixture.
+[Mach-O execution on both hosted architectures](https://github.com/by-RUNPLACE/sabre/actions/runs/52630987838)
 Changing the PE OS and subsystem versions from 6.0 to 10.0 in a working
 leaf image reproduced `0xC000007B`. The seed compiler uses the tested 6.0
 fields, writes the linker version and calculates the checksum after
@@ -157,14 +160,13 @@ rebuilds have separate acceptance criteria and remain pending.
   ignored. Instantiation, pointers, full module resolution, `within`,
   `parallel` and meta are pending.
 - `use` resolves up to 64 aliases within one source file. A private routine is
-  reachable through its own module alias. Loading and linking separate modules
-  are pending. Stage0 also accepts `unit dotted.name;`, a header form missing
-  from the `unit_decl` production.
+  reachable through its own module alias. Stage0 evaluates concatenated source.
+  The SABRE compiler resolves separately supplied modules for its scalar subset.
 - `()` parses as the unit literal but is represented as the integer 0; stage0
   has no `Unit` type.
 - Arrays are literals, indexing and element assignment only: indexing and
   element assignment are bounds checked against the array heap (a base outside
-  it is rejected), and an allocation that would pass the 65536-byte heap end
+  it is rejected), and an allocation that would pass the 1048576-byte heap end
   prints `SABRE: heap exhausted` and exits 6. There is no heap reclamation, so
   a loop that allocates eventually exhausts the heap. Escaped `Text` literals
   also allocate from this heap.
@@ -195,14 +197,14 @@ rebuilds have separate acceptance criteria and remain pending.
   routine: a text descriptor yields its byte length, a pointer in the array
   heap yields its element count, and any other value is a parse error. The
   classification is by pointer range (text descriptors
-  0x140002000..0x140005000, array heap 0x140070000..0x140080000).
+  0x140002000..0x140005000, array heap 0x140200000..0x140300000).
 - `&&`/`||` use truthiness (any non-zero value is true) because stage0 has no
   `Bool` type or type checker; the specification requires `Bool` conditions.
   A short-circuited operand is scanned, not parsed, so a syntax error inside it
   is not diagnosed.
 - `file.save`/`file.read` have no append, delete, exists or directory
   operations; paths are limited to 259 bytes (a longer path is a parse
-  error); `file.read` takes at most the remaining 64 KiB heap and truncates a
+  error); `file.read` takes at most the remaining 1 MiB heap and truncates a
   larger file without a diagnostic; Win32 failures print `SABRE: io error`
   and exit 2; the module name is not validated (`file.write`/`console.read`
   are accepted); the path scratch buffer at 0x7408 is shared with
@@ -292,6 +294,7 @@ be accepted by the seed while violating draft typing or ownership rules.
 - [ ] compiler and conformance programs build and run on Windows x64 and ARM64
 - [ ] compiler and conformance programs build and run on Linux x64 and AArch64
 - [ ] compiler emits conforming macOS programs for x64 and ARM64 and they run under the macOS loader
+- [x] signed scalar Mach-O entries and recursive routines run on macOS x64 and ARM64
 - [x] 8-, 16-, 32- and 64-bit integer, Bool, Unit and Char entry programs compile to WebAssembly and run in an engine
 - [ ] full-program WebAssembly compilation and runtime conformance
 - [ ] freestanding x64 programs build and run without a hosted runtime

@@ -20,12 +20,17 @@ routine nameByte(current: I64) -> Bool {
 }
 
 expose routine sameName(source: Text, left: I64, right: I64) -> Bool {
+    give sameNameAcross(source, left, source, right);
+}
+
+expose routine sameNameAcross(source: Text, left: I64, other: Text, right: I64) -> Bool {
+    select left < 0 || right < 0 { true => { give false; } }
     change i = 0;
     repeat nameByte(octet(source, left + i)) {
-        select octet(source, left + i) != octet(source, right + i) { true => { give false; } }
+        select octet(source, left + i) != octet(other, right + i) { true => { give false; } }
         i = i + 1;
     }
-    give !nameByte(octet(source, right + i));
+    give !nameByte(octet(other, right + i));
 }
 
 expose routine isI32(source: Text, start: I64) -> Bool {

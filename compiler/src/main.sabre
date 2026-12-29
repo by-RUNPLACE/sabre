@@ -10,10 +10,10 @@ use sabre.compiler.entry_native as generator;
 routine print_usage() -> I32 {
     console.write("sabrec - SABRE compiler (bootstrap)\n");
     console.write("usage: sabrec --tokens|--check-syntax <source.sabre>\n");
-    console.write("       sabrec check <source.sabre>\n");
-    console.write("       sabrec --emit-entry <target> <source.sabre> <output.bin>\n");
-    console.write("       sabrec --emit-pe <windows-target> <source.sabre> <output.exe>\n");
-    console.write("       sabrec --emit-wasm <source.sabre> <output.wasm>\n");
+    console.write("       sabrec check <source.sabre> [module.sabre ...]\n");
+    console.write("       sabrec --emit-entry <target> <source.sabre> <output.bin> [module.sabre ...]\n");
+    console.write("       sabrec --emit-pe <windows-target> <source.sabre> <output.exe> [module.sabre ...]\n");
+    console.write("       sabrec --emit-wasm <source.sabre> <output.wasm> [module.sabre ...]\n");
     console.write("options:\n");
     console.write("  -h, --help       show this help\n");
     console.write("  --version        show version\n");
@@ -60,7 +60,12 @@ routine reportEntryStatus(status: I64) -> I32 {
     select status {
         0 => { give 0; }
         -2001 => { console.write("E2001: unknown name\n"); }
+        -2010 => { console.write("E2010: module not found in the supplied sources\n"); }
+        -2012 => { console.write("E2012: duplicate module header or path\n"); }
+        -2013 => { console.write("E2013: duplicate module import alias\n"); }
+        -2014 => { console.write("E2014: routine is private to its module\n"); }
         -2015 => { console.write("E2015: duplicate name in declaration or call\n"); }
+        -2018 => { console.write("E2018: root module is missing unit main\n"); }
         -3001 => { console.write("E3001: invalid type or out-of-range literal\n"); }
         -3003 => { give 1; }
         -3028 => { console.write("E3028: argument count does not match the routine signature\n"); }
@@ -108,33 +113,60 @@ routine processEntry(source: Text, parsed, machine: I64, platform: I64) -> I32 {
     give 0;
 }
 
-routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I32 {
-    value source = file.read(path);
+routine lexSource(source: Text, tokens, ends) -> I64 {
     select len(source) > 8192 {
-        true => { console.write("E5009: source exceeds 8192 bytes\n"); give 1; }
+        true => { console.write("E5009: source exceeds 8192 bytes\n"); give -1; }
     }
     value input = scanner.lexInput(source);
-    value tokens = native.entryBuffer();
-    value ends = native.entryBuffer();
     value count = scanner.lex(input, tokens, ends);
-    select count < 0 { true => { lexicalDiagnostic(count, input.start); give 1; } }
-    select dump { true => { printTokens(tokens, ends, count); give 0; } }
+    select count < 0 { true => { lexicalDiagnostic(count, input.start); } }
+    give count;
+}
 
+routine parseSource(tokens) -> I64 {
     value ctx = [0, tokens, 0];
-    value checking = machine == 62 && platform == 0;
     value tree = parser.parseFile(ctx);
     select tree == -1 {
         true => {
             console.write("E1001: unexpected token at byte ");
             console.write(tokens[ctx[0]] >> 8);
             console.write("\n");
-            give 1;
         }
     }
-    select checking { true => { give reportEntryStatus(generator.checkEntryProgram(source, tree)); } }
+    give tree;
+}
+
+routine appendEntryFiles(root, first: I64, tokens, ends) -> I64 {
+    change last = root;
+    change index = first;
+    repeat index < argc() {
+        value source = file.read(argv(index));
+        select lexSource(source, tokens, ends) < 0 { true => { give -1; } }
+        value tree = parseSource(tokens);
+        select tree == -1 { true => { give -1; } }
+        value file = [source, tree, 0];
+        last[2] = file;
+        last = file;
+        index = index + 1;
+    }
+    give 0;
+}
+
+routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I32 {
+    value source = file.read(path);
+    value tokens = native.entryBuffer();
+    value ends = native.entryBuffer();
+    value count = lexSource(source, tokens, ends);
+    select count < 0 { true => { give 1; } }
+    select dump { true => { printTokens(tokens, ends, count); give 0; } }
+    value tree = parseSource(tokens);
+    select tree == -1 { true => { give 1; } }
+    value checking = machine == 62 && platform == 0;
+    value wasmTarget = machine == 32;
+    value firstModule = 4 - wasmTarget - 2 * checking;
     select machine != 0 {
         true => {
-            select platform != 4 && tree != 0 && tree[1] == 0 && tree[2] == 0 {
+            select !checking && argc() == firstModule && platform != 4 && tree != 0 && tree[1] == 0 && tree[2] == 0 {
                 true => {
                     value declaration = tree[3];
                     select declaration[0] == 113 && declaration[1] == 100 && declaration[4] == 0 {
@@ -145,16 +177,19 @@ routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I3
                     }
                 }
             }
-            value wasmTarget = machine == 32;
-            value request = [argv(3 - wasmTarget), source, tree, tokens, ends];
-            give reportEntryStatus(generator.buildEntryProgram(request, machine, platform + 3 * wasmTarget));
+            value files = [source, tree, 0];
+            select appendEntryFiles(files, firstModule, tokens, ends) < 0 { true => { give 1; } }
+            select checking { true => { give reportEntryStatus(generator.checkEntryFiles(files)); } }
+            value request = [argv(3 - wasmTarget), source, files, tokens, ends];
+            give reportEntryStatus(generator.buildEntryFiles(request, machine, platform + 3 * wasmTarget));
         }
     }
     give 0;
 }
 
 unit main() -> I32 {
-    select argc() {
+    value count = argc();
+    select count {
         0 => { give print_usage(); }
         1 => {
             select argv(0) {
@@ -167,15 +202,13 @@ unit main() -> I32 {
             select argv(0) {
                 "--tokens" => { give sourceCommand(argv(1), true, 0, 0); }
                 "--check-syntax" => { give sourceCommand(argv(1), false, 0, 0); }
-                "check" => { give sourceCommand(argv(1), false, 62, 0); }
             }
         }
-        3 => {
-            select argv(0) == "--emit-wasm" {
-                true => { give sourceCommand(argv(1), false, 32, 0); }
-            }
-        }
-        4 => {
+    }
+    select count >= 2 && argv(0) == "check" { true => { give sourceCommand(argv(1), false, 62, 0); } }
+    select count >= 3 && argv(0) == "--emit-wasm" { true => { give sourceCommand(argv(1), false, 32, 0); } }
+    select count >= 4 {
+        true => {
             select argv(0) == "--emit-pe" {
                 true => {
                     select argv(1) {

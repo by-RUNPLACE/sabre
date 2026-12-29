@@ -1,0 +1,13 @@
+unit sabre.examples.modules.math;
+
+routine add(base: U64, delta: U64) -> U64 {
+    give base + delta;
+}
+
+expose routine combine(base: U64, delta: U64) -> U64 {
+    give add(base, delta);
+}
+
+expose routine status(value_to_return: U64) -> I32 {
+    give value_to_return as I32;
+}

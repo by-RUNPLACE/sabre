@@ -8,7 +8,7 @@ $units = @(
     'linker/src/image_build.sabre', 'linker/src/pe_image.sabre',
     'compiler/src/keyword.sabre', 'compiler/src/lexer.sabre', 'compiler/src/parser.sabre',
     'compiler/src/ast.sabre', 'compiler/src/hir.sabre',
-    'compiler/src/entry_fold.sabre', 'compiler/src/entry_emit.sabre', 'compiler/src/entry_wasm.sabre',
+    'compiler/src/entry_fold.sabre', 'compiler/src/entry_modules.sabre', 'compiler/src/entry_emit.sabre', 'compiler/src/entry_wasm.sabre',
     'compiler/src/entry_native.sabre',
     'compiler/src/main.sabre'
 )

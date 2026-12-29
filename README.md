@@ -70,8 +70,9 @@ recursive routines and definite initialization into Windows x64/ARM64 PE32+ or
 Linux x64/AArch64 ELF64 images. These four native targets have executed the
 bootstrap test programs.
 
-The SABRE-written compiler tokenizes, parses and checks scalar source files.
-Its entry subset lowers integer, Bool, Char and Unit code, same-file inlined
+The SABRE-written compiler tokenizes, parses and checks scalar programs
+across explicitly supplied modules.
+Its entry subset lowers integer, Bool, Char and Unit code, inlined
 calls and direct tail recursion through HIR and the SABRE assembler. The SABRE linker emits Windows PE and Linux ELF
 executables. The same frontend supports separate scalar recursive functions
 in Windows PE, Linux ELF, macOS Mach-O, freestanding ELF objects and executable

@@ -75,10 +75,10 @@ function Build-Executable([string]$target, [int]$machine, [string]$name) {
     Write-Output "PASS $target $name links as a signed Mach-O executable"
 }
 
-function Build-Object([string]$target, [int]$machine, [string]$name, [string]$source, [string]$expected) {
+function Build-Object([string]$target, [int]$machine, [string]$name, [string]$source, [string]$expected, [string[]]$Modules) {
     $binary = Join-Path $scratch "$target-$name.bin"
     $object = Join-Path $scratch "$target-$name.o"
-    $message = & $seed $frontend --emit-entry $target $source $binary
+    $message = & $seed $frontend --emit-entry $target $source $binary @Modules
     Check ($LASTEXITCODE -eq 0 -and -not $message) "$target $name compile failed: $message"
     $message = & $seed $linker $target $binary $object
     Check ($LASTEXITCODE -eq 0 -and -not $message) "$target $name object failed: $message"
@@ -121,7 +121,7 @@ function Build-Object([string]$target, [int]$machine, [string]$name, [string]$so
                 ($words -contains 0xF94027FEL) -and ($words -contains 0x910143FFL) -and
                 ($words | Where-Object { ($_ -band 0xFC000000L) -eq 0x94000000L })) "$target expected BL and an AArch64 frame preserving the link register"
         }
-    } elseif ($name -in @('routines', 'tail-routine')) {
+    } elseif ($name -in @('routines', 'tail-routine', 'module-reexports')) {
         if ($machine -eq 16777223) {
             $branch = if ($name -eq 'tail-routine') { 'E9[0-9A-F]{6}FF' } else { 'E9[0-9A-F]{8}' }
             Check ($hex -cmatch "$branch.*C3") "$target $name expected a routine branch and entry RET"
@@ -195,7 +195,12 @@ try {
     Build-Object 'aarch64-macos' 16777228 'tail-routine' $tailCall ''
     Build-Object 'x86_64-macos' 16777223 'recursive-routine' $recursion ''
     Build-Object 'aarch64-macos' 16777228 'recursive-routine' $recursion ''
-    foreach ($name in @('return', 'loop', 'wide', 'recursive-routine')) {
+    $modules = Join-Path $root 'examples/stage0/modules'
+    $mainModule = Join-Path $modules 'main.sabre'
+    $libraries = @((Join-Path $modules 'facade.sabre'), (Join-Path $modules 'math.sabre'))
+    Build-Object 'x86_64-macos' 16777223 'module-reexports' $mainModule '' -Modules $libraries
+    Build-Object 'aarch64-macos' 16777228 'module-reexports' $mainModule '' -Modules $libraries
+    foreach ($name in @('return', 'loop', 'wide', 'recursive-routine', 'module-reexports')) {
         Build-Executable 'x86_64-macos' 16777223 $name
         Build-Executable 'aarch64-macos' 16777228 $name
     }

@@ -48,11 +48,11 @@ function Build-BareHarness([string]$target, [string]$name, [byte[]]$functionCode
     Export-Executable $target $image
 }
 
-function Test-Object([string]$target, [int]$machine, [string]$symbol, [string]$exportTarget, [string]$exportName, [string]$source) {
+function Test-Object([string]$target, [int]$machine, [string]$symbol, [string]$exportTarget, [string]$exportName, [string]$source, [string[]]$Modules) {
     $name = [IO.Path]::GetFileNameWithoutExtension($exportName)
     $bin = Join-Path $scratch "$target-$name.bin"
     $object = Join-Path $scratch "$target-$name.o"
-    & $seed $compiler --emit-entry $target $source $bin
+    & $seed $compiler --emit-entry $target $source $bin @Modules
     Check ($LASTEXITCODE -eq 0) "$target failed to compile source"
     & $seed $linker $target $bin $object
     Check ($LASTEXITCODE -eq 0) "$target failed to write an ELF object"
@@ -142,6 +142,11 @@ try {
     Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-tail-routine.o' $tailCall
     Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-recursive-routine.o' $recursion
     Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-recursive-routine.o' $recursion
+    $modules = Join-Path $examples 'modules'
+    $mainModule = Join-Path $modules 'main.sabre'
+    $libraries = @((Join-Path $modules 'facade.sabre'), (Join-Path $modules 'math.sabre'))
+    Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-module-reexports.o' $mainModule -Modules $libraries
+    Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-module-reexports.o' $mainModule -Modules $libraries
 
     foreach ($target in @('x86_64-linux', 'aarch64-linux')) {
         $code = [byte[]]::new(1280)
