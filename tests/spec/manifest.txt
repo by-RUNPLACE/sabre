@@ -200,3 +200,4 @@
 194_text_times_text_error.sabre | REJECT | Text * Text is a clean error
 195_text_div_text_error.sabre | REJECT | Text / Text is a clean error
 196_text_mod_text_error.sabre | REJECT | Text % Text is a clean error
+197_char_raw_unicode.sabre | EXIT 42 | raw UTF-8 Char literals compare and match their escaped scalar forms

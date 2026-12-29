@@ -1007,6 +1007,11 @@ $maxSource = '/*' + ('x' * (262143 - $limitProgram.Length - 4)) + '*/' + $limitP
 $heap8191 = ('1,' * 8190) + '42'
 $heap8190 = ('1,' * 8189) + '42'
 $utf8Scalars = [string][char]0xE9 + [char]0x20AC + [char]::ConvertFromUtf32(0x1F600) + [char]::ConvertFromUtf32(0x10FFFF)
+$charTwoBytes = [char]0xE9
+$charThreeBytes = [char]0x20AC
+$charFourBytes = [char]::ConvertFromUtf32(0x1F600)
+$charMaxScalar = [char]::ConvertFromUtf32(0x10FFFF)
+$charDel = [char]0x7F
 $commentStart = [Text.Encoding]::ASCII.GetBytes('// ')
 $commentEnd = [Text.Encoding]::ASCII.GetBytes("`n" + $main42)
 $finalComment = [Text.Encoding]::ASCII.GetBytes($main42 + '// ')
@@ -1037,6 +1042,12 @@ $argCases = @(
     @{ name = 'empty disk source is an I/O error'; source = ''; args = ''; exit = 2; output = 'SABRE: io error' }
     @{ name = 'leading UTF-8 BOM is ignored'; source = ([string][char]0xFEFF + $main42); args = ''; exit = 42 }
     @{ name = 'UTF-8 scalar values preserve byte lengths'; source = ('unit main() -> I32 { give len("' + $utf8Scalars + '"); }'); args = ''; exit = 13 }
+    @{ name = 'raw two-byte char decodes to its scalar'; source = "unit main() -> I32 { give '$charTwoBytes'; }"; args = ''; exit = 233 }
+    @{ name = 'raw three-byte char decodes to its scalar'; source = "unit main() -> I32 { give '$charThreeBytes'; }"; args = ''; exit = 8364 }
+    @{ name = 'raw four-byte char decodes to its scalar'; source = "unit main() -> I32 { give '$charFourBytes'; }"; args = ''; exit = 128512 }
+    @{ name = 'raw final Unicode scalar matches an escape'; source = "unit main() -> I32 { select '$charMaxScalar' { '\u{10FFFF}' => { give 42; } _ => { give 0; } } }"; args = ''; exit = 42 }
+    @{ name = 'raw multi-scalar char is rejected'; source = "unit main() -> I32 { give '$charTwoBytes$charThreeBytes'; }"; args = ''; exit = 1; output = 'SABRE: parse error' }
+    @{ name = 'raw ASCII delete char is rejected'; source = "unit main() -> I32 { give '$charDel'; }"; args = ''; exit = 1; output = 'SABRE: parse error' }
     @{ name = 'overlong UTF-8 in a comment is rejected'; bytes = [byte[]]($commentStart + @(0xC0, 0xAF) + $commentEnd); args = ''; exit = 1; output = 'SABRE: parse error' }
     @{ name = 'UTF-8 surrogate in a comment is rejected'; bytes = [byte[]]($commentStart + @(0xED, 0xA0, 0x80) + $commentEnd); args = ''; exit = 1; output = 'SABRE: parse error' }
     @{ name = 'UTF-8 beyond the final scalar is rejected'; bytes = [byte[]]($commentStart + @(0xF4, 0x90, 0x80, 0x80) + $commentEnd); args = ''; exit = 1; output = 'SABRE: parse error' }

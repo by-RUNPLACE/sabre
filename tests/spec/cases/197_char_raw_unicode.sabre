@@ -1,0 +1,12 @@
+// Raw UTF-8 and Unicode escapes name the same scalar values.
+unit main() -> I32 {
+    select '😀' {
+        '\u{1F600}' => {
+            repeat 'é' == '\u{E9}' && '€' == '\u{20AC}' {
+                give 42;
+            }
+            give 0;
+        }
+        _ => { give 0; }
+    }
+}

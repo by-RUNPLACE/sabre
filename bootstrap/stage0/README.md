@@ -253,10 +253,10 @@ Expressions:
   `\u` takes 1-6 hex digits, at most 0x10FFFF, and rejects surrogates
   D800..DFFF; `Text` encodes the scalar as UTF-8. A literal without escapes
   points into the source; an escaped literal is decoded into the array heap.
-- `Char` literals in single quotes: one printable ASCII character (0x20..0x7E
-  except `'` and `\`) or the same escapes. The value is the Unicode scalar as a
-  64-bit integer (`'A'` is 65); direct non-ASCII bytes are rejected, use
-  `\u{...}`.
+- `Char` literals allow one raw Unicode scalar or one escape. The loader validates
+  UTF-8 before parsing. ASCII controls and DEL require escapes, and quote or
+  backslash must be escaped when they would change the literal syntax. The
+  interpreter represents the scalar as a 64-bit integer (`'A'` is 65).
 - record construction `Name { field: expression, ... }`, postfix field reads
   `value.field` and field assignment `value.field... = expression` on a
   mutable record binding, through any number of nested record fields. Every
@@ -785,6 +785,7 @@ data references are RIP-relative. Internal routines use this convention:
 | 0x109B9 | `nativeExpr` | precedence parser and native emission through fixed local and spill slots |
 | 0x10CC8 | `nativeEmit` | copies encoded bytes, checking the end of the code region |
 | 0x11000 | `nativeTargetArgs` | recognizes four native target names and records ARM64 platform selection at 0x10FF9 |
+| 0x1151E | `decodeRawChar` | decodes one validated two- to four-byte UTF-8 scalar and returns to the closing quote check |
 | 0x11800 | native call and flow state | entry metadata, 64 call fixups, 16 routine addresses, the initialization and reachability state at 0x11CA0, and the entry return fixup head at 0x11CB0 |
 | 0x11E00 | ELF header template | copied over the PE headers for Linux, with the machine and segment alignment adjusted for AArch64 |
 | 0x12000 | `nativeStatements` | compiles scoped `repeat` and `select`, restores binding counts on scope exit and patches the x64/AArch64 branch offsets |

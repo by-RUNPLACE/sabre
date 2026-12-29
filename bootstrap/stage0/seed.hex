@@ -1018,7 +1018,7 @@ C9                                               ; 0x1E28 leave
 C3                                               ; 0x1E29 ret
 
 ; ---- reused padding before read_name ----
-; ---- char_literal_ext @0x1E2A: ASCII escapes, \u{HEX}; eax = scalar ----
+; ---- char_literal_ext @0x1E2A: raw UTF-8 and escapes; eax = scalar ----
 48 83 EC 08                                      ; 0x1E2A sub rsp,8
 48 FF C3                                         ; 0x1E2E inc rbx
 0F B6 03                                         ; 0x1E31 movzx eax,byte [rbx]
@@ -1031,7 +1031,7 @@ C3                                               ; 0x1E29 ret
 3C 20                                            ; 0x1E48 cmp al,0x20
 0F 82 92 00 00 00                                ; 0x1E4A jb err
 3C 7E                                            ; 0x1E50 cmp al,0x7E
-0F 87 8A 00 00 00                                ; 0x1E52 ja err
+0F 87 C6 F6 00 00                                ; 0x1E52 ja decodeRawChar
 0F B6 C0                                         ; 0x1E58 movzx eax,al
 48 FF C3                                         ; 0x1E5B inc rbx
 EB 74                                            ; 0x1E5E jmp close
@@ -7568,7 +7568,37 @@ C7 02 00 00 01 00                                ; 0x11506 mov dword [rdx],65536
 C3                                               ; 0x11510 ret
 ; ---- armLinuxName @0x11511 ----
 61 61 72 63 68 36 34 2D 6C 69 6E 75 78           ; 0x11511 "aarch64-linux"
-zeros 97 ; 0x1151E..0x1157E, former usage text
+; ---- decodeRawChar @0x1151E ----
+; The file loader already validated the UTF-8 sequence before preprocessing.
+; RBX still points to the lead byte. Decode exactly one scalar and reuse the
+; existing closing-quote check. DEL is also sent here and must be rejected.
+3C C2                                            ; 0x1151E cmp al,0xC2
+0F 82 BC 09 FF FF                                ; 0x11520 jb char error (0x1EE2)
+B9 01 00 00 00                                   ; 0x11526 mov ecx,1 (continuation count)
+3C E0                                            ; 0x1152B cmp al,0xE0
+72 12                                            ; 0x1152D jb rawCharTwo
+FF C1                                            ; 0x1152F inc ecx
+3C F0                                            ; 0x11531 cmp al,0xF0
+72 07                                            ; 0x11533 jb rawCharThree
+FF C1                                            ; 0x11535 inc ecx
+83 E0 07                                         ; 0x11537 and eax,7 (four-byte lead payload)
+EB 08                                            ; 0x1153A jmp rawCharNextByte
+; ---- rawCharThree @0x1153C ----
+83 E0 0F                                         ; 0x1153C and eax,15 (three-byte lead payload)
+EB 03                                            ; 0x1153F jmp rawCharNextByte
+; ---- rawCharTwo @0x11541 ----
+83 E0 1F                                         ; 0x11541 and eax,31 (two-byte lead payload)
+; ---- rawCharNextByte @0x11544 ----
+48 FF C3                                         ; 0x11544 inc rbx
+0F B6 13                                         ; 0x11547 movzx edx,byte [rbx]
+83 E2 3F                                         ; 0x1154A and edx,63 (continuation payload)
+C1 E0 06                                         ; 0x1154D shl eax,6
+09 D0                                            ; 0x11550 or eax,edx
+FF C9                                            ; 0x11552 dec ecx
+75 EE                                            ; 0x11554 jne rawCharNextByte
+48 FF C3                                         ; 0x11556 inc rbx
+E9 76 09 FF FF                                   ; 0x11559 jmp char closing quote (0x1ED4)
+zeros 33 ; 0x1155E..0x1157E spare
 ; ---- nativeArrow @0x1157F ----
 48 83 EC 28                                      ; 0x1157F sub rsp,0x28
 E8 30 F1 FF FF                                   ; 0x11583 call nativeSkip
