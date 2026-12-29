@@ -27,10 +27,10 @@ function Build-BareHarness([string]$target, [string]$name, [byte[]]$functionCode
     $arm = $isa -eq 'aarch64'
     if ($arm) {
         $words = for ($i = 0; $i -lt $functionCode.Length; $i += 4) { [BitConverter]::ToInt32($functionCode, $i) }
-        Check ($words -contains 0xD65F03C0 -and -not ($words -contains 0xD4000001)) 'AArch64 leaf must return and omit SVC'
+        Check ($words -contains 0xD65F03C0 -and -not ($words -contains 0xD4000001)) 'AArch64 callable entry must return and omit SVC'
         $shim = "bl body`nmovz x8, #93`nsvc #0`nbody:`n"
     } else {
-        Check ($functionCode -contains 0xC3 -and [BitConverter]::ToString($functionCode) -cnotmatch '0F-05') 'x64 leaf must return and omit SYSCALL'
+        Check ($functionCode -contains 0xC3 -and [BitConverter]::ToString($functionCode) -cnotmatch '0F-05') 'x64 callable entry must return and omit SYSCALL'
         $shim = "call body`nmov rdi, rax`nmov rax, 60`nsyscall`nbody:`n"
     }
     $folder = Join-Path $scratch "$isa-$name"
@@ -96,7 +96,7 @@ function Test-Object([string]$target, [int]$machine, [string]$symbol, [string]$e
         Write-Output "PASS $target resolved _start while linking an executable"
     } else {
         Build-BareHarness $exportTarget "$name-harness" ([byte[]]$data[$offset..($offset + $code.Length - 1)])
-        Write-Output "PASS $target $name packaged as a callable leaf"
+        Write-Output "PASS $target $name packaged as a callable entry"
     }
 }
 
@@ -119,6 +119,7 @@ try {
     $wide = Join-Path $examples 'native_entry_wide.sabre'
     $calls = Join-Path $examples 'check_routines.sabre'
     $tailCall = Join-Path $examples 'native_entry_tail_call.sabre'
+    $recursion = Join-Path $examples 'entry_recursive_routines.sabre'
     $large = Join-Path $scratch 'large.sabre'
     [IO.File]::WriteAllText($large, ('unit main() -> I32 { change n = -34;' + (' n += 2;' * 38) + ' give n; }'), $utf8)
     Test-Object 'x86_64-linux' 62 '_start' 'x86_64-linux' 'linux-entry.o' $entry
@@ -139,6 +140,8 @@ try {
     Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-routines.o' $calls
     Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-tail-routine.o' $tailCall
     Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-tail-routine.o' $tailCall
+    Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-recursive-routine.o' $recursion
+    Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-recursive-routine.o' $recursion
 
     foreach ($target in @('x86_64-linux', 'aarch64-linux')) {
         $code = [byte[]]::new(1280)

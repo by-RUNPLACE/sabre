@@ -17,7 +17,7 @@ use sabre.assembler.memory as x64Memory;
 // R8D..R11D with an EAX source for compound assignment (ECX is scratch).
 // Nested x64 division uses XMM0 to preserve EAX without touching the stack.
 // ARM64 wide immediate comparison and remainder use volatile W13 as scratch.
-// 51 [save/restore, 0, 0] preserves the I32 return value across cleanup
+// 51 [save/restore, wide, 0] preserves the scalar return value across cleanup
 // in volatile XMM1 or W14, independent of arithmetic scratch registers.
 // 52 [store/load, xmm, gpr] moves a 32-bit x64 local between XMM2..XMM5
 // and a temporary general-purpose register.
@@ -266,8 +266,8 @@ routine i32InstructionSize(records, index: I64, machine: I64) -> I64 {
             give 4;
         }
         51 => {
-            select a != 0 && a != 1 { true => { give -4; } }
-            give 4;
+            select a < 0 || a > 1 || b < 0 || b > 1 { true => { give -4; } }
+            give 4 + b * (machine == 62);
         }
         52 => {
             select machine != 62 || a < 0 || a > 3 || b < 2 || b > 5 || !registerFits(c, 2) {
@@ -764,7 +764,12 @@ routine emitX64I32(out, records, index: I64) {
         }
         45 => { emitX64I32Division(out, b, a); }
         46 => { emitX64I32Shift(out, b, a); }
-        51 => { appendWord(out, 0xC86E0F66 + a * 0x100000, 4); } // MOVD XMM1,EAX and back
+        51 => {
+            select b {
+                true => { emitX64MovqRegister(out, 1, 0, a); }
+                _ => { appendWord(out, 0xC86E0F66 + a * 0x100000, 4); } // MOVD XMM1,EAX and back
+            }
+        }
         52 => {
             appendByte(out, 0x66);
             select a >= 2 { true => { appendByte(out, 0x48); } } // MOVQ
@@ -873,7 +878,14 @@ routine emitArm64I32(out, records, index: I64) {
         47 => {
             appendWord(out, arm64.encodeRegisterArithmetic(a, b, records[index + 3]), 4);
         }
-        51 => { appendWord(out, arm64.encodeMovWdWn(14 * (1 - a), 14 * a), 4); }
+        51 => {
+            value dst = 14 * (1 - a);
+            value src = 14 * a;
+            select b {
+                true => { appendWord(out, arm64.encodeMovXdXn(dst, src), 4); }
+                _ => { appendWord(out, arm64.encodeMovWdWn(dst, src), 4); }
+            }
+        }
         53 => {
             value src = records[index + 3];
             select a == 6 {
@@ -1062,6 +1074,14 @@ routine emitX64MovqMemory(out, address, store: Bool) {
     repeat field < len(address) { appendByte(out, address[field]); field = field + 1; }
 }
 
+routine emitX64MovqRegister(out, vector: I64, general: I64, store: Bool) {
+    appendByte(out, 0x66);
+    appendByte(out, 0x48 + 4 * (vector / 8) + general / 8);
+    appendByte(out, 0x0F);
+    appendByte(out, 0x6E + 16 * store);
+    appendByte(out, 0xC0 + 8 * (vector & 7) + (general & 7));
+}
+
 routine emitX64(ctx, index: I64, delta: I64) {
     value records = ctx[1];
     value out = ctx[4];
@@ -1117,13 +1137,7 @@ routine emitX64(ctx, index: I64, delta: I64) {
         16 => { appendBytes(out, x64Memory.encodeLea(a, b, records[index + 3])); }
         17 => { emitX64MovqMemory(out, x64Memory.encodeMovLoad(a, b, records[index + 3]), false); }
         18 => { emitX64MovqMemory(out, x64Memory.encodeMovLoad(a, b, records[index + 3]), true); }
-        19 => {
-            appendByte(out, 0x66);
-            appendByte(out, 0x48 + 4 * (a / 8) + b / 8);
-            appendByte(out, 0x0F);
-            appendByte(out, 0x6E + 16 * records[index + 3]);
-            appendByte(out, 0xC0 + 8 * (a & 7) + (b & 7));
-        }
+        19 => { emitX64MovqRegister(out, a, b, records[index + 3]); }
     }
 }
 

@@ -161,8 +161,14 @@ defer chain. Each `give` preserves its result through cleanup and resumes at
 the call site. The emitter also supports an inlined routine calling itself as
 the entire expression in `give` when its defer chain is empty. This tail call
 evaluates all new arguments before rebinding parameters and branches back to
-the routine body. Native non-tail recursion, mutual recursion and tail calls
-with active cleanup still produce E5001 during emission.
+the routine body. When recursion or inlining capacity requires separate
+functions, Linux, macOS and freestanding output use native x64 or ARM64 calls
+with their own stack frames. The bootstrap convention passes scalar arguments
+in the compiler's local registers, saves the caller's live registers, and
+preserves a return value while a deferred block calls another routine. Linux
+uses a process entry shim and shared abort paths. Windows entry output still
+requires acyclic calls or the direct tail form. Windows stack frames need
+function unwind metadata from the PE linker.
 
 The runtime path supports eight live locals and three expression temporaries.
 x64 keeps four locals in general-purpose registers and four in volatile
@@ -191,18 +197,20 @@ result of unsigned subtraction as I32.
 `check_routines.sabre` calls forward-declared routines using named arguments
 and returns a U64 result as I32. The same example runs with `--emit-wasm`.
 `native_entry_tail_call.sabre` accumulates a U64 sum using a named tail self-call.
+`entry_recursive_routines.sabre` computes a Fibonacci value using two calls
+at each recursive step and runs on the targets with separate functions.
 
 Use the same target at both steps. The supported targets are
 `x86_64-linux`, `aarch64-linux`, `x86_64-windows` and
 `aarch64-windows`. Windows uses the [SABRE PE linker](../linker/README.md#pe32-image-writer).
 
-The `x86_64-macos` and `aarch64-macos` targets produce a leaf function
+The `x86_64-macos` and `aarch64-macos` targets produce a callable entry
 that the SABRE [Mach-O writer](../linker/README.md#mach-o-object-writer)
 packages as the external `_main` symbol. An arithmetic trap emits
 `ud2` on x64 or `brk` on ARM64. The objects are suitable for inspection
 with the macOS object readers. Mach-O executable linking is pending.
 
-`x86_64-none` and `aarch64-none` emit a leaf function with an I32 result and
+`x86_64-none` and `aarch64-none` emit a callable entry with an I32 result and
 no system calls. The [ELF object writer](../linker/README.md#relocatable-elf64-objects)
 exports it as `main` for a separate freestanding startup environment.
 
@@ -228,7 +236,7 @@ recursion or inlining capacity requires separate functions, the compiler emits
 typed WebAssembly calls and a function-local register set for each reachable
 body. Direct and mutual recursion use the WebAssembly call stack. Named
 arguments retain source evaluation order, and a wide result remains valid
-through deferred cleanup. `examples/stage0/wasm_recursive_routines.sabre`
+through deferred cleanup. `examples/stage0/entry_recursive_routines.sabre`
 demonstrates non-tail recursion. The backend maps labeled control flow to
 structured blocks selected by `br_table`. Checked arithmetic traps compile to
 `unreachable`. The module has no imports, memory or host runtime. The encoder packs its 4096-byte

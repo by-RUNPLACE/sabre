@@ -10,7 +10,7 @@ use sabre.compiler.hir as checkHir;
 
 // ctx = [source, machine, platform, rows, state, locals, result type,
 //        check only, signatures, visible-local floor, inline call, quiet,
-//        Wasm function queue]
+//        function queue, current native function]
 // state = [rows used, next label, live locals, overflow edge used, init mask,
 //          validation mode, divide-by-zero edge used, defer head, cleanup depth,
 //          invalid-cast edge used]
@@ -671,7 +671,10 @@ routine entryInlineCall(ctx, arguments, signature, temporary: I64) -> I64 {
     change ancestor = ctx[10];
     repeat ancestor != 0 {
         select ancestor[1] == signature {
-            true => { give -5001 - 9 * (ctx[1] == 32); } // -5010 requests Wasm function lowering.
+            true => {
+                select ctx[2] != 1 { true => { give -5010; } } // Retry with separate functions.
+                give -5001;
+            }
         }
         ancestor = ancestor[0];
     }
@@ -743,7 +746,90 @@ routine entryQueueFunction(queue, signature) -> I64 {
     give function;
 }
 
-routine entryWasmCall(ctx, arguments, signature, temporary: I64) -> I64 {
+routine entryFunctionLabel(index: I64) -> I64 {
+    // Instruction labels stay below the record capacity of the workspace.
+    give 0x10000 + index;
+}
+
+routine entryArmStackWord(ctx, register: I64, offset: I64, load: Bool) -> I64 {
+    give entryInstruction(ctx, [59, 96 + register + 128 * load, 31, offset]);
+}
+
+routine entryNativeStack(ctx, restore: Bool) -> I64 {
+    select ctx[1] == 183 {
+        true => {
+            select restore {
+                true => {
+                    value link = entryArmStackWord(ctx, 30, 72, true);
+                    select link < 0 { true => { give link; } }
+                    give entryInstruction(ctx, [34, 31, 31, 80]);
+                }
+            }
+            value frame = entryInstruction(ctx, [35, 31, 31, 80]);
+            select frame < 0 { true => { give frame; } }
+            give entryArmStackWord(ctx, 30, 72, false);
+        }
+    }
+    // The return address occupies eight bytes above the aligned call frame.
+    give entryInstruction(ctx, [16, 4, 4, 88 * (2 * restore - 1)]);
+}
+
+routine entryNativeStackLocal(ctx, slot: I64, offset: I64, load: Bool) -> I64 {
+    select ctx[1] == 183 { true => { give entryArmStackWord(ctx, entryLocalRegister(ctx, slot), offset, load); } }
+    select entryUsesXmm(ctx, slot) { true => { give entryInstruction(ctx, [18 - load, slot - 2, 4, offset]); } }
+    give entryInstruction(ctx, [15 - load, entryLocalRegister(ctx, slot), 4, offset]);
+}
+
+routine entryNativeSavedResult(ctx, load: Bool) -> I64 {
+    select ctx[1] == 183 { true => { give entryArmStackWord(ctx, 14, 64, load); } }
+    give entryInstruction(ctx, [18 - load, 1, 4, 64]);
+}
+
+routine entryNativeCall(ctx, function, placement: I64, temporary: I64) -> I64 {
+    value state = ctx[4];
+    value signature = function[0];
+    change slot = 0;
+    repeat slot < state[2] {
+        value saved = entryNativeStackLocal(ctx, slot, slot * 8, false);
+        select saved < 0 { true => { give saved; } }
+        slot = slot + 1;
+    }
+    select state[8] != 0 {
+        true => {
+            value saved = entryNativeSavedResult(ctx, false);
+            select saved < 0 { true => { give saved; } }
+        }
+    }
+    change parameter = signature[2];
+    repeat parameter != 0 {
+        select parameter[1] != 3 {
+            true => {
+                value index = parameter[3];
+                value loaded = entryNativeStackLocal(ctx, index, 8 * (placement + index), true);
+                select loaded < 0 { true => { give loaded; } }
+            }
+        }
+        parameter = parameter[2];
+    }
+    value called = entryInstruction(ctx, [9 + 14 * (ctx[1] == 183), entryFunctionLabel(function[3]), 0, 0]);
+    select called < 0 { true => { give called; } }
+    select temporary != 0 {
+        true => {
+            value received = entryInstruction(ctx, [41 + 20 * entryWide(signature[1]), temporary, 0, 0]);
+            select received < 0 { true => { give received; } }
+        }
+    }
+    slot = 0;
+    repeat slot < placement {
+        value restored = entryNativeStackLocal(ctx, slot, slot * 8, true);
+        select restored < 0 { true => { give restored; } }
+        slot = slot + 1;
+    }
+    select state[8] != 0 { true => { give entryNativeSavedResult(ctx, true); } }
+    give 0;
+}
+
+routine entryDirectCall(ctx, arguments, signature, temporary: I64) -> I64 {
     change state = ctx[4];
     select state[5] != 0 { true => { give entryCallArguments(ctx, arguments, signature, -1); } }
     select temporary >= 3 { true => { give -5009; } }
@@ -756,7 +842,11 @@ routine entryWasmCall(ctx, arguments, signature, temporary: I64) -> I64 {
     value supplied = entryCallArguments(ctx, arguments, signature, firstParameter);
     select supplied < 0 { true => { give supplied; } }
     value function = entryQueueFunction(ctx[12], signature);
-    value called = entryInstruction(ctx, [69, function, firstParameter, temporary]);
+    change called = 0;
+    select ctx[1] {
+        32 => { called = entryInstruction(ctx, [69, function, firstParameter, temporary]); }
+        _ => { called = entryNativeCall(ctx, function, firstParameter, temporary); }
+    }
     select called < 0 { true => { give called; } }
     value restored = entryCallTemporaries(ctx, outer, temporary, false);
     select restored < 0 { true => { give restored; } }
@@ -769,7 +859,7 @@ routine entryCallValue(ctx, node, expected: I64, temporary: I64) -> I64 {
     select signature < 0 { true => { give signature; } }
     select expected != 0 && expected != signature[1] { true => { give -3001; } }
     select ctx[7] { true => { give entryCallArguments(ctx, node[2], signature, -1); } }
-    select ctx[12] != 0 { true => { give entryWasmCall(ctx, node[2], signature, temporary); } }
+    select ctx[12] != 0 { true => { give entryDirectCall(ctx, node[2], signature, temporary); } }
     give entryInlineCall(ctx, node[2], signature, temporary);
 }
 
@@ -1037,7 +1127,20 @@ routine entryTypedLocal(ctx, name: I64, temporary: I64, type: I64) -> I64 {
     give entryTransferLocal(ctx, slot, temporary, 2 * entryWide(type));
 }
 
+routine entryRawReturn(ctx) -> I64 {
+    select ctx[1] == 183 { true => { give entryInstruction(ctx, [24, 0, 0, 0]); } }
+    give entryInstruction(ctx, [6, entryWide(ctx[6]) && ctx[1] == 32, 0, 0]);
+}
+
 routine entryReturn(ctx) -> I64 {
+    value function = ctx[13];
+    select function != 0 {
+        true => {
+            value released = entryNativeStack(ctx, true);
+            select released < 0 { true => { give released; } }
+            give entryRawReturn(ctx);
+        }
+    }
     select ctx[2] == 2 {
         true => {
             select ctx[1] == 62 {
@@ -1054,8 +1157,7 @@ routine entryReturn(ctx) -> I64 {
             give entryInstruction(ctx, [21, 0, 0, 0]);
         }
     }
-    select ctx[1] == 183 { true => { give entryInstruction(ctx, [24, 0, 0, 0]); } }
-    give entryInstruction(ctx, [6, entryWide(ctx[6]) && ctx[1] == 32, 0, 0]);
+    give entryRawReturn(ctx);
 }
 
 routine entryDeclareLocal(ctx, node, depth: I64) -> I64 {
@@ -1628,12 +1730,13 @@ routine entryGive(ctx, node) -> I64 {
     }
     select ctx[4][7] != 0 {
         true => {
-            value saveKind = 51 + 20 * (ctx[1] == 32 && entryWide(ctx[6]));
-            value saved = entryInstruction(ctx, [saveKind, 0, 0, 0]);
+            value wide = entryWide(ctx[6]);
+            value saveKind = 51 + 20 * (ctx[1] == 32 && wide);
+            value saved = entryInstruction(ctx, [saveKind, 0, wide, 0]);
             select saved < 0 { true => { give saved; } }
             value cleaned = entryDrain(ctx, 0);
             select cleaned != 0 { true => { give cleaned; } }
-            value restored = entryInstruction(ctx, [saveKind, 1, 0, 0]);
+            value restored = entryInstruction(ctx, [saveKind, 1, wide, 0]);
             select restored < 0 { true => { give restored; } }
         }
     }
@@ -1795,7 +1898,7 @@ routine entryCheckRoutine(ctx, signature) -> I64 {
 
 routine entryCheckSignatures(source: Text, signatures) -> I64 {
     value state = [0, 3, 0, 0, 0, 1, 0, 0, 0, 0];
-    value ctx = [source, 62, 0, 0, state, entryLocals(true), 3, true, signatures, 0, 0, false, 0];
+    value ctx = [source, 62, 0, 0, state, entryLocals(true), 3, true, signatures, 0, 0, false, 0, 0];
     change signature = signatures;
     repeat signature != 0 {
         value checked = entryCheckRoutine(ctx, signature);
@@ -1833,8 +1936,8 @@ expose routine buildEntryProgram(request, machine: I64, platform: I64) -> I64 {
                 value checked = entryCheckSignatures(source, signatures);
                 select checked < 0 { true => { give checked; } }
                 value status = writeEntryUnit(request, machine, platform, [signature[3], signature[1], signatures]);
-                select machine == 32 && (status == -5010 || status == -5009) {
-                    true => { give writeWasmRoutines(request, signatures, signature); }
+                select platform != 1 && (status == -5010 || status == -5009) {
+                    true => { give writeEntryRoutines(request, machine, platform, [signatures, signature]); }
                 }
                 give status;
             }
@@ -1845,7 +1948,6 @@ expose routine buildEntryProgram(request, machine: I64, platform: I64) -> I64 {
 }
 
 routine entryEmitBody(ctx, body) -> I64 {
-    value state = ctx[4];
     value result = entryBlock(ctx, body, 0, 0);
     select result < 0 { true => { give result; } }
     select result == 0 {
@@ -1857,6 +1959,11 @@ routine entryEmitBody(ctx, body) -> I64 {
             select returned < 0 { true => { give returned; } }
         }
     }
+    give 0;
+}
+
+routine entryEmitTraps(ctx) -> I64 {
+    value state = ctx[4];
     select state[3] != 0 {
         true => {
             value trap = entryTrap(ctx, 0, 5);
@@ -1878,27 +1985,34 @@ routine entryEmitBody(ctx, body) -> I64 {
     give 0;
 }
 
-routine entryWasmRoutine(ctx, function) -> I64 {
+routine entrySeparateRoutine(ctx, function) -> I64 {
     change context = ctx;
     change state = ctx[4];
     change descriptor = function;
     value signature = descriptor[0];
     select signature[5] > len(ctx[5]) / 4 { true => { give -5009; } }
     descriptor[1] = state[0];
-    state[1] = 3;
     state[2] = 0;
-    state[3] = 0;
     state[4] = 0;
-    state[6] = 0;
-    state[9] = 0;
     context[6] = signature[1];
+    value wasmTarget = ctx[1] == 32;
+    select wasmTarget {
+        true => { state[1] = 3; state[3] = 0; state[6] = 0; state[9] = 0; }
+        _ => {
+            context[13] = function;
+            value marker = entryLabel(ctx, entryFunctionLabel(function[3]));
+            select marker < 0 { true => { give marker; } }
+            value frame = entryNativeStack(ctx, false);
+            select frame < 0 { true => { give frame; } }
+        }
+    }
     change parameter = signature[2];
     repeat parameter != 0 {
         value slot = parameter[3];
         value type = parameter[1];
         entrySaveLocal(ctx, slot, [parameter[0], 1, type, false]);
         entryInitLocal(ctx, slot);
-        select type != 3 {
+        select wasmTarget && type != 3 {
             true => {
                 value loaded = entryInstruction(ctx, [70, entryLocalRegister(ctx, slot), slot, entryWide(type)]);
                 select loaded < 0 { true => { give loaded; } }
@@ -1908,39 +2022,66 @@ routine entryWasmRoutine(ctx, function) -> I64 {
     }
     value emitted = entryEmitBody(ctx, signature[3]);
     select emitted < 0 { true => { give emitted; } }
+    select wasmTarget {
+        true => {
+            value traps = entryEmitTraps(ctx);
+            select traps < 0 { true => { give traps; } }
+        }
+    }
     descriptor[2] = state[0] - descriptor[1];
     give 0;
 }
 
-routine writeWasmRoutines(request, signatures, entrySignature) -> I64 {
-    change signature = entrySignature;
+routine writeEntryRoutines(request, machine: I64, platform: I64, program) -> I64 {
+    change signature = program[1];
     value mainFunction = [signature, 0, 0, 0, 0];
     signature[7] = mainFunction;
     value queue = [mainFunction, 1];
     value state = [0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
-    value ctx = [request[1], 32, 3, request[3], state, entryLocals(false), 3, false, signatures, 0, 0, true, queue];
+    change ctx = [request[1], machine, platform, request[3], state, entryLocals(false), 3, false, program[0], 0, 0, true, queue, 0];
+    select platform == 2 {
+        true => {
+            // Linux enters at an aligned process stack with no return address.
+            value called = entryInstruction(ctx, [9 + 14 * (machine == 183), entryFunctionLabel(0), 0, 0]);
+            select called < 0 { true => { give called; } }
+            value exited = entryReturn(ctx);
+            select exited < 0 { true => { give exited; } }
+        }
+    }
     change function = mainFunction;
     repeat function != 0 {
-        value emitted = entryWasmRoutine(ctx, function);
+        value emitted = entrySeparateRoutine(ctx, function);
         select emitted < 0 { true => { give emitted; } }
         function = function[4];
     }
-    give wasmBackend.buildWasmProgram(request[0], [request[3], request[4], mainFunction, queue[1]]);
+    select machine == 32 {
+        true => { give wasmBackend.buildWasmProgram(request[0], [request[3], request[4], mainFunction, queue[1]]); }
+    }
+    ctx[13] = 0;
+    value traps = entryEmitTraps(ctx);
+    select traps < 0 { true => { give traps; } }
+    give entryWriteNative(request, state[0], machine);
 }
 
 routine writeEntryUnit(request, machine: I64, platform: I64, entryInfo) -> I64 {
     value state = [0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
     value hasSignatures = entryInfo[2] != 0;
-    value ctx = [request[1], machine, platform, request[3], state, entryLocals(false), entryInfo[1], false, entryInfo[2], 0, 0, hasSignatures, 0];
+    value ctx = [request[1], machine, platform, request[3], state, entryLocals(false), entryInfo[1], false, entryInfo[2], 0, 0, hasSignatures, 0, 0];
     value generated = entryEmitBody(ctx, entryInfo[0]);
     select generated < 0 { true => { give generated; } }
+    value traps = entryEmitTraps(ctx);
+    select traps < 0 { true => { give traps; } }
     select machine == 32 {
         true => { give wasmBackend.buildWasmRecords(request[0], request[3], state[0], request[4]); }
     }
+    give entryWriteNative(request, state[0], machine);
+}
+
+routine entryWriteNative(request, count: I64, machine: I64) -> I64 {
     value labels = output.entryBuffer();
     value fixups = output.entryBuffer();
     value bytes = output.entryCodeBuffer();
-    value assembled = output.writeEntryCode(request[0], [state[0], request[3], labels, fixups, bytes], machine);
+    value assembled = output.writeEntryCode(request[0], [count, request[3], labels, fixups, bytes], machine);
     select assembled {
         0 => { give 0; }
         -5 => { give -5009; }

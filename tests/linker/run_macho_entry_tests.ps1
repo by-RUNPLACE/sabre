@@ -48,6 +48,15 @@ function Build-Object([string]$target, [int]$machine, [string]$name, [string]$so
             $words = for ($i = 0; $i -lt $code.Length; $i += 4) { [BitConverter]::ToUInt32($code, $i) }
             Check ($words -contains 0x9AC02529L) "$target expected a 64-bit LSRV"
         }
+    } elseif ($name -eq 'recursive-routine') {
+        if ($machine -eq 16777223) {
+            Check ($hex -cmatch '^488D6424A8.*E8[0-9A-F]{8}.*488D642458C3') "$target expected a call and balanced x64 stack frame"
+        } else {
+            $words = for ($i = 0; $i -lt $code.Length; $i += 4) { [BitConverter]::ToUInt32($code, $i) }
+            Check ($words[0] -eq 0xD10143FFL -and ($words -contains 0xF90027FEL) -and
+                ($words -contains 0xF94027FEL) -and ($words -contains 0x910143FFL) -and
+                ($words | Where-Object { ($_ -band 0xFC000000L) -eq 0x94000000L })) "$target expected BL and an AArch64 frame preserving the link register"
+        }
     } elseif ($name -in @('routines', 'tail-routine')) {
         if ($machine -eq 16777223) {
             $branch = if ($name -eq 'tail-routine') { 'E9[0-9A-F]{6}FF' } else { 'E9[0-9A-F]{8}' }
@@ -97,6 +106,7 @@ try {
     $wide = Join-Path $root 'examples/stage0/native_entry_wide.sabre'
     $calls = Join-Path $root 'examples/stage0/check_routines.sabre'
     $tailCall = Join-Path $root 'examples/stage0/native_entry_tail_call.sabre'
+    $recursion = Join-Path $root 'examples/stage0/entry_recursive_routines.sabre'
     $large = Join-Path $scratch 'large.sabre'
     [IO.File]::WriteAllText($large, ('unit main() -> I32 { change n = -34;' + (' n += 2;' * 38) + ' give n; }'), $utf8)
     $trap = Join-Path $scratch 'trap.sabre'
@@ -119,6 +129,8 @@ try {
     Build-Object 'aarch64-macos' 16777228 'routines' $calls ''
     Build-Object 'x86_64-macos' 16777223 'tail-routine' $tailCall ''
     Build-Object 'aarch64-macos' 16777228 'tail-routine' $tailCall ''
+    Build-Object 'x86_64-macos' 16777223 'recursive-routine' $recursion ''
+    Build-Object 'aarch64-macos' 16777228 'recursive-routine' $recursion ''
 
     $inputFile = Join-Path $scratch 'bad.bin'
     $output = Join-Path $scratch 'keep.o'

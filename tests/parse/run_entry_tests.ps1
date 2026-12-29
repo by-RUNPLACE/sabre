@@ -202,7 +202,7 @@ try {
     $wide = Join-Path $root 'examples/stage0/native_entry_wide.sabre'
     $calls = Join-Path $root 'examples/stage0/check_routines.sabre'
     $tailCall = Join-Path $root 'examples/stage0/native_entry_tail_call.sabre'
-    $wasmRecursion = Join-Path $root 'examples/stage0/wasm_recursive_routines.sabre'
+    $recursion = Join-Path $root 'examples/stage0/entry_recursive_routines.sabre'
     $threeBytes = [char]0x7BB1
     $fourBytes = [char]::ConvertFromUtf32(0x1F9EA)
     $overflow = Join-Path $scratch 'overflow.sabre'
@@ -440,19 +440,24 @@ try {
         if ($case.WasmResult) { $expected = $case.WasmResult }
         Build-WasmRuntime $case.Name $case.Path $expected ([int]$case.CoverNotes) ([int]$case.WasmMinimumBytes)
     }
-    Build-WasmRuntime 'recursive-fibonacci' $wasmRecursion '42' 0 0 2
-    $wasmFunctions = @(
+    Build-WasmRuntime 'recursive-fibonacci' $recursion '42' 0 0 2
+    $linuxTargets = @('x86_64-linux', 'aarch64-linux')
+    foreach ($target in $linuxTargets) { Build-Entry $target 'recursive-fibonacci' $recursion 42 }
+    $functions = @(
         @{ Name = 'mutual-recursion'; Count = 3; Result = '42'; Program = 'routine even(n: I32) -> Bool { select n { 0 => { give true; } _ => { give odd(n - 1); } } } routine odd(n: I32) -> Bool { select n { 0 => { give false; } _ => { give even(n - 1); } } } unit main() -> I32 { select even(14) && odd(7) { true => { give 42; } false => { give 0; } } }' }
         @{ Name = 'recursive-wide-return-with-cleanup'; Count = 2; Result = '42'; Program = 'routine step(n: I32, total: U64) -> U64 { change count = n; defer { count += 1; } select n { 0 => { give total; } _ => { give 1 + step(total: total + 1, n: n - 1); } } } unit main() -> I32 { value total = step(3, 0x100000024); select total { 0x10000002a => { give 42; } _ => { give 0; } } }' }
         @{ Name = 'recursive-unit-parameters'; Count = 2; Result = '42'; Program = 'routine run(n: I32, blank: Unit) -> Unit { select n { 0 => { give blank; } _ => { run(blank: (), n: n - 1); give blank; } } } unit main() -> I32 { run(7, ()); give 42; }' }
-        @{ Name = 'recursive-deferred-call-preserves-outer-value'; Count = 3; Result = '42'; Program = 'routine audit(n: I32) -> Unit { select n { 0 => { give; } _ => { audit(n - 1); give; } } } routine result() -> U64 { defer { audit(2); } give 0x10000002a; } unit main() -> I32 { select result() { 0x10000002a => { give 42; } _ => { give 0; } } }' }
-        @{ Name = 'recursive-trap-with-pending-cleanup'; Count = 2; Result = 'trap'; Program = 'routine step(n: I32) -> I32 { defer {} select n { 0 => { give 42 / 0; } _ => { give step(n - 1); } } } unit main() -> I32 { give step(7); }' }
+        @{ Name = 'recursive-deferred-call-preserves-outer-value'; Count = 3; Result = '42'; Program = 'routine audit(n: I32) -> Unit { defer {} select n { 0 => { give; } _ => { audit(n - 1); give; } } } routine result() -> U64 { defer { audit(2); } give 0x10000002a; } unit main() -> I32 { select result() { 0x10000002a => { give 42; } _ => { give 0; } } }' }
+        @{ Name = 'recursive-trap-with-pending-cleanup'; Count = 2; Result = 'trap'; Status = 4; Program = 'routine step(n: I32) -> I32 { defer {} select n { 0 => { give 42 / 0; } _ => { give step(n - 1); } } } unit main() -> I32 { give step(7); }' }
+        @{ Name = 'recursive-overflow'; Count = 2; Result = 'trap'; Status = 5; Program = 'routine sum(n: I32) -> I32 { select n { 0 => { give 2147483647; } _ => { give sum(n - 1) + 1; } } } unit main() -> I32 { give sum(2); }' }
         @{ Name = 'separate-functions-preserve-live-locals'; Count = 2; Result = '42'; Program = 'routine f(a: I32, b: I32, c: I32, d: I32) -> I32 { give a + b + c + d; } unit main() -> I32 { value w = 38; value x = 1; value y = 1; value z = 2; give f(w, x, y, z); }' }
     )
-    foreach ($case in $wasmFunctions) {
+    foreach ($case in $functions) {
         $path = Join-Path $scratch ($case.Name + '.sabre')
         [IO.File]::WriteAllText($path, $case.Program, $utf8)
         Build-WasmRuntime $case.Name $path $case.Result 0 0 $case.Count
+        $status = if ($case.ContainsKey('Status')) { $case.Status } else { [int]$case.Result }
+        foreach ($target in $linuxTargets) { Build-Entry $target $case.Name $path $status }
     }
     Reject-Program 'routine left() -> I32 { give right(); } routine right() -> I32 { give left(); } unit main() -> I32 { give left(); }' 'E5001'
     Reject-Program 'routine next(n: I32) -> I32 { select n { 0 => { give 42; } _ => { give 1 + next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001'
