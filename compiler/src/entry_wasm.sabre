@@ -2,9 +2,9 @@ unit sabre.compiler.entry_wasm;
 use sabre.assembler.wasm as encoding;
 
 // The checked entry lowering supplies I32 register operations and labeled
-// branches. Wasm uses locals 0..6 for those registers, 7 for the next block,
-// 8/9 for compare operands, 10 for overflow, 11 for a saved return value,
-// and I64 local 12 for arithmetic.
+// branches. Wasm uses locals 0..10 for those registers, 11 for the next
+// block, 12/13 for compare operands, 14 for overflow, 15 for a saved return
+// value, and I64 local 16 for arithmetic.
 // ctx = [byte buffer, instruction records, label positions, state].
 // state = [next byte (-1 on overflow), record count].
 routine wasmBuffer() -> I64 {
@@ -88,21 +88,21 @@ routine wasmWideOperand(ctx, register: I64) {
 }
 
 routine wasmCheckedResult(ctx, register: I64) {
-    wasmPair(ctx, 0x21, 12); // Save the complete result.
-    wasmPair(ctx, 0x20, 12);
+    wasmPair(ctx, 0x21, 16); // Save the complete result.
+    wasmPair(ctx, 0x20, 16);
     wasmByte(ctx, 0xA7); // i32.wrap_i64
     wasmPair(ctx, 0x22, wasmRegister(register));
     wasmByte(ctx, 0xAC); // i64.extend_i32_s
-    wasmPair(ctx, 0x20, 12);
+    wasmPair(ctx, 0x20, 16);
     wasmByte(ctx, 0x52); // i64.ne
-    wasmPair(ctx, 0x21, 10);
+    wasmPair(ctx, 0x21, 14);
 }
 
 routine wasmCompareOperands(ctx, left: I64, right: I64) {
     wasmGet(ctx, left);
-    wasmPair(ctx, 0x21, 8);
+    wasmPair(ctx, 0x21, 12);
     wasmGet(ctx, right);
-    wasmPair(ctx, 0x21, 9);
+    wasmPair(ctx, 0x21, 13);
 }
 
 routine wasmAlu(ctx, operation: I64, dst: I64, src: I64) {
@@ -151,7 +151,7 @@ routine wasmUnary(ctx, operation: I64, dst: I64) {
 // Condition selectors mirror the checked entry instruction records.
 routine wasmCondition(ctx, condition: I64) -> I64 {
     select condition == 0 {
-        true => { wasmPair(ctx, 0x20, 10); give 0; }
+        true => { wasmPair(ctx, 0x20, 14); give 0; }
     }
     change opcode = 0;
     select condition {
@@ -163,14 +163,14 @@ routine wasmCondition(ctx, condition: I64) -> I64 {
         15 => { opcode = 0x4A; } // gt_s
         _ => { give -5001; }
     }
-    wasmPair(ctx, 0x20, 8);
-    wasmPair(ctx, 0x20, 9);
+    wasmPair(ctx, 0x20, 12);
+    wasmPair(ctx, 0x20, 13);
     wasmByte(ctx, opcode);
     give 0;
 }
 
 routine wasmDispatchAgain(ctx) {
-    wasmPair(ctx, 0x21, 7); // Set next block from the stack.
+    wasmPair(ctx, 0x21, 11); // Set next block from the stack.
     wasmPair(ctx, 0x0C, 1); // Branch out of the case into the loop.
 }
 
@@ -200,9 +200,9 @@ routine wasmRecord(ctx, index: I64) -> I64 {
         43 => { wasmUnary(ctx, a, b); }
         44 => {
             wasmGet(ctx, a);
-            wasmPair(ctx, 0x21, 8);
+            wasmPair(ctx, 0x21, 12);
             wasmI32(ctx, b);
-            wasmPair(ctx, 0x21, 9);
+            wasmPair(ctx, 0x21, 13);
         }
         45 => {
             wasmGet(ctx, b);
@@ -217,8 +217,8 @@ routine wasmRecord(ctx, index: I64) -> I64 {
             wasmSet(ctx, b);
         }
         51 => {
-            wasmPair(ctx, 0x20, 11 * a);
-            wasmPair(ctx, 0x21, 11 * (1 - a));
+            wasmPair(ctx, 0x20, 15 * a);
+            wasmPair(ctx, 0x21, 15 * (1 - a));
         }
         _ => { give -5001; }
     }
@@ -298,7 +298,7 @@ expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) ->
     wasmPair(ctx, 0x03, 0x7F); // loop with an i32 result
     row = 0;
     repeat row < count {
-        wasmPair(ctx, 0x20, 7);
+        wasmPair(ctx, 0x20, 11);
         wasmI32(ctx, row);
         wasmByte(ctx, 0x46); // i32.eq
         wasmPair(ctx, 0x04, 0x40); // if with no result
@@ -311,7 +311,7 @@ expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) ->
     wasmPair(ctx, 0, 0x0B); // unreachable dispatch index, end loop
     select state[0] < 0 { true => { give -5009; } }
     value module = wasmBuffer();
-    value size = encoding.wasmI32ModuleWithLocals(module, code, state[0], [2, 12, 127, 1, 126]);
+    value size = encoding.wasmI32ModuleWithLocals(module, code, state[0], [2, 16, 127, 1, 126]);
     select size < 0 { true => { give -5009; } }
     file.save(path, module, size);
     give 0;

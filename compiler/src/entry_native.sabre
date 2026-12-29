@@ -1,5 +1,6 @@
-// Register-based entry lowering. The native ABIs use four volatile local
-// registers and three temporaries. WebAssembly maps them to function locals.
+// Register-based entry lowering. AArch64 uses eight volatile local registers.
+// x64 uses four general-purpose and four XMM registers for locals. Both use
+// three general-purpose temporaries. Wasm maps them to function locals.
 unit sabre.compiler.entry_native;
 use sabre.compiler.entry_fold as spelling;
 use sabre.compiler.entry_emit as output;
@@ -29,9 +30,26 @@ routine entryInstruction(ctx, instruction) -> I64 {
 }
 
 routine entryLocalRegister(ctx, slot: I64) -> I64 {
-    // R8D..R11D and W9..W12.
-    select ctx[1] == 183 { true => { give 9 + slot; } }
+    select ctx[1] == 183 {
+        true => {
+            select slot < 4 { true => { give 9 + slot; } } // W9..W12
+            give slot - 1; // W3..W6
+        }
+    }
     give 8 + slot;
+}
+
+routine entryUsesXmm(ctx, slot: I64) -> Bool {
+    give ctx[1] == 62 && slot >= 4;
+}
+
+routine entryTransferLocal(ctx, slot: I64, temporary: I64, store: Bool) -> I64 {
+    select entryUsesXmm(ctx, slot) {
+        true => { give entryInstruction(ctx, [52, 1 - store, slot - 2, temporary]); }
+    }
+    value register = entryLocalRegister(ctx, slot);
+    select store { true => { give entryInstruction(ctx, [41, register, temporary, 0]); } }
+    give entryInstruction(ctx, [41, temporary, register, 0]);
 }
 
 routine entryNewLabel(ctx) -> I64 {
@@ -204,7 +222,7 @@ routine entryExpression(ctx, node, temporary: I64) -> I64 {
         1 => {
             value slot = entryReadSlot(ctx, node[1], 1);
             select slot < 0 { true => { give slot; } }
-            give entryInstruction(ctx, [41, register, entryLocalRegister(ctx, slot), 0]);
+            give entryTransferLocal(ctx, slot, register, false);
         }
         2 => {
             select node[1] != 2 { true => { give -3001; } }
@@ -299,7 +317,16 @@ routine entryBranch(ctx, condition, destination: I64, temporary: I64) -> I64 {
         true => {
             value slot = entryReadSlot(ctx, condition[1], 2);
             select slot < 0 { true => { give slot; } }
-            value zero = entryInstruction(ctx, [44, entryLocalRegister(ctx, slot), 0, 0]);
+            change register = entryLocalRegister(ctx, slot);
+            select entryUsesXmm(ctx, slot) {
+                true => {
+                    select temporary >= 3 { true => { give -5009; } }
+                    value loaded = entryTransferLocal(ctx, slot, temporary, false);
+                    select loaded < 0 { true => { give loaded; } }
+                    register = temporary;
+                }
+            }
+            value zero = entryInstruction(ctx, [44, register, 0, 0]);
             select zero < 0 { true => { give zero; } }
             give entryConditionJump(ctx, 4 + whenTrue, whenTrue, label);
         }
@@ -346,7 +373,7 @@ routine entryTypedValue(ctx, node, temporary: I64, type: I64) -> I64 {
         true => {
             value slot = entryReadSlot(ctx, node[1], 2);
             select slot < 0 { true => { give slot; } }
-            give entryInstruction(ctx, [41, temporary, entryLocalRegister(ctx, slot), 0]);
+            give entryTransferLocal(ctx, slot, temporary, false);
         }
     }
     value otherwise = entryNewLabel(ctx);
@@ -410,7 +437,7 @@ routine entryDeclareLocal(ctx, node, depth: I64) -> I64 {
         true => {
             value result = entryTypedValue(ctx, initializer, 0, type);
             select result < 0 { true => { give result; } }
-            value move = entryInstruction(ctx, [41, entryLocalRegister(ctx, slot), 0, 0]);
+            value move = entryTransferLocal(ctx, slot, 0, true);
             select move < 0 { true => { give move; } }
             entryInitLocal(ctx, slot);
         }
@@ -437,10 +464,9 @@ routine entryAssign(ctx, node) -> I64 {
     select operator != 148 && !entryIsInitialized(ctx, slot) { true => { give -4024; } }
     value result = entryTypedValue(ctx, node[3], 0, type);
     select result < 0 { true => { give result; } }
-    value register = entryLocalRegister(ctx, slot);
     select operator == 148 {
         true => {
-            value move = entryInstruction(ctx, [41, register, 0, 0]);
+            value move = entryTransferLocal(ctx, slot, 0, true);
             select move < 0 { true => { give move; } }
             entryInitLocal(ctx, slot);
             give 0;
@@ -448,7 +474,19 @@ routine entryAssign(ctx, node) -> I64 {
     }
     select operator < 150 || operator > 159 { true => { give -5001; } }
     value operation = [0, 1, 6, 7, 8, 2, 3, 4, 9, 10][operator - 150];
-    give entryAlu(ctx, operation, register, 0);
+    select entryUsesXmm(ctx, slot) {
+        true => {
+            // Keep the complete RHS in EDX and perform the update in ECX.
+            value right = entryInstruction(ctx, [41, 2, 0, 0]);
+            select right < 0 { true => { give right; } }
+            value left = entryTransferLocal(ctx, slot, 1, false);
+            select left < 0 { true => { give left; } }
+            value updated = entryAlu(ctx, operation, 1, 2);
+            select updated < 0 { true => { give updated; } }
+            give entryTransferLocal(ctx, slot, 1, true);
+        }
+    }
+    give entryAlu(ctx, operation, entryLocalRegister(ctx, slot), 0);
 }
 
 // Loop edges carry the intersection of definitely initialized slots along
@@ -605,7 +643,7 @@ routine entryArmBody(ctx, arm, site) -> I64 {
             value name = pattern[1];
             value slot = entryLocalSlot(ctx, name, depth + 1);
             select slot < 0 { true => { give slot; } }
-            value move = entryInstruction(ctx, [41, entryLocalRegister(ctx, slot), 0, 0]);
+            value move = entryTransferLocal(ctx, slot, 0, true);
             select move < 0 { true => { give move; } }
             entryInitLocal(ctx, slot);
             entrySaveLocal(ctx, name, slot, (depth + 1) * 4 + (site[1] - 1) * 2);
@@ -718,6 +756,10 @@ routine entrySelect(ctx, node, depth: I64, activeLoop) -> I64 {
     give entryLabel(ctx, done);
 }
 
+routine entryLocals() -> I64 {
+    give [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+}
+
 // A defer entry records the previous registration, its HIR body, the
 // visible-local frontier at registration and the enclosing lexical depth.
 routine entryRunDefer(ctx, deferred) -> I64 {
@@ -731,8 +773,10 @@ routine entryRunDefer(ctx, deferred) -> I64 {
     value captureMask = (1 << frontier) - 1;
     // Cleanup may use registers vacated by later bindings. Keep the lexical
     // table for other branches, and retain initialization changes to captures.
-    context[5] = [savedLocals[0], savedLocals[1], savedLocals[2], savedLocals[3],
-        savedLocals[4], savedLocals[5], savedLocals[6], savedLocals[7]];
+    change copied = entryLocals();
+    change field = 0;
+    repeat field < len(copied) { copied[field] = savedLocals[field]; field = field + 1; }
+    context[5] = copied;
     state[2] = frontier;
     state[4] = savedMask & captureMask;
     state[7] = deferred[0];
@@ -879,7 +923,7 @@ expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
         true => { give -3001; }
     }
     value state = [0, 2, 0, 0, 0, 0, 0, 0, 0];
-    value locals = [0, 0, 0, 0, 0, 0, 0, 0];
+    value locals = entryLocals();
     value ctx = [request[1], machine, platform, request[3], state, locals];
     value result = entryBlock(ctx, tree[3], 0, 0);
     select result < 0 { true => { give result; } }

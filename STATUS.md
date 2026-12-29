@@ -51,13 +51,13 @@ on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter.
 
 ## Current verification
 
-The SABRE-written entry compiler linked 64 fixtures per native target in
-`tests/parse/run_entry_tests.ps1` and ran the 64 Windows x64 outputs locally.
+The SABRE-written entry compiler linked 69 fixtures per native target in
+`tests/parse/run_entry_tests.ps1` and ran the 69 Windows x64 outputs locally.
 The suite checks machine-code back edges, overflow, scope, first-match order,
 non-exhaustiveness, covered arms, short-circuiting guards, definite
 initialization, signed division and remainder, masked shifts, Bool typing
-and matching, code longer than 336 bytes, nested cleanup, and validation of
-unreachable code without emission.
+and matching, code longer than 336 bytes, nested cleanup, eight live locals,
+and validation of unreachable code without emission.
 [Entry compiler](compiler/README.md#native-entry-compilation)
 
 The Windows seed exited 46. The native suite passed 129 checks covering Windows x64
@@ -89,7 +89,7 @@ and packages 30. The parse suite checked 168 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
 byte spans, lexical failures and file syntax, including the native
 control-flow example, generic declarations and complex patterns.
-The entry suite ran 65 WebAssembly modules covering signed values, traps,
+The entry suite ran 70 WebAssembly modules covering signed values, traps,
 scoped bindings, loops, pattern matching and cleanup in an independent engine.
 The ELF object suite checked both Linux and both freestanding object variants.
 It linked five Linux test images, including separate leaf-call shims on x64

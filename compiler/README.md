@@ -110,8 +110,10 @@ assignments on cleanup edges. Control that escapes a deferred body is
 outside this subset. `unsafe` provides a scoped block here, while raw
 pointers and foreign operations remain outside the entry compiler.
 
-The runtime path uses four live local registers and three expression
-registers on both ISAs. Its bootstrap buffers hold 128 instruction and label
+The runtime path supports eight live locals and three expression temporaries.
+x64 keeps four locals in general-purpose registers and four in volatile
+XMM registers. AArch64 uses eight volatile general-purpose registers. The
+bootstrap buffers hold 128 instruction and label
 records total and up to 511 output bytes. The image and object writers apply
 their own size limits. Aggregate patterns, calls, arrays
 and full program linking are outside this entry subset. `main` returns I32.

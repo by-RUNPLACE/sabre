@@ -127,7 +127,7 @@ function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [i
     Check ($LASTEXITCODE -eq 0 -and $diagnostics) "wasm32 $name diagnostic: $message"
     $bytes = [IO.File]::ReadAllBytes($image)
     Check ([BitConverter]::ToString($bytes, 0, 8) -ceq '00-61-73-6D-01-00-00-00') "wasm32 $name module header"
-    Check ([BitConverter]::ToString($bytes) -cmatch '02-0C-7F-01-7E-03-7F') "wasm32 $name local groups and runtime loop"
+    Check ([BitConverter]::ToString($bytes) -cmatch '02-10-7F-01-7E-03-7F') "wasm32 $name local groups and runtime loop"
     Verify-Wasm $name $image $expected
 }
 
@@ -232,6 +232,11 @@ try {
         @{ Name = 'defer-lexical-capture'; Expected = 42; Body = 'change n = 0; value earlier = 40; { defer { n = earlier + 2; } value earlier = 0; } give n;' }
         @{ Name = 'defer-sibling-return'; Expected = 42; Body = 'defer { value scratch = 0; } value result = 42; select 2 { 1 => { give result; } _ => { give result; } }' }
         @{ Name = 'unsafe-scope-defer'; Expected = 42; Body = 'change n = 40; unsafe { defer { n += 2; } } give n;' }
+        @{ Name = 'eight-live-locals'; Expected = 42; Body = 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; change f = 6; change g = 7; change h = 8; give a + b + c + d + e + f + g + h + 6;' }
+        @{ Name = 'extended-bool-local'; Expected = 42; Body = 'value a = 1; value b = 2; value c = 3; value d = 4; change ready = false; ready = true; repeat ready { give a + b + c + d + 32; } give 0;' }
+        @{ Name = 'extended-compound-local'; Expected = 42; Body = 'change a = 1; value b = 2; value c = 3; value d = 4; change result = 84; result /= (b + 0); result <<= 32; give result;' }
+        @{ Name = 'extended-cleanup-local'; Expected = 42; Body = 'value a = 1; value b = 2; value c = 3; value d = 4; change result: I32; { defer { result = 42; } } give result;' }
+        @{ Name = 'extended-pattern-binding'; Expected = 42; Body = 'value a = 1; value b = 2; value c = 3; value d = 4; select 42 { result => { give result; } }' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -319,7 +324,7 @@ try {
     $neverCode = [IO.File]::ReadAllBytes($neverBin)
     Check ((Has-BackEdge $neverCode $false) -and $neverCode -notcontains 0xC3) 'diverging defer must loop without returning'
     Write-Output 'PASS diverging cleanup omits the unreachable return'
-    Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; give e;' 'E5009'
+    Reject-Entry 'change a = 1; change b = 2; change c = 3; change d = 4; change e = 5; change f = 6; change g = 7; change h = 8; change i = 9; give i;' 'E5009'
     Write-Output 'PASS semantic and unsupported entry errors preserve the output path'
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path

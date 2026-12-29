@@ -19,6 +19,8 @@ use sabre.assembler.memory as x64Memory;
 // ARM64 compare-with-minimum and remainder use volatile W13 as scratch.
 // 51 [save/restore, 0, 0] preserves the I32 return value across cleanup
 // in volatile XMM1 or W14, independent of arithmetic scratch registers.
+// 52 [store/load, xmm, gpr] moves a 32-bit x64 local between XMM2..XMM5
+// and a temporary general-purpose register.
 // Binary operations: add, sub, and, or, xor, cmp, mul (0..6).
 // Unary operations: checked negation, bitwise complement (0..1).
 // ARM64 multiply compares SMULL with the sign-extended low word, so its
@@ -146,6 +148,12 @@ routine i32InstructionSize(records, index: I64, machine: I64) -> I64 {
         }
         51 => {
             select a != 0 && a != 1 { true => { give -4; } }
+            give 4;
+        }
+        52 => {
+            select machine != 62 || (a != 0 && a != 1) || b < 2 || b > 5 || !registerFits(c, 2) {
+                true => { give -4; }
+            }
             give 4;
         }
         _ => { give -4; }
@@ -501,6 +509,11 @@ routine emitX64I32(out, records, index: I64) {
         45 => { emitX64I32Division(out, b, a); }
         46 => { emitX64I32Shift(out, b, a); }
         51 => { appendWord(out, 0xC86E0F66 + a * 0x100000, 4); } // MOVD XMM1,EAX and back
+        52 => {
+            appendWord(out, 0x0F66, 2);
+            appendByte(out, 0x6E + a * 16); // MOVD in either direction.
+            appendByte(out, 192 + b * 8 + records[index + 3]);
+        }
     }
 }
 
