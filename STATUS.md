@@ -137,7 +137,7 @@ rebuilds have separate acceptance criteria and remain pending.
 - Generic declarations and explicit generic arguments are parsed and
   ignored. Instantiation, pointers, full module resolution, `within`,
   `parallel` and meta are pending.
-- `use` resolves aliases only within one source file. A private routine is
+- `use` resolves up to 64 aliases within one source file. A private routine is
   reachable through its own module alias. Loading and linking separate modules
   are pending. Stage0 also accepts `unit dotted.name;`, a header form missing
   from the `unit_decl` production.

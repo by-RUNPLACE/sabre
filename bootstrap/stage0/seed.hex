@@ -5498,18 +5498,18 @@ E8 E7 65 FF FF                                   ; 0xAC0E call read_word
 75 67                                            ; 0xAC1E jne err (0xAC87)
 48 FF C3                                         ; 0xAC20 inc rbx
 48 8B 05 D6 3F 00 00                             ; 0xAC23 mov rax,[rip+0x3FD6] (use_count 0xEC00)
-48 83 F8 10                                      ; 0xAC2A cmp rax,16 (use table capacity)
+48 83 F8 40                                      ; 0xAC2A cmp rax,64 (use table capacity)
 73 57                                            ; 0xAC2E jae err (0xAC87)
-48 8D 3D D1 3F 00 00                             ; 0xAC30 lea rdi,[rip+0x3FD1] (use_alias_ptrs 0xEC08)
+48 8D 3D C9 13 00 00                             ; 0xAC30 lea rdi,[rip+0x13C9] (use_alias_ptrs 0xC000)
 48 8B 4D E8                                      ; 0xAC37 mov rcx,[rbp-24]
 48 89 0C C7                                      ; 0xAC3B mov [rdi+rax*8],rcx
-48 8D 3D 42 40 00 00                             ; 0xAC3F lea rdi,[rip+0x4042] (use_alias_lens 0xEC88)
+48 8D 3D BA 15 00 00                             ; 0xAC3F lea rdi,[rip+0x15BA] (use_alias_lens 0xC200)
 48 8B 4D E0                                      ; 0xAC46 mov rcx,[rbp-32]
 48 89 0C C7                                      ; 0xAC4A mov [rdi+rax*8],rcx
-48 8D 3D B3 40 00 00                             ; 0xAC4E lea rdi,[rip+0x40B3] (use_path_ptrs 0xED08)
+48 8D 3D AB 17 00 00                             ; 0xAC4E lea rdi,[rip+0x17AB] (use_path_ptrs 0xC400)
 48 8B 4D F8                                      ; 0xAC55 mov rcx,[rbp-8]
 48 89 0C C7                                      ; 0xAC59 mov [rdi+rax*8],rcx
-48 8D 3D 24 41 00 00                             ; 0xAC5D lea rdi,[rip+0x4124] (use_path_lens 0xED88)
+48 8D 3D 9C 19 00 00                             ; 0xAC5D lea rdi,[rip+0x199C] (use_path_lens 0xC600)
 48 8B 4D F0                                      ; 0xAC64 mov rcx,[rbp-16]
 48 89 0C C7                                      ; 0xAC68 mov [rdi+rax*8],rcx
 48 FF C0                                         ; 0xAC6C inc rax
@@ -5520,7 +5520,7 @@ E9 7D 6C FF FF                                   ; 0xAC82 jmp 0x1904 (parse_top 
 E9 65 73 FF FF                                   ; 0xAC87 err: jmp error_thunk (0x1FF1)
 
 ; ---- use_find_ext @0xAC8C: alias word in rax/rdx -> eax = import index or -1 ----
-; Linear search of the 16-entry use table. word_eq preserves r9 (index).
+; Linear search of the 64-entry use table. word_eq preserves r9 (index).
 55                                               ; 0xAC8C push rbp
 48 89 E5                                         ; 0xAC8D mov rbp,rsp
 48 83 EC 10                                      ; 0xAC90 sub rsp,0x10
@@ -5530,9 +5530,9 @@ E9 65 73 FF FF                                   ; 0xAC87 err: jmp error_thunk (
 48 8B 05 5A 3F 00 00                             ; 0xAC9F loop: mov rax,[rip+0x3F5A] (use_count 0xEC00)
 49 39 C1                                         ; 0xACA6 cmp r9,rax
 0F 83 31 00 00 00                                ; 0xACA9 jae notfound (0xACE0)
-48 8D 3D D2 3F 00 00                             ; 0xACAF lea rdi,[rip+0x3FD2] (use_alias_lens 0xEC88)
+48 8D 3D 4A 15 00 00                             ; 0xACAF lea rdi,[rip+0x154A] (use_alias_lens 0xC200)
 4A 8B 0C CF                                      ; 0xACB6 mov rcx,[rdi+r9*8]
-48 8D 3D 47 3F 00 00                             ; 0xACBA lea rdi,[rip+0x3F47] (use_alias_ptrs 0xEC08)
+48 8D 3D 3F 13 00 00                             ; 0xACBA lea rdi,[rip+0x133F] (use_alias_ptrs 0xC000)
 4A 8B 34 CF                                      ; 0xACC1 mov rsi,[rdi+r9*8]
 48 8B 45 F8                                      ; 0xACC5 mov rax,[rbp-8]
 48 8B 55 F0                                      ; 0xACC9 mov rdx,[rbp-16]
@@ -5585,10 +5585,10 @@ E9 BE 72 FF FF                                   ; 0xAD2E err: jmp error_thunk (
 48 8B 15 2C 45 00 00                             ; 0xAD45 mov rdx,[rip+0x452C] (module_header_path_len 0xF278)
 48 85 D2                                         ; 0xAD4C test rdx,rdx
 0F 84 47 00 00 00                                ; 0xAD4F jz err (0xAD9C: no header, so a foreign module)
-48 8D 3D 2C 40 00 00                             ; 0xAD55 lea rdi,[rip+0x402C] (use_path_lens 0xED88)
+48 8D 3D A4 18 00 00                             ; 0xAD55 lea rdi,[rip+0x18A4] (use_path_lens 0xC600)
 48 3B 14 CF                                      ; 0xAD5C cmp rdx,[rdi+rcx*8]
 0F 85 36 00 00 00                                ; 0xAD60 jne err (0xAD9C: different module path)
-48 8D 3D 9B 3F 00 00                             ; 0xAD66 lea rdi,[rip+0x3F9B] (use_path_ptrs 0xED08)
+48 8D 3D 93 16 00 00                             ; 0xAD66 lea rdi,[rip+0x1693] (use_path_ptrs 0xC400)
 48 8B 34 CF                                      ; 0xAD6D mov rsi,[rdi+rcx*8]
 48 8B 3D F8 44 00 00                             ; 0xAD71 mov rdi,[rip+0x44F8] (module_header_path_ptr 0xF270)
 45 31 C0                                         ; 0xAD78 xor r8d,r8d
@@ -6144,7 +6144,11 @@ zeros 760
 00 00 07 40 01 00 00 00                          ; 0xBD00 heap_ptr static init (runtime_init3 resets it)
 ; 0xBD08 loop flag (8: 0 none, 1 skip, 2 stop) is the first word of the zeros
 zeros 760
-zeros 8192 ; 0xC000 retired array heap; live heap is at 0x70000
+zeros 512 ; 0xC000 use_alias_ptrs[64]
+zeros 512 ; 0xC200 use_alias_lens[64]
+zeros 512 ; 0xC400 use_path_ptrs[64]
+zeros 512 ; 0xC600 use_path_lens[64]
+zeros 6144 ; 0xC800..0xE000 spare in the retired heap
 ; ---- .idata tail 0xE000..0x10000 (section extended by 0x2000) ----
 ; 0xE000 retired var_lens table; live at 0x5E000
 zeros 1024
@@ -6155,14 +6159,7 @@ zeros 1024
 ; ---- module support tables at 0xEC00 ----
 ; 0xEC00 use_count (8)
 zeros 8
-; 0xEC08 use_alias_ptrs[16] (128)
-zeros 128
-; 0xEC88 use_alias_lens[16] (128)
-zeros 128
-; 0xED08 use_path_ptrs[16] (128)
-zeros 128
-; 0xED88 use_path_lens[16] (128)
-zeros 128
+zeros 512 ; 0xEC08 retired use tables; live tables start at 0xC000
 ; 0xEE08 pending_vis (8)
 zeros 8
 ; 0xEE10 retired routine visibility table; live data at RVA 0x5A000

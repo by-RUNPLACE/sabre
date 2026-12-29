@@ -48,7 +48,7 @@ are not random: each one sits on a specific edge of the implemented subset.
 | Group | Files | Examples |
 | --- | --- | --- |
 | contracts, extend, conforms | 6 | duplicate member, 17 members, dangling `+`, unknown contract, duplicate extend, `conforms C<I32>` |
-| use alias paths | 3 | 17 imports, trailing dot, empty segment |
+| use alias paths | 3 | import table overflow, trailing dot, empty segment |
 | integer literals | 5 | `0x`/`0o` without digits, 48 hex digits, `0x_1`, `1__0` |
 | variant payload patterns | 3 | duplicate binding, nested array subpattern, trailing comma |
 | array patterns | 2 | nested arrays, identifier element |

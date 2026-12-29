@@ -531,6 +531,7 @@ addresses are the ones the generated code actually references:
 | 0x26B0 | 8 | text descriptor count |
 | 0x26B8 | 896 | text descriptors (ptr + length, 56 x 16, cap 56; registering a 57th is a parse error) |
 | 0xBD00 | 8 | heap cursor (starts at address 0x140070000) |
+| 0xC000 | 2048 | import alias and path tables (64 entries in each of four arrays) |
 | 0xBD08 | 8 | loop flag (0 none, 1 skip, 2 stop) |
 | 0x2940 | 0x100 | retired routine parameter tables (live at 0x58000) |
 | 0x2A40 | grows | stage0 code cave, executable; routines and spare gaps up to 0x3C00 |

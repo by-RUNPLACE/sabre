@@ -851,8 +851,8 @@ $cases = @(
     @{ name = 'reject use with an empty segment'; source = 'use a..b; unit main() { }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'reject as without an alias'; source = 'use a as ; unit main() { }'; exit = 1; output = 'SABRE: parse error' },
     @{ name = 'use is still a binding name'; source = 'unit main() -> I32 { value use = 5; give use; }'; exit = 5 },
-    @{ name = '16 use declarations fit'; source = (((0..15 | ForEach-Object { "use m$_;" }) -join ' ') + ' unit main() -> I32 { give 7; }'); exit = 7 },
-    @{ name = 'reject 17th use declaration'; source = (((0..16 | ForEach-Object { "use m$_;" }) -join ' ') + ' unit main() { }'); exit = 1; output = 'SABRE: parse error' },
+    @{ name = '64 use declarations fit and the last alias resolves'; source = ('unit a.last; ' + ((0..62 | ForEach-Object { "use m$_;" }) -join ' ') + ' use a.last as tail; expose routine answer() -> I32 { give 42; } unit main() -> I32 { give tail.answer(); }'); exit = 42 },
+    @{ name = 'reject 65th use declaration'; source = (((0..64 | ForEach-Object { "use m$_;" }) -join ' ') + ' unit main() { }'); exit = 1; output = 'SABRE: parse error' },
 
     # Module support (stage B): a dotted call whose prefix is a use alias
     # resolves to the routine named by the method segment, through the normal
