@@ -48,6 +48,20 @@ function Has-BackEdge([byte[]]$code, [bool]$arm) {
     return $false
 }
 
+function Test-WindowsEntry([string]$image, [string]$name, [int]$expected) {
+    $process = Start-Process -FilePath $image -WindowStyle Hidden -PassThru
+    try {
+        if (-not $process.WaitForExit(5000)) {
+            $process.Kill()
+            $process.WaitForExit()
+            throw "$name timed out"
+        }
+        Check ($process.ExitCode -eq $expected) "$name exited $($process.ExitCode), expected $expected"
+    } finally {
+        $process.Dispose()
+    }
+}
+
 function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expected, [switch]$RequireBackEdge, [int]$CoverNotes, [switch]$OnlyReturn, [int]$MinimumBytes) {
     $windows = $target.EndsWith('-windows')
     $binary = Join-Path $scratch "$target-$name.bin"
@@ -72,23 +86,67 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     $offset = if ($windows) { 512 } else { 176 }
     Check ([BitConverter]::ToString($code) -ceq [BitConverter]::ToString($bytes, $offset, $code.Length)) "$target linker changed the entry code"
     if ($target -eq 'x86_64-windows') {
-        $process = Start-Process -FilePath $image -WindowStyle Hidden -PassThru
-        try {
-            if (-not $process.WaitForExit(5000)) {
-                $process.Kill()
-                $process.WaitForExit()
-                throw "$target $name timed out"
-            }
-            Check ($process.ExitCode -eq $expected) "$target $name exited $($process.ExitCode), expected $expected"
-        } finally {
-            $process.Dispose()
-        }
+        Test-WindowsEntry $image "$target $name" $expected
     } elseif ($windows) {
         Export-Entry $WindowsArmExecutionDirectory $target $image $expected
     } else {
         Export-Entry $ElfExecutionDirectory $target $image ($expected -band 255)
     }
     Write-Output "PASS $target $name compiled and linked"
+}
+
+function Build-PeEntry([string]$target, [string]$name, [string]$source, [int]$expected, [int]$frameCount) {
+    $image = Join-Path $scratch "compiler-pe-$name.exe"
+    $message = & $seed $frontend --emit-pe $target $source $image
+    Check ($LASTEXITCODE -eq 0 -and -not $message) "$target $name PE diagnostic: $message"
+    $bytes = [IO.File]::ReadAllBytes($image)
+    $arm = $target -eq 'aarch64-windows'
+    $machine = if ($arm) { 0xAA64 } else { 0x8664 }
+    $sections = if ($frameCount) { 4 } else { 2 }
+    Check ([BitConverter]::ToUInt16($bytes, 68) -eq $machine -and
+        [BitConverter]::ToUInt16($bytes, 70) -eq $sections -and
+        [BitConverter]::ToUInt32($bytes, 104) -eq 0x1000) "$target $name PE header"
+    $exceptionRva = [BitConverter]::ToUInt32($bytes, 224)
+    $exceptionSize = [BitConverter]::ToUInt32($bytes, 228)
+    if ($frameCount) {
+        $rowSize = if ($arm) { 8 } else { 12 }
+        Check ($exceptionRva -eq 0x2000 -and $exceptionSize -eq $rowSize * $frameCount) "$target $name exception directory"
+        Check ([Text.Encoding]::ASCII.GetString($bytes, 368, 6) -ceq '.pdata' -and
+            [Text.Encoding]::ASCII.GetString($bytes, 408, 6) -ceq '.xdata') "$target $name unwind section names"
+        $table = [BitConverter]::ToUInt32($bytes, 388)
+        $info = [BitConverter]::ToUInt32($bytes, 428)
+        $previousEnd = 0x1000
+        for ($index = 0; $index -lt $frameCount; $index++) {
+            $row = $table + $index * $rowSize
+            $begin = [BitConverter]::ToUInt32($bytes, $row)
+            Check ($begin -eq $previousEnd) "$target $name function table is contiguous"
+            $first = 512 + $begin - 0x1000
+            if ($arm) {
+                $unwindRva = [BitConverter]::ToUInt32($bytes, $row + 4)
+                Check ($unwindRva -eq 0x3000 + 8 * $index) "$target $name frame record location"
+                $unwind = $info + 8 * $index
+                $header = [BitConverter]::ToUInt32($bytes, $unwind)
+                $length = 4 * ($header -band 0x3FFFF)
+                Check (($header -band 0xFFFC0000L) -eq 0x08200000 -and
+                    [BitConverter]::ToUInt32($bytes, $unwind + 4) -eq 0xE3E48BE1L) "$target $name frame unwind codes"
+                Check ([BitConverter]::ToString($bytes, $first, 8) -ceq 'FD-7B-BA-A9-FD-03-00-91' -and
+                    [BitConverter]::ToString($bytes, $first + $length - 12, 12) -ceq 'BF-03-00-91-FD-7B-C6-A8-C0-03-5F-D6') "$target $name frame instructions"
+                $previousEnd = $begin + $length
+            } else {
+                $end = [BitConverter]::ToUInt32($bytes, $row + 4)
+                Check ([BitConverter]::ToUInt32($bytes, $row + 8) -eq 0x3000 -and
+                    [BitConverter]::ToString($bytes, $info, 8) -ceq '01-04-01-00-04-E2-00-00') "$target $name frame unwind codes"
+                Check ([BitConverter]::ToString($bytes, $first, 4) -ceq '48-83-EC-78' -and
+                    [BitConverter]::ToString($bytes, 512 + $end - 0x1000 - 5, 5) -ceq '48-83-C4-78-C3') "$target $name frame instructions"
+                $previousEnd = $end
+            }
+        }
+    } else {
+        Check ($exceptionRva -eq 0 -and $exceptionSize -eq 0) "$target $name leaf exception directory"
+    }
+    if ($arm) { Export-Entry $WindowsArmExecutionDirectory $target $image $expected }
+    else { Test-WindowsEntry $image "$target $name PE" $expected }
+    Write-Output "PASS $target $name PE with $frameCount unwind entries"
 }
 
 function Reject-Program([string]$program, [string]$diagnostic, [string]$details = '*', [switch]$Wasm) {
@@ -442,7 +500,12 @@ try {
     }
     Build-WasmRuntime 'recursive-fibonacci' $recursion '42' 0 0 2
     $linuxTargets = @('x86_64-linux', 'aarch64-linux')
+    $windowsTargets = @('x86_64-windows', 'aarch64-windows')
     foreach ($target in $linuxTargets) { Build-Entry $target 'recursive-fibonacci' $recursion 42 }
+    foreach ($target in $windowsTargets) {
+        Build-PeEntry $target 'leaf' $example 42 0
+        Build-PeEntry $target 'recursive-fibonacci' $recursion 42 2
+    }
     $functions = @(
         @{ Name = 'mutual-recursion'; Count = 3; Result = '42'; Program = 'routine even(n: I32) -> Bool { select n { 0 => { give true; } _ => { give odd(n - 1); } } } routine odd(n: I32) -> Bool { select n { 0 => { give false; } _ => { give even(n - 1); } } } unit main() -> I32 { select even(14) && odd(7) { true => { give 42; } false => { give 0; } } }' }
         @{ Name = 'recursive-wide-return-with-cleanup'; Count = 2; Result = '42'; Program = 'routine step(n: I32, total: U64) -> U64 { change count = n; defer { count += 1; } select n { 0 => { give total; } _ => { give 1 + step(total: total + 1, n: n - 1); } } } unit main() -> I32 { value total = step(3, 0x100000024); select total { 0x10000002a => { give 42; } _ => { give 0; } } }' }
@@ -458,6 +521,7 @@ try {
         Build-WasmRuntime $case.Name $path $case.Result 0 0 $case.Count
         $status = if ($case.ContainsKey('Status')) { $case.Status } else { [int]$case.Result }
         foreach ($target in $linuxTargets) { Build-Entry $target $case.Name $path $status }
+        foreach ($target in $windowsTargets) { Build-PeEntry $target $case.Name $path $status $case.Count }
     }
     Reject-Program 'routine left() -> I32 { give right(); } routine right() -> I32 { give left(); } unit main() -> I32 { give left(); }' 'E5001'
     Reject-Program 'routine next(n: I32) -> I32 { select n { 0 => { give 42; } _ => { give 1 + next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001'

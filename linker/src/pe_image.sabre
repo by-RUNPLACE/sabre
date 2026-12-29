@@ -1,93 +1,18 @@
-// PE32+ console image for an assembled Windows leaf entry routine.
+// PE32+ images for leaf entries and functions with an unwind table.
 unit sabre.linker.pe_image;
 use sabre.linker.image_build as pe;
 
-// The destination is an array of packed little-endian I64 words.
-// Return the exact file size, or -1 before writing on invalid input.
-expose routine writePe(out, code: Text, machine: I64) -> I64 {
-    value codeSize = len(code);
-    // The code and aligned relocation slot must fit in the one-page .text.
-    select codeSize == 0 || codeSize > 4088 {
-        true => { give -1; }
-    }
-    select machine {
-        0x8664 => {}
-        0xAA64 => {
-            select codeSize % 4 {
-                0 => {}
-                _ => { give -1; }
-            }
-        }
-        _ => { give -1; }
-    }
-
-    value slot = ((codeSize + 7) / 8) * 8;
-    value textFileSize = ((slot + 8 + 511) / 512) * 512;
-    value textFile = 512;
-    value relocFile = textFile + textFileSize;
-    value fileSize = relocFile + 512;
-    select len(out) < fileSize / 8 { true => { give -1; } }
-    change image = out;
-    change i = 0;
-    repeat i < fileSize / 8 {
-        image[i] = 0;
-        i = i + 1;
-    }
-    value textRva = 0x1000;
-    value relocRva = 0x2000;
-    value geometry = [
-        textFileSize, 512, 0, textRva, textRva, 4096, 512,
-        0x3000, 512, 0x0160, 1048576, 4096, 1048576, 4096
-    ];
-    value sections = [
-        0x747865742E, textRva * 4294967296 + slot + 8, textFile * 4294967296 + textFileSize, 0, 0x6000002000000000,
-        0x636F6C65722E, relocRva * 4294967296 + 12, relocFile * 4294967296 + 512, 0, 0x4200004000000000
-    ];
-
-    pe.build_dos_header(image);
-    pe.build_pe_signature(image);
-    pe.build_coff_header(image, 2);
-    pe.write_u16(image, 68, machine);
-    pe.build_optional_header(image, geometry);
-    pe.build_section_headers(image, 2, sections);
-    pe.set_data_directory(image, 5, relocRva, 12);
-
-    i = 0;
-    repeat i < codeSize {
-        pe.write_u8(image, textFile + i, code[i]);
-        i = i + 1;
-    }
-    // A preferred entry address slot after the instructions is the only
-    // absolute address in the image. The DIR64 relocation adjusts it for ASLR.
-    pe.write_u64(image, textFile + slot, 0x140000000 + textRva);
-    pe.write_u32(image, relocFile, textRva);
-    pe.write_u32(image, relocFile + 4, 12);
-    pe.write_u16(image, relocFile + 8, 0xA000 + slot);
-    pe.build_checksum(image, fileSize);
-    give fileSize;
-}
-
-routine usage() {
-    console.write("usage: sabre-pe <x86_64-windows|aarch64-windows> <entry.bin> <output.exe>\n");
-}
-
-unit main() -> I32 {
-    select argc() {
-        0 => { usage(); give 0; }
-        3 => {}
-        _ => { usage(); give 1; }
-    }
-    change machine = 0;
-    select argv(0) {
-        "x86_64-windows" => { machine = 0x8664; }
-        "aarch64-windows" => { machine = 0xAA64; }
-        _ => { usage(); give 1; }
-    }
-    value code = file.read(argv(1));
-    select len(code) > 4088 {
-        true => { console.write("sabre-pe: entry exceeds 4088 bytes\n"); give 1; }
-    }
-    change image = [
+// Store the PE header, a page of instructions and three packed data sections.
+expose routine peWorkspace() -> I64 {
+    give [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -129,10 +54,150 @@ unit main() -> I32 {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
     ];
-    value size = writePe(image, code, machine);
-    select size < 0 {
-        true => { console.write("sabre-pe: invalid entry code size\n"); give 1; }
+}
+
+// code = [octets, first byte, byte count]. The assembler stores its byte
+// count at index zero, while a Text from file.read starts with data.
+routine peReadWord(code, offset: I64) -> I64 {
+    value bytes = code[0];
+    value start = code[1] + offset;
+    give bytes[start] | (bytes[start + 1] << 8) | (bytes[start + 2] << 16) | (bytes[start + 3] << 24);
+}
+
+routine peFrameEnd(frames, index: I64, codeSize: I64) -> I64 {
+    select index + 1 < frames[0] { true => { give frames[index + 2]; } }
+    give codeSize;
+}
+
+// These canonical prologues and epilogues match the unwind opcodes below.
+routine peFrameFits(code, range, arm: Bool) -> Bool {
+    value start = range[0];
+    value finish = range[1];
+    select start < 0 || finish > code[2] || finish - start < 9 + 11 * arm { true => { give false; } }
+    select arm {
+        true => {
+            give start % 4 == 0 && finish % 4 == 0
+                && peReadWord(code, start) == 0xA9BA7BFD && peReadWord(code, start + 4) == 0x910003FD
+                && peReadWord(code, finish - 12) == 0x910003BF
+                && peReadWord(code, finish - 8) == 0xA8C67BFD && peReadWord(code, finish - 4) == 0xD65F03C0;
+        }
     }
-    file.saveWords(argv(2), image, size);
-    give 0;
+    give peReadWord(code, start) == 0x78EC8348 && peReadWord(code, finish - 5) == 0x78C48348
+        && code[0][code[1] + finish - 1] == 0xC3;
+}
+
+routine peWriteUnwind(image, frames, codeSize: I64, layout) {
+    value arm = layout[0];
+    value table = layout[1];
+    value data = layout[2];
+    select !arm {
+        true => {
+            // UNWIND_INFO v1, four-byte prologue and UWOP_ALLOC_SMALL for 120 bytes.
+            pe.write_u64(image, data, 0xE20400010401);
+        }
+    }
+    change index = 0;
+    repeat index < frames[0] {
+        value start = frames[index + 1];
+        value finish = peFrameEnd(frames, index, codeSize);
+        value row = table + (12 - 4 * arm) * index;
+        pe.write_u32(image, row, 0x1000 + start);
+        select arm {
+            true => {
+                pe.write_u32(image, row + 4, 0x3000 + index * 8);
+                // One mirrored epilogue uses the same set_fp, save_fplr_x and end sequence.
+                pe.write_u32(image, data + index * 8, 0x08200000 + (finish - start) / 4);
+                pe.write_u32(image, data + index * 8 + 4, 0xE3E48BE1);
+            }
+            _ => {
+                pe.write_u32(image, row + 4, 0x1000 + finish);
+                pe.write_u32(image, row + 8, 0x3000);
+            }
+        }
+        index = index + 1;
+    }
+}
+
+routine writePeImage(image, code, frames, machine: I64) -> I64 {
+    value codeSize = code[2];
+    select codeSize <= 0 || codeSize > 4088 || code[1] < 0 || codeSize > len(code[0]) - code[1] {
+        true => { give -1; }
+    }
+    value arm = machine == 0xAA64;
+    select (machine != 0x8664 && !arm) || (arm && codeSize % 4 != 0) { true => { give -1; } }
+    select len(frames) == 0 { true => { give -1; } }
+    value frameCount = frames[0];
+    select frameCount < 0 || frameCount > 42 || frameCount >= len(frames) { true => { give -1; } }
+    value framed = frameCount != 0;
+    select framed && frames[1] != 0 { true => { give -1; } }
+    change i = 0;
+    repeat i < frameCount {
+        value finish = peFrameEnd(frames, i, codeSize);
+        select !peFrameFits(code, [frames[i + 1], finish], arm) { true => { give -1; } }
+        i = i + 1;
+    }
+
+    value slot = ((codeSize + 7) / 8) * 8;
+    value textFileSize = ((slot + 8 + 511) / 512) * 512;
+    value textFile = 512;
+    value pdataFile = textFile + textFileSize;
+    value xdataFile = pdataFile + 512;
+    value relocFile = pdataFile + 1024 * framed;
+    value fileSize = relocFile + 512;
+    select len(image) < fileSize / 8 { true => { give -1; } }
+    change words = image;
+    i = 0;
+    repeat i < fileSize / 8 { words[i] = 0; i = i + 1; }
+
+    value textRva = 0x1000;
+    value relocRva = 0x2000 + 0x2000 * framed;
+    value sectionCount = 2 + 2 * framed;
+    value geometry = [
+        textFileSize, 512 + 1024 * framed, 0, textRva, textRva, 4096, 512,
+        relocRva + 4096, 512, 0x0160, 1048576, 4096, 1048576, 4096
+    ];
+    pe.build_dos_header(image);
+    pe.build_pe_signature(image);
+    pe.build_coff_header(image, sectionCount);
+    pe.write_u16(image, 68, machine);
+    pe.build_optional_header(image, geometry);
+    pe.build_section_header(image, 0, [0x747865742E, textRva * 4294967296 + slot + 8,
+        textFile * 4294967296 + textFileSize, 0, 0x6000002000000000]);
+    select framed {
+        true => {
+            value tableSize = frameCount * (12 - 4 * arm);
+            value dataSize = 8 + 8 * (frameCount - 1) * arm;
+            pe.build_section_header(image, 1, [0x61746164702E, 0x200000000000 + tableSize,
+                pdataFile * 4294967296 + 512, 0, 0x4000004000000000]);
+            pe.build_section_header(image, 2, [0x61746164782E, 0x300000000000 + dataSize,
+                xdataFile * 4294967296 + 512, 0, 0x4000004000000000]);
+            pe.set_data_directory(image, 3, 0x2000, tableSize);
+            peWriteUnwind(image, frames, codeSize, [arm, pdataFile, xdataFile]);
+        }
+    }
+    pe.build_section_header(image, sectionCount - 1, [0x636F6C65722E, relocRva * 4294967296 + 12,
+        relocFile * 4294967296 + 512, 0, 0x4200004000000000]);
+    pe.set_data_directory(image, 5, relocRva, 12);
+
+    i = 0;
+    repeat i < codeSize {
+        pe.write_u8(image, textFile + i, code[0][code[1] + i]);
+        i = i + 1;
+    }
+    // The preferred entry address slot is the image's sole absolute address.
+    pe.write_u64(image, textFile + slot, 0x140000000 + textRva);
+    pe.write_u32(image, relocFile, textRva);
+    pe.write_u32(image, relocFile + 4, 12);
+    pe.write_u16(image, relocFile + 8, 0xA000 + slot);
+    pe.build_checksum(image, fileSize);
+    give fileSize;
+}
+
+expose routine writePe(out, code: Text, machine: I64) -> I64 {
+    give writePeImage(out, [code, 0, len(code)], [0], machine);
+}
+
+// frames stores a function count followed by their sorted code offsets.
+expose routine writePeRecords(out, code, frames, machine: I64) -> I64 {
+    give writePeImage(out, [code, 1, code[0]], frames, machine);
 }

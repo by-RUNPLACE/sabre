@@ -607,6 +607,17 @@ routine x64Operands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
                 true => {
                     value first = readX64DataRegister(input);
                     select first < 0 || comma(input) == 0 { true => { give -5003; } }
+                    skipSpace(input);
+                    select (kind == 64 || kind == 67) && !wordHead(head(input)) {
+                        true => {
+                            select first >= 16 || !readImmediate(input, 0) { true => { give -5003; } }
+                            slot[0] = 2;
+                            slot[1] = first;
+                            slot[2] = kind == 67;
+                            slot[3] = input.number;
+                            give lineEnd(input);
+                        }
+                    }
                     value second = readX64DataRegister(input);
                     select second < 0 || second / 16 != first / 16 { true => { give -5003; } }
                     slot[0] = 3;

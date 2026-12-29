@@ -1,6 +1,7 @@
 unit sabre.compiler.entry_emit;
 use sabre.assembler.driver as assembler;
 use sabre.assembler.wasm as wasm;
+use sabre.linker.pe_image as windowsImage;
 
 expose routine entryBuffer() -> I64 {
     give assembler.workspace();
@@ -50,6 +51,31 @@ expose routine writeEntryCode(path: Text, layout, machine: I64) -> I64 {
     value status = assembler.assembleFor(layout, machine);
     select status < 0 { true => { give status; } }
     assembler.saveCode(path, layout[4]);
+    give 0;
+}
+
+// program = [instruction records, record count, frame workspace].
+expose routine writePeCode(path: Text, program, machine: I64, firstFunction) -> I64 {
+    value labels = assembler.workspace();
+    value fixups = assembler.workspace();
+    value code = assembler.codeWorkspace();
+    value assembled = assembler.assembleFor([program[1], program[0], labels, fixups, code], machine);
+    select assembled < 0 { true => { give -5001 - 8 * (assembled == -5); } }
+
+    change frames = program[2];
+    frames[0] = 0;
+    change function = firstFunction;
+    repeat function != 0 {
+        value index = assembler.labelPosition(labels, 0x10000 + function[3]);
+        select index < 0 { true => { give -5007; } }
+        frames[0] = frames[0] + 1;
+        frames[frames[0]] = index;
+        function = function[4];
+    }
+    value image = windowsImage.peWorkspace();
+    value size = windowsImage.writePeRecords(image, code, frames, 0x8664 + 0x2400 * (machine == 183));
+    select size < 0 { true => { give -5007; } }
+    file.saveWords(path, image, size);
     give 0;
 }
 

@@ -1,0 +1,32 @@
+// Command line for linking a flat Windows entry to a PE32+ executable.
+unit sabre.linker.pe_main;
+use sabre.linker.pe_image as windowsImage;
+
+routine usage() {
+    console.write("usage: sabre-pe <x86_64-windows|aarch64-windows> <entry.bin> <output.exe>\n");
+}
+
+unit main() -> I32 {
+    select argc() {
+        0 => { usage(); give 0; }
+        3 => {}
+        _ => { usage(); give 1; }
+    }
+    change machine = 0;
+    select argv(0) {
+        "x86_64-windows" => { machine = 0x8664; }
+        "aarch64-windows" => { machine = 0xAA64; }
+        _ => { usage(); give 1; }
+    }
+    value code = file.read(argv(1));
+    select len(code) > 4088 {
+        true => { console.write("sabre-pe: entry exceeds 4088 bytes\n"); give 1; }
+    }
+    value image = windowsImage.peWorkspace();
+    value size = windowsImage.writePe(image, code, machine);
+    select size < 0 {
+        true => { console.write("sabre-pe: invalid entry code size\n"); give 1; }
+    }
+    file.saveWords(argv(2), image, size);
+    give 0;
+}

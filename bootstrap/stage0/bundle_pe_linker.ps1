@@ -3,7 +3,7 @@ param([Parameter(Mandatory = $true)][string]$Output)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$source = foreach ($unit in @('image_build.sabre', 'pe_image.sabre')) {
+$source = foreach ($unit in @('image_build.sabre', 'pe_image.sabre', 'pe_main.sabre')) {
     [IO.File]::ReadAllText((Join-Path $root "linker/src/$unit"))
 }
 $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)

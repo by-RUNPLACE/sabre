@@ -166,9 +166,10 @@ functions, Linux, macOS and freestanding output use native x64 or ARM64 calls
 with their own stack frames. The bootstrap convention passes scalar arguments
 in the compiler's local registers, saves the caller's live registers, and
 preserves a return value while a deferred block calls another routine. Linux
-uses a process entry shim and shared abort paths. Windows entry output still
-requires acyclic calls or the direct tail form. Windows stack frames need
-function unwind metadata from the PE linker.
+uses a process entry shim and shared abort paths. Use `--emit-pe` for
+Windows code with separate functions. The compiler and SABRE PE linker emit
+a complete executable with x64 or ARM64 unwind metadata. The raw Windows
+`--emit-entry` path supports acyclic calls and the direct tail form.
 
 The runtime path supports eight live locals and three expression temporaries.
 x64 keeps four locals in general-purpose registers and four in volatile
@@ -199,6 +200,13 @@ and returns a U64 result as I32. The same example runs with `--emit-wasm`.
 `native_entry_tail_call.sabre` accumulates a U64 sum using a named tail self-call.
 `entry_recursive_routines.sabre` computes a Fibonacci value using two calls
 at each recursive step and runs on the targets with separate functions.
+
+```powershell
+bootstrap/stage0/seed.exe sabrec.sabre --emit-pe x86_64-windows examples/stage0/entry_recursive_routines.sabre fibonacci.exe
+```
+
+Use `aarch64-windows` for ARM64. Checked arithmetic traps propagate across
+the Windows call frames and return the same process status as a leaf program.
 
 Use the same target at both steps. The supported targets are
 `x86_64-linux`, `aarch64-linux`, `x86_64-windows` and

@@ -66,6 +66,14 @@ expose routine set_data_directory(image, index, rva, size) -> I64 {
 }
 
 // Section headers at 328, 40 bytes each, copied word by word.
+expose routine build_section_header(image, index, record) -> I64 {
+    change field: I64 = 0;
+    repeat field < 5 {
+        write_u64(image, 328 + index * 40 + field * 8, record[field]);
+        field = field + 1;
+    }
+}
+
 expose routine build_section_headers(image, count, records) -> I64 {
     change i: I64 = 0;
     repeat i < count * 5 {

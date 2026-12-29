@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $units = @(
     'assembler/src/aarch64.sabre', 'assembler/src/memory.sabre', 'assembler/src/driver.sabre', 'assembler/src/wasm.sabre',
+    'linker/src/image_build.sabre', 'linker/src/pe_image.sabre',
     'compiler/src/keyword.sabre', 'compiler/src/lexer.sabre', 'compiler/src/parser.sabre',
     'compiler/src/ast.sabre', 'compiler/src/hir.sabre',
     'compiler/src/entry_fold.sabre', 'compiler/src/entry_emit.sabre', 'compiler/src/entry_wasm.sabre',

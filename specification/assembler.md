@@ -22,7 +22,8 @@ digits. AArch64 immediates may begin with `#`.
 | `mov` | register and immediate, two registers of the same width, or a 32- or 64-bit register and a memory address |
 | `movq` | an XMM register and either a 64-bit general-purpose register or a memory address, in either direction |
 | `lea` | register and memory address |
-| `add`, `or`, `and`, `sub`, `xor`, `cmp`, `test`, `imul` | two registers of the same width |
+| `add`, `sub` | two registers of the same width, or a 64-bit register and a signed 8-bit immediate |
+| `or`, `and`, `xor`, `cmp`, `test`, `imul` | two registers of the same width |
 | `div`, `idiv` | one register |
 | `rol`, `ror`, `shl`, `shr`, `sar` | register and `cl` or an unsigned 8-bit immediate |
 | `push`, `pop` | one 64-bit general-purpose register |

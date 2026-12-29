@@ -10,10 +10,10 @@ use sabre.compiler.hir as checkHir;
 
 // ctx = [source, machine, platform, rows, state, locals, result type,
 //        check only, signatures, visible-local floor, inline call, quiet,
-//        function queue, current native function]
+//        function queue, current native function, Windows exit labels]
 // state = [rows used, next label, live locals, overflow edge used, init mask,
 //          validation mode, divide-by-zero edge used, defer head, cleanup depth,
-//          invalid-cast edge used]
+//          invalid-cast edge used, Windows trap propagation edge used]
 // Labels 0..2 are reserved for overflow, divide-by-zero and invalid-cast traps.
 // Validation mode 1 checks covered patterns and their ownership flow without
 // emitting code. Mode 2 validates names and types on other unreachable paths.
@@ -108,18 +108,23 @@ routine entryConditionJump(ctx, x64: I64, arm: I64, label: I64) -> I64 {
     give entryInstruction(ctx, [10, x64, label, 0]);
 }
 
+routine entryTrapLabel(ctx, kind: I64) -> I64 {
+    select ctx[2] == 4 && ctx[13] != 0 { true => { give ctx[14][kind]; } }
+    give kind;
+}
+
 routine entryOverflow(ctx, x64: I64, arm: I64) -> I64 {
     change state = ctx[4];
     select state[5] != 0 { true => { give 0; } }
     state[3] = 1;
-    give entryConditionJump(ctx, x64, arm, 0);
+    give entryConditionJump(ctx, x64, arm, entryTrapLabel(ctx, 0));
 }
 
 routine entryInvalidCast(ctx, x64: I64, arm: I64) -> I64 {
     change state = ctx[4];
     select state[5] != 0 { true => { give 0; } }
     state[9] = 1;
-    give entryConditionJump(ctx, x64, arm, 2);
+    give entryConditionJump(ctx, x64, arm, entryTrapLabel(ctx, 2));
 }
 
 routine entryLiteral(ctx, register: I64, number: I64) -> I64 {
@@ -252,7 +257,7 @@ routine entryDivide(ctx, mode: I64, registers, type: I64) -> I64 {
     state[6] = 1;
     value zero = entryInstruction(ctx, [44, src, 0, 0]);
     select zero < 0 { true => { give zero; } }
-    value zeroEdge = entryConditionJump(ctx, 4, 0, 1);
+    value zeroEdge = entryConditionJump(ctx, 4, 0, entryTrapLabel(ctx, 1));
     select zeroEdge < 0 { true => { give zeroEdge; } }
     select mode == 0 && type == 1 {
         true => {
@@ -264,7 +269,7 @@ routine entryDivide(ctx, mode: I64, registers, type: I64) -> I64 {
             select safeEdge < 0 { true => { give safeEdge; } }
             value dividend = entryInstruction(ctx, [44, dst, -2147483648, 0]);
             select dividend < 0 { true => { give dividend; } }
-            value overflow = entryConditionJump(ctx, 4, 0, 0);
+            value overflow = entryConditionJump(ctx, 4, 0, entryTrapLabel(ctx, 0));
             select overflow < 0 { true => { give overflow; } }
             value marker = entryLabel(ctx, safe);
             select marker < 0 { true => { give marker; } }
@@ -334,7 +339,7 @@ routine entryWideDivide(ctx, mode: I64, dst: I64, src: I64) -> I64 {
     value wasm = ctx[1] == 32;
     value zero = entryInstruction(ctx, [64, src, 0, 0]);
     select zero < 0 { true => { give zero; } }
-    value zeroEdge = entryConditionJump(ctx, 4 + 16 * wasm, 0, 1);
+    value zeroEdge = entryConditionJump(ctx, 4 + 16 * wasm, 0, entryTrapLabel(ctx, 1));
     select zeroEdge < 0 { true => { give zeroEdge; } }
     select mode >= 2 { true => { give entryInstruction(ctx, [65, mode, dst, src]); } }
     value safe = entryNewLabel(ctx);
@@ -755,7 +760,23 @@ routine entryArmStackWord(ctx, register: I64, offset: I64, load: Bool) -> I64 {
     give entryInstruction(ctx, [59, 96 + register + 128 * load, 31, offset]);
 }
 
+routine entryWindowsStack(ctx, restore: Bool) -> I64 {
+    select ctx[1] == 62 { true => { give entryInstruction(ctx, [2, 4, !restore, 120]); } }
+    value registers = 0x8000 + (31 << 10) + (30 << 5) + 29;
+    select restore {
+        true => {
+            value stack = entryInstruction(ctx, [34, 31, 29, 0]);
+            select stack < 0 { true => { give stack; } }
+            give entryInstruction(ctx, [58, 5, registers, 96]);
+        }
+    }
+    value saved = entryInstruction(ctx, [58, 1, registers, -96]);
+    select saved < 0 { true => { give saved; } }
+    give entryInstruction(ctx, [34, 29, 31, 0]);
+}
+
 routine entryNativeStack(ctx, restore: Bool) -> I64 {
+    select ctx[2] == 4 { true => { give entryWindowsStack(ctx, restore); } }
     select ctx[1] == 183 {
         true => {
             select restore {
@@ -774,19 +795,26 @@ routine entryNativeStack(ctx, restore: Bool) -> I64 {
     give entryInstruction(ctx, [16, 4, 4, 88 * (2 * restore - 1)]);
 }
 
+routine entryStackData(ctx, offset: I64) -> I64 {
+    // Win64 x86 reserves the home area. ARM64 keeps its frame record at SP.
+    give offset + (ctx[2] == 4) * (16 + 16 * (ctx[1] == 62));
+}
+
 routine entryNativeStackLocal(ctx, slot: I64, offset: I64, load: Bool) -> I64 {
-    select ctx[1] == 183 { true => { give entryArmStackWord(ctx, entryLocalRegister(ctx, slot), offset, load); } }
-    select entryUsesXmm(ctx, slot) { true => { give entryInstruction(ctx, [18 - load, slot - 2, 4, offset]); } }
-    give entryInstruction(ctx, [15 - load, entryLocalRegister(ctx, slot), 4, offset]);
+    value address = entryStackData(ctx, offset);
+    select ctx[1] == 183 { true => { give entryArmStackWord(ctx, entryLocalRegister(ctx, slot), address, load); } }
+    select entryUsesXmm(ctx, slot) { true => { give entryInstruction(ctx, [18 - load, slot - 2, 4, address]); } }
+    give entryInstruction(ctx, [15 - load, entryLocalRegister(ctx, slot), 4, address]);
 }
 
 routine entryNativeSavedResult(ctx, load: Bool) -> I64 {
-    select ctx[1] == 183 { true => { give entryArmStackWord(ctx, 14, 64, load); } }
-    give entryInstruction(ctx, [18 - load, 1, 4, 64]);
+    value address = entryStackData(ctx, 64);
+    select ctx[1] == 183 { true => { give entryArmStackWord(ctx, 14, address, load); } }
+    give entryInstruction(ctx, [18 - load, 1, 4, address]);
 }
 
 routine entryNativeCall(ctx, function, placement: I64, temporary: I64) -> I64 {
-    value state = ctx[4];
+    change state = ctx[4];
     value signature = function[0];
     change slot = 0;
     repeat slot < state[2] {
@@ -813,6 +841,17 @@ routine entryNativeCall(ctx, function, placement: I64, temporary: I64) -> I64 {
     }
     value called = entryInstruction(ctx, [9 + 14 * (ctx[1] == 183), entryFunctionLabel(function[3]), 0, 0]);
     select called < 0 { true => { give called; } }
+    select ctx[2] == 4 {
+        true => {
+            // A trapped callee returns the process status in the result
+            // register and a nonzero flag in ECX or W1.
+            state[10] = 1;
+            value checkStatus = entryInstruction(ctx, [44, 1, 0, 0]);
+            select checkStatus < 0 { true => { give checkStatus; } }
+            value propagation = entryConditionJump(ctx, 5, 1, ctx[14][3]);
+            select propagation < 0 { true => { give propagation; } }
+        }
+    }
     select temporary != 0 {
         true => {
             value received = entryInstruction(ctx, [41 + 20 * entryWide(signature[1]), temporary, 0, 0]);
@@ -1136,6 +1175,13 @@ routine entryReturn(ctx) -> I64 {
     value function = ctx[13];
     select function != 0 {
         true => {
+            select ctx[2] == 4 {
+                true => {
+                    value normal = entryLiteral(ctx, 1, 0);
+                    select normal < 0 { true => { give normal; } }
+                    give entryJump(ctx, ctx[14][4]);
+                }
+            }
             value released = entryNativeStack(ctx, true);
             select released < 0 { true => { give released; } }
             give entryRawReturn(ctx);
@@ -1821,6 +1867,13 @@ routine entryTrap(ctx, label: I64, code: I64) -> I64 {
     }
     value status = entryLiteral(ctx, 0, code);
     select status < 0 { true => { give status; } }
+    select ctx[2] == 4 && ctx[13] != 0 {
+        true => {
+            change state = ctx[4];
+            state[10] = 1;
+            give entryJump(ctx, ctx[14][3]);
+        }
+    }
     give entryReturn(ctx);
 }
 
@@ -1966,23 +2019,41 @@ routine entryEmitTraps(ctx) -> I64 {
     value state = ctx[4];
     select state[3] != 0 {
         true => {
-            value trap = entryTrap(ctx, 0, 5);
+            value trap = entryTrap(ctx, entryTrapLabel(ctx, 0), 5);
             select trap < 0 { true => { give trap; } }
         }
     }
     select state[6] != 0 {
         true => {
-            value trap = entryTrap(ctx, 1, 4);
+            value trap = entryTrap(ctx, entryTrapLabel(ctx, 1), 4);
             select trap < 0 { true => { give trap; } }
         }
     }
     select state[9] != 0 {
         true => {
-            value trap = entryTrap(ctx, 2, 7);
+            value trap = entryTrap(ctx, entryTrapLabel(ctx, 2), 7);
             select trap < 0 { true => { give trap; } }
         }
     }
     give 0;
+}
+
+routine entryWindowsEnd(ctx) -> I64 {
+    value traps = entryEmitTraps(ctx);
+    select traps < 0 { true => { give traps; } }
+    select ctx[4][10] != 0 {
+        true => {
+            value panic = entryLabel(ctx, ctx[14][3]);
+            select panic < 0 { true => { give panic; } }
+            value failed = entryLiteral(ctx, 1, 1);
+            select failed < 0 { true => { give failed; } }
+        }
+    }
+    value exit = entryLabel(ctx, ctx[14][4]);
+    select exit < 0 { true => { give exit; } }
+    value released = entryWindowsStack(ctx, true);
+    select released < 0 { true => { give released; } }
+    give entryRawReturn(ctx);
 }
 
 routine entrySeparateRoutine(ctx, function) -> I64 {
@@ -1996,10 +2067,17 @@ routine entrySeparateRoutine(ctx, function) -> I64 {
     state[4] = 0;
     context[6] = signature[1];
     value wasmTarget = ctx[1] == 32;
+    value windowsTarget = ctx[2] == 4;
     select wasmTarget {
         true => { state[1] = 3; state[3] = 0; state[6] = 0; state[9] = 0; }
         _ => {
             context[13] = function;
+            select windowsTarget {
+                true => {
+                    state[3] = 0; state[6] = 0; state[9] = 0; state[10] = 0;
+                    context[14] = [entryNewLabel(ctx), entryNewLabel(ctx), entryNewLabel(ctx), entryNewLabel(ctx), entryNewLabel(ctx)];
+                }
+            }
             value marker = entryLabel(ctx, entryFunctionLabel(function[3]));
             select marker < 0 { true => { give marker; } }
             value frame = entryNativeStack(ctx, false);
@@ -2028,6 +2106,12 @@ routine entrySeparateRoutine(ctx, function) -> I64 {
             select traps < 0 { true => { give traps; } }
         }
     }
+    select windowsTarget {
+        true => {
+            value finished = entryWindowsEnd(ctx);
+            select finished < 0 { true => { give finished; } }
+        }
+    }
     descriptor[2] = state[0] - descriptor[1];
     give 0;
 }
@@ -2037,8 +2121,8 @@ routine writeEntryRoutines(request, machine: I64, platform: I64, program) -> I64
     value mainFunction = [signature, 0, 0, 0, 0];
     signature[7] = mainFunction;
     value queue = [mainFunction, 1];
-    value state = [0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
-    change ctx = [request[1], machine, platform, request[3], state, entryLocals(false), 3, false, program[0], 0, 0, true, queue, 0];
+    value state = [0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    change ctx = [request[1], machine, platform, request[3], state, entryLocals(false), 3, false, program[0], 0, 0, true, queue, 0, 0];
     select platform == 2 {
         true => {
             // Linux enters at an aligned process stack with no return address.
@@ -2057,6 +2141,9 @@ routine writeEntryRoutines(request, machine: I64, platform: I64, program) -> I64
     select machine == 32 {
         true => { give wasmBackend.buildWasmProgram(request[0], [request[3], request[4], mainFunction, queue[1]]); }
     }
+    select platform == 4 {
+        true => { give output.writePeCode(request[0], [request[3], state[0], request[4]], machine, mainFunction); }
+    }
     ctx[13] = 0;
     value traps = entryEmitTraps(ctx);
     select traps < 0 { true => { give traps; } }
@@ -2073,6 +2160,9 @@ routine writeEntryUnit(request, machine: I64, platform: I64, entryInfo) -> I64 {
     select traps < 0 { true => { give traps; } }
     select machine == 32 {
         true => { give wasmBackend.buildWasmRecords(request[0], request[3], state[0], request[4]); }
+    }
+    select platform == 4 {
+        true => { give output.writePeCode(request[0], [request[3], state[0], request[4]], machine, 0); }
     }
     give entryWriteNative(request, state[0], machine);
 }

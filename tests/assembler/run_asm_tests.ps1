@@ -98,6 +98,11 @@ try {
     $null = Check-Bytes 'x86_64' $registers '41BFFFFFFFFF4585FF4D0FAFC7'
     Write-Output 'PASS x86_64 register widths, immediate bit patterns, and extended registers'
 
+    $stackAdjustment = Join-Path $scratch 'stack-adjustment.sasm'
+    [IO.File]::WriteAllText($stackAdjustment, "sub rsp, 120`nadd rsp, 120`nadd r12, -128", $utf8)
+    $null = Check-Bytes 'x86_64' $stackAdjustment '4883EC784883C4784983C480'
+    Write-Output 'PASS x86_64 stack adjustment and sign-extended immediates'
+
     $wide = Join-Path $scratch 'wide.sasm'
     [IO.File]::WriteAllText($wide, "movz x30, #0xabcd, #48`nmovk x30, #0x1234, lsl #32`nmovn wzr, #65535, #16`numull xzr, wzr, w0`nsmull x17, w30, wzr", $utf8)
     $null = Check-Bytes 'aarch64' $wide 'BE79F5D29E46C2F2FFFFBF12FF7FA09BD17F3F9B'

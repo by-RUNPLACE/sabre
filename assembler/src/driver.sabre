@@ -178,6 +178,12 @@ routine findLabel(labels, name) -> I64 {
     give -1;
 }
 
+expose routine labelPosition(labels, name) -> I64 {
+    value index = findLabel(labels, name);
+    select index < 0 { true => { give -1; } }
+    give labels[2 + index * 2];
+}
+
 routine i32DivisionOrShiftSize(kind: I64, operation: I64, dst: I64, src: I64) -> I64 {
     select operation < 0 || operation > 2 + (kind == 45) { true => { give -4; } }
     value divisionSize = 11 - 7 * (operation >= 2);
@@ -410,6 +416,11 @@ routine x64Size(records, index: I64) -> I64 {
         1 => {
             select registerFits(a, 15) == 0 { true => { give -4; } }
             give 10;
+        }
+        2 => {
+            value immediate = records[index + 3];
+            select !registerFits(a, 15) || (b != 0 && b != 1) || immediate < -128 || immediate > 127 { true => { give -4; } }
+            give 4;
         }
         3 => {
             select a < 0 || a > 15 { true => { give -4; } }
@@ -1114,6 +1125,12 @@ routine emitX64(ctx, index: I64, delta: I64) {
             appendByte(out, 72 + a / 8);
             appendByte(out, 184 + a % 8);
             appendWord(out, b, 8);
+        }
+        2 => {
+            appendByte(out, 0x48 + a / 8);
+            appendByte(out, 0x83);
+            appendByte(out, 0xC0 + 40 * b + (a & 7));
+            appendWord(out, records[index + 3], 1);
         }
         3 => {
             value reg = records[index + 3];

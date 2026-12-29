@@ -53,9 +53,9 @@ linked programs.
 
 ## PE32+ image writer
 
-`src/pe_image.sabre` links raw Windows entry instructions with the shared
-PE header routines in `src/image_build.sabre`. The stage0 bundler combines
-those SABRE units.
+`src/pe_main.sabre` links raw Windows entry instructions through the PE
+writer in `src/pe_image.sabre` and header routines in `src/image_build.sabre`.
+The stage0 bundler combines those SABRE units.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_assembler.ps1 -Output sabre-asm.sabre
@@ -70,8 +70,14 @@ position-independent leaf entry. The entry returns a process status in
 EAX on x64 or W0 on ARM64. The minimum 1536-byte image uses an executable,
 read-only `.text` section, a read-only `.reloc` section, an exact checksum,
 and ASLR and NX flags. The relocation covers an aligned preferred entry
-address slot after the code. Imports, unwind metadata and user-supplied
-object relocations require a different linking interface.
+address slot after the code. The compiler's `--emit-pe` command also uses this
+writer with function offsets from the assembler. For those images the writer
+checks prologues and epilogues, fills `.pdata` and `.xdata`, and includes their
+exception directory. It emits `UWOP_ALLOC_SMALL` for the x64 stack allocation
+and describes the ARM64 frame record and its mirrored epilogue. General object
+relocations and imports remain pending in this interface.
+[Microsoft x64 unwind format](https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64),
+[Microsoft ARM64 unwind format](https://learn.microsoft.com/en-us/cpp/build/arm64-exception-handling)
 
 `tests/linker/run_pe_image_tests.ps1` assembles both example programs,
 checks the images and runs the x64 programs locally. CI runs the ARM64
