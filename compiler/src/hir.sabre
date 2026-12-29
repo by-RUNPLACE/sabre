@@ -30,6 +30,7 @@ expose routine hir_select() -> I64 { give 20; }
 expose routine hir_arm() -> I64 { give 21; }
 expose routine hir_wildcard() -> I64 { give 22; }
 expose routine hir_scoped() -> I64 { give 23; }
+expose routine hir_unit_value() -> I64 { give 24; }
 
 // HIR kind for an AST expression or statement kind, or the error kind 0.
 // A jump (104) maps to 0 here: hir_jump_kind decides stop against skip.
@@ -43,6 +44,7 @@ expose routine hir_kind_of(kind: I64) -> I64 {
     select kind == 31 { 1 => { give hir_field(); } }
     select kind == 32 { 1 => { give hir_index(); } }
     select kind == 33 { 1 => { give hir_arg(); } }
+    select kind == 35 { 1 => { give hir_unit_value(); } }
     select kind == 100 { 1 => { give hir_stmts(); } }
     select kind == 101 { 1 => { give hir_block(); } }
     select kind == 102 { 1 => { give hir_unit(); } }
@@ -59,7 +61,7 @@ expose routine hir_kind_of(kind: I64) -> I64 {
 }
 
 // Entry declarations keep source offsets for names and simple annotations.
-// -1 is absent. -2 is a type form outside the entry compiler's subset.
+// -1 is absent, -2 is an unsupported type form, and -3 is the type `()`.
 routine lowerDeclaration(kind: I64, node) -> I64 {
     value name = ast_child1(node);
     value annotation = ast_child2(node);
@@ -67,7 +69,10 @@ routine lowerDeclaration(kind: I64, node) -> I64 {
     select annotation != 0 {
         true => {
             typeOffset = -2;
-            select ast_kind(annotation) == 1 { true => { typeOffset = ast_child1(annotation); } }
+            select ast_kind(annotation) {
+                1 => { typeOffset = ast_child1(annotation); }
+                51 => { typeOffset = -3; }
+            }
         }
     }
     give [kind, ast_child1(name), typeOffset, hir_lower(ast_child3(node))];
@@ -113,6 +118,7 @@ expose routine hir_lower(node: I64) -> I64 {
     select kind == 31 { 1 => { give [hir_field(), hir_lower(ast_child1(node)), ast_child2(node)]; } }
     select kind == 32 { 1 => { give [hir_index(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; } }
     select kind == 33 { 1 => { give [hir_arg(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; } }
+    select kind == 35 { 1 => { give [hir_unit_value()]; } }
     select kind == 100 { 1 => { give [hir_stmts(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; } }
     select kind == 101 { 1 => { give [hir_block(), hir_lower(ast_child1(node))]; } }
     select kind == 102 { 1 => { give lowerDeclaration(hir_unit(), node); } }

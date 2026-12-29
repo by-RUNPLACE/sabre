@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The entry compiler accepts Unit-returning `main`, including implicit returns after cleanup. Unit bindings, comparisons and binding patterns work on x64, AArch64 and WebAssembly. The process and Wasm entry conventions return status zero for Unit.
 - The entry compiler supports eight live I32 and Bool locals across its native and WebAssembly targets. x64 keeps the additional locals in volatile XMM registers and shares the same checked assignment, pattern capture and cleanup rules.
 - The native and WebAssembly entry backends run `defer` on normal scope exits and through `give`, `stop` and `skip`. Cleanup runs in reverse registration order, preserves evaluated return values, and contributes to definite initialization. Scoped `unsafe` blocks share the same cleanup handling.
 - The SABRE compiler emits executable WebAssembly from checked I32 and Bool entry programs with mutable locals, loops, short-circuit guards and `select`. The Wasm backend lowers native entry blocks to a structured dispatcher, uses function locals and preserves arithmetic traps. The independent engine ran 54 modules.

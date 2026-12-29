@@ -75,12 +75,15 @@ the diagnostic identifier and byte offset and exits 1.
 
 ### Native entry compilation
 
-`--emit-entry` compiles one `unit main() -> I32`. The constant path folds
+`--emit-entry` compiles one zero-argument `unit main` returning I32 or Unit.
+Omitting the result type, writing `-> Unit`, or writing `-> ()` selects Unit.
+A Unit entry returns status zero on `give;`, on a Unit-valued `give`, or on
+reaching the end of the body. The constant I32 path folds
 immutable bindings and expressions, including division, remainder and
 shifts. Linux and Windows use status 4 for zero division and 5 for
 overflow, as in the seed's native compiler.
 
-The runtime path compiles I32 and Bool local bindings, assignments, nested blocks,
+The runtime path compiles I32, Bool and Unit local bindings, assignments, nested blocks,
 and pre-test, post-test and indefinite `repeat` loops with `stop` and
 `skip`. It emits checked I32 addition, subtraction, multiplication and
 negation, plus bitwise complement, AND, OR and XOR. Division and remainder
@@ -94,8 +97,8 @@ and at the post-test condition reached through `skip`.
 Unreachable statements and loop guards still undergo name and type checks
 and emit no instructions.
 
-`select` evaluates an I32 or Bool scrutinee once and tries literals, wildcards
-and immutable bindings in source order. I32 requires an irrefutable arm.
+`select` evaluates an I32, Bool or Unit scrutinee once and tries patterns in
+source order. I32 and Unit require a wildcard or immutable binding arm.
 Bool also accepts an exhaustive `false` and `true` pair. E3003 names the type
 and an uncovered value. A covered arm reports W3001 with the relevant pattern
 offsets, is checked for validity, and contributes no code or initialization
@@ -116,7 +119,7 @@ XMM registers. AArch64 uses eight volatile general-purpose registers. The
 bootstrap buffers hold 128 instruction and label
 records total and up to 511 output bytes. The image and object writers apply
 their own size limits. Aggregate patterns, calls, arrays
-and full program linking are outside this entry subset. `main` returns I32.
+and full program linking are outside this entry subset.
 
 ```powershell
 bootstrap/stage0/seed.exe sabrec.sabre --emit-entry x86_64-linux examples/stage0/native_entry.sabre entry.bin
@@ -157,8 +160,9 @@ execution jobs.
 bootstrap/stage0/seed.exe sabrec.sabre --emit-wasm examples/stage0/native_entry_loop.sabre example.wasm
 ```
 
-This command emits a wasm32 module exporting `main() -> I32`. It shares
-the native entry subset's I32 and Bool checks, scoped locals, assignments,
+This command emits a wasm32 module exporting `main() -> I32` as a status
+function. A Unit source entry produces status zero. The compiler shares
+the native entry subset's type checks, scoped locals, assignments,
 short-circuit guards, loops, `select` and scope cleanup. The backend maps the entry's
 registers to function locals and labeled control flow to a structured
 dispatcher. Checked arithmetic traps compile to `unreachable`. The module

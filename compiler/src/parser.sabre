@@ -505,18 +505,13 @@ routine consume(ctx, kind: I64) -> Bool {
     give true;
 }
 
-// One entry unit with no parameters and an optional unqualified return type.
+// One entry unit with no parameters and an optional return type.
 expose routine parseUnit(ctx) -> I64 {
     select !consume(ctx, 100) || peek(ctx) != 1 { true => { give -1; } }
     value name = atom(ctx, 1);
     select !consume(ctx, 136) || !consume(ctx, 137) { true => { give -1; } }
-    change result = 0;
-    select consume(ctx, 147) {
-        true => {
-            select peek(ctx) != 1 { true => { give -1; } }
-            result = atom(ctx, 1);
-        }
-    }
+    value result = optionalReturnType(ctx);
+    select result == -1 { true => { give -1; } }
     value body = block(ctx);
     select body == -1 || peek(ctx) != 0 { true => { give -1; } }
     give [102, name, result, body];

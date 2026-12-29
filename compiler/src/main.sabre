@@ -17,8 +17,8 @@ routine print_usage() -> I32 {
     console.write("  --version        show version\n");
     console.write("  --tokens         print token kind, start and end byte offsets\n");
     console.write("  --check-syntax   parse a file using the bootstrap grammar subset\n");
-    console.write("  --emit-entry     emit flat machine code for the I32 entry subset\n");
-    console.write("  --emit-wasm      emit a wasm32 module for the I32 entry subset\n");
+    console.write("  --emit-entry     emit flat machine code for an entry unit\n");
+    console.write("  --emit-wasm      emit a wasm32 module for an entry unit\n");
     give 0;
 }
 
@@ -81,7 +81,7 @@ routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
         2147483648 => { code = 5; }
         2147483649 => { code = 4; }
         2147483651 => { console.write("E2001: unknown name in entry expression\n"); give 1; }
-        2147483652 => { console.write("E3001: expected an I32 main unit or representable I32 literal\n"); give 1; }
+        2147483652 => { console.write("E3001: expected an I32 or Unit main, or a representable I32 literal\n"); give 1; }
         2147483653 => { console.write("E2015: duplicate definition in entry unit\n"); give 1; }
     }
     select machine == 32 {

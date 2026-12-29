@@ -91,10 +91,10 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     Write-Output "PASS $target $name compiled and linked"
 }
 
-function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*', [switch]$Wasm) {
+function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*', [switch]$Wasm, [string]$Signature = '-> I32') {
     $source = Join-Path $scratch 'rejected.sabre'
     $output = Join-Path $scratch 'rejected.bin'
-    [IO.File]::WriteAllText($source, "unit main() -> I32 { $body }", $utf8)
+    [IO.File]::WriteAllText($source, "unit main() $Signature { $body }", $utf8)
     $message = if ($Wasm) { & $seed $frontend --emit-wasm $source $output } else { & $seed $frontend --emit-entry x86_64-windows $source $output }
     Check ($LASTEXITCODE -eq 1 -and $message -like "${diagnostic}:$details") "expected $diagnostic for $body, got $message"
     Check (-not (Test-Path -LiteralPath $output)) 'rejected source produced entry code'
@@ -237,10 +237,21 @@ try {
         @{ Name = 'extended-compound-local'; Expected = 42; Body = 'change a = 1; value b = 2; value c = 3; value d = 4; change result = 84; result /= (b + 0); result <<= 32; give result;' }
         @{ Name = 'extended-cleanup-local'; Expected = 42; Body = 'value a = 1; value b = 2; value c = 3; value d = 4; change result: I32; { defer { result = 42; } } give result;' }
         @{ Name = 'extended-pattern-binding'; Expected = 42; Body = 'value a = 1; value b = 2; value c = 3; value d = 4; select 42 { result => { give result; } }' }
+        @{ Name = 'unit-implicit-fallthrough'; Expected = 0; Signature = ''; Body = 'change n = 40; n += 2;' }
+        @{ Name = 'unit-give'; Expected = 0; Signature = '-> Unit'; Body = 'give;' }
+        @{ Name = 'unit-expression-give'; Expected = 0; Signature = '-> ()'; Body = 'give ();' }
+        @{ Name = 'unit-cleanup-fallthrough'; Expected = 5; WasmResult = 'trap'; Signature = '-> Unit'; Body = 'change n = 2147483647; defer { n += 1; }' }
+        @{ Name = 'unit-before-dead-code'; Expected = 0; OnlyReturn = $true; Signature = ''; Body = 'give; change n = 2147483647; n += 1;' }
+        @{ Name = 'unit-local-result'; Expected = 0; Signature = '-> Unit'; Body = 'value empty = (); give empty;' }
+        @{ Name = 'unit-local-cleanup'; Expected = 0; Signature = '-> ()'; Body = 'change empty: Unit; { defer { empty = (); } } give empty;' }
+        @{ Name = 'unit-pattern-binding'; Expected = 0; Signature = ''; Body = 'value empty = (); select empty { matched => { give matched; } }' }
+        @{ Name = 'unit-equality'; Expected = 42; Body = 'repeat () == () { give 42; } give 0;' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
-        [IO.File]::WriteAllText($case.Path, "unit main() -> I32 { $($case.Body) }", $utf8)
+        $signature = '-> I32'
+        if ($case.ContainsKey('Signature')) { $signature = $case.Signature }
+        [IO.File]::WriteAllText($case.Path, "unit main() $signature { $($case.Body) }", $utf8)
     }
     foreach ($target in @('x86_64-windows', 'aarch64-windows', 'x86_64-linux', 'aarch64-linux')) {
         Build-Entry $target entry $example 42
@@ -316,6 +327,13 @@ try {
     Reject-Entry 'change n: I32; { defer { value copy = n; } } give 42;' 'E4024'
     Reject-Entry 'change n: I32; defer { n = 42; } give n;' 'E4024'
     Reject-Entry 'defer { give 42; } give 0;' 'E5001'
+    Reject-Entry 'give 1;' 'E3001' -Signature '-> Unit'
+    Reject-Entry 'give ();' 'E3001'
+    Reject-Entry 'give;' 'E3001'
+    Reject-Entry 'give true;' 'E3001' -Signature '-> Bool'
+    Reject-Entry 'give 1;' 'E3001' -Signature '-> Unit' -Wasm
+    Reject-Entry 'change empty: Unit; give empty;' 'E4024' -Signature '-> Unit'
+    Reject-Entry 'select () { true => { give 42; } _ => { give 0; } }' 'E3001'
     $never = Join-Path $scratch 'defer-never.sabre'
     $neverBin = Join-Path $scratch 'defer-never.bin'
     [IO.File]::WriteAllText($never, 'unit main() -> I32 { change n = 0; defer { repeat { n = 1; } } give 42; }', $utf8)

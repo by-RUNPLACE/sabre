@@ -41,6 +41,17 @@ expose routine isBool(source: Text, start: I64) -> Bool {
         && !nameByte(octet(source, start + 4));
 }
 
+// Entry result: Unit (0), I32 (1) or an invalid entry result (-1).
+expose routine entryResultType(source: Text, start: I64) -> I64 {
+    select start == -1 || start == -3 { true => { give 0; } }
+    select start < 0 { true => { give -1; } }
+    select isI32(source, start) { true => { give 1; } }
+    select octet(source, start) == 85 && octet(source, start + 1) == 110
+        && octet(source, start + 2) == 105 && octet(source, start + 3) == 116
+        && !nameByte(octet(source, start + 4)) { true => { give 0; } }
+    give -1;
+}
+
 expose routine isMain(source: Text, start: I64) -> Bool {
     give octet(source, start) == 109 && octet(source, start + 1) == 97
         && octet(source, start + 2) == 105 && octet(source, start + 3) == 110
@@ -167,7 +178,9 @@ routine fold(ctx, node) -> I64 {
 
 expose routine foldMain(source: Text, tree, bindings) -> I64 {
     select tree == 0 || tree[0] != 15 || tree[3] == 0 { true => { give 2147483650; } }
-    select !isMain(source, tree[1]) || !isI32(source, tree[2]) { true => { give 2147483652; } }
+    value type = entryResultType(source, tree[2]);
+    select !isMain(source, tree[1]) || type < 0 { true => { give 2147483652; } }
+    select type == 0 { true => { give 2147483650; } }
     change ctx = [source, bindings, 0];
     change entries = bindings;
     change statements = tree[3][1];
@@ -177,7 +190,9 @@ expose routine foldMain(source: Text, tree, bindings) -> I64 {
         select stmt == 0 { true => { give 2147483650; } }
         select stmt[0] {
             16 => {
-                select isBool(source, stmt[2]) { true => { give 2147483650; } }
+                select isBool(source, stmt[2]) || (stmt[2] != -1 && entryResultType(source, stmt[2]) == 0) {
+                    true => { give 2147483650; }
+                }
                 select stmt[2] != -1 && !isI32(source, stmt[2]) { true => { give 2147483652; } }
                 value name = stmt[1];
                 select lookup(ctx, name) >= 0 { true => { give 2147483653; } }
