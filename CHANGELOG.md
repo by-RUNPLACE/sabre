@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The entry compiler supports typed Char locals, Unicode scalar comparisons and Char `select` on x64, AArch64 and WebAssembly. Raw UTF-8 and escaped spellings of the same scalar match the same pattern.
 - Stage0 accepts 64 `use` declarations in a source file. Its relocated alias and path tables preserve visibility checks and reject the 65th declaration.
 - The entry compiler accepts Unit-returning `main`, including implicit returns after cleanup. Unit bindings, comparisons and binding patterns work on x64, AArch64 and WebAssembly. The process and Wasm entry conventions return status zero for Unit.
 - The entry compiler supports eight live I32 and Bool locals across its native and WebAssembly targets. x64 keeps the additional locals in volatile XMM registers and shares the same checked assignment, pattern capture and cleanup rules.

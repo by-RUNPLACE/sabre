@@ -207,6 +207,46 @@ routine unicodeEscape(input: LexInput) -> Bool {
     give true;
 }
 
+// Decode a Char token already validated by the lexer. The payload offset
+// points at the opening quote. The scalar is independent of UTF-8 width.
+expose routine charScalar(source: Text, start: I64) -> I64 {
+    value first = at(source, start + 1);
+    select first == 92 {
+        true => {
+            value escaped = at(source, start + 2);
+            select escaped {
+                34 => { give 34; }
+                39 => { give 39; }
+                48 => { give 0; }
+                92 => { give 92; }
+                110 => { give 10; }
+                114 => { give 13; }
+                116 => { give 9; }
+                117 => {
+                    change offset = start + 4;
+                    change scalar = 0;
+                    repeat digit(at(source, offset)) < 16 {
+                        scalar = scalar * 16 + digit(at(source, offset));
+                        offset = offset + 1;
+                    }
+                    give scalar;
+                }
+                _ => { give -1; }
+            }
+        }
+    }
+    value width = scalarWidth(source, start + 1);
+    select width == 0 { true => { give -1; } }
+    select width == 1 { true => { give first; } }
+    change scalar = first & ((1 << (7 - width)) - 1);
+    change index = 1;
+    repeat index < width {
+        scalar = scalar * 64 + (at(source, start + 1 + index) & 63);
+        index = index + 1;
+    }
+    give scalar;
+}
+
 routine escape(input: LexInput, kind: I64) -> Bool {
     value escaped = byte(input);
     step(input, 1);

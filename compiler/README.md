@@ -83,7 +83,7 @@ immutable bindings and expressions, including division, remainder and
 shifts. Linux and Windows use status 4 for zero division and 5 for
 overflow, as in the seed's native compiler.
 
-The runtime path compiles I32, Bool and Unit local bindings, assignments, nested blocks,
+The runtime path compiles I32, Bool, Unit and Char local bindings, assignments, nested blocks,
 and pre-test, post-test and indefinite `repeat` loops with `stop` and
 `skip`. It emits checked I32 addition, subtraction, multiplication and
 negation, plus bitwise complement, AND, OR and XOR. Division and remainder
@@ -97,13 +97,17 @@ and at the post-test condition reached through `skip`.
 Unreachable statements and loop guards still undergo name and type checks
 and emit no instructions.
 
-`select` evaluates an I32, Bool or Unit scrutinee once and tries patterns in
-source order. I32 and Unit require a wildcard or immutable binding arm.
+`select` evaluates an I32, Bool, Unit or Char scrutinee once and tries patterns in
+source order. I32, Unit and Char require a wildcard or immutable binding arm.
 Bool also accepts an exhaustive `false` and `true` pair. E3003 names the type
 and an uncovered value. A covered arm reports W3001 with the relevant pattern
 offsets, is checked for validity, and contributes no code or initialization
 edges. The compiler intersects definite initialization across reachable arms
 that continue after the `select`.
+
+Char comparisons follow Unicode scalar order. Raw UTF-8, named escapes and
+`\u{...}` spellings of the same scalar compare equal and match the same literal
+pattern.
 
 `defer` runs registered blocks in reverse order on normal scope exit and
 through `give`, `stop` and `skip`. A deferred block resolves names visible
@@ -130,6 +134,7 @@ Use `examples/stage0/native_entry_loop.sabre` to exercise a runtime loop.
 It adds seven six times and exits with 42. `native_entry_select.sabre` exits
 with 42 after initializing an I32 binding in a matched arm.
 `native_entry_bool.sabre` uses an exhaustive Boolean selection.
+`native_entry_char.sabre` matches a raw UTF-8 character with a Unicode escape.
 `native_entry_defer.sabre` initializes the result on a `stop` cleanup edge.
 
 Use the same target at both steps. The supported targets are

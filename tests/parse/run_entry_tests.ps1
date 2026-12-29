@@ -168,6 +168,9 @@ try {
     $selection = Join-Path $root 'examples/stage0/native_entry_select.sabre'
     $boolean = Join-Path $root 'examples/stage0/native_entry_bool.sabre'
     $cleanup = Join-Path $root 'examples/stage0/native_entry_defer.sabre'
+    $character = Join-Path $root 'examples/stage0/native_entry_char.sabre'
+    $threeBytes = [char]0x7BB1
+    $fourBytes = [char]::ConvertFromUtf32(0x1F9EA)
     $overflow = Join-Path $scratch 'overflow.sabre'
     $division = Join-Path $scratch 'division.sabre'
     $negative = Join-Path $scratch 'negative.sabre'
@@ -246,6 +249,11 @@ try {
         @{ Name = 'unit-local-cleanup'; Expected = 0; Signature = '-> ()'; Body = 'change empty: Unit; { defer { empty = (); } } give empty;' }
         @{ Name = 'unit-pattern-binding'; Expected = 0; Signature = ''; Body = 'value empty = (); select empty { matched => { give matched; } }' }
         @{ Name = 'unit-equality'; Expected = 42; Body = 'repeat () == () { give 42; } give 0;' }
+        @{ Name = 'char-scalar-order'; Expected = 42; Body = "repeat '$threeBytes' == '\u{7bb1}' && '$fourBytes' == '\u{1f9ea}' && '$threeBytes' < '$fourBytes' { give 42; } give 0;" }
+        @{ Name = 'char-pattern-binding'; Expected = 42; Body = "change marker: Char = 'A'; marker = '\n'; select marker { scalar => { repeat scalar == '\u{a}' { give 42; } give 0; } }" }
+        @{ Name = 'char-cleanup-initialization'; Expected = 42; Body = "change marker: Char; { defer { marker = '\0'; } } select marker { '\0' => { give 42; } _ => { give 0; } }" }
+        @{ Name = 'char-maximum-scalar'; Expected = 42; Body = "repeat '\u{10ffff}' > '\u{d7ff}' { give 42; } give 0;" }
+        @{ Name = 'char-covered-escape'; Expected = 42; CoverNotes = 1; Body = "select 'A' { 'A' => { give 42; } '\u{41}' => { give 1; } _ => { give 0; } }" }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -263,6 +271,7 @@ try {
         Build-Entry $target runtime-select $selection 42
         Build-Entry $target bool-select-exhaustive $boolean 42
         Build-Entry $target defer-stop-initializes $cleanup 42
+        Build-Entry $target char-pattern-example $character 42
         foreach ($case in $runtimeCases) {
             Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn) -MinimumBytes ([int]$case.MinimumBytes)
         }
@@ -279,6 +288,7 @@ try {
     Build-WasmRuntime 'runtime-select' $selection '42'
     Build-WasmRuntime 'bool-select-exhaustive' $boolean '42'
     Build-WasmRuntime 'defer-stop-initializes' $cleanup '42'
+    Build-WasmRuntime 'char-pattern-example' $character '42'
     foreach ($case in $runtimeCases) {
         $expected = [string]$case.Expected
         if ($case.WasmResult) { $expected = $case.WasmResult }
@@ -334,6 +344,9 @@ try {
     Reject-Entry 'give 1;' 'E3001' -Signature '-> Unit' -Wasm
     Reject-Entry 'change empty: Unit; give empty;' 'E4024' -Signature '-> Unit'
     Reject-Entry 'select () { true => { give 42; } _ => { give 0; } }' 'E3001'
+    Reject-Entry "repeat 'A' == 65 { give 42; } give 0;" 'E3001'
+    Reject-Entry "change marker: Char = 'A'; marker += 1; give 42;" 'E3001'
+    Reject-Entry "select '\0' { '\0' => { give 42; } }" 'E3003' '*Char*uncovered scalar value 1*'
     $never = Join-Path $scratch 'defer-never.sabre'
     $neverBin = Join-Path $scratch 'defer-never.bin'
     [IO.File]::WriteAllText($never, 'unit main() -> I32 { change n = 0; defer { repeat { n = 1; } } give 42; }', $utf8)

@@ -19,7 +19,7 @@ ownership → HIR and SIR → optimization → machine instructions → SABRE
 assembler and linker → target runtime. Stage0's default mode directly
 evaluates source. In native mode it lowers a restricted source subset
 directly to instructions and does its own image layout and branch fixups.
-The SABRE-written entry compiler emits and runs the I32, Bool and Unit subset
+The SABRE-written entry compiler emits and runs the I32, Bool, Unit and Char subset
 on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter.
 
 ## Subsystems
@@ -51,12 +51,13 @@ on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter.
 
 ## Current verification
 
-The SABRE-written entry compiler linked 78 fixtures per native target in
-`tests/parse/run_entry_tests.ps1` and ran the 78 Windows x64 outputs locally.
+The SABRE-written entry compiler linked 84 fixtures per native target in
+`tests/parse/run_entry_tests.ps1` and ran the 84 Windows x64 outputs locally.
 The suite checks machine-code back edges, overflow, scope, first-match order,
 non-exhaustiveness, covered arms, short-circuiting guards, definite
 initialization, signed division and remainder, masked shifts, Bool typing
-and matching, code longer than 336 bytes, nested cleanup, eight live locals, Unit entry status,
+and matching, code longer than 336 bytes, nested cleanup, eight live locals,
+Unit entry status, Char escape equivalence and Unicode scalar order,
 and validation of unreachable code without emission.
 [Entry compiler](compiler/README.md#native-entry-compilation)
 
@@ -83,14 +84,14 @@ leaf image reproduced `0xC000007B`. The seed compiler uses the tested 6.0
 fields, writes the linker version and calculates the checksum after
 filling its image metadata.
 [Loader comparison](https://github.com/by-RUNPLACE/sabre/actions/runs/52082937309/job/161044272176)
-Stage0 passed 726 cases, specification 196,
+Stage0 passed 730 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
 and packages 30. The parse suite checked 168 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
 byte spans, lexical failures and file syntax, including the native
 control-flow example, generic declarations and complex patterns.
-The entry suite ran 79 WebAssembly modules covering signed values, traps,
-scoped bindings, loops, pattern matching and cleanup in an independent engine.
+The entry suite ran 85 WebAssembly modules covering signed values, traps,
+scoped bindings, loops, pattern matching, cleanup and Char in an independent engine.
 The ELF object suite checked both Linux and both freestanding object variants.
 It linked five Linux test images, including separate leaf-call shims on x64
 and ARM64. The Mach-O entry suite checked six compiler-produced objects,
@@ -274,7 +275,7 @@ be accepted by the seed while violating draft typing or ownership rules.
 - [ ] compiler and conformance programs build and run on Windows x64 and ARM64
 - [ ] compiler and conformance programs build and run on Linux x64 and AArch64
 - [ ] compiler emits conforming macOS programs for x64 and ARM64 and they run under the macOS loader
-- [x] I32, Bool and Unit entry programs compile to WebAssembly and run in an engine
+- [x] I32, Bool, Unit and Char entry programs compile to WebAssembly and run in an engine
 - [ ] full-program WebAssembly compilation and runtime conformance
 - [ ] freestanding x64 programs build and run without a hosted runtime
 - [ ] ownership checker rejects and accepts the documented test corpus

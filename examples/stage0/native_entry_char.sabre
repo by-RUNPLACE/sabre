@@ -1,0 +1,7 @@
+unit main() -> I32 {
+    value marker: Char = 'λ';
+    select marker {
+        '\u{3bb}' => { give 42; }
+        _ => { give 0; }
+    }
+}
