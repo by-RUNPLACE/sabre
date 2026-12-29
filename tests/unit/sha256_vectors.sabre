@@ -1,0 +1,31 @@
+unit sabre.tests.sha256_vectors;
+use sabre.crypto.sha256 as sha;
+
+routine checksumMatches(text: Text, skipBytes: I64, count: I64, expected) -> Bool {
+    change source = [0, 0, 0, 0, 0, 0, 0, 0];
+    change index = 0;
+    repeat index < len(text) {
+        source[index / 8] = source[index / 8] | (text[index] << (8 * (index & 7)));
+        index = index + 1;
+    }
+    // Hashing may finish into the input array even when the span overlaps it.
+    select sha.sha256Packed(source, source, skipBytes, count) != 0 { true => { give false; } }
+    index = 0;
+    repeat index < 8 {
+        select source[index] != expected[index] { true => { give false; } }
+        index = index + 1;
+    }
+    give true;
+}
+
+unit main() -> I32 {
+    value empty = [0xE3B0C442, 0x98FC1C14, 0x9AFBF4C8, 0x996FB924, 0x27AE41E4, 0x649B934C, 0xA495991B, 0x7852B855];
+    value abc = [0xBA7816BF, 0x8F01CFEA, 0x414140DE, 0x5DAE2223, 0xB00361A3, 0x96177A9C, 0xB410FF61, 0xF20015AD];
+    value twoBlocks = [0x248D6A61, 0xD20638B8, 0xE5C02693, 0x0C3E6039, 0xA33CE459, 0x64FF2167, 0xF6ECEDD4, 0x19DB06C1];
+    select !checksumMatches("", 0, 0, empty) { true => { give 1; } }
+    select !checksumMatches("prefix:abc:suffix", 7, 3, abc) { true => { give 2; } }
+    select !checksumMatches("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", 0, 56, twoBlocks) { true => { give 3; } }
+    value digest = [42, 0, 0, 0, 0, 0, 0, 0];
+    select sha.sha256Packed(digest, [0], 7, 2) != -1 || digest[0] != 42 { true => { give 4; } }
+    give 0;
+}

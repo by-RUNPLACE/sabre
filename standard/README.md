@@ -48,6 +48,11 @@ Each module's header comment documents its state conventions, guards and
 overflow limits; the source is the reference for every routine signature
 (`sabre-doc` will generate the published reference once the tool exists).
 
+`stdlib/crypto/sha256.sabre` provides SHA-256 over a byte span packed into
+caller-owned I64 words. Its known-answer tests include an empty message, a
+message at an unaligned byte offset, and a message whose padding uses a
+second block. [NIST Secure Hash Standard](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)
+
 ## stage0 subset constraints that shape the API
 
 - No module imports or linking. Each file is self-contained; where a helper

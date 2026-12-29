@@ -124,6 +124,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "unit suite failed with exit code $LASTEXITCODE"
           }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/unit/run_sha256_tests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # Programs that must be rejected with the expected diagnostic.
       - name: Run compile-fail suite
