@@ -129,10 +129,17 @@ bootstrap/stage0/seed.exe sabre-macho.sabre --execute aarch64-macos entry.bin fi
 The writer emits an ad-hoc CodeDirectory with SHA-256 page hashes computed
 by the SABRE library. The linker tests compare every hash with an independent
 implementation. The macOS jobs verify the signature and execute the generated
-images with their respective CPU architectures. The writer accepts one flat
-code stream and exports one symbol. General linking of Mach-O objects remains
-pending. [Apple Mach-O loader definitions](https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h),
+images with their respective CPU architectures. `--link` also combines
+multiple SABRE text objects, resolves `_main` and external PC-relative branch
+relocations, and signs the combined image. The linker rejects duplicate and
+unresolved symbols and unsupported relocation records. General Mach-O section
+and relocation support remains pending.
+[Apple Mach-O loader definitions](https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h),
 [Apple code signing blob definitions](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/kern/cs_blobs.h)
+
+```powershell
+bootstrap/stage0/seed.exe sabre-macho.sabre --link aarch64-macos example main.o support.o
+```
 
 `tests/linker/run_macho_entry_tests.ps1` checks both target machines, the
 symbol, exact text bytes and rejection paths. CI runs `otool` and `nm`

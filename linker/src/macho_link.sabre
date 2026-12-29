@@ -1,0 +1,181 @@
+// Link the relocatable text objects written by macho_object.sabre.
+unit sabre.linker.macho_link;
+use sabre.linker.macho_executable as darwin;
+
+routine machRead32(source: Text, offset: I64) -> I64 {
+    give source[offset] | (source[offset + 1] << 8) | (source[offset + 2] << 16) | (source[offset + 3] << 24);
+}
+
+routine machRead64(source: Text, offset: I64) -> I64 {
+    give machRead32(source, offset) | (machRead32(source, offset + 4) << 32);
+}
+
+// An object record stores source, text size, relocation table and count,
+// symbol table and count, string table bounds, linked text start and next.
+routine machReadObject(source: Text, machine: I64, textStart: I64) -> I64 {
+    select len(source) < 320 { true => { give -6008; } }
+    select machRead32(source, 0) != 0xFEEDFACF || machRead32(source, 4) != machine
+        || machRead32(source, 12) != 1 || machRead32(source, 16) != 4 || machRead32(source, 20) != 280
+        || machRead32(source, 32) != 25 || machRead32(source, 36) != 152 || machRead32(source, 96) != 1
+        || machRead32(source, 152) != 320 || machRead32(source, 156) != 4
+        || machRead32(source, 184) != 50 || machRead32(source, 188) != 24
+        || machRead32(source, 208) != 2 || machRead32(source, 212) != 24
+        || machRead32(source, 232) != 11 || machRead32(source, 236) != 80 {
+        true => { give -6008; }
+    }
+    value codeSize = machRead64(source, 144);
+    select codeSize <= 0 || codeSize > len(source) - 320 || (machine == 16777228 && codeSize % 4 != 0) {
+        true => { give -6008; }
+    }
+    select textStart + codeSize > 1280 { true => { give -5009; } }
+    value relocations = machRead32(source, 160);
+    value relocCount = machRead32(source, 164);
+    value symbols = machRead32(source, 216);
+    value symbolCount = machRead32(source, 220);
+    value strings = machRead32(source, 224);
+    value stringSize = machRead32(source, 228);
+    select relocCount > 128 || symbolCount > 128 { true => { give -5009; } }
+    select (relocCount != 0 && (relocations < 320 + codeSize || relocations + 8 * relocCount > symbols))
+        || symbols < 320 + codeSize || symbols + 16 * symbolCount > strings
+        || stringSize == 0 || strings + stringSize != len(source) { true => { give -6008; } }
+    give [source, codeSize, relocations, relocCount, symbols, symbolCount, strings, strings + stringSize, textStart, 0];
+}
+
+routine machSymbolName(object, index: I64) -> I64 {
+    value source = object[0];
+    value record = object[4] + index * 16;
+    value offset = object[6] + machRead32(source, record);
+    select offset <= object[6] || offset >= object[7] { true => { give -6008; } }
+    change last = offset;
+    repeat last < object[7] && source[last] != 0 { last = last + 1; }
+    select last == offset || last == object[7] { true => { give -6008; } }
+    give [source, offset, last - offset];
+}
+
+routine machNamesEqual(left, right) -> Bool {
+    select left[2] != right[2] { true => { give false; } }
+    change index = 0;
+    repeat index < left[2] {
+        select left[0][left[1] + index] != right[0][right[1] + index] { true => { give false; } }
+        index = index + 1;
+    }
+    give true;
+}
+
+routine machFindDefinition(definitions, name) -> I64 {
+    change symbol = definitions;
+    repeat symbol != 0 {
+        select machNamesEqual(symbol[0], name) { true => { give symbol; } }
+        symbol = symbol[2];
+    }
+    give 0;
+}
+
+routine machDefinitions(object, previous, arm: Bool) -> I64 {
+    value source = object[0];
+    change definitions = previous;
+    change index = 0;
+    repeat index < object[5] {
+        value symbol = object[4] + 16 * index;
+        value kind = source[symbol + 4];
+        value section = source[symbol + 5];
+        value address = machRead64(source, symbol + 8);
+        value name = machSymbolName(object, index);
+        select name < 0 { true => { give name; } }
+        select kind == 15 && section == 1 {
+            true => {
+                select address < 0 || address >= object[1] || (arm && address % 4 != 0) { true => { give -6008; } }
+                select machFindDefinition(definitions, name) != 0 { true => { give -6002; } }
+                definitions = [name, object[8] + address, definitions];
+            }
+            _ => { select kind != 1 || section != 0 || address != 0 { true => { give -6008; } } }
+        }
+        index = index + 1;
+    }
+    give definitions;
+}
+
+routine machPatchBranch(text, object, patch, arm: Bool) -> I64 {
+    value address = patch[0];
+    value offset = object[8] + address;
+    value word = machRead32(object[0], 320 + address);
+    change encoded = patch[1] - offset - 4;
+    select arm {
+        true => {
+            value displacement = patch[1] - offset;
+            select (word & 0x7C000000) != 0x14000000 || (word & 0x03FFFFFF) != 0
+                || address % 4 != 0 || displacement % 4 != 0 { true => { give -6008; } }
+            encoded = word | ((displacement / 4) & 0x03FFFFFF);
+        }
+        _ => {
+            select word != 0 || address == 0 { true => { give -6008; } }
+            value opcode = object[0][319 + address];
+            select opcode != 0xE8 && opcode != 0xE9
+                && (address < 2 || (opcode & 0xF0) != 0x80 || object[0][318 + address] != 0x0F) {
+                true => { give -6008; }
+            }
+        }
+    }
+    change code = text;
+    change byte = 0;
+    repeat byte < 4 {
+        code[offset + byte] = (encoded >> (8 * byte)) & 255;
+        byte = byte + 1;
+    }
+    give 0;
+}
+
+routine machApplyObject(text, object, definitions, arm: Bool) -> I64 {
+    change code = text;
+    change index = 0;
+    repeat index < object[1] { code[object[8] + index] = object[0][320 + index]; index = index + 1; }
+    change limit = object[1];
+    index = 0;
+    repeat index < object[3] {
+        value record = object[2] + 8 * index;
+        value address = machRead32(object[0], record);
+        value info = machRead32(object[0], record + 4);
+        value symbol = info & 0xFFFFFF;
+        select (info & 0xFF000000) != 0x2D000000 || symbol >= object[5] || address + 4 > limit {
+            true => { give -6008; }
+        }
+        value name = machSymbolName(object, symbol);
+        select name < 0 { true => { give name; } }
+        value target = machFindDefinition(definitions, name);
+        select target == 0 { true => { give -6001; } }
+        value patched = machPatchBranch(text, object, [address, target[1]], arm);
+        select patched < 0 { true => { give patched; } }
+        limit = address;
+        index = index + 1;
+    }
+    give 0;
+}
+
+expose routine linkMachObjects(image, machine: I64, firstArgument: I64) -> I64 {
+    change index = firstArgument;
+    change objects = 0;
+    change definitions = 0;
+    change codeSize = 0;
+    value arm = machine == 16777228;
+    repeat index < argc() {
+        value start = ((codeSize + 15) / 16) * 16;
+        change object = machReadObject(file.read(argv(index)), machine, start);
+        select object < 0 { true => { give object; } }
+        definitions = machDefinitions(object, definitions, arm);
+        select definitions < 0 { true => { give definitions; } }
+        object[9] = objects;
+        objects = object;
+        codeSize = start + object[1];
+        index = index + 1;
+    }
+    value entry = machFindDefinition(definitions, ["_main", 0, 5]);
+    select entry == 0 { true => { give -6001; } }
+    value text = darwin.machExecutableWorkspace();
+    change object = objects;
+    repeat object != 0 {
+        value status = machApplyObject(text, object, definitions, arm);
+        select status < 0 { true => { give status; } }
+        object = object[9];
+    }
+    give darwin.writeMachImage(image, text, [codeSize, entry[1]], machine);
+}

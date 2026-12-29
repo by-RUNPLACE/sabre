@@ -4,7 +4,8 @@ Status: the compiler emits scalar entries and recursive routines.
 `linker/src/macho_object.sabre` writes relocatable text objects with symbols
 and external branch relocations. `linker/src/macho_executable.sabre` links
 position-independent entries to ad-hoc signed executable images. General
-object linking remains pending (`STATUS.md`).
+object linking remains pending. The current linker also resolves branches
+between SABRE text objects (`STATUS.md`).
 
 ## Identity
 

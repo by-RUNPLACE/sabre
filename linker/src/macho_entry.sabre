@@ -1,26 +1,49 @@
 unit sabre.linker.macho_entry;
 use sabre.linker.macho_object as macho;
 use sabre.linker.macho_executable as darwin;
+use sabre.linker.macho_link as machLinker;
 
 routine usage() {
     console.write("usage: sabre-macho <x86_64-macos|aarch64-macos> <entry.bin> <output.o>\n");
     console.write("       sabre-macho --execute <x86_64-macos|aarch64-macos> <entry.bin> <output>\n");
+    console.write("       sabre-macho --link <x86_64-macos|aarch64-macos> <output> <file.o> [file.o ...]\n");
+}
+
+routine machTarget(target: Text) -> I64 {
+    select target {
+        "x86_64-macos" => { give 16777223; }
+        "aarch64-macos" => { give 16777228; }
+    }
+    give 0;
+}
+
+routine linkObjectFiles() -> I32 {
+    value machine = machTarget(argv(1));
+    select machine == 0 { true => { usage(); give 1; } }
+    value image = darwin.machExecutableWorkspace();
+    value size = machLinker.linkMachObjects(image, machine, 3);
+    select size {
+        -5009 => { console.write("E5009: Mach-O link capacity exceeded\n"); give 1; }
+        -6001 => { console.write("E6001: unresolved Mach-O symbol\n"); give 1; }
+        -6002 => { console.write("E6002: duplicate Mach-O symbol\n"); give 1; }
+        -6008 => { console.write("E6008: invalid or unsupported Mach-O object\n"); give 1; }
+    }
+    select size < 0 { true => { console.write("E5001: Mach-O image encoding failed\n"); give 1; } }
+    file.saveWords(argv(2), image, size);
+    give 0;
 }
 
 unit main() -> I32 {
+    select argc() >= 4 && argv(0) == "--link" { true => { give linkObjectFiles(); } }
     select argc() {
         0 => { usage(); give 0; }
         3 => {}
         4 => { select argv(0) != "--execute" { true => { usage(); give 1; } } }
         _ => { usage(); give 1; }
     }
-    change machine = 0;
     value executable = argc() == 4;
-    select argv(executable) {
-        "x86_64-macos" => { machine = 16777223; }
-        "aarch64-macos" => { machine = 16777228; }
-        _ => { usage(); give 1; }
-    }
+    value machine = machTarget(argv(executable));
+    select machine == 0 { true => { usage(); give 1; } }
     value code = file.read(argv(1 + executable));
     select len(code) > 1280 {
         true => { console.write("E5009: Mach-O entry exceeds 1280 bytes\n"); give 1; }

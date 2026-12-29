@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $units = @('stdlib/crypto/sha256.sabre', 'linker/src/image_build.sabre',
     'linker/src/macho_object.sabre', 'linker/src/macho_signature.sabre',
-    'linker/src/macho_executable.sabre', 'linker/src/macho_entry.sabre')
+    'linker/src/macho_executable.sabre', 'linker/src/macho_link.sabre', 'linker/src/macho_entry.sabre')
 $source = foreach ($unit in $units) {
     [IO.File]::ReadAllText((Join-Path $root $unit))
 }

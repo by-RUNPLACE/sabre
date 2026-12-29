@@ -116,7 +116,7 @@ routine machCodeSection(image, offset: I64, entryOffset: I64, count: I64) {
 routine machUuid(image, offset: I64, code, machine: I64) -> I64 {
     change digest = [0, 0, 0, 0, 0, 0, 0, 0];
     select sha.sha256Packed(digest, image, code[0], code[1]) < 0 { true => { give -1; } }
-    digest[0] = digest[0] ^ machine;
+    digest[0] = digest[0] ^ machine ^ code[2];
     change index = 0;
     repeat index < 16 {
         change byte = (digest[index / 4] >> (24 - 8 * (index & 3))) & 255;
@@ -144,7 +144,7 @@ routine machExports(image, linkedit: I64, entryOffset: I64) {
     machText(image, linkedit + 33, "_main");
 }
 
-// code contains [file offset, byte count]. Geometry contains [page bytes,
+// code contains [section file offset, byte count, entry file offset]. Geometry contains [page bytes,
 // signature offset, signature bytes]. All linkedit offsets are slice-relative.
 routine machHeader(image, machine: I64, code, geometry) -> I64 {
     value page = geometry[0];
@@ -181,7 +181,7 @@ routine machHeader(image, machine: I64, code, geometry) -> I64 {
     packed.write_u32(image, next + 12, 0x000B0000);
     packed.write_u32(image, next + 16, 0x000B0000);
     next = machCommand(image, next, 50, 24); // LC_BUILD_VERSION, macOS 11.0
-    packed.write_u64(image, next + 8, code[0]);
+    packed.write_u64(image, next + 8, code[2]);
     next = machCommand(image, next, 0x80000028, 24); // LC_MAIN
 
     packed.write_u32(image, next + 8, 24);
@@ -198,9 +198,16 @@ routine machHeader(image, machine: I64, code, geometry) -> I64 {
 }
 
 expose routine writeMachExecutable(image, code: Text, machine: I64) -> I64 {
-    value count = len(code);
+    give writeMachImage(image, code, [len(code), 0], machine);
+}
+
+// layout supplies the byte count and _main offset within the code section.
+expose routine writeMachImage(image, code, layout, machine: I64) -> I64 {
+    value count = layout[0];
+    value mainOffset = layout[1];
     value arm = machine == 16777228;
-    select (machine != 16777223 && !arm) || count == 0 || count > 1280 || (arm && count % 4 != 0) {
+    select (machine != 16777223 && !arm) || count == 0 || count > 1280 || count > len(code)
+        || mainOffset < 0 || mainOffset >= count || (arm && (count % 4 != 0 || mainOffset % 4 != 0)) {
         true => { give -1; }
     }
     value entryOffset = 1024;
@@ -217,9 +224,10 @@ expose routine writeMachExecutable(image, code: Text, machine: I64) -> I64 {
         packed.write_u8(image, entryOffset + index, code[index]);
         index = index + 1;
     }
-    value header = machHeader(image, machine, [entryOffset, count], [page, signatureOffset, signatureSize]);
+    value entry = entryOffset + mainOffset;
+    value header = machHeader(image, machine, [entryOffset, count, entry], [page, signatureOffset, signatureSize]);
     select header < 0 { true => { give header; } }
-    machExports(image, page, entryOffset);
+    machExports(image, page, entry);
     select signing.writeMachSignature(image, signatureOffset, page) < 0 { true => { give -1; } }
     give fileSize;
 }

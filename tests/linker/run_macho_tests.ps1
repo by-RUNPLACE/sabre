@@ -1,5 +1,5 @@
 # Run with: powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_macho_tests.ps1
-# Serialize real Mach-O objects with SABRE and inspect their sections and relocations.
+# Serialize Mach-O objects and resolve cross-object branches with the SABRE linker.
 param([string]$OutputDirectory)
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +10,63 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 
 function Assert-MachO($condition, [string]$description) {
     if (-not $condition) { throw $description }
+}
+
+function Test-LinkedObject($case, [string]$mainObject) {
+    $name = $case.Target
+    $providerCode = Join-Path $scratch "$name-probe.bin"
+    $providerObject = Join-Path $scratch "$name-probe.o"
+    $providerSource = Join-Path $scratch 'write-provider.sabre'
+    $exe = Join-Path $scratch "$name-linked-objects.macho"
+    $guard = Join-Path $scratch 'link-guard.macho'
+    $payload = [byte[]]$case.Code[$case.Second..($case.Code.Count - 1)]
+    [IO.File]::WriteAllBytes($providerCode, $payload)
+    $zeros = @(0) * 128 -join ','
+    $body = @"
+unit main() -> I32 {
+    value bytes = file.read(argv(0));
+    value image = [$zeros];
+    value symbols = MachSymbols { names: ["_sabre_probe"], offsets: [0], branches: [] };
+    value size = writePackedObject(image, bytes, $($case.Machine), symbols);
+    select size < 0 { true => { give 1; } }
+    file.saveWords(argv(1), image, size);
+    give 0;
+}
+"@
+    [IO.File]::WriteAllText($providerSource, "$writer`n$body", $utf8)
+    & $seed $providerSource $providerCode $providerObject
+    Assert-MachO ($LASTEXITCODE -eq 0) "$name external definition object"
+    $message = & $seed $linker --link $name $exe $providerObject $mainObject
+    Assert-MachO ($LASTEXITCODE -eq 0 -and -not $message) "$name separate object linkage: $message"
+    $bytes = [IO.File]::ReadAllBytes($exe)
+    Assert-MachO ([BitConverter]::ToUInt32($bytes, 12) -eq 2 -and
+        [BitConverter]::ToUInt64($bytes, 568) -eq 1040) "$name linked entry is in the second object"
+    Assert-MachO ([BitConverter]::ToString($bytes, 1024, $payload.Length) -ceq [BitConverter]::ToString($payload)) "$name linked provider text"
+    if ($case.Machine -eq 16777223) {
+        Assert-MachO ([BitConverter]::ToInt32($bytes, 1040 + $case.Branch) -eq -25) "$name x64 negative rel32 call"
+    } else {
+        Assert-MachO ([BitConverter]::ToUInt32($bytes, 1040 + $case.Branch) -eq 0x97FFFFFAL) "$name ARM64 negative BL relocation"
+    }
+    if ($OutputDirectory) {
+        Copy-Item -LiteralPath $exe -Destination $OutputDirectory
+        [IO.File]::AppendAllText((Join-Path $OutputDirectory "$name-executables.tsv"),
+            "$(Split-Path -Leaf $exe)`t42`n", $utf8)
+    }
+    Write-Output "PASS $name separate Mach-O objects link with a backward call"
+
+    [IO.File]::WriteAllText($guard, 'keep', $utf8)
+    $message = & $seed $linker --link $name $guard $mainObject
+    Assert-MachO ($LASTEXITCODE -eq 1 -and $message -like 'E6001:*') "$name unresolved object symbol"
+    $message = & $seed $linker --link $name $guard $providerObject $providerObject $mainObject
+    Assert-MachO ($LASTEXITCODE -eq 1 -and $message -like 'E6002:*') "$name duplicate object symbol"
+    $corrupt = Join-Path $scratch "$name-bad-branch.o"
+    $objectBytes = [IO.File]::ReadAllBytes($mainObject)
+    $objectBytes[$case.Relocation + 7] = 0
+    [IO.File]::WriteAllBytes($corrupt, $objectBytes)
+    $message = & $seed $linker --link $name $guard $providerObject $corrupt
+    Assert-MachO ($LASTEXITCODE -eq 1 -and $message -like 'E6008:*') "$name malformed relocation"
+    Assert-MachO ([IO.File]::ReadAllText($guard) -ceq 'keep') "$name failed link preserved the destination"
+    Write-Output "PASS $name unresolved, duplicate and malformed object links reject input"
 }
 
 function Test-Object($case) {
@@ -61,6 +118,7 @@ unit main() -> I32 {
 
     if ($OutputDirectory) { Copy-Item -LiteralPath $objectFile -Destination $OutputDirectory }
     Write-Output "PASS $name Mach-O object, symbols and branch relocation"
+    Test-LinkedObject $case $objectFile
 }
 
 $tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
@@ -71,6 +129,8 @@ try {
         Assert-MachO (-not (Test-Path -LiteralPath $OutputDirectory)) 'The Mach-O output directory already exists'
         New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
     }
+    $linker = Join-Path $scratch 'macho-link.sabre'
+    & (Join-Path $root 'bootstrap/stage0/bundle_macho_linker.ps1') -Output $linker
     Test-Object @{
         Target = 'x86_64-macos'; Machine = 16777223; Subtype = 3
         Code = @(0x48, 0x83, 0xEC, 8, 0xE8, 0, 0, 0, 0, 0x48, 0x83, 0xC4, 8, 0xC3, 0xB8, 42, 0, 0, 0, 0xC3)
