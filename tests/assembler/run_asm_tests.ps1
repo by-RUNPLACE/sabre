@@ -93,6 +93,19 @@ try {
     $null = Check-Bytes 'aarch64' $wide 'BE79F5D29E46C2F2FFFFBF12FF7FA09BD17F3F9B'
     Write-Output 'PASS aarch64 move-wide upper halfwords and long multiplication with zero registers'
 
+    $large = Join-Path $scratch 'large.sasm'
+    [IO.File]::WriteAllText($large, ('mov rax, 42' + "`n") * 128, $utf8)
+    $null = Check-Bytes 'x86_64' $large ('48B82A00000000000000' * 128)
+    Write-Output 'PASS x86_64 128 instruction records emit 1280 bytes'
+
+    [IO.File]::WriteAllText($large, "b label126`n" + ((1..126 | ForEach-Object { "label${_}:`n" }) -join '') + 'ret', $utf8)
+    $null = Check-Bytes 'aarch64' $large '01000014C0035FD6'
+    Write-Output 'PASS aarch64 late label resolves at the 128-record boundary'
+
+    [IO.File]::WriteAllText($large, "nop`n//" + ('x' * 8186), $utf8)
+    $null = Check-Bytes 'aarch64' $large '1F2003D5'
+    Write-Output 'PASS aarch64 exact 8192-byte assembly input'
+
     Check-Rejection 'unknown-instruction' 'x86_64' 'bogus' 'E5001'
     Check-Rejection 'duplicate-label' 'x86_64' "again:`nnop`nagain:`nret" 'E6003'
     Check-Rejection 'undefined-label' 'aarch64' 'bl target' 'E6001'
@@ -126,8 +139,8 @@ try {
     Check-Rejection 'binary-digit-range' 'x86_64' 'mov rax, 0b12' 'E5003'
     Check-Rejection 'underscore-position' 'x86_64' 'mov rax, 0x2_' 'E5003'
     Check-Rejection 'excess-operand' 'aarch64' 'ret x1' 'E1001'
-    Check-Rejection 'record-capacity' 'aarch64' ("nop`n" * 33) 'E5009'
-    Check-Rejection 'source-capacity' 'x86_64' ('//' + ('a' * 1023)) 'E5009'
+    Check-Rejection 'record-capacity' 'aarch64' ("nop`n" * 129) 'E5009'
+    Check-Rejection 'source-capacity' 'x86_64' ('//' + ('a' * 8191)) 'E5009'
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
     if ((Split-Path -Parent $resolvedScratch) -eq $tempRoot) {

@@ -22,8 +22,10 @@ bootstrap/stage0/seed.exe linker/src/elf_image.sabre x86_64-linux entry.bin exam
 For AArch64, use `aarch64`, `examples/assembler/exit42-arm64.sasm`, and
 `aarch64-linux`. Both examples pass 42 to the Linux exit syscall.
 
-This command accepts up to 1024 source bytes, 32 instruction or label
-records and 32 distinct names. The supported instruction forms are in
+This command accepts up to 8192 source bytes, 128 instruction or label
+records and up to 128 distinct names. Raw output can reach 1280 bytes on
+x64 or 512 bytes on AArch64. Image writers apply their own limits.
+The supported instruction forms are in
 [the assembler specification](../specification/assembler.md).
 
 `tests/assembler/run_asm_tests.ps1` checks the machine code and ELF images,
