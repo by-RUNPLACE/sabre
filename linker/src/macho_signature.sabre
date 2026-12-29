@@ -1,0 +1,66 @@
+// Mach-O ad-hoc code signing for a single executable slice.
+unit sabre.linker.macho_signature;
+use sabre.linker.image_build as packed;
+use sabre.crypto.sha256 as sha;
+
+routine machHashPages(limit: I64) -> I64 { give (limit + 4095) / 4096; }
+
+routine machSignatureLength(limit: I64) -> I64 {
+    // SuperBlob and index, CodeDirectory v0x20400 header, identifier and hashes.
+    give 20 + 88 + 12 + 32 * machHashPages(limit);
+}
+
+expose routine machSignatureSize(limit: I64) -> I64 {
+    give ((machSignatureLength(limit) + 15) / 16) * 16;
+}
+
+routine machWriteBe32(image, offset: I64, number: I64) {
+    packed.write_u8(image, offset, number >> 24);
+    packed.write_u8(image, offset + 1, number >> 16);
+    packed.write_u8(image, offset + 2, number >> 8);
+    packed.write_u8(image, offset + 3, number);
+}
+
+expose routine writeMachSignature(image, limit: I64, textSize: I64) -> I64 {
+    value directory = limit + 20;
+    value length = machSignatureLength(limit);
+    value pages = machHashPages(limit);
+    machWriteBe32(image, limit, 0xFADE0CC0); // Embedded signature SuperBlob.
+    machWriteBe32(image, limit + 4, length);
+    machWriteBe32(image, limit + 8, 1);
+    machWriteBe32(image, limit + 16, 20); // CodeDirectory slot zero.
+
+    machWriteBe32(image, directory, 0xFADE0C02);
+    machWriteBe32(image, directory + 4, length - 20);
+    machWriteBe32(image, directory + 8, 0x20400);
+    machWriteBe32(image, directory + 12, 0x20002); // Ad-hoc, linker generated.
+    machWriteBe32(image, directory + 16, 100); // First code hash.
+    machWriteBe32(image, directory + 20, 88); // Identifier.
+    machWriteBe32(image, directory + 28, pages);
+    machWriteBe32(image, directory + 32, limit);
+    machWriteBe32(image, directory + 36, 0x2002000C); // SHA-256, 4096-byte pages.
+    machWriteBe32(image, directory + 76, textSize);
+    machWriteBe32(image, directory + 84, 1); // Main executable segment.
+    value identifier = "sabre-entry";
+    change index = 0;
+    repeat index < len(identifier) {
+        packed.write_u8(image, directory + 88 + index, identifier[index]);
+        index = index + 1;
+    }
+
+    value digest = [0, 0, 0, 0, 0, 0, 0, 0];
+    change page = 0;
+    repeat page < pages {
+        value start = page * 4096;
+        value remaining = limit - start;
+        value count = remaining + (4096 - remaining) * (remaining > 4096);
+        select sha.sha256Packed(digest, image, start, count) < 0 { true => { give -1; } }
+        index = 0;
+        repeat index < 8 {
+            machWriteBe32(image, directory + 100 + page * 32 + index * 4, digest[index]);
+            index = index + 1;
+        }
+        page = page + 1;
+    }
+    give 0;
+}

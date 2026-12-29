@@ -5,7 +5,7 @@ writes Linux ELF64 and Windows ARM64 PE32+. The tests check headers,
 arithmetic and branch fixups, and verify the Windows PE import and unwind
 structures. The Windows ARM64 runner passed the seed's compiler corpus,
 an independently assembled executable and the SABRE compiler's entry cases.
-The macOS backend emits relocatable objects.
+The macOS backend emits relocatable objects and ad-hoc signed executables.
 [Project status](../../STATUS.md)
 `target.sabre` mirrors the target facts for stage0.
 

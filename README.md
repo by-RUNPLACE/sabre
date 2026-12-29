@@ -74,7 +74,7 @@ The SABRE-written compiler tokenizes, parses and checks scalar source files.
 Its entry subset lowers integer, Bool, Char and Unit code, same-file inlined
 calls and direct tail recursion through HIR and the SABRE assembler. The SABRE linker emits Windows PE and Linux ELF
 executables. The same frontend supports separate scalar recursive functions
-in Windows PE, Linux ELF, macOS and freestanding objects, and executable
+in Windows PE, Linux ELF, macOS Mach-O, freestanding ELF objects and executable
 WebAssembly modules.
 The full compiler, native
 runtime, CLI and package manager remain under development. A self-hosted

@@ -22,7 +22,7 @@ directly to instructions and does its own image layout and branch fixups.
 The SABRE-written entry compiler emits and runs entries with signed and
 unsigned 8-, 16-, 32- and 64-bit integers, Bool, Unit, Char, inlined same-file
 calls and direct tail recursion on x64, ARM64 and WebAssembly. It runs on the
-stage0 interpreter. Windows PE, Linux ELF, macOS objects, freestanding ELF
+stage0 interpreter. Windows PE, Linux ELF, Mach-O, freestanding ELF
 objects and WebAssembly also support separate scalar functions, including
 non-tail and mutual recursion.
 
@@ -49,9 +49,9 @@ non-tail and mutual recursion.
 | Debugger / profiler / analyzer | IN DEVELOPMENT | Debug/DAP, disassembly and profiler helpers. No linked tools. | `tools/src/` |
 | Linux ELF targets | IN DEVELOPMENT | The seed emits ELF64 from restricted SABRE source. Both Linux runners passed the native execution corpus. Full runtime and conformance are pending. | `tests/native/run_native_tests.ps1`, `tests/linker/run_elf_tests.ps1` |
 | Windows ARM64 | IN DEVELOPMENT | The seed's direct compiler subset, the assembler example and the SABRE compiler's leaf entry subset run on Windows ARM64. The seed emits frames, unwind metadata and a relocatable IAT reference. | `tests/linker/run_pe_image_tests.ps1`, `tests/native/run_native_tests.ps1`, `targets/arm64/target.md` |
-| Other targets | IN DEVELOPMENT | The SABRE compiler emits x64 and ARM64 relocatable Mach-O and freestanding ELF objects. Its standalone WebAssembly modules support typed calls, including non-tail and mutual recursion with scalar parameters and results. Mach-O executable linking and freestanding startup are pending. | `linker/src/macho_object.sabre`, `linker/src/elf_object.sabre`, `compiler/src/entry_wasm.sabre`, `targets/` |
+| Other targets | IN DEVELOPMENT | The SABRE compiler and linker emit x64 and ARM64 Mach-O objects and ad-hoc signed executables, as well as freestanding ELF objects. Standalone WebAssembly modules support typed calls and scalar recursion. General Mach-O object linking and freestanding startup are pending. | `linker/src/macho_executable.sabre`, `linker/src/elf_object.sabre`, `compiler/src/entry_wasm.sabre`, `targets/` |
 | Self-hosting | NOT STARTED | chain designed | `bootstrap/README.md` |
-| CI | IN DEVELOPMENT | Hosted Windows and Linux jobs run generated programs on x64 and ARM64, macOS inspects Mach-O objects, and the Linux x64 job builds and runs the seed and its toolchain. | `.github/workflows/bootstrap.yml` |
+| CI | IN DEVELOPMENT | Hosted Windows and Linux jobs run generated programs on x64 and ARM64. The macOS jobs inspect objects, check signatures and run the new images. The Linux x64 job builds and runs the seed and its toolchain. | `.github/workflows/bootstrap.yml` |
 
 ## Current verification
 
@@ -90,6 +90,8 @@ programs from the SABRE compiler.
 The Mach-O suite checked both relocatable object layouts, their symbol and
 relocation tables, and input rejection without buffer writes. The hosted
 macOS job inspected both objects with `otool` and `nm`.
+The executable suite locally verified the Mach-O entry bytes and every SHA-256
+page hash in four generated programs per architecture.
 Changing the PE OS and subsystem versions from 6.0 to 10.0 in a working
 leaf image reproduced `0xC000007B`. The seed compiler uses the tested 6.0
 fields, writes the linker version and calculates the checksum after

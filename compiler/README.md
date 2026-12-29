@@ -215,8 +215,8 @@ Use the same target at both steps. The supported targets are
 The `x86_64-macos` and `aarch64-macos` targets produce a callable entry
 that the SABRE [Mach-O writer](../linker/README.md#mach-o-object-writer)
 packages as the external `_main` symbol. An arithmetic trap emits
-`ud2` on x64 or `brk` on ARM64. The objects are suitable for inspection
-with the macOS object readers. Mach-O executable linking is pending.
+`ud2` on x64 or `brk` on ARM64. The same linker accepts `--execute` to produce
+an ad-hoc signed macOS image with an `LC_MAIN` entry.
 
 `x86_64-none` and `aarch64-none` emit a callable entry with an I32 result and
 no system calls. The [ELF object writer](../linker/README.md#relocatable-elf64-objects)

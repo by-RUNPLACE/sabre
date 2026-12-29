@@ -390,7 +390,15 @@ jobs:
 
   inspect-macos:
     needs: suites-windows
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: x86_64-macos
+          - runner: macos-15
+            target: aarch64-macos
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/download-artifact@v5
         with:
@@ -424,3 +432,23 @@ jobs:
             grep -Eq '[[:space:]]retq?([[:space:]]|$)' <<< "$large_code"
             printf '%s Mach-O object passed platform inspection\n' "$target"
           done
+
+      - name: Verify and execute SABRE Mach-O images
+        shell: bash
+        working-directory: macho-objects
+        env:
+          SABRE_TARGET: ${{ matrix.target }}
+        run: |
+          while IFS=$'\t' read -r file expected; do
+            chmod +x "$file"
+            header=$(otool -hv "$file")
+            grep -q 'EXECUTE' <<< "$header"
+            codesign --verify --strict "$file"
+            actual=0
+            output=$("./$file" 2>&1) || actual=$?
+            if [[ $actual != "$expected" || -n $output ]]; then
+              printf '%s exited %s, expected %s\n%s\n' "$file" "$actual" "$expected" "$output"
+              exit 1
+            fi
+            printf 'PASS %s returned %s\n' "$file" "$actual"
+          done < "$SABRE_TARGET-executables.tsv"

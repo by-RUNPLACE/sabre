@@ -1,0 +1,225 @@
+// A macOS MH_EXECUTE image for position-independent entry instructions.
+unit sabre.linker.macho_executable;
+use sabre.linker.image_build as packed;
+use sabre.linker.macho_signature as signing;
+use sabre.crypto.sha256 as sha;
+
+// One 16-KiB text page, plus the exports, symbol table and code signature.
+expose routine machExecutableWorkspace() -> I64 {
+    give [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
+}
+
+routine machCommand(image, offset: I64, kind: I64, size: I64) -> I64 {
+    packed.write_u32(image, offset, kind);
+    packed.write_u32(image, offset + 4, size);
+    give offset + size;
+}
+
+routine machText(image, offset: I64, content: Text) {
+    change index = 0;
+    repeat index < len(content) {
+        packed.write_u8(image, offset + index, content[index]);
+        index = index + 1;
+    }
+}
+
+// geometry = [vmaddr, virtual size, file offset, file size, protection, section count].
+routine machSegment(image, offset: I64, name: Text, geometry) -> I64 {
+    machText(image, offset + 8, name);
+    packed.write_u64(image, offset + 24, geometry[0]);
+    packed.write_u64(image, offset + 32, geometry[1]);
+    packed.write_u64(image, offset + 40, geometry[2]);
+    packed.write_u64(image, offset + 48, geometry[3]);
+    packed.write_u32(image, offset + 56, geometry[4]);
+    packed.write_u32(image, offset + 60, geometry[4]);
+    packed.write_u32(image, offset + 64, geometry[5]);
+    give machCommand(image, offset, 25, 72 + 80 * geometry[5]);
+}
+
+routine machCodeSection(image, offset: I64, entryOffset: I64, count: I64) {
+    machText(image, offset, "__text");
+    machText(image, offset + 16, "__TEXT");
+    packed.write_u64(image, offset + 32, 0x100000000 + entryOffset);
+    packed.write_u64(image, offset + 40, count);
+    packed.write_u32(image, offset + 48, entryOffset);
+    packed.write_u32(image, offset + 52, 4);
+    packed.write_u32(image, offset + 64, 0x80000400);
+}
+
+routine machUuid(image, offset: I64, code, machine: I64) -> I64 {
+    change digest = [0, 0, 0, 0, 0, 0, 0, 0];
+    select sha.sha256Packed(digest, image, code[0], code[1]) < 0 { true => { give -1; } }
+    digest[0] = digest[0] ^ machine;
+    change index = 0;
+    repeat index < 16 {
+        change byte = (digest[index / 4] >> (24 - 8 * (index & 3))) & 255;
+        select index {
+            6 => { byte = (byte & 15) | 64; }
+            8 => { byte = (byte & 63) | 128; }
+        }
+        packed.write_u8(image, offset + index, byte);
+        index = index + 1;
+    }
+    give 0;
+}
+
+routine machExports(image, linkedit: I64, entryOffset: I64) {
+    // One export trie edge "_main". Its address is ULEB128 (two bytes).
+    value trie = [0, 1, 95, 109, 97, 105, 110, 0, 9, 3, 0, (entryOffset & 127) + 128, entryOffset >> 7, 0];
+    change index = 0;
+    repeat index < len(trie) {
+        packed.write_u8(image, linkedit + index, trie[index]);
+        index = index + 1;
+    }
+    packed.write_u32(image, linkedit + 16, 1); // n_strx, then N_SECT | N_EXT in section 1.
+    packed.write_u16(image, linkedit + 20, 0x010F);
+    packed.write_u64(image, linkedit + 24, 0x100000000 + entryOffset);
+    machText(image, linkedit + 33, "_main");
+}
+
+// code contains [file offset, byte count]. Geometry contains [page bytes,
+// signature offset, signature bytes]. All linkedit offsets are slice-relative.
+routine machHeader(image, machine: I64, code, geometry) -> I64 {
+    value page = geometry[0];
+    value armTarget = machine == 16777228;
+    packed.write_u32(image, 0, 0xFEEDFACF);
+    packed.write_u32(image, 4, machine);
+    packed.write_u32(image, 8, 3 * !armTarget);
+    packed.write_u32(image, 12, 2);           // MH_EXECUTE
+    packed.write_u32(image, 16, 12);
+    packed.write_u32(image, 24, 0x200085);   // PIE, two-level, dyld-linked.
+    change next = machSegment(image, 32, "__PAGEZERO", [0, 0x100000000, 0, 0, 0, 0]);
+    machCodeSection(image, next + 72, code[0], code[1]);
+    next = machSegment(image, next, "__TEXT", [0x100000000, page, 0, page, 5, 1]);
+    next = machSegment(image, next, "__LINKEDIT", [0x100000000 + page, page, page, 48 + geometry[2], 1, 0]);
+
+    packed.write_u32(image, next + 40, page);
+    packed.write_u32(image, next + 44, 14);
+    next = machCommand(image, next, 0x80000022, 48); // LC_DYLD_INFO_ONLY
+    packed.write_u32(image, next + 8, page + 16);
+    packed.write_u32(image, next + 12, 1);
+    packed.write_u32(image, next + 16, page + 32);
+    packed.write_u32(image, next + 20, 8);
+    next = machCommand(image, next, 2, 24); // LC_SYMTAB
+    packed.write_u32(image, next + 20, 1); // One defined external symbol.
+    packed.write_u32(image, next + 24, 1); // Undefined symbols start after it.
+    next = machCommand(image, next, 11, 80); // LC_DYSYMTAB
+
+    packed.write_u32(image, next + 8, 12);
+    machText(image, next + 12, "/usr/lib/dyld");
+    next = machCommand(image, next, 14, 32); // LC_LOAD_DYLINKER
+    select machUuid(image, next + 8, code, machine) < 0 { true => { give -1; } }
+    next = machCommand(image, next, 27, 24); // LC_UUID
+    packed.write_u32(image, next + 8, 1);
+    packed.write_u32(image, next + 12, 0x000B0000);
+    packed.write_u32(image, next + 16, 0x000B0000);
+    next = machCommand(image, next, 50, 24); // LC_BUILD_VERSION, macOS 11.0
+    packed.write_u64(image, next + 8, code[0]);
+    next = machCommand(image, next, 0x80000028, 24); // LC_MAIN
+
+    packed.write_u32(image, next + 8, 24);
+    packed.write_u32(image, next + 12, 2);
+    packed.write_u32(image, next + 16, 0x00010000);
+    packed.write_u32(image, next + 20, 0x00010000);
+    machText(image, next + 24, "/usr/lib/libSystem.B.dylib");
+    next = machCommand(image, next, 12, 56); // LC_LOAD_DYLIB
+    packed.write_u32(image, next + 8, geometry[1]);
+    packed.write_u32(image, next + 12, geometry[2]);
+    next = machCommand(image, next, 29, 16); // LC_CODE_SIGNATURE
+    packed.write_u32(image, 20, next - 32);
+    give 0;
+}
+
+expose routine writeMachExecutable(image, code: Text, machine: I64) -> I64 {
+    value count = len(code);
+    value arm = machine == 16777228;
+    select (machine != 16777223 && !arm) || count == 0 || count > 1280 || (arm && count % 4 != 0) {
+        true => { give -1; }
+    }
+    value entryOffset = 1024;
+    value page = 4096 + 12288 * arm;
+    value signatureOffset = page + 48;
+    value signatureSize = signing.machSignatureSize(signatureOffset);
+    value fileSize = signatureOffset + signatureSize;
+    select fileSize > len(image) * 8 { true => { give -1; } }
+    change words = image;
+    change index = 0;
+    repeat index < fileSize / 8 { words[index] = 0; index = index + 1; }
+    index = 0;
+    repeat index < count {
+        packed.write_u8(image, entryOffset + index, code[index]);
+        index = index + 1;
+    }
+    value header = machHeader(image, machine, [entryOffset, count], [page, signatureOffset, signatureSize]);
+    select header < 0 { true => { give header; } }
+    machExports(image, page, entryOffset);
+    select signing.writeMachSignature(image, signatureOffset, page) < 0 { true => { give -1; } }
+    give fileSize;
+}

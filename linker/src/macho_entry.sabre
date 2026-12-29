@@ -1,25 +1,38 @@
 unit sabre.linker.macho_entry;
 use sabre.linker.macho_object as macho;
+use sabre.linker.macho_executable as darwin;
 
 routine usage() {
     console.write("usage: sabre-macho <x86_64-macos|aarch64-macos> <entry.bin> <output.o>\n");
+    console.write("       sabre-macho --execute <x86_64-macos|aarch64-macos> <entry.bin> <output>\n");
 }
 
 unit main() -> I32 {
     select argc() {
         0 => { usage(); give 0; }
         3 => {}
+        4 => { select argv(0) != "--execute" { true => { usage(); give 1; } } }
         _ => { usage(); give 1; }
     }
     change machine = 0;
-    select argv(0) {
+    value executable = argc() == 4;
+    select argv(executable) {
         "x86_64-macos" => { machine = 16777223; }
         "aarch64-macos" => { machine = 16777228; }
         _ => { usage(); give 1; }
     }
-    value code = file.read(argv(1));
+    value code = file.read(argv(1 + executable));
     select len(code) > 1280 {
         true => { console.write("E5009: Mach-O entry exceeds 1280 bytes\n"); give 1; }
+    }
+    select executable {
+        true => {
+            value image = darwin.machExecutableWorkspace();
+            value size = darwin.writeMachExecutable(image, code, machine);
+            select size < 0 { true => { console.write("E5001: invalid Mach-O executable entry\n"); give 1; } }
+            file.saveWords(argv(3), image, size);
+            give 0;
+        }
     }
     // 203 packed words hold the entry section, headers and one external symbol.
     value image = [

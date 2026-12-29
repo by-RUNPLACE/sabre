@@ -1,4 +1,4 @@
-# Compile SABRE source and package the result as a Mach-O text object.
+# Compile SABRE source and link Mach-O objects and signed executables.
 # Run with powershell -File tests/linker/run_macho_entry_tests.ps1.
 param([string]$OutputDirectory)
 
@@ -9,6 +9,70 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 
 function Check($condition, [string]$description) {
     if (-not $condition) { throw $description }
+}
+
+function Read-BigWord([byte[]]$bytes, [int]$offset) {
+    return ([uint64]$bytes[$offset] -shl 24) -bor ([uint64]$bytes[$offset + 1] -shl 16) -bor
+        ([uint64]$bytes[$offset + 2] -shl 8) -bor [uint64]$bytes[$offset + 3]
+}
+
+function Build-Executable([string]$target, [int]$machine, [string]$name) {
+    $binary = Join-Path $scratch "$target-$name.bin"
+    $executable = Join-Path $scratch "$target-$name.macho"
+    $message = & $seed $linker --execute $target $binary $executable
+    Check ($LASTEXITCODE -eq 0 -and -not $message) "$target $name link failed: $message"
+    $code = [IO.File]::ReadAllBytes($binary)
+    $bytes = [IO.File]::ReadAllBytes($executable)
+    Check ([BitConverter]::ToUInt32($bytes, 0) -eq 0xFEEDFACFL -and
+        [BitConverter]::ToUInt32($bytes, 4) -eq $machine -and
+        [BitConverter]::ToUInt32($bytes, 12) -eq 2) "$target $name executable header"
+    $commands = @{}
+    $offset = 32
+    $segmentCount = 0
+    for ($index = 0; $index -lt [BitConverter]::ToUInt32($bytes, 16); $index++) {
+        $id = [BitConverter]::ToUInt32($bytes, $offset)
+        $size = [BitConverter]::ToUInt32($bytes, $offset + 4)
+        Check ($size -ge 8 -and $size % 8 -eq 0) "$target $name aligned command"
+        $commands[$id] = $offset
+        if ($id -eq 25) { $segmentCount++ }
+        $offset += $size
+    }
+    $main = $commands[[uint32]0x80000028L]
+    Check ($segmentCount -eq 3 -and $offset -eq 32 + [BitConverter]::ToUInt32($bytes, 20) -and
+        $commands.ContainsKey([uint32]12) -and $commands.ContainsKey([uint32]14) -and
+        $null -ne $main) "$target $name loader and entry commands"
+    $entry = [BitConverter]::ToUInt64($bytes, $main + 8)
+    Check ([BitConverter]::ToString($bytes, [int]$entry, $code.Length) -ceq [BitConverter]::ToString($code)) "$target $name machine code payload"
+    $sign = $commands[[uint32]29]
+    Check ($null -ne $sign) "$target $name signature command"
+    $limit = [BitConverter]::ToUInt32($bytes, $sign + 8)
+    Check ($limit + [BitConverter]::ToUInt32($bytes, $sign + 12) -eq $bytes.Length -and
+        (Read-BigWord $bytes $limit) -eq 0xFADE0CC0L) "$target $name signature extent"
+    $directory = $limit + (Read-BigWord $bytes ($limit + 16))
+    $hashOffset = $directory + (Read-BigWord $bytes ($directory + 16))
+    $pages = Read-BigWord $bytes ($directory + 28)
+    Check ((Read-BigWord $bytes $directory) -eq 0xFADE0C02L -and
+        (Read-BigWord $bytes ($directory + 32)) -eq $limit -and
+        $pages -eq [Math]::Ceiling($limit / 4096.0)) "$target $name CodeDirectory bounds"
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        for ($page = 0; $page -lt $pages; $page++) {
+            $start = $page * 4096
+            $count = [Math]::Min(4096, $limit - $start)
+            $expected = [BitConverter]::ToString($sha.ComputeHash($bytes, $start, $count))
+            Check ([BitConverter]::ToString($bytes, $hashOffset + 32 * $page, 32) -ceq $expected) "$target $name signed page $page"
+        }
+    } finally {
+        $sha.Dispose()
+    }
+    if ($OutputDirectory) {
+        $destination = Join-Path $OutputDirectory (Split-Path -Leaf $executable)
+        Check (-not (Test-Path -LiteralPath $destination)) 'Mach-O executable already exists'
+        Copy-Item -LiteralPath $executable -Destination $destination
+        $manifest = Join-Path $OutputDirectory "$target-executables.tsv"
+        [IO.File]::AppendAllText($manifest, "$(Split-Path -Leaf $executable)`t42`n", $utf8)
+    }
+    Write-Output "PASS $target $name links as a signed Mach-O executable"
 }
 
 function Build-Object([string]$target, [int]$machine, [string]$name, [string]$source, [string]$expected) {
@@ -131,6 +195,10 @@ try {
     Build-Object 'aarch64-macos' 16777228 'tail-routine' $tailCall ''
     Build-Object 'x86_64-macos' 16777223 'recursive-routine' $recursion ''
     Build-Object 'aarch64-macos' 16777228 'recursive-routine' $recursion ''
+    foreach ($name in @('return', 'loop', 'wide', 'recursive-routine')) {
+        Build-Executable 'x86_64-macos' 16777223 $name
+        Build-Executable 'aarch64-macos' 16777228 $name
+    }
 
     $inputFile = Join-Path $scratch 'bad.bin'
     $output = Join-Path $scratch 'keep.o'

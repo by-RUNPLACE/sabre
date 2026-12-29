@@ -1,8 +1,10 @@
 # Darwin x64 target
 
-Status: `linker/src/macho_object.sabre` writes relocatable text objects with
-symbols and external branch relocations. The Darwin source backend,
-executable image writer and general linker are pending (`STATUS.md`).
+Status: the compiler emits scalar entries and recursive routines.
+`linker/src/macho_object.sabre` writes relocatable text objects with symbols
+and external branch relocations. `linker/src/macho_executable.sabre` links
+position-independent entries to ad-hoc signed executable images. General
+object linking remains pending (`STATUS.md`).
 
 ## Identity
 
