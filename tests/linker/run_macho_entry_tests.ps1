@@ -48,13 +48,16 @@ function Build-Object([string]$target, [int]$machine, [string]$name, [string]$so
             $words = for ($i = 0; $i -lt $code.Length; $i += 4) { [BitConverter]::ToUInt32($code, $i) }
             Check ($words -contains 0x9AC02529L) "$target expected a 64-bit LSRV"
         }
-    } elseif ($name -eq 'routines') {
+    } elseif ($name -in @('routines', 'tail-routine')) {
         if ($machine -eq 16777223) {
-            Check ($hex -cmatch 'E9[0-9A-F]{8}.*C3') "$target expected a routine return jump and entry RET"
+            $branch = if ($name -eq 'tail-routine') { 'E9[0-9A-F]{6}FF' } else { 'E9[0-9A-F]{8}' }
+            Check ($hex -cmatch "$branch.*C3") "$target $name expected a routine branch and entry RET"
         } else {
             $words = for ($i = 0; $i -lt $code.Length; $i += 4) { [BitConverter]::ToUInt32($code, $i) }
-            Check (($words | Where-Object { ($_ -band 0xFC000000) -eq 0x14000000 }) -and
-                ($words -contains 0xD65F03C0L)) "$target expected a routine return branch and entry RET"
+            $mask = if ($name -eq 'tail-routine') { 0xFE000000 } else { 0xFC000000 }
+            $branch = if ($name -eq 'tail-routine') { 0x16000000 } else { 0x14000000 }
+            Check (($words | Where-Object { ($_ -band $mask) -eq $branch }) -and
+                ($words -contains 0xD65F03C0L)) "$target $name expected a routine branch and entry RET"
         }
     } elseif ($machine -eq 16777223) {
         Check ($hex -cmatch '0F8E' -and $hex -cmatch 'E9[0-9A-F]{6}FF') "$target loop guards and backward jump"
@@ -93,6 +96,7 @@ try {
     $narrow = Join-Path $root 'examples/stage0/native_entry_narrow.sabre'
     $wide = Join-Path $root 'examples/stage0/native_entry_wide.sabre'
     $calls = Join-Path $root 'examples/stage0/check_routines.sabre'
+    $tailCall = Join-Path $root 'examples/stage0/native_entry_tail_call.sabre'
     $large = Join-Path $scratch 'large.sabre'
     [IO.File]::WriteAllText($large, ('unit main() -> I32 { change n = -34;' + (' n += 2;' * 38) + ' give n; }'), $utf8)
     $trap = Join-Path $scratch 'trap.sabre'
@@ -113,6 +117,8 @@ try {
     Build-Object 'aarch64-macos' 16777228 'wide' $wide ''
     Build-Object 'x86_64-macos' 16777223 'routines' $calls ''
     Build-Object 'aarch64-macos' 16777228 'routines' $calls ''
+    Build-Object 'x86_64-macos' 16777223 'tail-routine' $tailCall ''
+    Build-Object 'aarch64-macos' 16777228 'tail-routine' $tailCall ''
 
     $inputFile = Join-Path $scratch 'bad.bin'
     $output = Join-Path $scratch 'keep.o'

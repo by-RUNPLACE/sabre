@@ -196,6 +196,7 @@ try {
     $narrow = Join-Path $root 'examples/stage0/native_entry_narrow.sabre'
     $wide = Join-Path $root 'examples/stage0/native_entry_wide.sabre'
     $calls = Join-Path $root 'examples/stage0/check_routines.sabre'
+    $tailCall = Join-Path $root 'examples/stage0/native_entry_tail_call.sabre'
     $threeBytes = [char]0x7BB1
     $fourBytes = [char]::ConvertFromUtf32(0x1F9EA)
     $overflow = Join-Path $scratch 'overflow.sabre'
@@ -379,6 +380,9 @@ try {
         @{ Name = 'routine-defer-preserves-wide-result'; Expected = 42; Program = 'routine increment(n: I32) -> I32 { give n + 1; } routine next() -> U64 { change count = 41; defer { count = increment(count); } give 0x10000002a; } unit main() -> I32 { value n = next(); select n { 0x10000002a => { give 42; } _ => { give 0; } } }' }
         @{ Name = 'routine-unreachable-recursive-call'; Expected = 42; Program = 'routine answer() -> I32 { give 42; give answer(); } unit main() -> I32 { give answer(); }' }
         @{ Name = 'routine-warning-once'; Expected = 42; CoverNotes = 1; Program = 'routine half(ready: Bool) -> I32 { select ready { _ => { give 21; } true => { give 0; } } } unit main() -> I32 { give half(true) + half(false); }' }
+        @{ Name = 'routine-tail-arguments-before-rebinding'; Expected = 42; Program = 'routine rotate(a: I32, b: I32, n: I32) -> I32 { select n { 0 => { give a; } _ => { give rotate(b: a, a: b, n: n - 1); } } } unit main() -> I32 { give rotate(20, 42, 1); }' }
+        @{ Name = 'routine-tail-unit-many-iterations'; Expected = 42; Program = 'routine visit(n: I32) -> Unit { select n { 0 => { give; } _ => { give visit(n - 1); } } } unit main() -> I32 { visit(60000); give 42; }' }
+        @{ Name = 'routine-tail-reentry-after-scope-cleanup'; Expected = 42; Program = 'routine next(n: I32) -> I32 { change result = n; { defer { result += 1; } } select result { 42 => { give result; } _ => { give next(result); } } } unit main() -> I32 { give next(39); }' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -402,6 +406,7 @@ try {
         Build-Entry $target narrow-shift-example $narrow 42
         Build-Entry $target wide-shift-example $wide 42
         Build-Entry $target named-routine-example $calls 42
+        Build-Entry $target tail-routine-example $tailCall 42 -RequireBackEdge
         foreach ($case in $runtimeCases) {
             Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn) -MinimumBytes ([int]$case.MinimumBytes)
         }
@@ -423,6 +428,7 @@ try {
     Build-WasmRuntime 'narrow-shift-example' $narrow '42'
     Build-WasmRuntime 'wide-shift-example' $wide '42'
     Build-WasmRuntime 'named-routine-example' $calls '42'
+    Build-WasmRuntime 'tail-routine-example' $tailCall '42'
     foreach ($case in $runtimeCases) {
         $expected = [string]$case.Expected
         if ($case.WasmResult) { $expected = $case.WasmResult }
@@ -432,6 +438,8 @@ try {
         Reject-Program 'routine other() -> I32 { give local; } unit main() -> I32 { value local = 42; give other(); }' 'E2001' -Wasm:$useWasm
         Reject-Program 'routine unused() -> I32 { give false; } unit main() -> I32 { give 42; }' 'E3001' -Wasm:$useWasm
         Reject-Program 'routine left() -> I32 { give right(); } routine right() -> I32 { give left(); } unit main() -> I32 { give left(); }' 'E5001' -Wasm:$useWasm
+        Reject-Program 'routine next(n: I32) -> I32 { select n { 0 => { give 42; } _ => { give 1 + next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001' -Wasm:$useWasm
+        Reject-Program 'routine next(n: I32) -> I32 { defer {} select n { 0 => { give 42; } _ => { give next(n - 1); } } } unit main() -> I32 { give next(1); }' 'E5001' -Wasm:$useWasm
         Reject-Program 'routine f(a: I32, b: I32, c: I32, d: I32) -> I32 { give a; } unit main() -> I32 { value w = 1; value x = 2; value y = 3; value z = 4; give f(w, x, y, z); }' 'E5009' -Wasm:$useWasm
     }
     Reject-Entry 'give 2147483648;' 'E3001'

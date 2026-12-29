@@ -78,6 +78,25 @@ routine entryLabel(ctx, label: I64) -> I64 {
     give entryInstruction(ctx, [7, label, 0, 0]);
 }
 
+// A routine only needs a label at its start when a tail call targets it.
+routine entryLabelBefore(ctx, row: I64, label: I64) -> I64 {
+    change rows = ctx[3];
+    change state = ctx[4];
+    change field = state[0] * 4;
+    select field + 4 > len(rows) { true => { give -5009; } }
+    value start = row * 4;
+    repeat field > start {
+        field = field - 1;
+        rows[field + 4] = rows[field];
+    }
+    rows[start] = 7;
+    rows[start + 1] = label;
+    rows[start + 2] = 0;
+    rows[start + 3] = 0;
+    state[0] = state[0] + 1;
+    give 0;
+}
+
 routine entryJump(ctx, label: I64) -> I64 {
     select ctx[1] == 183 { true => { give entryInstruction(ctx, [22, label, 0, 0]); } }
     give entryInstruction(ctx, [5, label, 0, 0]);
@@ -582,6 +601,56 @@ routine entryCallArguments(ctx, arguments, signature, placement: I64) -> I64 {
     give 0;
 }
 
+routine entryReserveCallLocals(ctx, frontier: I64) -> I64 {
+    change locals = ctx[5];
+    change state = ctx[4];
+    select frontier > len(locals) / 4 { true => { give -5009; } }
+    change slot = state[2];
+    repeat slot < frontier { locals[slot * 4] = -1; slot = slot + 1; }
+    state[2] = frontier;
+    give 0;
+}
+
+// A tail self-call can restart the existing routine when it has no pending
+// cleanup. Stage all arguments before overwriting any old parameter value.
+routine entryTailReturn(ctx, node, inlineCall) -> I64 {
+    change frame = inlineCall;
+    value signature = entryCallSignature(ctx, node);
+    select signature < 0 { true => { give signature; } }
+    select signature != frame[1] { true => { give 0; } }
+    change state = ctx[4];
+    value outer = state[2];
+    value reserved = entryReserveCallLocals(ctx, outer + signature[5]);
+    select reserved < 0 { true => { give reserved; } }
+    value supplied = entryCallArguments(ctx, node[2], signature, outer);
+    select supplied < 0 { true => { give supplied; } }
+    change parameter = signature[2];
+    repeat parameter != 0 {
+        select parameter[1] != 3 {
+            true => {
+                value index = parameter[3];
+                value mode = 2 * entryWide(parameter[1]);
+                value loaded = entryTransferLocal(ctx, outer + index, 0, mode);
+                select loaded < 0 { true => { give loaded; } }
+                value written = entryTransferLocal(ctx, frame[4] + index, 0, mode + 1);
+                select written < 0 { true => { give written; } }
+            }
+        }
+        parameter = parameter[2];
+    }
+    state[2] = outer;
+    select frame[6] == 0 {
+        true => {
+            frame[6] = entryNewLabel(ctx);
+            value marker = entryLabelBefore(ctx, frame[5], frame[6]);
+            select marker < 0 { true => { give marker; } }
+        }
+    }
+    value jump = entryJump(ctx, frame[6]);
+    select jump < 0 { true => { give jump; } }
+    give 1;
+}
+
 // Reserve caller temporaries, one result slot and a slot for each parameter.
 // Argument expressions see the caller's locals and run in written order.
 routine entryInlineCall(ctx, arguments, signature, temporary: I64) -> I64 {
@@ -597,12 +666,8 @@ routine entryInlineCall(ctx, arguments, signature, temporary: I64) -> I64 {
     value resultSlot = outer + temporary;
     value firstParameter = resultSlot + 1;
     value frontier = firstParameter + signature[5];
-    select frontier > len(ctx[5]) / 4 { true => { give -5009; } }
-    change slot = outer;
-    repeat slot < frontier {
-        entrySaveLocal(ctx, slot, [-1, 0, 0, false]);
-        slot = slot + 1;
-    }
+    value reserved = entryReserveCallLocals(ctx, frontier);
+    select reserved < 0 { true => { give reserved; } }
     change index = 0;
     repeat index < temporary {
         value saved = entryTransferLocal(ctx, outer + index, index, 5);
@@ -619,10 +684,12 @@ routine entryInlineCall(ctx, arguments, signature, temporary: I64) -> I64 {
     state[8] = 0;
     context[6] = signature[1];
     context[9] = firstParameter;
-    context[10] = [caller[5], signature, join, resultSlot];
+    // [parent, signature, return label, result slot, parameter base,
+    //  first code row, tail-call label (zero until needed)]
+    context[10] = [caller[5], signature, join, resultSlot, firstParameter, state[0], 0];
     change parameter = signature[2];
     repeat parameter != 0 {
-        slot = firstParameter + parameter[3];
+        value slot = firstParameter + parameter[3];
         entrySaveLocal(ctx, slot, [parameter[0], 1, parameter[1], false]);
         entryInitLocal(ctx, slot);
         parameter = parameter[2];
@@ -1475,7 +1542,15 @@ routine entryDrain(ctx, limit) -> I64 {
 }
 
 routine entryGive(ctx, node) -> I64 {
-    select ctx[4][8] != 0 { true => { give -5001; } }
+    value state = ctx[4];
+    select state[8] != 0 { true => { give -5001; } }
+    value inlineCall = ctx[10];
+    select inlineCall != 0 && state[5] == 0 && state[7] == 0 && len(node) == 2 && node[1][0] == 6 {
+        true => {
+            value transformed = entryTailReturn(ctx, node[1], inlineCall);
+            select transformed != 0 { true => { give transformed; } }
+        }
+    }
     change result = 0;
     select ctx[6] {
         3 => {
@@ -1493,7 +1568,6 @@ routine entryGive(ctx, node) -> I64 {
         }
     }
     select result < 0 { true => { give result; } }
-    value inlineCall = ctx[10];
     select inlineCall != 0 {
         true => {
             select ctx[6] != 3 {

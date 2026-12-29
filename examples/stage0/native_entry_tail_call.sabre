@@ -1,0 +1,10 @@
+routine accumulate(remaining: U64, total: U64) -> U64 {
+    select remaining {
+        0 => { give total; }
+        _ => { give accumulate(total: total + remaining, remaining: remaining - 1); }
+    }
+}
+
+unit main() -> I32 {
+    give 20 + (accumulate(6, 1) as I32);
+}

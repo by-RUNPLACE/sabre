@@ -71,8 +71,8 @@ Linux x64/AArch64 ELF64 images. These four native targets have executed the
 bootstrap test programs.
 
 The SABRE-written compiler tokenizes, parses and checks scalar source files.
-Its entry subset lowers integer, Bool, Char and Unit code and acyclic
-same-file calls through HIR and the SABRE assembler. The SABRE linker emits Windows PE and Linux ELF
+Its entry subset lowers integer, Bool, Char and Unit code, same-file inlined
+calls and direct tail recursion through HIR and the SABRE assembler. The SABRE linker emits Windows PE and Linux ELF
 executables. The same frontend produces macOS and freestanding entry
 objects and executable WebAssembly modules. The full compiler, native
 runtime, CLI and package manager remain under development. A self-hosted

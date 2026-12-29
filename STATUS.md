@@ -20,8 +20,9 @@ assembler and linker → target runtime. Stage0's default mode directly
 evaluates source. In native mode it lowers a restricted source subset
 directly to instructions and does its own image layout and branch fixups.
 The SABRE-written entry compiler emits and runs entries with signed and
-unsigned 8-, 16-, 32- and 64-bit integers, Bool, Unit, Char and acyclic
-same-file calls on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter.
+unsigned 8-, 16-, 32- and 64-bit integers, Bool, Unit, Char, inlined same-file
+calls and direct tail recursion on x64, ARM64 and WebAssembly. It runs on the
+stage0 interpreter.
 
 ## Subsystems
 
@@ -52,16 +53,16 @@ same-file calls on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter
 
 ## Current verification
 
-The SABRE-written entry compiler linked 186 fixtures per native target in
-`tests/parse/run_entry_tests.ps1` and ran the 186 Windows x64 outputs locally.
+The SABRE-written entry compiler linked 190 fixtures per native target in
+`tests/parse/run_entry_tests.ps1` and ran the 190 Windows x64 outputs locally.
 The suite checks machine-code back edges, overflow, scope, first-match order,
 non-exhaustiveness, covered arms, short-circuiting guards, definite
 initialization, signed division and remainder, masked shifts, Bool typing
 and matching, native code longer than 511 bytes, nested cleanup, eight live locals,
 Unit entry status, Char escape equivalence and Unicode scalar order, integer
 arithmetic and pattern matching at four widths, checked scalar casts,
-inlined calls with named arguments and scoped cleanup, and validation of
-unreachable code without emission. The same suite executes 187 WebAssembly
+inlined calls with named arguments and scoped cleanup, direct tail recursion,
+and validation of unreachable code without emission. The same suite executes 191 WebAssembly
 modules in an independent engine.
 [Entry compiler](compiler/README.md#native-entry-compilation)
 

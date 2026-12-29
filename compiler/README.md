@@ -158,8 +158,12 @@ Routines and units can pass and return the supported scalar types and Unit
 by value. The compiler checks every body in the file and evaluates arguments
 from left to right at runtime. Inlining gives the callee a separate scope and
 defer chain. Each `give` preserves its result through cleanup and resumes at
-the call site. The current emitter accepts acyclic calls. Reachable recursive
-calls require a function ABI and stack frames, and produce E5001 during emission.
+the call site. The emitter also supports an inlined routine calling itself as
+the entire expression in `give` when its defer chain is empty. This tail call
+evaluates all new arguments before rebinding parameters and branches back to
+the routine body. Non-tail recursion, mutual recursion and tail calls with
+active cleanup require a function ABI and stack frames, and produce E5001
+during emission.
 
 The runtime path supports eight live locals and three expression temporaries.
 x64 keeps four locals in general-purpose registers and four in volatile
@@ -187,6 +191,7 @@ result of unsigned subtraction as I32.
 `native_entry_wide.sabre` shifts a high-bit U64 and returns its low result as I32.
 `check_routines.sabre` calls forward-declared routines using named arguments
 and returns a U64 result as I32. The same example runs with `--emit-wasm`.
+`native_entry_tail_call.sabre` accumulates a U64 sum using a named tail self-call.
 
 Use the same target at both steps. The supported targets are
 `x86_64-linux`, `aarch64-linux`, `x86_64-windows` and

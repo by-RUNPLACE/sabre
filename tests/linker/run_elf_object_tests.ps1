@@ -118,6 +118,7 @@ try {
     $narrow = Join-Path $examples 'native_entry_narrow.sabre'
     $wide = Join-Path $examples 'native_entry_wide.sabre'
     $calls = Join-Path $examples 'check_routines.sabre'
+    $tailCall = Join-Path $examples 'native_entry_tail_call.sabre'
     $large = Join-Path $scratch 'large.sabre'
     [IO.File]::WriteAllText($large, ('unit main() -> I32 { change n = -34;' + (' n += 2;' * 38) + ' give n; }'), $utf8)
     Test-Object 'x86_64-linux' 62 '_start' 'x86_64-linux' 'linux-entry.o' $entry
@@ -136,6 +137,8 @@ try {
     Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-wide.o' $wide
     Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-routines.o' $calls
     Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-routines.o' $calls
+    Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-tail-routine.o' $tailCall
+    Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-tail-routine.o' $tailCall
 
     foreach ($target in @('x86_64-linux', 'aarch64-linux')) {
         $code = [byte[]]::new(1280)
