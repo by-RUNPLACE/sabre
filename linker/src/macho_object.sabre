@@ -8,11 +8,18 @@ expose record MachSymbols {
 }
 
 routine put(out, offset: I64, number: I64, width: I64) {
-    change buffer = out;
+    change buffer = out[0];
     change bits = number;
     change index = 0;
     repeat index < width {
-        buffer[offset + index] = bits & 255;
+        value byte = offset + index;
+        select out[1] {
+            true => {
+                value word = byte / 8;
+                buffer[word] = buffer[word] | ((bits & 255) << (8 * (byte % 8)));
+            }
+            _ => { buffer[byte] = bits & 255; }
+        }
         bits = bits >> 8;
         index = index + 1;
     }
@@ -23,10 +30,9 @@ routine put32(out, offset: I64, number: I64) {
 }
 
 routine copyText(out, offset: I64, text: Text) {
-    change buffer = out;
     change index = 0;
     repeat index < len(text) {
-        buffer[offset + index] = text[index];
+        put(out, offset + index, text[index], 1);
         index = index + 1;
     }
 }
@@ -152,6 +158,14 @@ routine writeSymbols(out, table: I64, strings: I64, symbols: MachSymbols) {
 // addresses name the rel32 operand. The caller supplies an instruction with
 // a zero displacement. The function returns its written extent, or -1.
 expose routine writeObject(out, code: Text, machine: I64, symbols: MachSymbols) -> I64 {
+    give writeObjectTo([out, false], code, machine, symbols);
+}
+
+expose routine writePackedObject(out, code: Text, machine: I64, symbols: MachSymbols) -> I64 {
+    give writeObjectTo([out, true], code, machine, symbols);
+}
+
+routine writeObjectTo(out, code: Text, machine: I64, symbols: MachSymbols) -> I64 {
     change alignment = 1;
     select machine {
         16777223 => {}
@@ -177,11 +191,13 @@ expose routine writeObject(out, code: Text, machine: I64, symbols: MachSymbols) 
     value symbolStart = (relocationStart + relocationCount * 8 + 7) / 8 * 8;
     value stringStart = symbolStart + len(names) * 16;
     value extent = stringStart + stringSize;
-    select extent > len(out) { true => { give -1; } }
+    value bytesPerWord = 1 + 7 * out[1];
+    value words = (extent + bytesPerWord - 1) / bytesPerWord;
+    select words > len(out[0]) { true => { give -1; } }
 
-    change buffer = out;
+    change buffer = out[0];
     index = 0;
-    repeat index < extent {
+    repeat index < words {
         buffer[index] = 0;
         index = index + 1;
     }

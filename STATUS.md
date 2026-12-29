@@ -97,9 +97,10 @@ The entry suite ran 113 WebAssembly modules covering signed and unsigned values,
 traps, scoped bindings, loops, pattern matching, cleanup and Char in an independent engine.
 The largest fixture crosses the former 1023-byte output limit.
 The ELF object suite checked both Linux and both freestanding object variants.
-It linked seven Linux test images, including leaf-call shims for loop and
-unsigned programs on x64 and ARM64. The Mach-O entry suite checked eight
-compiler-produced objects, including loop and unsigned programs on each architecture.
+It linked 13 Linux test images, including leaf-call shims for loops and
+unsigned programs, large compiler output and a 1280-byte text section on
+both architectures. The Mach-O entry suite checked ten compiler-produced
+objects and verified the 1280-byte text limit.
 The ELF tests checked headers and assembled entry bytes through the
 4096-byte limit on x64 and ARM64. They rejected oversized input and
 partial AArch64 instructions. The textual

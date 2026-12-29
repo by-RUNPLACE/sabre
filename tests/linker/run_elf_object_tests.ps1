@@ -48,11 +48,11 @@ function Build-BareHarness([string]$target, [string]$name, [byte[]]$functionCode
     Export-Executable $target $image
 }
 
-function Test-Object([string]$target, [int]$machine, [string]$symbol, [string]$exportTarget, [string]$exportName, [string]$example) {
+function Test-Object([string]$target, [int]$machine, [string]$symbol, [string]$exportTarget, [string]$exportName, [string]$source) {
     $name = [IO.Path]::GetFileNameWithoutExtension($exportName)
     $bin = Join-Path $scratch "$target-$name.bin"
     $object = Join-Path $scratch "$target-$name.o"
-    & $seed $compiler --emit-entry $target (Join-Path $root "examples/stage0/$example") $bin
+    & $seed $compiler --emit-entry $target $source $bin
     Check ($LASTEXITCODE -eq 0) "$target failed to compile source"
     & $seed $linker $target $bin $object
     Check ($LASTEXITCODE -eq 0) "$target failed to write an ELF object"
@@ -84,9 +84,9 @@ function Test-Object([string]$target, [int]$machine, [string]$symbol, [string]$e
     }
     Write-Output "PASS $target relocatable ELF with $symbol"
     if ($symbol -eq '_start') {
-        $folder = Join-Path $scratch $target
+        $folder = Join-Path $scratch "$target-$name"
         New-Item -ItemType Directory -Path $folder | Out-Null
-        $image = Join-Path $folder 'object-entry.elf'
+        $image = Join-Path $folder "$name-linked.elf"
         & $seed $imageWriter --object $target $object $image
         Check ($LASTEXITCODE -eq 0) "$target object link failed"
         $executable = [IO.File]::ReadAllBytes($image)
@@ -111,12 +111,38 @@ try {
     & (Join-Path $root 'bootstrap/stage0/bundle_frontend.ps1') -Output $compiler
     & (Join-Path $root 'bootstrap/stage0/bundle_elf_object.ps1') -Output $linker
     & (Join-Path $root 'bootstrap/stage0/bundle_assembler.ps1') -Output $assembler
-    Test-Object 'x86_64-linux' 62 '_start' 'x86_64-linux' 'linux-entry.o' 'native_entry.sabre'
-    Test-Object 'aarch64-linux' 183 '_start' 'aarch64-linux' 'linux-entry.o' 'native_entry.sabre'
-    Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-entry.o' 'native_entry_loop.sabre'
-    Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-entry.o' 'native_entry_loop.sabre'
-    Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-unsigned.o' 'native_entry_unsigned.sabre'
-    Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-unsigned.o' 'native_entry_unsigned.sabre'
+    $examples = Join-Path $root 'examples/stage0'
+    $entry = Join-Path $examples 'native_entry.sabre'
+    $loop = Join-Path $examples 'native_entry_loop.sabre'
+    $unsigned = Join-Path $examples 'native_entry_unsigned.sabre'
+    $large = Join-Path $scratch 'large.sabre'
+    [IO.File]::WriteAllText($large, ('unit main() -> I32 { change n = -34;' + (' n += 2;' * 38) + ' give n; }'), $utf8)
+    Test-Object 'x86_64-linux' 62 '_start' 'x86_64-linux' 'linux-entry.o' $entry
+    Test-Object 'aarch64-linux' 183 '_start' 'aarch64-linux' 'linux-entry.o' $entry
+    Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-entry.o' $loop
+    Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-entry.o' $loop
+    Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-unsigned.o' $unsigned
+    Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-unsigned.o' $unsigned
+    Test-Object 'x86_64-linux' 62 '_start' 'x86_64-linux' 'linux-large.o' $large
+    Test-Object 'aarch64-linux' 183 '_start' 'aarch64-linux' 'linux-large.o' $large
+    Test-Object 'x86_64-none' 62 'main' 'x86_64-linux' 'bare-large.o' $large
+    Test-Object 'aarch64-none' 183 'main' 'aarch64-linux' 'bare-large.o' $large
+
+    foreach ($target in @('x86_64-linux', 'aarch64-linux')) {
+        $code = [byte[]]::new(1280)
+        [IO.File]::ReadAllBytes((Join-Path $scratch "$target-linux-entry.bin")).CopyTo($code, 0)
+        $raw = Join-Path $scratch "$target-max.bin"
+        $maximum = Join-Path $scratch "$target-max.o"
+        $image = Join-Path $scratch "$target-object-1280.elf"
+        [IO.File]::WriteAllBytes($raw, $code)
+        $message = & $seed $linker $target $raw $maximum
+        Check ($LASTEXITCODE -eq 0 -and -not $message -and (Get-Item -LiteralPath $maximum).Length -eq 1760) "$target object at capacity"
+        $message = & $seed $imageWriter --object $target $maximum $image
+        Check ($LASTEXITCODE -eq 0 -and -not $message) "${target} link object at capacity: $message"
+        Check ([BitConverter]::ToString([IO.File]::ReadAllBytes($image), 176, 1280) -ceq [BitConverter]::ToString($code)) "$target exact object entry bytes"
+        Export-Executable $target $image
+        Write-Output "PASS $target links the exact 1280-byte object entry limit"
+    }
 
     $prefixed = Join-Path $scratch 'prefixed.bin'
     $object = Join-Path $scratch 'prefixed.o'
@@ -140,7 +166,7 @@ try {
     $bin = Join-Path $scratch 'invalid.bin'
     $destination = Join-Path $scratch 'guard.o'
     [IO.File]::WriteAllText($destination, 'keep', $utf8)
-    foreach ($length in @(0, 3, 257)) {
+    foreach ($length in @(0, 3, 1281)) {
         [IO.File]::WriteAllBytes($bin, [byte[]]::new($length))
         $message = & $seed $linker aarch64-linux $bin $destination
         Check ($LASTEXITCODE -eq 1 -and $message -match '^E50(01|09):') "invalid ELF object of size $length accepted"

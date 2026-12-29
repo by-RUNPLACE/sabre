@@ -32,6 +32,8 @@ function Build-Object([string]$target, [int]$machine, [string]$name, [string]$so
                 ($words | Where-Object { ($_ -band 0xFF00001F) -eq 0x54000003 }) -and
                 ($words -contains 0xD4200000L)) "$target expected LSRV, borrow branch and BRK"
         }
+    } elseif ($name -eq 'large') {
+        Check ($code.Length -gt 511) "$target compiler output must exceed the former native limit"
     } elseif ($machine -eq 16777223) {
         Check ($hex -cmatch '0F8E' -and $hex -cmatch 'E9[0-9A-F]{6}FF') "$target loop guards and backward jump"
     } else {
@@ -66,6 +68,8 @@ try {
     $sample = Join-Path $root 'examples/stage0/native_entry.sabre'
     $loop = Join-Path $root 'examples/stage0/native_entry_loop.sabre'
     $unsigned = Join-Path $root 'examples/stage0/native_entry_unsigned.sabre'
+    $large = Join-Path $scratch 'large.sabre'
+    [IO.File]::WriteAllText($large, ('unit main() -> I32 { change n = -34;' + (' n += 2;' * 38) + ' give n; }'), $utf8)
     $trap = Join-Path $scratch 'trap.sabre'
     [IO.File]::WriteAllText($trap, 'unit main() -> I32 { give 2147483647 + 1; }', $utf8)
     Build-Object 'x86_64-macos' 16777223 'return' $sample '48B82A00000000000000C3'
@@ -76,11 +80,22 @@ try {
     Build-Object 'aarch64-macos' 16777228 'loop' $loop ''
     Build-Object 'x86_64-macos' 16777223 'unsigned' $unsigned ''
     Build-Object 'aarch64-macos' 16777228 'unsigned' $unsigned ''
+    Build-Object 'x86_64-macos' 16777223 'large' $large ''
+    Build-Object 'aarch64-macos' 16777228 'large' $large ''
 
     $inputFile = Join-Path $scratch 'bad.bin'
     $output = Join-Path $scratch 'keep.o'
+    $maximum = [byte[]]::new(1280)
+    [BitConverter]::GetBytes([uint32]0xD65F03C0L).CopyTo($maximum, 0)
+    [IO.File]::WriteAllBytes($inputFile, $maximum)
+    $message = & $seed $linker aarch64-macos $inputFile $output
+    Check ($LASTEXITCODE -eq 0 -and -not $message) 'Mach-O failed at 1280 code bytes'
+    $file = [IO.File]::ReadAllBytes($output)
+    Check ($file.Length -eq 1624 -and [BitConverter]::ToUInt32($file, 216) -eq 1600) 'Mach-O maximum size and symbol offset'
+    Check ([BitConverter]::ToString($file, 320, 1280) -ceq [BitConverter]::ToString($maximum)) 'Mach-O maximum-size text was changed'
+    Write-Output 'PASS Mach-O 1280-byte limit preserves text and relocates the symbol table'
     [IO.File]::WriteAllText($output, 'keep', $utf8)
-    foreach ($length in @(0, 3, 169)) {
+    foreach ($length in @(0, 3, 1281)) {
         [IO.File]::WriteAllBytes($inputFile, [byte[]]::new($length))
         $message = & $seed $linker aarch64-macos $inputFile $output
         Check ($LASTEXITCODE -eq 1 -and $message -match '^E50(01|09):') "invalid Mach-O code size $length accepted"

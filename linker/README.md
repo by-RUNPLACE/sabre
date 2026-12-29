@@ -31,6 +31,7 @@ the assembler and compiler examples on each Linux architecture.
 executable `.text` section and a global function symbol. The Linux targets
 export `_start`. The freestanding targets export `main` as a leaf function
 with its I32 result in EAX on `x86_64-none` and W0 on `aarch64-none`.
+The entry command accepts up to 1280 bytes of text.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/stage0/bundle_elf_object.ps1 -Output sabre-elf-object.sabre
@@ -44,8 +45,9 @@ to that position in the loaded text. It accepts the single-section,
 position-independent format produced by SABRE. General relocation,
 multi-object linking and freestanding startup remain open.
 
-`tests/linker/run_elf_object_tests.ps1` covers the three object targets,
-the executable layout, a nonzero entry offset and invalid object rejection.
+`tests/linker/run_elf_object_tests.ps1` covers all four object targets,
+the executable layout, a nonzero entry offset, the 1280-byte text limit
+and invalid object rejection.
 The Linux runners use `readelf` on the exported objects and execute the
 linked programs.
 
@@ -97,7 +99,7 @@ optional export feeds the macOS CI inspection with `otool` and `nm`.
 Executable image writing and general object linking are pending.
 
 The entry command packages raw code from the compiler or assembler as a
-single `_main` symbol. It accepts 1 through 168 bytes, with four-byte
+single `_main` symbol. It accepts 1 through 1280 bytes, with four-byte
 instruction alignment on ARM64.
 
 ```powershell

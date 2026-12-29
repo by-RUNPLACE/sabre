@@ -136,7 +136,7 @@ routine objectBounds(source: Text, machine: I64) -> I64 {
     }
     value codeOffset = getLe(source, text + 24, 8);
     value codeSize = getLe(source, text + 32, 8);
-    select codeSize <= 0 || codeSize > 847 || codeOffset < 64 || codeOffset > sections - codeSize {
+    select codeSize <= 0 || codeSize > 1280 || codeOffset < 64 || codeOffset > sections - codeSize {
         true => { give -6008; }
     }
     value symOffset = getLe(source, syms + 24, 8);
@@ -194,8 +194,8 @@ unit main() -> I32 {
             }
         }
         1 => {
-            select len(code) > 1024 {
-                true => { console.write("E5009: ELF object exceeds 1024 bytes\n"); give 1; }
+            select len(code) > 1760 {
+                true => { console.write("E5009: ELF object exceeds 1760 bytes\n"); give 1; }
             }
             bounds = objectBounds(code, machine);
             select bounds {

@@ -30,7 +30,7 @@ unit main() -> I32 {
 "@
     [IO.File]::WriteAllBytes($codeFile, [byte[]]$case.Code)
     $text = "$writer`n$body".Replace("`r`n", "`n")
-    Assert-MachO ($utf8.GetByteCount($text) -lt 8192) 'Mach-O test exceeds the stage0 source buffer'
+    Assert-MachO ($utf8.GetByteCount($text) -le 262143) 'Mach-O test exceeds the stage0 disk source buffer'
     [IO.File]::WriteAllText($sourceFile, $text, $utf8)
     & $seed $sourceFile $codeFile $objectFile
     Assert-MachO ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $objectFile)) "Mach-O emitter failed for $($case.Target)"

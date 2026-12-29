@@ -413,10 +413,12 @@ jobs:
             entry_code=$(otool -tv "$target-return.o")
             trap_code=$(otool -tv "$target-trap.o")
             loop_code=$(otool -tv "$target-loop.o")
+            large_code=$(otool -tv "$target-large.o")
             grep -Eq '[[:space:]]T _main$' <<< "$entry_symbols"
             grep -Eq '[[:space:]]retq?([[:space:]]|$)' <<< "$entry_code"
             grep -Eq '[[:space:]](ud2|brk)([[:space:]]|$)' <<< "$trap_code"
             grep -Eq '[[:space:]](jle|b\.le)[[:space:]]' <<< "$loop_code"
             grep -Eq '[[:space:]]retq?([[:space:]]|$)' <<< "$loop_code"
+            grep -Eq '[[:space:]]retq?([[:space:]]|$)' <<< "$large_code"
             printf '%s Mach-O object passed platform inspection\n' "$target"
           done
