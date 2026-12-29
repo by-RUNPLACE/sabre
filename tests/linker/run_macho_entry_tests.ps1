@@ -48,6 +48,14 @@ function Build-Object([string]$target, [int]$machine, [string]$name, [string]$so
             $words = for ($i = 0; $i -lt $code.Length; $i += 4) { [BitConverter]::ToUInt32($code, $i) }
             Check ($words -contains 0x9AC02529L) "$target expected a 64-bit LSRV"
         }
+    } elseif ($name -eq 'routines') {
+        if ($machine -eq 16777223) {
+            Check ($hex -cmatch 'E9[0-9A-F]{8}.*C3') "$target expected a routine return jump and entry RET"
+        } else {
+            $words = for ($i = 0; $i -lt $code.Length; $i += 4) { [BitConverter]::ToUInt32($code, $i) }
+            Check (($words | Where-Object { ($_ -band 0xFC000000) -eq 0x14000000 }) -and
+                ($words -contains 0xD65F03C0L)) "$target expected a routine return branch and entry RET"
+        }
     } elseif ($machine -eq 16777223) {
         Check ($hex -cmatch '0F8E' -and $hex -cmatch 'E9[0-9A-F]{6}FF') "$target loop guards and backward jump"
     } else {
@@ -84,6 +92,7 @@ try {
     $unsigned = Join-Path $root 'examples/stage0/native_entry_unsigned.sabre'
     $narrow = Join-Path $root 'examples/stage0/native_entry_narrow.sabre'
     $wide = Join-Path $root 'examples/stage0/native_entry_wide.sabre'
+    $calls = Join-Path $root 'examples/stage0/check_routines.sabre'
     $large = Join-Path $scratch 'large.sabre'
     [IO.File]::WriteAllText($large, ('unit main() -> I32 { change n = -34;' + (' n += 2;' * 38) + ' give n; }'), $utf8)
     $trap = Join-Path $scratch 'trap.sabre'
@@ -102,6 +111,8 @@ try {
     Build-Object 'aarch64-macos' 16777228 'narrow' $narrow ''
     Build-Object 'x86_64-macos' 16777223 'wide' $wide ''
     Build-Object 'aarch64-macos' 16777228 'wide' $wide ''
+    Build-Object 'x86_64-macos' 16777223 'routines' $calls ''
+    Build-Object 'aarch64-macos' 16777228 'routines' $calls ''
 
     $inputFile = Join-Path $scratch 'bad.bin'
     $output = Join-Path $scratch 'keep.o'

@@ -91,13 +91,17 @@ function Build-Entry([string]$target, [string]$name, [string]$source, [int]$expe
     Write-Output "PASS $target $name compiled and linked"
 }
 
-function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*', [switch]$Wasm, [string]$Signature = '-> I32') {
+function Reject-Program([string]$program, [string]$diagnostic, [string]$details = '*', [switch]$Wasm) {
     $source = Join-Path $scratch 'rejected.sabre'
     $output = Join-Path $scratch 'rejected.bin'
-    [IO.File]::WriteAllText($source, "unit main() $Signature { $body }", $utf8)
+    [IO.File]::WriteAllText($source, $program, $utf8)
     $message = if ($Wasm) { & $seed $frontend --emit-wasm $source $output } else { & $seed $frontend --emit-entry x86_64-windows $source $output }
-    Check ($LASTEXITCODE -eq 1 -and $message -like "${diagnostic}:$details") "expected $diagnostic for $body, got $message"
+    Check ($LASTEXITCODE -eq 1 -and $message -like "${diagnostic}:$details") "expected $diagnostic for $program, got $message"
     Check (-not (Test-Path -LiteralPath $output)) 'rejected source produced entry code'
+}
+
+function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*', [switch]$Wasm, [string]$Signature = '-> I32') {
+    Reject-Program "unit main() $Signature { $body }" $diagnostic $details -Wasm:$Wasm
 }
 
 function Check-Program([string]$name, [string]$program, [string]$diagnostic, [int]$coverNotes) {
@@ -191,6 +195,7 @@ try {
     $unsigned = Join-Path $root 'examples/stage0/native_entry_unsigned.sabre'
     $narrow = Join-Path $root 'examples/stage0/native_entry_narrow.sabre'
     $wide = Join-Path $root 'examples/stage0/native_entry_wide.sabre'
+    $calls = Join-Path $root 'examples/stage0/check_routines.sabre'
     $threeBytes = [char]0x7BB1
     $fourBytes = [char]::ConvertFromUtf32(0x1F9EA)
     $overflow = Join-Path $scratch 'overflow.sabre'
@@ -364,12 +369,23 @@ try {
         @{ Name = 'wide-same-width-reinterpret'; Expected = 42; Body = 'value n: U64 = 0xffffffffffffffff; value signed = n as I64; give (signed as I32) + 43;' }
         @{ Name = 'u64-complement'; Expected = 42; Body = 'value n: U64 = 0xffffffffffffffd5; give (~n) as I32;' }
         @{ Name = 'u64-negate-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'value n: U64 = 0x8000000000000000; value invalid = -n; give 42;' }
+        @{ Name = 'routine-mixed-argument-order'; Expected = 42; Program = 'routine increment(n: I32) -> I32 { give n + 1; } routine weight(left: I32, right: I32, tail: I32) -> I32 { give left * 10 + right + tail; } unit main() -> I32 { give weight(right: increment(0), 4, tail: increment(0)); }' }
+        @{ Name = 'routine-arguments-evaluate-in-source-order'; Expected = 4; WasmResult = 'trap'; Program = 'routine zero() -> I32 { give 1 / 0; } routine overflow() -> I32 { give 2147483647 + 1; } routine join(first: I32, second: I32) -> I32 { give first + second; } unit main() -> I32 { give join(second: zero(), first: overflow()); }' }
+        @{ Name = 'routine-wide-two-live-temporaries'; Expected = 42; Program = 'routine wide() -> U64 { give 0x100000015; } unit main() -> I32 { value n: U64 = wide() + (0x100000000 + wide()); select n { 0x30000002a => { give 42; } _ => { give 0; } } }' }
+        @{ Name = 'routine-narrow-and-wide-temporaries'; Expected = 42; Program = 'routine wide() -> U64 { give 0x10000000a; } unit main() -> I32 { give 20 + ((0x20000000c + wide()) as I32); }' }
+        @{ Name = 'routine-lexical-isolation'; Expected = 42; Program = 'routine combine(n: I32) -> I32 { change total = 0; repeat n > total { total += 1; } give total; } unit main() -> I32 { value n = 20; give n + combine(22); }' }
+        @{ Name = 'routine-branches-and-ignorable-arguments'; Expected = 42; Program = 'routine pick(left: Bool, blank: Unit) -> I32 { select left { true => { give 20; } false => { give 22; } } } unit empty() -> Unit { give (); } unit main() -> I32 { give pick(true, empty()) + pick(blank: (), left: false); }' }
+        @{ Name = 'routine-isolated-defer'; Expected = 42; Program = 'routine increment(count: I32) -> I32 { give count + 1; } routine audit() -> Unit { change count = 41; defer { select count { 42 => {} _ => { value failed = 1 / 0; } } } defer { count = increment(count); } give; } unit main() -> I32 { change count = 0; defer { audit(); count += 1; } give 42; }' }
+        @{ Name = 'routine-defer-preserves-wide-result'; Expected = 42; Program = 'routine increment(n: I32) -> I32 { give n + 1; } routine next() -> U64 { change count = 41; defer { count = increment(count); } give 0x10000002a; } unit main() -> I32 { value n = next(); select n { 0x10000002a => { give 42; } _ => { give 0; } } }' }
+        @{ Name = 'routine-unreachable-recursive-call'; Expected = 42; Program = 'routine answer() -> I32 { give 42; give answer(); } unit main() -> I32 { give answer(); }' }
+        @{ Name = 'routine-warning-once'; Expected = 42; CoverNotes = 1; Program = 'routine half(ready: Bool) -> I32 { select ready { _ => { give 21; } true => { give 0; } } } unit main() -> I32 { give half(true) + half(false); }' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
         $signature = '-> I32'
         if ($case.ContainsKey('Signature')) { $signature = $case.Signature }
-        [IO.File]::WriteAllText($case.Path, "unit main() $signature { $($case.Body) }", $utf8)
+        $program = if ($case.ContainsKey('Program')) { $case.Program } else { "unit main() $signature { $($case.Body) }" }
+        [IO.File]::WriteAllText($case.Path, $program, $utf8)
     }
     foreach ($target in @('x86_64-windows', 'aarch64-windows', 'x86_64-linux', 'aarch64-linux')) {
         Build-Entry $target entry $example 42
@@ -385,6 +401,7 @@ try {
         Build-Entry $target u32-shift-example $unsigned 42
         Build-Entry $target narrow-shift-example $narrow 42
         Build-Entry $target wide-shift-example $wide 42
+        Build-Entry $target named-routine-example $calls 42
         foreach ($case in $runtimeCases) {
             Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn) -MinimumBytes ([int]$case.MinimumBytes)
         }
@@ -405,10 +422,17 @@ try {
     Build-WasmRuntime 'u32-shift-example' $unsigned '42'
     Build-WasmRuntime 'narrow-shift-example' $narrow '42'
     Build-WasmRuntime 'wide-shift-example' $wide '42'
+    Build-WasmRuntime 'named-routine-example' $calls '42'
     foreach ($case in $runtimeCases) {
         $expected = [string]$case.Expected
         if ($case.WasmResult) { $expected = $case.WasmResult }
         Build-WasmRuntime $case.Name $case.Path $expected ([int]$case.CoverNotes) ([int]$case.WasmMinimumBytes)
+    }
+    foreach ($useWasm in @($false, $true)) {
+        Reject-Program 'routine other() -> I32 { give local; } unit main() -> I32 { value local = 42; give other(); }' 'E2001' -Wasm:$useWasm
+        Reject-Program 'routine unused() -> I32 { give false; } unit main() -> I32 { give 42; }' 'E3001' -Wasm:$useWasm
+        Reject-Program 'routine left() -> I32 { give right(); } routine right() -> I32 { give left(); } unit main() -> I32 { give left(); }' 'E5001' -Wasm:$useWasm
+        Reject-Program 'routine f(a: I32, b: I32, c: I32, d: I32) -> I32 { give a; } unit main() -> I32 { value w = 1; value x = 2; value y = 3; value z = 4; give f(w, x, y, z); }' 'E5009' -Wasm:$useWasm
     }
     Reject-Entry 'give 2147483648;' 'E3001'
     Reject-Entry 'value n: U32 = 42; give n;' 'E3001'

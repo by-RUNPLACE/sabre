@@ -119,11 +119,7 @@ routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I3
 
     value ctx = [0, tokens, 0];
     value checking = machine == 62 && platform == 0;
-    change tree = 0;
-    select machine == 0 || checking {
-        true => { tree = parser.parseFile(ctx); }
-        _ => { tree = parser.parseUnit(ctx); }
-    }
+    value tree = parser.parseFile(ctx);
     select tree == -1 {
         true => {
             console.write("E1001: unexpected token at byte ");
@@ -133,7 +129,24 @@ routine sourceCommand(path: Text, dump: Bool, machine: I64, platform: I64) -> I3
         }
     }
     select checking { true => { give reportEntryStatus(generator.checkEntryProgram(source, tree)); } }
-    select machine != 0 { true => { give processEntry(source, [tree, tokens, ends], machine, platform); } }
+    select machine != 0 {
+        true => {
+            select tree != 0 && tree[1] == 0 && tree[2] == 0 {
+                true => {
+                    value declaration = tree[3];
+                    select declaration[0] == 113 && declaration[1] == 100 && declaration[4] == 0 {
+                        true => {
+                            value unitTree = [102, declaration[2], declaration[5], declaration[6]];
+                            give processEntry(source, [unitTree, tokens, ends], machine, platform);
+                        }
+                    }
+                }
+            }
+            value wasmTarget = machine == 32;
+            value request = [argv(3 - wasmTarget), source, tree, tokens, ends];
+            give reportEntryStatus(generator.buildEntryProgram(request, machine, platform + 3 * wasmTarget));
+        }
+    }
     give 0;
 }
 

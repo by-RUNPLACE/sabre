@@ -55,8 +55,8 @@ patterns, `within`, `parallel`, `unsafe`, `defer`, blocks and jumps.
 Expressions include calls with named or explicit generic arguments, field access, indexing,
 arrays, record literals, the unit literal and casts to a simple type name.
 These commands validate syntax. The AST retains literal and name source offsets.
-The native entry path lowers the AST with `src/hir.sabre`, resolves local
-names and enforces I32 for its subset.
+The entry path lowers the AST with `src/hir.sabre`, resolves local and
+routine names, and checks scalar types for native and wasm32 output.
 The general resolver, type checker, ownership analysis and IR remain
 separate components. See [project status](../STATUS.md).
 
@@ -92,11 +92,11 @@ without a `main` are valid. It checks value parameters and evaluates argument
 types in source order. Named arguments bind the specified parameter, and
 positional arguments bind the next unused parameter in declaration order.
 Cross-file resolution, generic signatures and JSON diagnostics remain pending.
-The entry emitters currently compile a single unit without source routine calls.
 
 ### Native entry compilation
 
-`--emit-entry` compiles one zero-argument `unit main` returning I32 or Unit.
+`--emit-entry` compiles a zero-argument `unit main` returning I32 or Unit
+and any reachable same-file scalar routines it calls.
 Omitting the result type, writing `-> Unit`, or writing `-> ()` selects Unit.
 A Unit entry returns status zero on `give;`, on a Unit-valued `give`, or on
 reaching the end of the body. The constant I32 path folds
@@ -154,13 +154,21 @@ assignments on cleanup edges. Control that escapes a deferred body is
 outside this subset. `unsafe` provides a scoped block here, while raw
 pointers and foreign operations remain outside the entry compiler.
 
+Routines and units can pass and return the supported scalar types and Unit
+by value. The compiler checks every body in the file and evaluates arguments
+from left to right at runtime. Inlining gives the callee a separate scope and
+defer chain. Each `give` preserves its result through cleanup and resumes at
+the call site. The current emitter accepts acyclic calls. Reachable recursive
+calls require a function ABI and stack frames, and produce E5001 during emission.
+
 The runtime path supports eight live locals and three expression temporaries.
 x64 keeps four locals in general-purpose registers and four in volatile
-XMM registers. AArch64 uses eight volatile general-purpose registers. The
-bootstrap buffers hold 128 instruction and label
-records total and up to 1280 native output bytes. The image and object writers apply
-their own size limits. Aggregate patterns, calls, arrays
-and full program linking are outside this entry subset.
+XMM registers. AArch64 uses eight volatile general-purpose registers. Inlined
+calls share those eight slots with the caller's locals, saved temporaries,
+parameters and the result. The bootstrap buffers hold 128 instruction and
+label records total and up to 1280 native output bytes. The image and object
+writers apply their own size limits. Aggregate patterns, arrays and full
+program linking remain outside this entry subset.
 
 ```powershell
 bootstrap/stage0/seed.exe sabrec.sabre --emit-entry x86_64-linux examples/stage0/native_entry.sabre entry.bin
@@ -177,6 +185,8 @@ with 42 after initializing an I32 binding in a matched arm.
 result of unsigned subtraction as I32.
 `native_entry_narrow.sabre` checks that a U8 shift masks its count to three bits.
 `native_entry_wide.sabre` shifts a high-bit U64 and returns its low result as I32.
+`check_routines.sabre` calls forward-declared routines using named arguments
+and returns a U64 result as I32. The same example runs with `--emit-wasm`.
 
 Use the same target at both steps. The supported targets are
 `x86_64-linux`, `aarch64-linux`, `x86_64-windows` and
@@ -209,11 +219,11 @@ bootstrap/stage0/seed.exe sabrec.sabre --emit-wasm examples/stage0/native_entry_
 This command emits a wasm32 module exporting `main() -> I32` as a status
 function. A Unit source entry produces status zero. The compiler shares
 the native entry subset's type checks, scoped locals, assignments,
-short-circuit guards, loops, `select` and scope cleanup. The backend maps the entry's
+short-circuit guards, loops, `select`, scalar calls and scope cleanup. The backend maps the entry's
 registers to function locals and labeled control flow to structured blocks
 selected by a WebAssembly `br_table`. Checked arithmetic traps compile to
 `unreachable`. The module
-has no imports, memory or host runtime. The encoder uses one 4096-byte
-workspace with a reserved header prefix and writes the finished module
-through the bootstrap's packed file output. The entry suite checks bytes and executes the modules with
+has no imports, memory or host runtime. The encoder packs its 4096-byte
+workspace into 512 bootstrap words and writes the finished module through
+the bootstrap's packed file output. The entry suite checks bytes and executes the modules with
 the WebAssembly engine in Node.js. CI requires the engine for these tests.

@@ -129,6 +129,21 @@ expose routine wasmI32ModuleFrom(buffer, instructions, region, declarations) -> 
         true => { give -1; }
     }
 
+    change o = writeI32EntryHeader(buffer, count, declarations);
+    change index = 0;
+    repeat index < count {
+        o = writeByte(buffer, o, instructions[start + index]);
+        index = index + 1;
+    }
+    give writeByte(buffer, o, 11);
+}
+
+// Write the sections up to the first instruction, including local declarations.
+expose routine writeI32EntryHeader(buffer, count: I64, declarations) -> I64 {
+    select count < 0 { true => { give -1; } }
+    value bodySize = len(declarations) + count + 1;
+    value codeSize = 1 + ulebWidth(bodySize) + bodySize;
+    select len(buffer) < 30 + ulebWidth(codeSize) + codeSize - count - 1 { true => { give -1; } }
     change o = writeBytes(buffer, 0, wasmMagic());
     o = writeBytes(buffer, o, wasmVersion());
     o = writeSection(buffer, o, 1, [1, 96, 0, 1, valueI32()]);
@@ -138,13 +153,7 @@ expose routine wasmI32ModuleFrom(buffer, instructions, region, declarations) -> 
     o = writeUleb(buffer, o, codeSize);
     o = writeByte(buffer, o, 1);
     o = writeUleb(buffer, o, bodySize);
-    o = writeBytes(buffer, o, declarations);
-    change index = 0;
-    repeat index < count {
-        o = writeByte(buffer, o, instructions[start + index]);
-        index = index + 1;
-    }
-    give writeByte(buffer, o, 11);
+    give writeBytes(buffer, o, declarations);
 }
 
 expose routine writeI32Entry(buffer, result: I64, traps: Bool) -> I64 {

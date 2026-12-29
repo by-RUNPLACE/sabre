@@ -70,9 +70,9 @@ recursive routines and definite initialization into Windows x64/ARM64 PE32+ or
 Linux x64/AArch64 ELF64 images. These four native targets have executed the
 bootstrap test programs.
 
-The SABRE-written compiler can tokenize and syntax-check source files.
-Its native entry subset lowers pure I32 programs through HIR and the
-SABRE assembler. The SABRE linker emits Windows PE and Linux ELF
+The SABRE-written compiler tokenizes, parses and checks scalar source files.
+Its entry subset lowers integer, Bool, Char and Unit code and acyclic
+same-file calls through HIR and the SABRE assembler. The SABRE linker emits Windows PE and Linux ELF
 executables. The same frontend produces macOS and freestanding entry
 objects and executable WebAssembly modules. The full compiler, native
 runtime, CLI and package manager remain under development. A self-hosted
