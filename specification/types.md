@@ -116,6 +116,10 @@ conversion:
 | `Char` | `U32` | scalar value |
 | `U32` | `Char` | trap if not a valid Unicode scalar |
 
+An integer cast to a wider type extends the source with its sign bit if it is
+signed, or with zero if it is unsigned. A cast to a narrower type discards the
+upper bits. The target type determines the interpretation of the result.
+
 Widths are part of the numeric type. There is no implicit conversion between
 typed values: an `I32` value is not accepted where `U8` is expected. An integer
 literal takes its type from context, so `1` is `U8` where `U8` is expected;

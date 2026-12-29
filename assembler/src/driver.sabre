@@ -29,6 +29,9 @@ use sabre.assembler.memory as x64Memory;
 // 58 [operation and address form, registers, offset] encodes an ARM64 pair.
 // 59 [register, scale and load flag packed together, base, offset] encodes
 // an ARM64 unsigned-offset load or store. Records 14/15 use x64 width bit 4.
+// Wide integers: 60 literal, 61 move, 62 ALU/compare, 63 unary,
+// 64 compare with zero, minus one or minimum, 65 divide/rem, 66 shift,
+// 67 [zero extend/sign extend/truncate, register, 0].
 // Binary operations: add, sub, and, or, xor, cmp, mul (0..6).
 // Unary operations: checked negation, bitwise complement (0..1).
 // ARM64 multiply compares SMULL with the sign-extended low word, so its
@@ -267,10 +270,10 @@ routine i32InstructionSize(records, index: I64, machine: I64) -> I64 {
             give 4;
         }
         52 => {
-            select machine != 62 || (a != 0 && a != 1) || b < 2 || b > 5 || !registerFits(c, 2) {
+            select machine != 62 || a < 0 || a > 3 || b < 2 || b > 5 || !registerFits(c, 2) {
                 true => { give -4; }
             }
-            give 4;
+            give 4 + (a >= 2);
         }
         53 => {
             select (a != 0 && a != 1 && a != 6) || !registerFits(b, limit)
@@ -283,6 +286,85 @@ routine i32InstructionSize(records, index: I64, machine: I64) -> I64 {
             select (b == 3 || b == 4) && c == 0 { true => { give 4; } }
             select b == 8 || b == 16 { true => { give 4; } }
             give -4;
+        }
+        _ => { give -4; }
+    }
+}
+
+// Fixed x64 operand pairs reserve RCX/RDX around division, wide multiplication
+// and variable shifts. Source registers in these records are scratch.
+routine x64WidePair(dst: I64, src: I64) -> I64 {
+    select dst == 0 && src == 1 { true => { give 0; } }
+    select dst == 1 && src == 2 { true => { give 1; } }
+    select dst >= 8 && dst <= 11 && src == 0 { true => { give 2; } }
+    give -1;
+}
+
+routine wideSize(records, index: I64, machine: I64) -> I64 {
+    value kind = records[index];
+    value a = records[index + 1];
+    value b = records[index + 2];
+    value c = records[index + 3];
+    value arm = machine == 183;
+    value limit = 15 + 15 * arm;
+    select kind {
+        60 => {
+            select !registerFits(a, limit) { true => { give -4; } }
+            give 10 + 6 * arm;
+        }
+        61 => {
+            select !registerFits(a, limit) || !registerFits(b, limit) { true => { give -4; } }
+            give 3 + arm;
+        }
+        62 => {
+            select !registerFits(b, limit) || !registerFits(c, limit)
+                || a < 0 || (a > 6 && a != 8 && a != 9 && a != 14) { true => { give -4; } }
+            select arm {
+                true => {
+                    select (a == 6 || a == 14) && (b == 13 || c == 13) { true => { give -4; } }
+                    give 4 + 8 * (a == 6 || a == 14);
+                }
+            }
+            select a == 14 {
+                true => {
+                    value shape = x64WidePair(b, c);
+                    select shape < 0 { true => { give -4; } }
+                    give [6, 25, 15][shape];
+                }
+            }
+            give 3 + (a == 6);
+        }
+        63 => {
+            select a < 0 || a > 1 || !registerFits(b, limit) { true => { give -4; } }
+            give 3 + arm;
+        }
+        64 => {
+            select !registerFits(a, limit) || b < -1 || b > 1 { true => { give -4; } }
+            give 4;
+        }
+        65 => {
+            select a < 0 || a > 3 || !registerFits(b, limit) || !registerFits(c, limit) { true => { give -4; } }
+            value remainder = a & 1;
+            select arm {
+                true => {
+                    select remainder && (b == 13 || c == 13) { true => { give -4; } }
+                    give 4 + 4 * remainder;
+                }
+            }
+            value shape = x64WidePair(b, c);
+            select shape < 0 { true => { give -4; } }
+            give [5 + 3 * remainder, 24, 14][shape];
+        }
+        66 => {
+            select a < 0 || a > 2 || !registerFits(b, limit) || !registerFits(c, limit) { true => { give -4; } }
+            select arm { true => { give 4; } }
+            value shape = x64WidePair(b, c);
+            select shape < 0 { true => { give -4; } }
+            give [3, 9, 6][shape];
+        }
+        67 => {
+            select a < 0 || a > 2 || !registerFits(b, limit) { true => { give -4; } }
+            give 3 + arm;
         }
         _ => { give -4; }
     }
@@ -312,6 +394,7 @@ routine x64Size(records, index: I64) -> I64 {
             give 1 + (a >= 8);
         }
     }
+    select kind >= 60 { true => { give wideSize(records, index, 62); } }
     select kind >= 40 { true => { give i32InstructionSize(records, index, 62); } }
     select kind >= 14 && kind <= 16 {
         true => {
@@ -390,6 +473,7 @@ routine arm64Size(records, index: I64) -> I64 {
             give 4;
         }
     }
+    select kind >= 60 { true => { give wideSize(records, index, 183); } }
     select kind >= 40 { true => { give i32InstructionSize(records, index, 183); } }
     select kind == 36 || kind == 37 {
         true => {
@@ -677,8 +761,10 @@ routine emitX64I32(out, records, index: I64) {
         46 => { emitX64I32Shift(out, b, a); }
         51 => { appendWord(out, 0xC86E0F66 + a * 0x100000, 4); } // MOVD XMM1,EAX and back
         52 => {
-            appendWord(out, 0x0F66, 2);
-            appendByte(out, 0x6E + a * 16); // MOVD in either direction.
+            appendByte(out, 0x66);
+            select a >= 2 { true => { appendByte(out, 0x48); } } // MOVQ
+            appendByte(out, 0x0F);
+            appendByte(out, 0x6E + (a & 1) * 16); // MOVD/MOVQ in either direction.
             appendByte(out, 192 + b * 8 + records[index + 3]);
         }
         53 => {
@@ -809,6 +895,159 @@ routine emitArm64I32(out, records, index: I64) {
     }
 }
 
+// The wide divide and multiply instructions use RAX and RDX implicitly.
+routine emitX64WidePairInput(out, dst: I64) {
+    select dst {
+        0 => {}
+        1 => {
+            appendWord(out, 0xC06E0F4866, 5); // MOVQ XMM0,RAX
+            emitX64Move(out, 0, 1, true);
+            emitX64Move(out, 1, 2, true);
+        }
+        _ => {
+            emitX64Move(out, 1, 0, true);
+            emitX64Move(out, 0, dst, true);
+        }
+    }
+}
+
+routine emitX64WidePairOutput(out, dst: I64, result: I64) {
+    select dst != result { true => { emitX64Move(out, dst, result, true); } }
+    select dst == 1 { true => { appendWord(out, 0xC07E0F4866, 5); } } // MOVQ RAX,XMM0
+}
+
+routine emitX64Wide(out, records, index: I64) {
+    value a = records[index + 1];
+    value b = records[index + 2];
+    value c = records[index + 3];
+    select records[index] {
+        60 => {
+            appendByte(out, 72 + a / 8);
+            appendByte(out, 184 + a % 8);
+            appendWord(out, b, 8);
+        }
+        61 => { emitX64Move(out, a, b, true); }
+        62 => {
+            select a == 14 {
+                true => {
+                    emitX64WidePairInput(out, b);
+                    appendWord(out, 0xE1F748, 3); // MUL RCX
+                    emitX64RegisterAlu(out, 6, 2, 2); // TEST RDX,RDX
+                    emitX64WidePairOutput(out, b, 0);
+                }
+                _ => { emitX64RegisterAlu(out, [0, 3, 2, 1, 4, 5, 7][a & 7], b, c); }
+            }
+        }
+        63 => {
+            appendByte(out, 72 + b / 8);
+            appendByte(out, 247);
+            appendByte(out, 216 - a * 8 + b % 8);
+        }
+        64 => {
+            appendByte(out, 72 + a / 8);
+            appendByte(out, 0x83);
+            appendByte(out, 0xF8 + a % 8);
+            appendWord(out, b, 1);
+        }
+        65 => {
+            emitX64WidePairInput(out, b);
+            select a < 2 {
+                true => { appendWord(out, 0x9948, 2); } // CQO
+                _ => { appendWord(out, 0xD231, 2); } // XOR EDX,EDX
+            }
+            appendWord(out, 0xF1F748 + ((a < 2) << 19), 3); // DIV/IDIV RCX
+            emitX64WidePairOutput(out, b, 2 * (a & 1));
+        }
+        66 => {
+            value operation = [4, 7, 5][a];
+            select b {
+                0 => { emitX64Shift(out, operation, 0, -1); }
+                1 => {
+                    appendWord(out, 0xD18748, 3); // XCHG RCX,RDX
+                    emitX64Shift(out, operation, 2, -1);
+                    appendWord(out, 0xD18748, 3);
+                }
+                _ => {
+                    emitX64Move(out, 1, 0, true);
+                    emitX64Shift(out, operation, b, -1);
+                }
+            }
+        }
+        67 => {
+            select a == 1 {
+                true => {
+                    appendByte(out, 72 + 5 * (b / 8));
+                    appendByte(out, 0x63); // MOVSXD r64,r/m32
+                    appendByte(out, 0xC0 + 9 * (b & 7));
+                }
+                _ => { emitX64Move(out, b, b, false); }
+            }
+        }
+    }
+}
+
+routine emitArm64Wide(out, records, index: I64) {
+    value a = records[index + 1];
+    value b = records[index + 2];
+    value c = records[index + 3];
+    select records[index] {
+        60 => {
+            change half = 0;
+            repeat half < 4 {
+                value shift = half * 16;
+                appendWord(out, arm64.encodeMoveWide(1 + (half != 0), 32 + a, (b >> shift) & 65535, shift), 4);
+                half = half + 1;
+            }
+        }
+        61 => { appendWord(out, arm64.encodeMovXdXn(a, b), 4); }
+        62 => {
+            select a == 6 || a == 14 {
+                true => {
+                    appendWord(out, 0x9B407C0D | ((a == 14) << 23) | (c << 16) | (b << 5), 4); // SMULH/UMULH
+                    appendWord(out, 0x9B007C00 | (c << 16) | (b << 5) | b, 4); // MUL
+                    select a == 14 {
+                        true => { appendWord(out, 0xF10001BF, 4); } // CMP X13,#0
+                        _ => {
+                            appendWord(out, 0xEB80FDBF | (b << 16), 4); // CMP X13,Xd,ASR #63
+                        }
+                    }
+                }
+                _ => {
+                    value opcode = [0xAB000000, 0xEB000000, 0x8A000000, 0xAA000000, 0xCA000000, 0xEB000000][a & 7];
+                    change destination = b;
+                    select a == 5 { true => { destination = 31; } }
+                    appendWord(out, opcode | (c << 16) | (b << 5) | destination, 4);
+                }
+            }
+        }
+        63 => { appendWord(out, [0xEB0003E0, 0xAA2003E0][a] | (b << 16) | b, 4); }
+        64 => {
+            select b == -1 {
+                true => { appendWord(out, 0xB100041F | (a << 5), 4); }
+                _ => { appendWord(out, 0xF100001F | (b << 10) | (a << 5), 4); }
+            }
+        }
+        65 => {
+            value remainder = (a & 1) != 0;
+            change quotient = b;
+            select remainder { true => { quotient = 13; } }
+            appendWord(out, arm64.encodeRegisterArithmetic(1 - (a >= 2), 32 + quotient, b | (c << 5)), 4);
+            select remainder {
+                true => {
+                    appendWord(out, arm64.encodeRegisterArithmetic(7, 32 + b, 13 | (c << 5) | (b << 10)), 4);
+                }
+            }
+        }
+        66 => { appendWord(out, arm64.encodeRegisterArithmetic([2, 4, 3][a], 32 + b, b | (c << 5)), 4); }
+        67 => {
+            select a == 1 {
+                true => { appendWord(out, 0x93407C00 | (b << 5) | b, 4); } // SXTW Xd,Wn
+                _ => { appendWord(out, arm64.encodeMovWdWn(b, b), 4); }
+            }
+        }
+    }
+}
+
 routine emitX64(ctx, index: I64, delta: I64) {
     value records = ctx[1];
     value out = ctx[4];
@@ -834,6 +1073,7 @@ routine emitX64(ctx, index: I64, delta: I64) {
             give;
         }
     }
+    select kind >= 60 { true => { emitX64Wide(out, records, index); give; } }
     select kind >= 40 { true => { emitX64I32(out, records, index); give; } }
     select kind {
         1 => {
@@ -867,6 +1107,7 @@ routine emitX64(ctx, index: I64, delta: I64) {
 routine emitArm64(ctx, index: I64, delta: I64) {
     value records = ctx[1];
     value out = ctx[4];
+    select records[index] >= 60 { true => { emitArm64Wide(out, records, index); give; } }
     select records[index] >= 40 { true => { emitArm64I32(out, records, index); give; } }
     value a = records[index + 1];
     value b = records[index + 2];

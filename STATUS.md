@@ -19,9 +19,9 @@ ownership → HIR and SIR → optimization → machine instructions → SABRE
 assembler and linker → target runtime. Stage0's default mode directly
 evaluates source. In native mode it lowers a restricted source subset
 directly to instructions and does its own image layout and branch fixups.
-The SABRE-written entry compiler emits and runs typed I8, U8, I16, U16, I32,
-U32, Bool, Unit and Char entries on x64, ARM64 and WebAssembly. It runs on the
-stage0 interpreter.
+The SABRE-written entry compiler emits and runs entries with signed and
+unsigned 8-, 16-, 32- and 64-bit integers, Bool, Unit and Char on x64,
+ARM64 and WebAssembly. It runs on the stage0 interpreter.
 
 ## Subsystems
 
@@ -52,14 +52,14 @@ stage0 interpreter.
 
 ## Current verification
 
-The SABRE-written entry compiler linked 138 fixtures per native target in
-`tests/parse/run_entry_tests.ps1` and ran the 138 Windows x64 outputs locally.
+The SABRE-written entry compiler linked 175 fixtures per native target in
+`tests/parse/run_entry_tests.ps1` and ran the 175 Windows x64 outputs locally.
 The suite checks machine-code back edges, overflow, scope, first-match order,
 non-exhaustiveness, covered arms, short-circuiting guards, definite
 initialization, signed division and remainder, masked shifts, Bool typing
 and matching, native code longer than 511 bytes, nested cleanup, eight live locals,
 Unit entry status, Char escape equivalence and Unicode scalar order, integer
-arithmetic and pattern matching at three widths, checked scalar casts,
+arithmetic and pattern matching at four widths, checked scalar casts,
 and validation of unreachable code without emission.
 [Entry compiler](compiler/README.md#native-entry-compilation)
 
@@ -94,13 +94,13 @@ and packages 30. The parse suite checked 170 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
 byte spans, lexical failures and file syntax, including the native
 control-flow example, generic declarations and complex patterns.
-The entry suite ran 139 WebAssembly modules covering signed and unsigned values,
+The entry suite ran 176 WebAssembly modules covering signed and unsigned values,
 traps, scoped bindings, loops, pattern matching, cleanup and Char in an independent engine.
 The largest fixture crosses the former 1023-byte output limit.
 The ELF object suite checked both Linux and both freestanding object variants.
-It linked 15 Linux test images, including leaf-call shims for loops and
-8- and 32-bit unsigned programs, large compiler output and a 1280-byte text section on
-both architectures. The Mach-O entry suite checked twelve compiler-produced
+It linked 17 Linux test images, including leaf-call shims for loops and
+8-, 32- and 64-bit unsigned programs, large compiler output and a 1280-byte text section on
+both architectures. The Mach-O entry suite checked fourteen compiler-produced
 objects and verified the 1280-byte text limit.
 The ELF tests checked headers and assembled entry bytes through the
 4096-byte limit on x64 and ARM64. They rejected oversized input and
@@ -283,7 +283,7 @@ be accepted by the seed while violating draft typing or ownership rules.
 - [ ] compiler and conformance programs build and run on Windows x64 and ARM64
 - [ ] compiler and conformance programs build and run on Linux x64 and AArch64
 - [ ] compiler emits conforming macOS programs for x64 and ARM64 and they run under the macOS loader
-- [x] 8-, 16- and 32-bit integer, Bool, Unit and Char entry programs compile to WebAssembly and run in an engine
+- [x] 8-, 16-, 32- and 64-bit integer, Bool, Unit and Char entry programs compile to WebAssembly and run in an engine
 - [ ] full-program WebAssembly compilation and runtime conformance
 - [ ] freestanding x64 programs build and run without a hosted runtime
 - [ ] ownership checker rejects and accepts the documented test corpus

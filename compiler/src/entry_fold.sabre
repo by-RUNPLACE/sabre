@@ -40,6 +40,16 @@ expose routine isU32(source: Text, start: I64) -> Bool {
         && octet(source, start + 2) == 50 && !nameByte(octet(source, start + 3));
 }
 
+expose routine wideType(source: Text, start: I64) -> I64 {
+    select start < 0 { true => { give 0; } }
+    value prefix = octet(source, start);
+    select (prefix == 73 || prefix == 85) && octet(source, start + 1) == 54
+        && octet(source, start + 2) == 52 && !nameByte(octet(source, start + 3)) {
+        true => { give 10 + (prefix == 85); }
+    }
+    give 0;
+}
+
 // Entry type IDs for I8, I16, U8 and U16. Zero means a different spelling.
 expose routine narrowType(source: Text, start: I64) -> I64 {
     select start < 0 { true => { give 0; } }
@@ -101,20 +111,23 @@ routine digit(current: I64) -> I64 {
     give 16;
 }
 
-// Lexer-validated integer spelling. A result above limit is out of range.
-expose routine boundedMagnitude(source: Text, start: I64, limit: I64) -> I64 {
-    change i = start;
-    change radix = 10;
-    select octet(source, i) == 48 {
+routine integerRadix(source: Text, start: I64) -> I64 {
+    select octet(source, start) == 48 {
         true => {
-            select octet(source, i + 1) {
-                120 => { radix = 16; }
-                111 => { radix = 8; }
-                98 => { radix = 2; }
+            select octet(source, start + 1) {
+                120 => { give 16; }
+                111 => { give 8; }
+                98 => { give 2; }
             }
-            select radix != 10 { true => { i = i + 2; } }
         }
     }
+    give 10;
+}
+
+// Lexer-validated integer spelling. A result above limit is out of range.
+expose routine boundedMagnitude(source: Text, start: I64, limit: I64) -> I64 {
+    value radix = integerRadix(source, start);
+    change i = start + 2 * (radix != 10);
     change number = 0;
     repeat {
         value current = octet(source, i);
@@ -123,6 +136,26 @@ expose routine boundedMagnitude(source: Text, start: I64, limit: I64) -> I64 {
         select next >= radix { true => { give number; } }
         number = number * radix + next;
         select number > limit { true => { give limit + 1; } }
+        i = i + 1;
+    }
+}
+
+// Two unsigned 32-bit limbs keep digit accumulation within signed I64.
+// The returned value is the complete bit pattern, including the high bit.
+expose routine wideMagnitude(source: Text, start: I64, upper: I64, lower: I64) -> I64 {
+    value radix = integerRadix(source, start);
+    change i = start + 2 * (radix != 10);
+    change low = 0;
+    change high = 0;
+    repeat {
+        value current = octet(source, i);
+        select current == 95 { true => { i = i + 1; skip; } }
+        value next = digit(current);
+        select next >= radix { true => { give [1, (high << 32) | low]; } }
+        value total = low * radix + next;
+        low = total & 0xFFFFFFFF;
+        high = high * radix + (total >> 32);
+        select high > upper || (high == upper && low > lower) { true => { give [0, 0]; } }
         i = i + 1;
     }
 }
@@ -223,7 +256,7 @@ expose routine foldMain(source: Text, tree, bindings) -> I64 {
         select stmt[0] {
             16 => {
                 select isBool(source, stmt[2]) || isChar(source, stmt[2]) || isU32(source, stmt[2])
-                    || narrowType(source, stmt[2]) != 0
+                    || narrowType(source, stmt[2]) != 0 || wideType(source, stmt[2]) != 0
                     || (stmt[2] != -1 && entryResultType(source, stmt[2]) == 0) {
                     true => { give 2147483650; }
                 }

@@ -83,8 +83,8 @@ immutable bindings and expressions, including division, remainder and
 shifts. Linux and Windows use status 4 for zero division and 5 for
 overflow, as in the seed's native compiler.
 
-The runtime path compiles I8, U8, I16, U16, I32, U32, Bool, Unit and Char local
-bindings, assignments, nested blocks,
+The runtime path compiles signed and unsigned 8-, 16-, 32- and 64-bit integer,
+Bool, Unit and Char local bindings, assignments, nested blocks,
 and pre-test, post-test and indefinite `repeat` loops with `stop` and
 `skip`. It emits checked I32 addition, subtraction, multiplication and
 negation, plus bitwise complement, AND, OR and XOR. Division and remainder
@@ -99,10 +99,10 @@ Unreachable statements and loop guards still undergo name and type checks
 and emit no instructions.
 
 Integer literals take their width and signedness from context. Checked
-arithmetic traps at the 8-, 16- or 32-bit type boundary. Unsigned division,
+arithmetic traps at the 8-, 16-, 32- or 64-bit type boundary. Unsigned division,
 remainder and comparisons operate on unsigned values, and right shifts
 zero-fill for unsigned operands. A shift accepts any supported integer count
-and masks it to three, four or five bits according to the left operand's
+and masks it to three, four, five or six bits according to the left operand's
 width. An unconstrained count defaults to I32.
 
 Explicit integer casts keep the low destination bits when narrowing.
@@ -155,6 +155,7 @@ with 42 after initializing an I32 binding in a matched arm.
 `native_entry_unsigned.sabre` uses a logical right shift and returns the
 result of unsigned subtraction as I32.
 `native_entry_narrow.sabre` checks that a U8 shift masks its count to three bits.
+`native_entry_wide.sabre` shifts a high-bit U64 and returns its low result as I32.
 
 Use the same target at both steps. The supported targets are
 `x86_64-linux`, `aarch64-linux`, `x86_64-windows` and

@@ -5,7 +5,8 @@ use sabre.assembler.driver as wasmFile;
 // The checked entry lowering supplies I32 register operations and labeled
 // branches. Wasm uses locals 0..10 for those registers, 11 for the next
 // block, 12/13 for compare operands, 14 for overflow, 15 for a saved return
-// value, and I64 local 16 for arithmetic.
+// value, and I64 local 16 for arithmetic. Wide code adds register locals
+// 17..27 and saved operands in 28 and 29.
 // ctx = [byte buffer, instruction records, label positions, state].
 // state = [next byte (-1 on overflow), record count].
 routine wasmBuffer() -> I64 {
@@ -167,6 +168,16 @@ routine wasmI32(ctx, number: I64) {
     state[0] = encoding.writeSleb(ctx[0], position, number);
 }
 
+routine wasmI64(ctx, number: I64) {
+    wasmByte(ctx, 0x42);
+    change state = ctx[3];
+    value position = state[0];
+    select position < 0 || position + 10 > len(ctx[0]) {
+        true => { state[0] = -1; give; }
+    }
+    state[0] = encoding.writeSleb(ctx[0], position, number);
+}
+
 routine wasmRegister(register: I64) -> I64 {
     give register - 5 * (register >= 8);
 }
@@ -177,6 +188,21 @@ routine wasmGet(ctx, register: I64) {
 
 routine wasmSet(ctx, register: I64) {
     wasmPair(ctx, 0x21, wasmRegister(register));
+}
+
+routine wasmGetWide(ctx, register: I64) {
+    wasmPair(ctx, 0x20, 17 + wasmRegister(register));
+}
+
+routine wasmSetWide(ctx, register: I64) {
+    wasmPair(ctx, 0x21, 17 + wasmRegister(register));
+}
+
+routine wasmWideCompare(ctx, left: I64, right: I64) {
+    wasmGetWide(ctx, left);
+    wasmPair(ctx, 0x21, 28);
+    wasmGetWide(ctx, right);
+    wasmPair(ctx, 0x21, 29);
 }
 
 routine wasmWideOperand(ctx, register: I64, unsigned: Bool) {
@@ -248,13 +274,114 @@ routine wasmUnary(ctx, operation: I64, dst: I64) {
     }
 }
 
+routine wasmWideMulOverflow(ctx, dst: I64, unsigned: Bool) {
+    wasmPair(ctx, 0x20, 29);
+    wasmByte(ctx, 0x50); // i64.eqz
+    wasmPair(ctx, 0x04, 0x7F);
+    wasmI32(ctx, 0);
+    wasmByte(ctx, 0x05);
+    select !unsigned {
+        true => {
+            wasmPair(ctx, 0x20, 29);
+            wasmI64(ctx, -1);
+            wasmByte(ctx, 0x51);
+            wasmGetWide(ctx, dst);
+            wasmI64(ctx, -9223372036854775807 - 1);
+            wasmByte(ctx, 0x51);
+            wasmByte(ctx, 0x71);
+            wasmPair(ctx, 0x04, 0x7F);
+            wasmI32(ctx, 1);
+            wasmByte(ctx, 0x05);
+        }
+    }
+    wasmGetWide(ctx, dst);
+    wasmPair(ctx, 0x20, 29);
+    wasmByte(ctx, 0x7F + unsigned); // i64.div_s/u
+    wasmPair(ctx, 0x20, 28);
+    wasmByte(ctx, 0x52); // The quotient must recover the other operand.
+    select !unsigned { true => { wasmByte(ctx, 0x0B); } }
+    wasmByte(ctx, 0x0B);
+}
+
+routine wasmWideAlu(ctx, mode: I64, dst: I64, src: I64) {
+    value operation = mode & 7;
+    value unsigned = mode >= 8;
+    select operation == 5 { true => { wasmWideCompare(ctx, dst, src); give; } }
+    select operation >= 2 && operation <= 4 {
+        true => {
+            wasmGetWide(ctx, dst);
+            wasmGetWide(ctx, src);
+            wasmByte(ctx, 0x83 + operation - 2); // i64.and/or/xor
+            wasmSetWide(ctx, dst);
+            give;
+        }
+    }
+    wasmWideCompare(ctx, dst, src);
+    wasmGetWide(ctx, dst);
+    wasmGetWide(ctx, src);
+    wasmByte(ctx, [0x7C, 0x7D, 0, 0, 0, 0, 0x7E][operation]);
+    wasmSetWide(ctx, dst);
+    select operation == 6 {
+        true => { wasmWideMulOverflow(ctx, dst, unsigned); }
+        _ => {
+            select unsigned {
+                true => {
+                    select operation {
+                        0 => { wasmGetWide(ctx, dst); wasmPair(ctx, 0x20, 28); }
+                        _ => { wasmPair(ctx, 0x20, 28); wasmPair(ctx, 0x20, 29); }
+                    }
+                    wasmByte(ctx, 0x54); // i64.lt_u
+                }
+                _ => {
+                    // Signed add: (a ^ result) & (b ^ result).
+                    // Signed sub: (a ^ b) & (a ^ result).
+                    wasmPair(ctx, 0x20, 28);
+                    select operation {
+                        0 => { wasmGetWide(ctx, dst); }
+                        _ => { wasmPair(ctx, 0x20, 29); }
+                    }
+                    wasmByte(ctx, 0x85);
+                    wasmPair(ctx, 0x20, 29 - operation);
+                    wasmGetWide(ctx, dst);
+                    wasmByte(ctx, 0x85);
+                    wasmByte(ctx, 0x83);
+                    wasmI64(ctx, 0);
+                    wasmByte(ctx, 0x53); // i64.lt_s
+                }
+            }
+        }
+    }
+    wasmPair(ctx, 0x21, 14);
+}
+
+routine wasmWideUnary(ctx, operation: I64, register: I64) {
+    select operation {
+        0 => {
+            wasmGetWide(ctx, register);
+            wasmI64(ctx, -9223372036854775807 - 1);
+            wasmByte(ctx, 0x51);
+            wasmPair(ctx, 0x21, 14);
+            wasmI64(ctx, 0);
+            wasmGetWide(ctx, register);
+            wasmByte(ctx, 0x7D);
+        }
+        _ => {
+            wasmGetWide(ctx, register);
+            wasmI64(ctx, -1);
+            wasmByte(ctx, 0x85);
+        }
+    }
+    wasmSetWide(ctx, register);
+}
+
 // Condition selectors mirror the checked entry instruction records.
 routine wasmCondition(ctx, condition: I64) -> I64 {
     select condition == 0 {
         true => { wasmPair(ctx, 0x20, 14); give 0; }
     }
     change opcode = 0;
-    select condition {
+    value wide = condition >= 16;
+    select condition & 15 {
         2 => { opcode = 0x49; }  // lt_u
         3 => { opcode = 0x4F; }  // ge_u
         4 => { opcode = 0x46; }  // eq
@@ -267,9 +394,9 @@ routine wasmCondition(ctx, condition: I64) -> I64 {
         15 => { opcode = 0x4A; } // gt_s
         _ => { give -5001; }
     }
-    wasmPair(ctx, 0x20, 12);
-    wasmPair(ctx, 0x20, 13);
-    wasmByte(ctx, opcode);
+    wasmPair(ctx, 0x20, 12 + 16 * wide);
+    wasmPair(ctx, 0x20, 13 + 16 * wide);
+    wasmByte(ctx, opcode + 11 * wide);
     give 0;
 }
 
@@ -341,6 +468,41 @@ routine wasmRecord(ctx, index: I64) -> I64 {
             }
             wasmSet(ctx, a);
         }
+        60 => { wasmI64(ctx, b); wasmSetWide(ctx, a); }
+        61 => { wasmGetWide(ctx, b); wasmSetWide(ctx, a); }
+        62 => { wasmWideAlu(ctx, a, b, c); }
+        63 => { wasmWideUnary(ctx, a, b); }
+        64 => {
+            wasmGetWide(ctx, a);
+            wasmPair(ctx, 0x21, 28);
+            select b {
+                1 => { wasmI64(ctx, -9223372036854775807 - 1); }
+                _ => { wasmI64(ctx, b); }
+            }
+            wasmPair(ctx, 0x21, 29);
+        }
+        65 => {
+            wasmGetWide(ctx, b);
+            wasmGetWide(ctx, c);
+            wasmByte(ctx, 0x7F + (a & 1) * 2 + a / 2);
+            wasmSetWide(ctx, b);
+        }
+        66 => {
+            wasmGetWide(ctx, b);
+            wasmGetWide(ctx, c);
+            wasmByte(ctx, 0x86 + a);
+            wasmSetWide(ctx, b);
+        }
+        67 => {
+            select a == 2 {
+                true => { wasmGetWide(ctx, b); wasmByte(ctx, 0xA7); wasmSet(ctx, b); }
+                _ => {
+                    wasmGet(ctx, b);
+                    wasmByte(ctx, 0xAD - a);
+                    wasmSetWide(ctx, b);
+                }
+            }
+        }
         _ => { give -5001; }
     }
     give 0;
@@ -399,8 +561,10 @@ expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) ->
     change row = 0;
     repeat row < len(labels) { labels[row] = 0; row = row + 1; }
     row = 0;
+    change wide = false;
     repeat row < count {
         value offset = row * 4;
+        select records[offset] >= 60 { true => { wide = true; } }
         select records[offset] == 7 {
             true => {
                 value label = records[offset + 1];
@@ -432,7 +596,7 @@ expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) ->
     }
     wasmPair(ctx, 0, 0x0B); // unreachable dispatch index, end loop
     select state[0] < 0 { true => { give -5009; } }
-    value size = encoding.wasmI32ModuleFrom(code, code, [prefix, state[0] - prefix], [2, 16, 127, 1, 126]);
+    value size = encoding.wasmI32ModuleFrom(code, code, [prefix, state[0] - prefix], [2, 16, 127, 1 + 13 * wide, 126]);
     select size < 0 { true => { give -5009; } }
     wasmFile.saveOctets(path, code, 0, size);
     give 0;

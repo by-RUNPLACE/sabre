@@ -128,7 +128,7 @@ function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [i
     $bytes = [IO.File]::ReadAllBytes($image)
     Check ($bytes.Length -ge $minimumBytes) "wasm32 $name did not produce the expected module size"
     Check ([BitConverter]::ToString($bytes, 0, 8) -ceq '00-61-73-6D-01-00-00-00') "wasm32 $name module header"
-    Check ([BitConverter]::ToString($bytes) -cmatch '02-10-7F-01-7E-03-7F') "wasm32 $name local groups and runtime loop"
+    Check ([BitConverter]::ToString($bytes) -cmatch '02-10-7F-(01|0E)-7E-03-7F') "wasm32 $name local groups and runtime loop"
     Verify-Wasm $name $image $expected
 }
 
@@ -172,6 +172,7 @@ try {
     $character = Join-Path $root 'examples/stage0/native_entry_char.sabre'
     $unsigned = Join-Path $root 'examples/stage0/native_entry_unsigned.sabre'
     $narrow = Join-Path $root 'examples/stage0/native_entry_narrow.sabre'
+    $wide = Join-Path $root 'examples/stage0/native_entry_wide.sabre'
     $threeBytes = [char]0x7BB1
     $fourBytes = [char]::ConvertFromUtf32(0x1F9EA)
     $overflow = Join-Path $scratch 'overflow.sabre'
@@ -309,6 +310,42 @@ try {
         @{ Name = 'u16-extended-slot'; Expected = 42; Body = 'value a = 1; value b = 2; value c = 3; value d = 4; change n: U16 = 0xAA00; n >>= 10; give n as I32;' }
         @{ Name = 'narrow-unsigned-negation'; Expected = 5; WasmResult = 'trap'; Body = 'value n: U8 = 2; value invalid = -n; give 42;' }
         @{ Name = 'narrow-unsigned-zero-pattern'; Expected = 42; Body = 'value n: U8 = 0; select n { -0 => { give 42; } _ => { give 0; } }' }
+        @{ Name = 'i64-minimum-literal'; Expected = 42; Body = 'value n: I64 = -9223372036854775808; give ((n + 42) as I32);' }
+        @{ Name = 'i64-context-order'; Expected = 42; Body = 'value n: I64 = 0x10000002a; repeat 4294967296 < n && n <= 4294967338 { give 42; } give 0;' }
+        @{ Name = 'i64-signed-widening'; Expected = 42; Body = 'value n: I16 = -7; value w = n as I64; repeat w == -7 { give 42; } give 0;' }
+        @{ Name = 'i64-unsigned-widening'; Expected = 42; Body = 'value n: U32 = 0xffffffff; value w = n as I64; repeat w == 4294967295 { give 42; } give 0;' }
+        @{ Name = 'i64-signed-multiply'; Expected = 42; Body = 'change n: I64 = -4294967296; n *= -42; give ((n >> 32) as I32);' }
+        @{ Name = 'i64-multiply-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: I64 = -9223372036854775808; n *= -1; give 42;' }
+        @{ Name = 'i64-multiply-zero'; Expected = 42; Body = 'change n: I64 = -9223372036854775808; n *= 0; give (n as I32) + 42;' }
+        @{ Name = 'i64-add-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: I64 = 9223372036854775807; n += 1; give 42;' }
+        @{ Name = 'i64-subtract-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: I64 = -9223372036854775808; n -= 1; give 42;' }
+        @{ Name = 'i64-negate-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'value n: I64 = -9223372036854775808; give (-n) as I32;' }
+        @{ Name = 'i64-negate'; Expected = 42; Body = 'value n: I64 = -180388626432; give ((-n >> 32) as I32);' }
+        @{ Name = 'i64-divide'; Expected = 42; Body = 'value n: I64 = -4294967296; value m = n / 2; give ((m >> 30) as I32) + 44;' }
+        @{ Name = 'i64-divide-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: I64 = -9223372036854775808; n /= -1; give 42;' }
+        @{ Name = 'i64-minimum-remainder'; Expected = 42; Body = 'change n: I64 = -9223372036854775808; n %= -1; give (n as I32) + 42;' }
+        @{ Name = 'i64-remainder-sign'; Expected = 42; Body = 'value n: I64 = -4294967338; give -((n % 4294967296) as I32);' }
+        @{ Name = 'i64-divide-zero'; Expected = 4; WasmResult = 'trap'; Body = 'change n: I64 = 42; n /= 0; give 42;' }
+        @{ Name = 'i64-pattern-minimum'; Expected = 42; Body = 'value n: I64 = -9223372036854775808; select n { -0x8000000000000000 => { give 42; } _ => { give 0; } }' }
+        @{ Name = 'u64-maximum-pattern'; Expected = 42; CoverNotes = 1; Body = 'value n: U64 = 18446744073709551615; select n { 0xffff_ffff_ffff_ffff => { give 42; } 18446744073709551615 => { give 1; } _ => { give 0; } }' }
+        @{ Name = 'u64-pattern-bit-width'; Expected = 42; Body = 'value n: U64 = 2147483648; select n { 2147483648 => { give 42; } _ => { give 0; } }' }
+        @{ Name = 'u64-unsigned-order'; Expected = 42; Body = 'value n: U64 = 0x8000000000000000; repeat n > 0 && n < 18446744073709551615 { give 42; } give 0;' }
+        @{ Name = 'u64-add-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: U64 = 0xffffffffffffffff; n += 1; give 42;' }
+        @{ Name = 'u64-subtract-underflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: U64 = 0; n -= 1; give 42;' }
+        @{ Name = 'u64-positive-high-multiply'; Expected = 42; Body = 'change n: U64 = 6148914691236517205; n *= 3; n >>= 58; give (n as I32) - 21;' }
+        @{ Name = 'u64-multiply-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: U64 = 0x8000000000000000; n *= 2; give 42;' }
+        @{ Name = 'u64-nested-multiply'; Expected = 42; Body = 'value n: U64 = 0x100000002; value r: U64 = 0x200000000 + (n * 21); select r { 0x170000002a => { give 42; } _ => { give 0; } }' }
+        @{ Name = 'u64-divide'; Expected = 42; Body = 'change n: U64 = 0xa800000000000000; n /= 0x0400000000000000; give n as I32;' }
+        @{ Name = 'u64-nested-divide'; Expected = 42; Body = 'value n: U64 = 0xa800000000000000; value r: U64 = 0x100000000 + (n / 0x0400000000000000); select r { 0x10000002a => { give 42; } _ => { give 0; } }' }
+        @{ Name = 'u64-remainder'; Expected = 42; Body = 'value n: U64 = 0x800000000000002a; give ((n % 0x8000000000000000) as I32);' }
+        @{ Name = 'u64-remainder-zero'; Expected = 4; WasmResult = 'trap'; Body = 'value n: U64 = 0; give ((42 % n) as I32);' }
+        @{ Name = 'u64-extended-local-shift'; Expected = 42; Body = 'value a = 0; value b = 0; value c = 0; value d = 0; change n: U64 = 0xa800000000000000; n >>= 58; give n as I32;' }
+        @{ Name = 'u64-count-truncation'; Expected = 42; Body = 'value count: U64 = 0x100000021; change n = 21; n <<= count; give n;' }
+        @{ Name = 'u64-count-extension'; Expected = 42; Body = 'value count: I8 = -61; change n: U64 = 0x1500000000000000; n <<= count; n >>= 58; give n as I32;' }
+        @{ Name = 'u64-narrow-then-sign-extend'; Expected = 42; Body = 'value n: U64 = 0x12340000000000d6; value low = n as I8; value signed = low as I64; give (-signed) as I32;' }
+        @{ Name = 'wide-same-width-reinterpret'; Expected = 42; Body = 'value n: U64 = 0xffffffffffffffff; value signed = n as I64; give (signed as I32) + 43;' }
+        @{ Name = 'u64-complement'; Expected = 42; Body = 'value n: U64 = 0xffffffffffffffd5; give (~n) as I32;' }
+        @{ Name = 'u64-negate-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'value n: U64 = 0x8000000000000000; value invalid = -n; give 42;' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -329,6 +366,7 @@ try {
         Build-Entry $target char-pattern-example $character 42
         Build-Entry $target u32-shift-example $unsigned 42
         Build-Entry $target narrow-shift-example $narrow 42
+        Build-Entry $target wide-shift-example $wide 42
         foreach ($case in $runtimeCases) {
             Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn) -MinimumBytes ([int]$case.MinimumBytes)
         }
@@ -348,6 +386,7 @@ try {
     Build-WasmRuntime 'char-pattern-example' $character '42'
     Build-WasmRuntime 'u32-shift-example' $unsigned '42'
     Build-WasmRuntime 'narrow-shift-example' $narrow '42'
+    Build-WasmRuntime 'wide-shift-example' $wide '42'
     foreach ($case in $runtimeCases) {
         $expected = [string]$case.Expected
         if ($case.WasmResult) { $expected = $case.WasmResult }
@@ -426,6 +465,13 @@ try {
     Reject-Entry 'value n: I8 = 0; select n { -128 => { give 42; } }' 'E3003' '*I8*uncovered value -127*'
     Reject-Entry 'value n: U16 = 0; select n { 0 => { give 42; } }' 'E3003' '*U16*uncovered value 1*'
     Reject-Entry 'value n: U8 = 0; select n { -1 => { give 0; } _ => { give 42; } }' 'E3001'
+    Reject-Entry 'value n: I64 = 9223372036854775808; give 42;' 'E3001'
+    Reject-Entry 'value n: I64 = -9223372036854775809; give 42;' 'E3001'
+    Reject-Entry 'value n: U64 = 18446744073709551616; give 42;' 'E3001'
+    Reject-Entry 'value n: U64 = 0x1ffffffffffffffff; give 42;' 'E3001'
+    Reject-Entry 'value n: I64 = 42; give n;' 'E3001'
+    Reject-Entry 'value n: I64 = 0; select n { -9223372036854775808 => { give 42; } }' 'E3003' '*I64*uncovered value -9223372036854775807*'
+    Reject-Entry 'value n: U64 = 0; select n { 0 => { give 42; } }' 'E3003' '*U64*uncovered value 1*'
     $never = Join-Path $scratch 'defer-never.sabre'
     $neverBin = Join-Path $scratch 'defer-never.bin'
     [IO.File]::WriteAllText($never, 'unit main() -> I32 { change n = 0; defer { repeat { n = 1; } } give 42; }', $utf8)
