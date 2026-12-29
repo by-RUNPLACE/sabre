@@ -94,6 +94,48 @@ routine entryLiteral(ctx, register: I64, number: I64) -> I64 {
     give entryInstruction(ctx, [40, register, number, 0]);
 }
 
+// Local scalar types keep canonical 32-bit register values. Narrow signed
+// values are sign-extended, and narrow unsigned values are zero-extended.
+routine entryIntegerWidth(type: I64) -> I64 {
+    select type {
+        1 => { give 32; }
+        5 => { give 32; }
+        6 => { give 8; }
+        7 => { give 16; }
+        8 => { give 8; }
+        9 => { give 16; }
+        _ => { give 0; }
+    }
+}
+
+routine entryUnsigned(type: I64) -> Bool {
+    give type == 5 || type >= 8;
+}
+
+routine entryIntegerLimit(type: I64) -> I64 {
+    give (1 << (entryIntegerWidth(type) - 1 + entryUnsigned(type))) - 1;
+}
+
+routine entryNormalize(ctx, register: I64, bits: I64, signed: Bool) -> I64 {
+    give entryInstruction(ctx, [56, register, bits, signed]);
+}
+
+routine entryNarrowRange(ctx, type: I64, register: I64) -> I64 {
+    value limit = entryIntegerLimit(type);
+    value unsigned = entryUnsigned(type);
+    select !unsigned {
+        true => {
+            value lower = entryInstruction(ctx, [44, register, -limit - 1, 0]);
+            select lower < 0 { true => { give lower; } }
+            value below = entryOverflow(ctx, 12, 11); // JL / LT
+            select below < 0 { true => { give below; } }
+        }
+    }
+    value upper = entryInstruction(ctx, [44, register, limit, 0]);
+    select upper < 0 { true => { give upper; } }
+    give entryOverflow(ctx, 15 - 8 * unsigned, 12 - 4 * unsigned); // JG / GT or JA / HI
+}
+
 routine entryFindLocal(ctx, name: I64) -> I64 {
     change slot = ctx[4][2] - 1;
     repeat slot >= 0 {
@@ -147,15 +189,17 @@ routine entrySaveLocal(ctx, slot: I64, binding) {
     state[2] = slot + 1;
 }
 
-routine entryDivide(ctx, mode: I64, dst: I64, src: I64) -> I64 {
+routine entryDivide(ctx, mode: I64, registers, type: I64) -> I64 {
     change state = ctx[4];
     select state[5] != 0 { true => { give 0; } }
+    value dst = registers[0];
+    value src = registers[1];
     state[6] = 1;
     value zero = entryInstruction(ctx, [44, src, 0, 0]);
     select zero < 0 { true => { give zero; } }
     value zeroEdge = entryConditionJump(ctx, 4, 0, 1);
     select zeroEdge < 0 { true => { give zeroEdge; } }
-    select mode == 0 {
+    select mode == 0 && type == 1 {
         true => {
             state[3] = 1;
             value safe = entryNewLabel(ctx);
@@ -174,13 +218,38 @@ routine entryDivide(ctx, mode: I64, dst: I64, src: I64) -> I64 {
     give entryInstruction(ctx, [45, mode, dst, src]);
 }
 
-routine entryAlu(ctx, operation: I64, registers, unsigned: Bool) -> I64 {
+routine entryAlu(ctx, operation: I64, registers, type: I64) -> I64 {
     value dst = registers[0];
     value src = registers[1];
+    value bits = entryIntegerWidth(type);
+    value unsigned = entryUnsigned(type);
     select operation >= 9 {
-        true => { give entryInstruction(ctx, [46, operation - 9 + (unsigned && operation == 10), dst, src]); }
+        true => {
+            select bits < 32 {
+                true => {
+                    value masked = entryNormalize(ctx, src, 3 + (bits == 16), false);
+                    select masked < 0 { true => { give masked; } }
+                }
+            }
+            value shifted = entryInstruction(ctx, [46, operation - 9 + (unsigned && operation == 10), dst, src]);
+            select shifted < 0 || bits == 32 || operation == 10 { true => { give shifted; } }
+            give entryNormalize(ctx, dst, bits, !unsigned);
+        }
     }
-    select operation >= 7 { true => { give entryDivide(ctx, operation - 7 + 2 * unsigned, dst, src); } }
+    select operation >= 7 {
+        true => {
+            value divided = entryDivide(ctx, operation - 7 + 2 * unsigned, registers, type);
+            select divided < 0 || bits == 32 || unsigned || operation == 8 { true => { give divided; } }
+            give entryNarrowRange(ctx, type, dst);
+        }
+    }
+    select bits < 32 {
+        true => {
+            value written = entryInstruction(ctx, [42, operation, dst, src]);
+            select written < 0 || (operation >= 2 && operation != 6) { true => { give written; } }
+            give entryNarrowRange(ctx, type, dst);
+        }
+    }
     select unsigned && (operation <= 1 || operation == 6) {
         true => {
             value written = entryInstruction(ctx, [53, operation, dst, src]);
@@ -223,9 +292,13 @@ routine entryUnary(ctx, node, temporary: I64, type: I64) -> I64 {
     select operator == 240 { true => { give -3001; } }
     value operand = node[2];
     value register = temporary; // EAX/ECX/EDX and W0/W1/W2.
-    select type == 1 && operator == 217 && operand != 0 && operand[0] == 2 && operand[1] == 2 {
+    value bits = entryIntegerWidth(type);
+    value unsigned = entryUnsigned(type);
+    select !unsigned && operator == 217 && operand != 0 && operand[0] == 2 && operand[1] == 2 {
         true => {
-            value number = spelling.magnitude(ctx[0], operand[2], 2147483648);
+            value limit = entryIntegerLimit(type) + 1;
+            value number = spelling.boundedMagnitude(ctx[0], operand[2], limit);
+            select number > limit { true => { give -3001; } }
             give entryLiteral(ctx, register, -number);
         }
     }
@@ -234,7 +307,7 @@ routine entryUnary(ctx, node, temporary: I64, type: I64) -> I64 {
     }
     value status = entryExpression(ctx, operand, temporary, type);
     select status < 0 || operator == 216 { true => { give status; } }
-    select type == 5 && operator == 217 {
+    select unsigned && operator == 217 {
         true => {
             value zero = entryInstruction(ctx, [44, register, 0, 0]);
             select zero < 0 { true => { give zero; } }
@@ -244,7 +317,14 @@ routine entryUnary(ctx, node, temporary: I64, type: I64) -> I64 {
     change operation = 0;
     select operator == 241 { true => { operation = 1; } }
     value written = entryInstruction(ctx, [43, operation, register, 0]);
-    select written < 0 || operator == 241 { true => { give written; } }
+    select written < 0 { true => { give written; } }
+    select operator == 241 {
+        true => {
+            select unsigned && bits < 32 { true => { give entryNormalize(ctx, register, bits, false); } }
+            give 0;
+        }
+    }
+    select bits < 32 { true => { give entryNarrowRange(ctx, type, register); } }
     give entryOverflow(ctx, 0, 6);
 }
 
@@ -256,7 +336,7 @@ routine entryExpression(ctx, node, temporary: I64, type: I64) -> I64 {
         1 => { give entryTypedLocal(ctx, node[1], register, type); }
         2 => {
             select node[1] != 2 { true => { give -3001; } }
-            value limit = 2147483647 + 2147483648 * (type == 5);
+            value limit = entryIntegerLimit(type);
             value number = spelling.boundedMagnitude(ctx[0], node[2], limit);
             select number > limit { true => { give -3001; } }
             give entryLiteral(ctx, register, spelling.signedI32(number));
@@ -274,7 +354,7 @@ routine entryExpression(ctx, node, temporary: I64, type: I64) -> I64 {
             select rightType < 0 { true => { give rightType; } }
             value right = entryExpression(ctx, node[3], temporary + 1, rightType);
             select right < 0 { true => { give right; } }
-            give entryAlu(ctx, operation, [register, temporary + 1], type == 5);
+            give entryAlu(ctx, operation, [register, temporary + 1], type);
         }
         24 => { give -3001; } // Unit value where I32 is required.
         25 => { give entryCast(ctx, node, temporary, type); }
@@ -291,7 +371,8 @@ routine entryBoolLiteral(node) -> I64 {
     }
 }
 
-// Value types: I32 (1), Bool (2), Unit (3), Char (4), U32 (5).
+// Value types: I32 (1), Bool (2), Unit (3), Char (4), U32 (5),
+// I8 (6), I16 (7), U8 (8) and U16 (9).
 routine entryAnnotationType(source: Text, start: I64) -> I64 {
     select spelling.entryResultType(source, start) {
         0 => { give 3; }
@@ -300,6 +381,8 @@ routine entryAnnotationType(source: Text, start: I64) -> I64 {
     select spelling.isBool(source, start) { true => { give 2; } }
     select spelling.isChar(source, start) { true => { give 4; } }
     select spelling.isU32(source, start) { true => { give 5; } }
+    value narrow = spelling.narrowType(source, start);
+    select narrow != 0 { true => { give narrow; } }
     give -3001;
 }
 
@@ -343,7 +426,7 @@ routine entryValueType(ctx, node) -> I64 {
 
 routine entryShiftCountType(ctx, node) -> I64 {
     value type = entryValueType(ctx, node);
-    select type < 0 || type == 1 || type == 5 { true => { give type; } }
+    select type < 0 || entryIntegerWidth(type) != 0 { true => { give type; } }
     give -3001;
 }
 
@@ -353,12 +436,13 @@ routine entryCast(ctx, node, temporary: I64, expected: I64) -> I64 {
     value operand = node[1];
     value source = entryValueType(ctx, operand);
     select source < 0 { true => { give source; } }
-    select target == 1 || target == 5 {
+    value targetWidth = entryIntegerWidth(target);
+    select targetWidth != 0 {
         true => {
-            select source == 1 || source == 5 || (source == 4 && target == 5) {
-                true => { give entryTypedValue(ctx, operand, temporary, source); }
-            }
-            give -3001;
+            select entryIntegerWidth(source) == 0 && (source != 4 || target != 5) { true => { give -3001; } }
+            value lowered = entryTypedValue(ctx, operand, temporary, source);
+            select lowered < 0 || targetWidth == 32 || source == target { true => { give lowered; } }
+            give entryNormalize(ctx, temporary, targetWidth, !entryUnsigned(target));
         }
     }
     select target != 4 || source != 5 { true => { give -3001; } }
@@ -475,7 +559,7 @@ routine entryBranch(ctx, condition, destination: I64, temporary: I64) -> I64 {
     value compare = entryInstruction(ctx, [42, 5, temporary, temporary + 1]);
     select compare < 0 { true => { give compare; } }
     // Branch on the inverse of ==, !=, <, <=, >, >=, respectively.
-    select type == 5 {
+    select entryUnsigned(type) {
         true => {
             value x64 = [5, 4, 3, 7, 6, 2][operator - 200];
             value arm = [1, 0, 2, 8, 9, 3][operator - 200];
@@ -488,7 +572,7 @@ routine entryBranch(ctx, condition, destination: I64, temporary: I64) -> I64 {
 }
 
 routine entryTypedValue(ctx, node, temporary: I64, type: I64) -> I64 {
-    select type == 1 || type == 5 { true => { give entryExpression(ctx, node, temporary, type); } }
+    select entryIntegerWidth(type) != 0 { true => { give entryExpression(ctx, node, temporary, type); } }
     select node == 0 { true => { give -3001; } }
     select temporary >= 3 { true => { give -5009; } }
     select node[0] == 25 { true => { give entryCast(ctx, node, temporary, type); } }
@@ -607,7 +691,7 @@ routine entryAssign(ctx, node) -> I64 {
     select ctx[5][slot * 4 + 3] == 0 { true => { give -4004; } }
     value operator = node[1];
     value type = entryLocalType(ctx, slot);
-    select operator != 148 && type != 1 && type != 5 { true => { give -3001; } }
+    select operator != 148 && entryIntegerWidth(type) == 0 { true => { give -3001; } }
     select type == 3 {
         true => {
             value checked = entryCheckUnit(ctx, node[3]);
@@ -639,12 +723,12 @@ routine entryAssign(ctx, node) -> I64 {
             select right < 0 { true => { give right; } }
             value left = entryTransferLocal(ctx, slot, 1, false);
             select left < 0 { true => { give left; } }
-            value updated = entryAlu(ctx, operation, [1, 2], type == 5);
+            value updated = entryAlu(ctx, operation, [1, 2], type);
             select updated < 0 { true => { give updated; } }
             give entryTransferLocal(ctx, slot, 1, true);
         }
     }
-    give entryAlu(ctx, operation, [entryLocalRegister(ctx, slot), 0], type == 5);
+    give entryAlu(ctx, operation, [entryLocalRegister(ctx, slot), 0], type);
 }
 
 // Loop edges carry the intersection of definitely initialized slots along
@@ -743,28 +827,38 @@ routine entryPatternKey(selection, pattern) -> I64 {
         }
     }
     value source = selection[0];
-    select selection[1] == 5 {
-        true => {
-            select pattern[0] != 2 || pattern[1] != 2 { true => { give 2147483652; } }
-            value number = spelling.boundedMagnitude(source, pattern[2], 4294967295);
-            select number > 4294967295 { true => { give 2147483652; } }
-            give spelling.signedI32(number);
-        }
-    }
+    value type = selection[1];
+    value limit = entryIntegerLimit(type);
     select pattern[0] {
         2 => {
             select pattern[1] != 2 { true => { give 2147483652; } }
-            give spelling.magnitude(source, pattern[2], 2147483647);
+            value number = spelling.boundedMagnitude(source, pattern[2], limit);
+            select number > limit { true => { give 2147483652; } }
+            give spelling.signedI32(number);
         }
         4 => {
             value operand = pattern[2];
-            select operand[1] != 2 { true => { give 2147483652; } }
-            value number = spelling.magnitude(source, operand[2], 2147483648);
-            select number <= 2147483648 { true => { give -number; } }
-            give number;
+            select operand == 0 || operand[0] != 2 || operand[1] != 2 { true => { give 2147483652; } }
+            change magnitude = limit + 1;
+            select entryUnsigned(type) { true => { magnitude = 0; } }
+            value number = spelling.boundedMagnitude(source, operand[2], magnitude);
+            select number > magnitude { true => { give 2147483652; } }
+            give -number;
         }
         _ => { give 2147483649; }
     }
+}
+
+routine entryIntegerName(type: I64) -> Text {
+    select type {
+        1 => { give "I32"; }
+        5 => { give "U32"; }
+        6 => { give "I8"; }
+        7 => { give "I16"; }
+        8 => { give "U8"; }
+        9 => { give "U16"; }
+    }
+    give "";
 }
 
 routine entryCoveringArm(selection, first, limit, key: I64) -> I64 {
@@ -801,16 +895,16 @@ routine entryCheckPatterns(selection, first) -> I64 {
             give -3003;
         }
     }
-    change missing = -2147483648;
-    select selection[1] >= 4 { true => { missing = 0; } }
+    value type = selection[1];
+    change missing = 0;
+    select type != 4 && !entryUnsigned(type) { true => { missing = -entryIntegerLimit(type) - 1; } }
     repeat entryCoveringArm(selection, first, 0, missing) != 0 { missing = missing + 1; }
-    select selection[1] == 4 {
+    select type == 4 {
         true => { console.write("E3003: non-exhaustive Char select, uncovered scalar value "); }
         _ => {
-            select selection[1] == 5 {
-                true => { console.write("E3003: non-exhaustive U32 select, uncovered value "); }
-                _ => { console.write("E3003: non-exhaustive I32 select, uncovered value "); }
-            }
+            console.write("E3003: non-exhaustive ");
+            console.write(entryIntegerName(type));
+            console.write(" select, uncovered value ");
         }
     }
     console.write(missing);

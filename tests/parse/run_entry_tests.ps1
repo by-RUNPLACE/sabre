@@ -171,6 +171,7 @@ try {
     $cleanup = Join-Path $root 'examples/stage0/native_entry_defer.sabre'
     $character = Join-Path $root 'examples/stage0/native_entry_char.sabre'
     $unsigned = Join-Path $root 'examples/stage0/native_entry_unsigned.sabre'
+    $narrow = Join-Path $root 'examples/stage0/native_entry_narrow.sabre'
     $threeBytes = [char]0x7BB1
     $fourBytes = [char]::ConvertFromUtf32(0x1F9EA)
     $overflow = Join-Path $scratch 'overflow.sabre'
@@ -283,6 +284,31 @@ try {
         @{ Name = 'u32-char-over-maximum'; Expected = 7; WasmResult = 'trap'; Body = 'value scalar: U32 = 0x110000; value invalid = scalar as Char; give 42;' }
         @{ Name = 'u32-char-high-bit'; Expected = 7; WasmResult = 'trap'; Body = 'value scalar: U32 = 0xFFFFFFFF; value invalid = scalar as Char; give 42;' }
         @{ Name = 'u32-char-short-circuit'; Expected = 42; Body = "value invalid: U32 = 0xd800; repeat true || (invalid as Char) == 'a' { give 42; } give 0;" }
+        @{ Name = 'i8-minimum-literal'; Expected = 42; Body = 'value n: I8 = -0x80; give (n as I32) + 170;' }
+        @{ Name = 'i8-signed-order'; Expected = 42; Body = 'value n: I8 = -1; repeat n < 0 && -128 <= n { give 42; } give 0;' }
+        @{ Name = 'i8-shift-signed'; Expected = 42; Body = 'value n: I8 = -86; give ((n >> -7) as I32) + 85;' }
+        @{ Name = 'i8-subtract-underflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: I8 = -128; n -= 1; give 42;' }
+        @{ Name = 'i8-division-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: I8 = -128; n /= -1; give 42;' }
+        @{ Name = 'i8-minimum-remainder'; Expected = 42; Body = 'value n: I8 = -128; give ((n % -1) as I32) + 42;' }
+        @{ Name = 'i8-narrow-cast'; Expected = 42; Body = 'value n: U16 = 0xffea; value s = n as I8; give -(s as I32) + 20;' }
+        @{ Name = 'i16-left-shift-wrap'; Expected = 42; Body = 'value n: I16 = 0x4015; give ((n << 1) as I32) + 32768;' }
+        @{ Name = 'i16-add-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: I16 = 32767; n += 1; give 42;' }
+        @{ Name = 'i16-negation-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'value n: I16 = -32768; give (-n) as I32;' }
+        @{ Name = 'i16-narrow-cast'; Expected = 42; Body = 'value n: U32 = 0xFFFFFFFF; value s = n as I16; give (s as I32) + 43;' }
+        @{ Name = 'u8-add-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: U8 = 255; n += 1; give 42;' }
+        @{ Name = 'u8-complement'; Expected = 42; Body = 'value n: U8 = 213; give (~n) as I32;' }
+        @{ Name = 'u8-inferred-cast-width'; Expected = 42; Body = 'value k = 300 as U8; value result = k - 2; give result as I32;' }
+        @{ Name = 'u8-count-from-u16'; Expected = 42; Body = 'value count: U16 = 18; change n: U8 = 168; n >>= count; give n as I32;' }
+        @{ Name = 'u8-pattern-coverage'; Expected = 42; CoverNotes = 1; Body = 'value n: U8 = 255; select n { 255 => { give 42; } 0xff => { give 0; } _ => { give 1; } }' }
+        @{ Name = 'i16-pattern-binding'; Expected = 42; Body = 'value n: I16 = -32768; select n { 0 => { give 0; } result => { give (result as I32) + 32810; } }' }
+        @{ Name = 'u16-unsigned-order'; Expected = 42; Body = 'value n: U16 = 65535; repeat 32767 < n && n <= 65535 { give 42; } give 0;' }
+        @{ Name = 'u16-valid-high-product'; Expected = 42; Body = 'change n: U16 = 21845; n *= 3; n >>= 10; give (n as I32) - 21;' }
+        @{ Name = 'u16-multiply-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: U16 = 65535; n *= n; give 42;' }
+        @{ Name = 'u16-subtract-underflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: U16 = 0; n -= 1; give 42;' }
+        @{ Name = 'u16-divide'; Expected = 42; Body = 'change n: U16 = 65520; n /= 1560; give n as I32;' }
+        @{ Name = 'u16-extended-slot'; Expected = 42; Body = 'value a = 1; value b = 2; value c = 3; value d = 4; change n: U16 = 0xAA00; n >>= 10; give n as I32;' }
+        @{ Name = 'narrow-unsigned-negation'; Expected = 5; WasmResult = 'trap'; Body = 'value n: U8 = 2; value invalid = -n; give 42;' }
+        @{ Name = 'narrow-unsigned-zero-pattern'; Expected = 42; Body = 'value n: U8 = 0; select n { -0 => { give 42; } _ => { give 0; } }' }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -302,6 +328,7 @@ try {
         Build-Entry $target defer-stop-initializes $cleanup 42
         Build-Entry $target char-pattern-example $character 42
         Build-Entry $target u32-shift-example $unsigned 42
+        Build-Entry $target narrow-shift-example $narrow 42
         foreach ($case in $runtimeCases) {
             Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn) -MinimumBytes ([int]$case.MinimumBytes)
         }
@@ -320,6 +347,7 @@ try {
     Build-WasmRuntime 'defer-stop-initializes' $cleanup '42'
     Build-WasmRuntime 'char-pattern-example' $character '42'
     Build-WasmRuntime 'u32-shift-example' $unsigned '42'
+    Build-WasmRuntime 'narrow-shift-example' $narrow '42'
     foreach ($case in $runtimeCases) {
         $expected = [string]$case.Expected
         if ($case.WasmResult) { $expected = $case.WasmResult }
@@ -388,6 +416,16 @@ try {
     Reject-Entry 'value n: U32 = 0; select n { 0 => { give 42; } }' 'E3003' '*U32*uncovered value 1*'
     Reject-Entry 'value n: U32 = 0; select n { 4294967296 => { give 0; } _ => { give 42; } }' 'E3001'
     Reject-Entry 'change n: U32; n *= 1; give n as I32;' 'E4024' -Wasm
+    Reject-Entry 'value n: I8 = -129; give 42;' 'E3001'
+    Reject-Entry 'value n: I8 = 128; give 42;' 'E3001'
+    Reject-Entry 'value n: I16 = 32768; give 42;' 'E3001'
+    Reject-Entry 'value n: U8 = 256; give 42;' 'E3001'
+    Reject-Entry 'value n: U16 = 65536; give 42;' 'E3001'
+    Reject-Entry 'value n: I8 = 1; value k: U8 = 1; give (n + k) as I32;' 'E3001'
+    Reject-Entry "value n: U16 = 65; repeat (n as Char) == 'A' { give 42; } give 0;" 'E3001'
+    Reject-Entry 'value n: I8 = 0; select n { -128 => { give 42; } }' 'E3003' '*I8*uncovered value -127*'
+    Reject-Entry 'value n: U16 = 0; select n { 0 => { give 42; } }' 'E3003' '*U16*uncovered value 1*'
+    Reject-Entry 'value n: U8 = 0; select n { -1 => { give 0; } _ => { give 42; } }' 'E3001'
     $never = Join-Path $scratch 'defer-never.sabre'
     $neverBin = Join-Path $scratch 'defer-never.bin'
     [IO.File]::WriteAllText($never, 'unit main() -> I32 { change n = 0; defer { repeat { n = 1; } } give 42; }', $utf8)

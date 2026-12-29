@@ -34,6 +34,13 @@ function Build-Object([string]$target, [int]$machine, [string]$name, [string]$so
         }
     } elseif ($name -eq 'large') {
         Check ($code.Length -gt 511) "$target compiler output must exceed the former native limit"
+    } elseif ($name -eq 'narrow') {
+        if ($machine -eq 16777223) {
+            Check ($hex -cmatch '4083E007.*41D3E8') "$target expected an 8-bit shift-count mask"
+        } else {
+            $words = for ($i = 0; $i -lt $code.Length; $i += 4) { [BitConverter]::ToUInt32($code, $i) }
+            Check (($words -contains 0x53000800) -and ($words -contains 0x1AC02529)) "$target expected an 8-bit shift-count mask"
+        }
     } elseif ($machine -eq 16777223) {
         Check ($hex -cmatch '0F8E' -and $hex -cmatch 'E9[0-9A-F]{6}FF') "$target loop guards and backward jump"
     } else {
@@ -68,6 +75,7 @@ try {
     $sample = Join-Path $root 'examples/stage0/native_entry.sabre'
     $loop = Join-Path $root 'examples/stage0/native_entry_loop.sabre'
     $unsigned = Join-Path $root 'examples/stage0/native_entry_unsigned.sabre'
+    $narrow = Join-Path $root 'examples/stage0/native_entry_narrow.sabre'
     $large = Join-Path $scratch 'large.sabre'
     [IO.File]::WriteAllText($large, ('unit main() -> I32 { change n = -34;' + (' n += 2;' * 38) + ' give n; }'), $utf8)
     $trap = Join-Path $scratch 'trap.sabre'
@@ -82,6 +90,8 @@ try {
     Build-Object 'aarch64-macos' 16777228 'unsigned' $unsigned ''
     Build-Object 'x86_64-macos' 16777223 'large' $large ''
     Build-Object 'aarch64-macos' 16777228 'large' $large ''
+    Build-Object 'x86_64-macos' 16777223 'narrow' $narrow ''
+    Build-Object 'aarch64-macos' 16777228 'narrow' $narrow ''
 
     $inputFile = Join-Path $scratch 'bad.bin'
     $output = Join-Path $scratch 'keep.o'

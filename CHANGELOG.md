@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The entry compiler supports I8, U8, I16 and U16 with contextual literals, checked arithmetic, width-masked shifts, comparisons, casts and patterns. The x64, AArch64 and WebAssembly backends share the same narrow integer rules.
 - The SABRE Mach-O and ELF entry object writers accept 1280 bytes of text on x64 and AArch64. The Linux object linker accepts the larger ELF layout, and macOS inspection fixtures cover compiler-generated code above the old limit.
 - The entry compiler can write 1280 bytes of native code and uses a 4096-byte WebAssembly workspace. A single checked-arithmetic fixture crosses the old output limit on each hosted native target and in an independent WebAssembly engine.
 - The SABRE ELF executable writer packs its file output into little-endian words and accepts raw code up to 4096 bytes. The minimum file size and existing object-link interface are preserved.

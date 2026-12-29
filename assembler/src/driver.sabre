@@ -24,6 +24,7 @@ use sabre.assembler.memory as x64Memory;
 // 53 [operation, dst, src] does checked unsigned add, sub or mul.
 // AArch64 records: 54 [64 * wide move operation + typed dst, imm16, shift];
 // 55 [unsigned, X destination, W left | (W right << 5)] for long multiply.
+// 56 [register, retained bits, signed] extends a truncated word or masks a count.
 // Binary operations: add, sub, and, or, xor, cmp, mul (0..6).
 // Unary operations: checked negation, bitwise complement (0..1).
 // ARM64 multiply compares SMULL with the sign-extended low word, so its
@@ -272,6 +273,12 @@ routine i32InstructionSize(records, index: I64, machine: I64) -> I64 {
                 || !registerFits(c, limit) || (a == 6 && b == c) { true => { give -4; } }
             select machine == 183 { true => { give 4 + 12 * (a == 6); } }
             give 3 + 11 * (a == 6);
+        }
+        56 => {
+            select !registerFits(a, limit) || (c != 0 && c != 1) { true => { give -4; } }
+            select (b == 3 || b == 4) && c == 0 { true => { give 4; } }
+            select b == 8 || b == 16 { true => { give 4; } }
+            give -4;
         }
         _ => { give -4; }
     }
@@ -668,6 +675,22 @@ routine emitX64I32(out, records, index: I64) {
                 _ => { emitX64RegisterAlu(out, 8 + 3 * a, b, src); }
             }
         }
+        56 => {
+            select b < 8 {
+                true => {
+                    appendByte(out, 64 + a / 8);
+                    appendByte(out, 0x83); // AND r/m32, imm8
+                    appendByte(out, 0xE0 + a % 8);
+                    appendByte(out, (1 << b) - 1);
+                }
+                _ => {
+                    appendByte(out, 64 + 5 * (a / 8));
+                    appendByte(out, 0x0F);
+                    appendByte(out, 0xB6 + (b == 16) + 8 * records[index + 3]); // MOVZX / MOVSX
+                    appendByte(out, 0xC0 + 9 * (a % 8));
+                }
+            }
+        }
     }
 }
 
@@ -756,6 +779,10 @@ routine emitArm64I32(out, records, index: I64) {
         55 => {
             value sources = records[index + 3];
             appendWord(out, arm64.encodeLongMultiply(a, b, sources & 31, sources >> 5), 4);
+        }
+        56 => {
+            value opcode = 0x53000000 - (records[index + 3] << 30); // UBFM / SBFM
+            appendWord(out, opcode | ((b - 1) << 10) | (a << 5) | a, 4);
         }
     }
 }

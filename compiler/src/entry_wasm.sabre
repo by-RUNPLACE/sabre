@@ -325,6 +325,22 @@ routine wasmRecord(ctx, index: I64) -> I64 {
             wasmPair(ctx, 0x21, 15 * (1 - a));
         }
         53 => { wasmAlu(ctx, a + 8, b, c); }
+        56 => {
+            wasmGet(ctx, a);
+            select c {
+                true => {
+                    wasmI32(ctx, 32 - b);
+                    wasmByte(ctx, 0x74); // i32.shl
+                    wasmI32(ctx, 32 - b);
+                    wasmByte(ctx, 0x75); // i32.shr_s
+                }
+                _ => {
+                    wasmI32(ctx, (1 << b) - 1);
+                    wasmByte(ctx, 0x71); // i32.and
+                }
+            }
+            wasmSet(ctx, a);
+        }
         _ => { give -5001; }
     }
     give 0;
