@@ -19,7 +19,7 @@ digits. AArch64 immediates may begin with `#`.
 
 | x86-64 | Operands |
 | --- | --- |
-| `mov` | register and immediate, two registers of the same width, or a 64-bit register and a memory address |
+| `mov` | register and immediate, two registers of the same width, or a 32- or 64-bit register and a memory address |
 | `lea` | register and memory address |
 | `add`, `or`, `and`, `sub`, `xor`, `cmp`, `test`, `imul` | two registers of the same width |
 | `div`, `idiv` | one register |
@@ -34,7 +34,7 @@ The corresponding 32-bit registers are `eax ecx edx ebx esp ebp esi edi r8d`
 through `r15d`. The signed I64 range applies to 64-bit `mov` immediates.
 For 32-bit `mov`, literals may range from −2147483648 to 4294967295.
 Memory addresses use `[base]`, `[base + displacement]` or
-`[base - displacement]`. Displacements fit in signed 32 bits. The
+`[base - displacement]`. The base register has 64-bit width. Displacements fit in signed 32 bits. The
 encoder selects the appropriate displacement size and emits a SIB byte
 when the base requires one.
 `jmp8` uses a signed 8-bit displacement. The other branch and call forms
@@ -49,7 +49,8 @@ use signed 32-bit displacements from the end of the instruction.
 | `madd`, `msub` | four data registers of the same width |
 | `smull`, `umull` | one X destination and two W sources |
 | `cmp` | two registers |
-| `ldr`, `str` | register and `[base]` or `[base, #offset]` |
+| `ldr`, `str` | W or X data register and `[base]` or `[base, #offset]` |
+| `ldrb`, `strb`, `ldrh`, `strh` | W data register and `[base]` or `[base, #offset]` |
 | `ldp`, `stp` | two W or two X data registers and a pair address |
 | `b`, `bl` | label |
 | `b.<condition>` | label |
@@ -58,9 +59,14 @@ use signed 32-bit displacements from the end of the instruction.
 | `nop`, `ret` | none |
 
 Registers are `x0` through `x30`. Use `sp` as a load or store base, or
-as a register in the immediate forms of `add` and `sub`. Load and store
-offsets are multiples of eight in the range 0 through 32760. Each
-instruction uses four bytes in little-endian order.
+as a register in the immediate forms of `add` and `sub`. Each instruction
+uses four bytes in little-endian order.
+
+Single-register loads and stores accept `wzr` and `xzr` as data registers.
+Their nonnegative byte offsets are scaled by the access size. The maximum
+offsets are 4095 for bytes, 8190 for halfwords, 16380 for W words and
+32760 for X doublewords. Byte and halfword loads zero-extend to W.
+[Arm LDR](https://support.arm.com/documentation/ddi0602/2025-06/Base-Instructions/LDR--immediate---Load-register--immediate--), [Arm LDRB](https://support.arm.com/documentation/ddi0602/2025-06/Base-Instructions/LDRB--immediate---Load-register-byte--immediate--)
 
 Move-wide, divide, variable shift and rotate, and multiply-add/subtract
 forms also accept `w0` through `w30`. Use `xzr` or `wzr` for the zero register

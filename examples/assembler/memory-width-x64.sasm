@@ -1,0 +1,16 @@
+// Replace the upper word without changing the adjacent lower word.
+lea rsp, [rsp - 16]
+mov r8, 0x123456780000002a
+mov [rsp + 8], r8
+mov r8d, 7
+mov [rsp + 12], r8d
+mov edi, [rsp + 8]
+mov eax, [rsp + 12]
+mov ecx, 7
+cmp eax, ecx
+je done
+mov edi, 0
+done:
+lea rsp, [rsp + 16]
+mov eax, 60
+syscall

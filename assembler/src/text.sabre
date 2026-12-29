@@ -356,6 +356,10 @@ routine armMnemonic(key: I64) -> I64 {
         0x756D756C6C => { give 91; } // umull
         0x737470 => { give 92; } // stp
         0x6C6470 => { give 93; } // ldp
+        0x6C647262 => { give 94; } // ldrb
+        0x73747262 => { give 95; } // strb
+        0x6C647268 => { give 96; } // ldrh
+        0x73747268 => { give 97; } // strh
         _ => { give 0; }
     }
 }
@@ -430,7 +434,7 @@ routine readX64Move(input: AssemblyInput, record) -> I64 {
         true => {
             select readX64Address(input, slot) < 0 || comma(input) == 0 { true => { give -5003; } }
             slot[0] = 15;
-            slot[1] = readRegister(input, 62);
+            slot[1] = readX64DataRegister(input);
             select slot[1] < 0 { true => { give -5003; } }
             give lineEnd(input);
         }
@@ -442,8 +446,8 @@ routine readX64Move(input: AssemblyInput, record) -> I64 {
     skipSpace(input);
     select head(input) == 91 {
         true => {
-            select narrow { true => { give -5003; } }
             slot[0] = 14;
+            slot[1] = first;
             select readX64Address(input, slot) < 0 { true => { give -5003; } }
             give lineEnd(input);
         }
@@ -642,10 +646,19 @@ routine readArmArithmetic(input: AssemblyInput, row, kind: I64) -> I64 {
     give lineEnd(input);
 }
 
-routine readArmMemory(input: AssemblyInput, row) -> I64 {
+routine readArmMemory(input: AssemblyInput, row, kind: I64) -> I64 {
     change slot = row;
-    slot[1] = readRegister(input, 183);
-    select slot[1] < 0 || comma(input) == 0 { true => { give -5003; } }
+    value register = readArmDataRegister(input);
+    select register < 0 || comma(input) == 0 { true => { give -5003; } }
+    change scale = 2 + (register >= 32);
+    select kind >= 94 {
+        true => {
+            select register >= 32 { true => { give -5003; } }
+            scale = (kind - 94) / 2;
+        }
+    }
+    slot[0] = 59;
+    slot[1] = (register & 31) | (scale << 5) | ((kind % 2 == 0) << 7);
     skipSpace(input);
     select head(input) != 91 { true => { give -5003; } }
     advance(input);
@@ -755,14 +768,18 @@ routine armOperands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
         }
         31 => {}
         33 => {}
-        36 => { give readArmMemory(input, record); }
-        37 => { give readArmMemory(input, record); }
+        36 => { give readArmMemory(input, record, kind); }
+        37 => { give readArmMemory(input, record, kind); }
         88 => { give readArmMoveWide(input, record, 0); }
         89 => { give readArmMoveWide(input, record, 2); }
         90 => { give readArmLongMultiply(input, record, 0); }
         91 => { give readArmLongMultiply(input, record, 1); }
         92 => { give readArmPair(input, record, false); }
         93 => { give readArmPair(input, record, true); }
+        94 => { give readArmMemory(input, record, kind); }
+        95 => { give readArmMemory(input, record, kind); }
+        96 => { give readArmMemory(input, record, kind); }
+        97 => { give readArmMemory(input, record, kind); }
         _ => { give readArmRegisters(input, record); }
     }
     select kind == 31 || kind == 33 {

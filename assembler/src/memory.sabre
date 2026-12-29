@@ -1,6 +1,6 @@
 unit sabre.assembler.memory;
 
-// x86-64 64-bit memory-operand encoders. A result is an array of I64 byte
+// x86-64 register-based memory encoders. A result is an array of I64 byte
 // values, lowest address first, like encoder.sabre. The assembler driver
 // uses this unit for register-based addresses. Registers RAX..RDI are 0..7.
 //
@@ -13,8 +13,7 @@ unit sabre.assembler.memory;
 // disp32; disp 0 elsewhere uses mod 00 with no disp bytes. REX is
 // 0x40|W<<3|R<<2|B (R = reg field, B = base). push/pop carry REX.W (valid,
 // 64-bit default unchanged). RIP-relative uses mod 00, rm 101, disp32.
-// Not supported: indexed addressing, 32-bit operand size, segment or
-// address-size overrides.
+// Indexed addressing, segment overrides and address-size overrides are pending.
 
 expose routine regLow(reg: I64) -> I64 { give reg % 8; }
 expose routine regHigh(reg: I64) -> I64 { give reg / 8; }
@@ -48,12 +47,13 @@ expose routine byteAt(n: I64, index: I64) -> I64 {
     }
 }
 
-// Core memory form: REX.W + opcode + ModRM(regField, base) + optional SIB
+// Core memory form: REX + opcode + ModRM(regField, base) + optional SIB
 // + optional displacement. regField is the ModRM reg or an opcode
-// extension (/0 pop, /6 push).
+// extension (/0 pop, /6 push). Bit 4 selects a 32-bit data operand.
+// The base always has 64-bit width.
 expose routine encMem(opcode: I64, regField: I64, base: I64, disp: I64) -> I64 {
     value low = regLow(base);
-    value rexByte = rex(1, regHigh(regField), 0, regHigh(base));
+    value rexByte = rex(regField < 16, regHigh(regField & 15), 0, regHigh(base));
     value mod = memMod(disp, low);
     value mrm = mod * 64 + regLow(regField) * 8 + low;
     value sibByte = 32 + low;

@@ -27,6 +27,8 @@ use sabre.assembler.memory as x64Memory;
 // 56 [register, retained bits, signed] extends a truncated word or masks a count.
 // 57 [register, pop, 0] encodes an x64 stack operation.
 // 58 [operation and address form, registers, offset] encodes an ARM64 pair.
+// 59 [register, scale and load flag packed together, base, offset] encodes
+// an ARM64 unsigned-offset load or store. Records 14/15 use x64 width bit 4.
 // Binary operations: add, sub, and, or, xor, cmp, mul (0..6).
 // Unary operations: checked negation, bitwise complement (0..1).
 // ARM64 multiply compares SMULL with the sign-extended low word, so its
@@ -314,7 +316,7 @@ routine x64Size(records, index: I64) -> I64 {
     select kind >= 14 && kind <= 16 {
         true => {
             value disp = records[index + 3];
-            select registerFits(a, 15) == 0 || registerFits(b, 15) == 0
+            select registerFits(a, 15 + 16 * (kind != 16)) == 0 || registerFits(b, 15) == 0
                 || disp < -2147483648 || disp > 2147483647 { true => { give -4; } }
             value base = b % 8;
             value mode = x64Memory.memMod(disp, base);
@@ -379,6 +381,12 @@ routine arm64Size(records, index: I64) -> I64 {
     select kind == 58 {
         true => {
             select arm64.encodePairMemory(a, b, c) < 0 { true => { give -4; } }
+            give 4;
+        }
+    }
+    select kind == 59 {
+        true => {
+            select arm64.encodeScaledMemory(a, b, c) < 0 { true => { give -4; } }
             give 4;
         }
     }
@@ -797,6 +805,7 @@ routine emitArm64I32(out, records, index: I64) {
             appendWord(out, opcode | ((b - 1) << 10) | (a << 5) | a, 4);
         }
         58 => { appendWord(out, arm64.encodePairMemory(a, b, records[index + 3]), 4); }
+        59 => { appendWord(out, arm64.encodeScaledMemory(a, b, records[index + 3]), 4); }
     }
 }
 

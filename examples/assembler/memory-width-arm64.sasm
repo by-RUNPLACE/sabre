@@ -1,0 +1,20 @@
+// Read adjacent byte, halfword and word values without touching the others.
+sub sp, sp, #16
+movz w1, #0xffff
+movk w1, #0xabcd, #16
+str w1, [sp]
+movz w2, #19
+strb w2, [sp, #4]
+movz w2, #23
+strh w2, [sp, #6]
+ldrb w3, [sp, #4]
+ldrh w4, [sp, #6]
+ldr w5, [sp]
+add x0, x3, x4
+cmp x1, x5
+b.eq done
+movz x0, #0
+done:
+add sp, sp, #16
+movz x8, #93
+svc #0

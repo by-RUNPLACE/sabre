@@ -63,6 +63,18 @@ expose routine encodePairMemory(mode: I64, registers: I64, offset: I64) -> I64 {
     give opcode | (((offset / scale) & 127) << 15) | (second << 10) | (base << 5) | first;
 }
 
+// The data register occupies bits 0..4, scale bits 5..6 and load bit 7.
+expose routine encodeScaledMemory(form: I64, base: I64, offset: I64) -> I64 {
+    select form < 0 || form > 255 || base < 0 || base > 31 { true => { give -1; } }
+    value scale = (form >> 5) & 3;
+    value alignment = 1 << scale;
+    select offset < 0 || offset > 4095 * alignment || offset % alignment != 0 {
+        true => { give -1; }
+    }
+    give 0x39000000 | (scale << 30) | ((form >> 7) << 22) | ((offset / alignment) << 10)
+        | (base << 5) | (form & 31);
+}
+
 // SVC #imm16. Gives -1 for an immediate outside its unsigned field.
 expose routine encodeSvc(immediate: I64) -> I64 {
     select (immediate < 0) + (immediate > 65535) {

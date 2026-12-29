@@ -66,12 +66,14 @@ try {
     Check-Executable 'x86_64' 62 'stack-x64.sasm' '488D6424F049B82A000000000000004C89442408488B7C2408488D64241048B83C000000000000000F05' 'assembler-x64-stack.elf'
     Check-Executable 'x86_64' 62 'arithmetic-x64.sasm' 'B858FFFFFF41B8FCFFFFFF9941F7F84189C1B92000000041D3E141C1C10841C1C90848B8ACFFFFFFFFFFFFFF49B8FEFFFFFFFFFFFFFF489949F7F8410FAFC141BABA0600004429D0BA0000000041B80100000041F7F0C1E80048C1F8004089C7B83C0000000F05' 'assembler-x64-arithmetic.elf'
     Check-Executable 'x86_64' 62 'call-frame-x64.sasm' 'E92E000000554889E54154415549BC130000000000000049BD1700000000000000E806000000415D415C5DC34C89E04C01E8C3E8CDFFFFFF4889C748B83C000000000000000F05' 'assembler-x64-call-frame.elf'
+    Check-Executable 'x86_64' 62 'memory-width-x64.sasm' '488D6424F049B82A000000785634124C8944240841B807000000448944240C408B7C2408408B44240CB9070000004039C80F8405000000BF00000000488D642410B83C0000000F05' 'assembler-x64-memory-width.elf'
     Check-Executable 'aarch64' 183 'exit42-arm64.sasm' '03000014400580D2C0035FD6FEFFFF97A80B80D2010000D4'
     Check-Executable 'aarch64' 183 'conditional-arm64.sasm' '000080D2C10080D2E20080D2230080D2010100B40000028B210003CBC1FFFFB5440580D21F0004EB40000054200080D2A80B80D2010000D4' 'assembler-arm64-conditional.elf'
     Check-Executable 'aarch64' 183 'stack-arm64.sasm' 'FF4300D1410580D2E10700F9E00740F9FF430091A80B80D2010000D4' 'assembler-arm64-stack.elf'
     Check-Executable 'aarch64' 183 'arithmetic-arm64.sasm' '011580D2820080D2230CC21A2408C29A657C029B8694021B6720C61AE724DF9AE728DF1AE02CDF9AA80B80D2010000D4' 'assembler-arm64-arithmetic.elf'
     Check-Executable 'aarch64' 183 'wide-arm64.sasm' 'E1FFBF5241FF9F72E2008052237C229B240580927F0004EB01020054E1FFBF52C1FF9F72237CA29BC400C0D2E4FFBFF244FE9FF27F0004EB010100548546821266B99DD2E6FFBFF2BF0006EB61000054400580D202000014000080D2A80B80D2010000D4' 'assembler-arm64-wide.elf'
     Check-Executable 'aarch64' 183 'call-frame-arm64.sasm' '0F000014FD7BBFA9FD03009103000094FD7BC1A8C0035FD6FF4300D161028052E2028052E10B01292300C0D2E3134129FF4300916000048BC0035FD6F2FFFF97A80B80D2010000D4' 'assembler-arm64-call-frame.elf'
+    Check-Executable 'aarch64' 183 'memory-width-arm64.sasm' 'FF4300D1E1FF9F52A179B572E10300B962028052E2130039E2028052E20F0079E3134039E40F4079E50340B96000048B3F0005EB40000054000080D2FF430091A80B80D2010000D4' 'assembler-arm64-memory-width.elf'
 
     $numbers = Join-Path $scratch 'numbers.sasm'
     $numericSource = "mov r14, -9223372036854775808`r`nmov r15, 0x7fff_ffff_ffff_ffff`rmov r8, 0b10_10`nmov r9, 0o52`nret // final comment"
@@ -99,6 +101,11 @@ try {
     [IO.File]::WriteAllText($pairs, "stp x0, x1, [sp, #-512]`nldp x2, x3, [sp, #504]`nstp wzr, wzr, [sp, #-256]`nldp w0, w30, [x29], #252", $utf8)
     $null = Check-Bytes 'aarch64' $pairs 'E00720A9E28F5FA9FF7F2029A0FBDF28'
     Write-Output 'PASS aarch64 pair offsets at both scaled displacement limits'
+
+    $scaled = Join-Path $scratch 'scaled.sasm'
+    [IO.File]::WriteAllText($scaled, "ldr wzr, [x17, #16380]`nstrb wzr, [x17, #4095]`nldrh w30, [sp, #8190]`nstr xzr, [sp, #32760]", $utf8)
+    $null = Check-Bytes 'aarch64' $scaled '3FFE7FB93FFE3F39FEFF7F79FFFF3FF9'
+    Write-Output 'PASS aarch64 byte, halfword, word and doubleword maximum offsets'
 
     $large = Join-Path $scratch 'large.sasm'
     [IO.File]::WriteAllText($large, ('mov rax, 42' + "`n") * 128, $utf8)
@@ -128,6 +135,7 @@ try {
     Check-Rejection 'x64-shift-count-register' 'x86_64' 'sar eax, dl' 'E5003'
     Check-Rejection 'x64-push-word-width' 'x86_64' 'push r12d' 'E5003'
     Check-Rejection 'x64-pop-memory-operand' 'x86_64' 'pop [rsp]' 'E5003'
+    Check-Rejection 'x64-narrow-move-address-width' 'x86_64' 'mov eax, [esp]' 'E5003'
     Check-Rejection 'register-range' 'aarch64' 'movz x32, #0' 'E5003'
     Check-Rejection 'immediate-range' 'aarch64' 'svc #65536' 'E5003'
     Check-Rejection 'arithmetic-immediate-range' 'aarch64' 'sub sp, sp, #4096' 'E5003'
@@ -152,6 +160,10 @@ try {
     Check-Rejection 'pair-store-writeback-overlap' 'aarch64' 'stp x0, x1, [x1, #-16]!' 'E5003'
     Check-Rejection 'pair-mixed-indexing' 'aarch64' 'stp x0, x1, [sp, #16], #16' 'E5003'
     Check-Rejection 'pair-missing-pre-index-offset' 'aarch64' 'stp x0, x1, [sp]!' 'E5003'
+    Check-Rejection 'byte-data-width' 'aarch64' 'ldrb x0, [sp]' 'E5003'
+    Check-Rejection 'byte-offset-range' 'aarch64' 'strb w1, [sp, #4096]' 'E5003'
+    Check-Rejection 'halfword-offset-alignment' 'aarch64' 'ldrh w1, [sp, #1]' 'E5003'
+    Check-Rejection 'word-offset-range' 'aarch64' 'ldr w1, [sp, #16384]' 'E5003'
     Check-Rejection 'integer-overflow' 'x86_64' 'mov rax, 9223372036854775808' 'E5003'
     Check-Rejection 'binary-digit-range' 'x86_64' 'mov rax, 0b12' 'E5003'
     Check-Rejection 'underscore-position' 'x86_64' 'mov rax, 0x2_' 'E5003'

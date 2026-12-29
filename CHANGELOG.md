@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The assembler supports x64 32-bit register transfers to and from memory, plus AArch64 unsigned-offset byte, halfword, word and doubleword transfers. Tests verify exact scaled offsets and preservation of adjacent bytes.
 - The textual assembler supports register PUSH and POP on x64 and W/X register-pair loads and stores on AArch64, including offset, pre-index and post-index forms. Linux fixtures exercise these instructions across nested calls.
 - The entry compiler supports I8, U8, I16 and U16 with contextual literals, checked arithmetic, width-masked shifts, comparisons, casts and patterns. The x64, AArch64 and WebAssembly backends share the same narrow integer rules.
 - The SABRE Mach-O and ELF entry object writers accept 1280 bytes of text on x64 and AArch64. The Linux object linker accepts the larger ELF layout, and macOS inspection fixtures cover compiler-generated code above the old limit.

@@ -38,3 +38,5 @@ including register-based stack accesses and ARM64 conditional control flow.
 unsigned widening multiplication and 32-bit destination zero extension.
 The two `call-frame` examples use register stack operations and pair
 loads and stores to preserve state across nested calls.
+The two `memory-width` examples verify that stores and loads use the selected
+width and preserve adjacent values.
