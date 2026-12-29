@@ -69,6 +69,7 @@ try {
     Check-Executable 'aarch64' 183 'conditional-arm64.sasm' '000080D2C10080D2E20080D2230080D2010100B40000028B210003CBC1FFFFB5440580D21F0004EB40000054200080D2A80B80D2010000D4' 'assembler-arm64-conditional.elf'
     Check-Executable 'aarch64' 183 'stack-arm64.sasm' 'FF4300D1410580D2E10700F9E00740F9FF430091A80B80D2010000D4' 'assembler-arm64-stack.elf'
     Check-Executable 'aarch64' 183 'arithmetic-arm64.sasm' '011580D2820080D2230CC21A2408C29A657C029B8694021B6720C61AE724DF9AE728DF1AE02CDF9AA80B80D2010000D4' 'assembler-arm64-arithmetic.elf'
+    Check-Executable 'aarch64' 183 'wide-arm64.sasm' 'E1FFBF5241FF9F72E2008052237C229B240580927F0004EB01020054E1FFBF52C1FF9F72237CA29BC400C0D2E4FFBFF244FE9FF27F0004EB010100548546821266B99DD2E6FFBFF2BF0006EB61000054400580D202000014000080D2A80B80D2010000D4' 'assembler-arm64-wide.elf'
 
     $numbers = Join-Path $scratch 'numbers.sasm'
     $numericSource = "mov r14, -9223372036854775808`r`nmov r15, 0x7fff_ffff_ffff_ffff`rmov r8, 0b10_10`nmov r9, 0o52`nret // final comment"
@@ -86,6 +87,11 @@ try {
     [IO.File]::WriteAllText($registers, "mov r15d, 0xffff_ffff`ntest r15d, r15d`nimul r8, r15", $utf8)
     $null = Check-Bytes 'x86_64' $registers '41BFFFFFFFFF4585FF4D0FAFC7'
     Write-Output 'PASS x86_64 register widths, immediate bit patterns, and extended registers'
+
+    $wide = Join-Path $scratch 'wide.sasm'
+    [IO.File]::WriteAllText($wide, "movz x30, #0xabcd, #48`nmovk x30, #0x1234, lsl #32`nmovn wzr, #65535, #16`numull xzr, wzr, w0`nsmull x17, w30, wzr", $utf8)
+    $null = Check-Bytes 'aarch64' $wide 'BE79F5D29E46C2F2FFFFBF12FF7FA09BD17F3F9B'
+    Write-Output 'PASS aarch64 move-wide upper halfwords and long multiplication with zero registers'
 
     Check-Rejection 'unknown-instruction' 'x86_64' 'bogus' 'E5001'
     Check-Rejection 'duplicate-label' 'x86_64' "again:`nnop`nagain:`nret" 'E6003'
@@ -109,6 +115,13 @@ try {
     Check-Rejection 'stack-as-data-register' 'aarch64' 'msub x0, x1, x2, sp' 'E5003'
     Check-Rejection 'missing-accumulator' 'aarch64' 'madd w0, w1, w2' 'E5003'
     Check-Rejection 'invalid-data-register' 'aarch64' 'lslv w31, w1, w2' 'E5003'
+    Check-Rejection 'wide-incompatible-shift' 'aarch64' 'movk w1, #1, lsl #32' 'E5003'
+    Check-Rejection 'wide-unaligned-shift' 'aarch64' 'movz x0, #1, #8' 'E5003'
+    Check-Rejection 'wide-unknown-shift' 'aarch64' 'movn x0, #1, lsr #16' 'E5003'
+    Check-Rejection 'wide-immediate-overflow' 'aarch64' 'movk x0, #65536' 'E5003'
+    Check-Rejection 'wide-stack-register' 'aarch64' 'movz sp, #0' 'E5003'
+    Check-Rejection 'long-multiply-destination-width' 'aarch64' 'smull w0, w1, w2' 'E5003'
+    Check-Rejection 'long-multiply-source-width' 'aarch64' 'umull x0, w1, x2' 'E5003'
     Check-Rejection 'integer-overflow' 'x86_64' 'mov rax, 9223372036854775808' 'E5003'
     Check-Rejection 'binary-digit-range' 'x86_64' 'mov rax, 0b12' 'E5003'
     Check-Rejection 'underscore-position' 'x86_64' 'mov rax, 0x2_' 'E5003'

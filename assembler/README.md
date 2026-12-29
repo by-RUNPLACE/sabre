@@ -32,3 +32,5 @@ of malformed input. CI also runs the ELF examples under the two Linux loaders,
 including register-based stack accesses and ARM64 conditional control flow.
 `examples/assembler/arithmetic-x64.sasm` and `arithmetic-arm64.sasm` exercise
 32-bit and 64-bit register arithmetic, variable shifts and rotation.
+`examples/assembler/wide-arm64.sasm` checks move-wide constants, signed and
+unsigned widening multiplication and 32-bit destination zero extension.

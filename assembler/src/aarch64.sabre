@@ -24,20 +24,25 @@ expose routine encodeNop() -> I64 {
     give 3573751839;
 }
 
-// MOVZ Xd, #imm16, LSL #shift. Gives -1 for an invalid operand.
+// MOVN, MOVZ, MOVK, with the destination width in bit 5.
+expose routine encodeMoveWide(operation: I64, dst: I64, immediate: I64, shift: I64) -> I64 {
+    select operation < 0 || operation > 2 || dst < 0 || dst > 63
+        || immediate < 0 || immediate > 65535 || shift < 0
+        || shift >= 32 + (dst & 32) || shift % 16 != 0 { true => { give -1; } }
+    value opcode = 0x12800000 | ((operation != 0) << 30) | ((operation == 2) << 29);
+    give opcode | ((dst & 32) << 26) | ((shift / 16) << 21) | (immediate << 5) | (dst & 31);
+}
+
 expose routine encodeMovz64(dst: I64, immediate: I64, shift: I64) -> I64 {
-    select (dst < 0) + (dst > 31) + (immediate < 0) + (immediate > 65535) {
-        0 => {}
-        _ => { give -1; }
-    }
-    select shift {
-        0 => {}
-        16 => {}
-        32 => {}
-        48 => {}
-        _ => { give -1; }
-    }
-    give 0xD2800000 + (shift / 16) * 0x200000 + immediate * 32 + dst;
+    select dst < 0 || dst > 31 { true => { give -1; } }
+    give encodeMoveWide(1, 32 + dst, immediate, shift);
+}
+
+// SMULL and UMULL are long multiply-add instructions with XZR as the addend.
+expose routine encodeLongMultiply(unsigned: I64, dst: I64, left: I64, right: I64) -> I64 {
+    select unsigned < 0 || unsigned > 1 || dst < 0 || dst > 31
+        || left < 0 || left > 31 || right < 0 || right > 31 { true => { give -1; } }
+    give 0x9B207C00 | (unsigned << 23) | (right << 16) | (left << 5) | dst;
 }
 
 // SVC #imm16. Gives -1 for an immediate outside its unsigned field.

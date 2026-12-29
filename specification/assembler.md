@@ -41,11 +41,12 @@ use signed 32-bit displacements from the end of the instruction.
 
 | AArch64 | Operands |
 | --- | --- |
-| `movz` | register, unsigned 16-bit immediate and optional shift (`0`, `16`, `32`, `48`) |
+| `movn`, `movz`, `movk` | data register, unsigned 16-bit immediate and optional shift |
 | `mov` | two registers |
 | `add`, `sub` | three registers, or two registers and an unsigned 12-bit immediate |
 | `udiv`, `sdiv`, `lslv`, `lsrv`, `asrv`, `rorv` | three data registers of the same width |
 | `madd`, `msub` | four data registers of the same width |
+| `smull`, `umull` | one X destination and two W sources |
 | `cmp` | two registers |
 | `ldr`, `str` | register and `[base]` or `[base, #offset]` |
 | `b`, `bl` | label |
@@ -59,9 +60,18 @@ as a register in the immediate forms of `add` and `sub`. Load and store
 offsets are multiples of eight in the range 0 through 32760. Each
 instruction uses four bytes in little-endian order.
 
-The divide, variable shift and rotate, and multiply-add/subtract forms also
-accept `w0` through `w30`. Use `xzr` or `wzr` for the zero register in these
-forms. The assembler rejects mixed widths and stack-pointer operands.
+Move-wide, divide, variable shift and rotate, and multiply-add/subtract
+forms also accept `w0` through `w30`. Use `xzr` or `wzr` for the zero register
+in these forms and in long multiplication. The assembler rejects mixed widths
+where the instruction requires equal widths. It rejects stack-pointer operands
+in these forms.
+
+Move-wide shifts may be written as `#shift` or `lsl #shift`. W destinations
+accept 0 or 16. X destinations also accept 32 and 48. An omitted shift is zero.
+`movz` zeroes the other halfwords, `movn` complements the shifted immediate,
+and `movk` replaces a single halfword while keeping the other halfwords.
+`smull` sign-extends both W sources before multiplication. `umull` zero-extends
+both sources. The full product fits in the 64-bit destination.
 
 Branch displacements are signed words measured from the branch
 instruction. `b` and `bl` use a 26-bit displacement. Conditional

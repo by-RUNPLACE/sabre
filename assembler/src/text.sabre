@@ -348,6 +348,10 @@ routine armMnemonic(key: I64) -> I64 {
         0x726F7276 => { give 85; } // rorv
         0x6D616464 => { give 86; } // madd
         0x6D737562 => { give 87; } // msub
+        0x6D6F766E => { give 88; } // movn
+        0x6D6F766B => { give 89; } // movk
+        0x736D756C6C => { give 90; } // smull
+        0x756D756C6C => { give 91; } // umull
         _ => { give 0; }
     }
 }
@@ -553,17 +557,42 @@ routine x64Operands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
     give lineEnd(input);
 }
 
-routine readMovz(input: AssemblyInput, record) -> I64 {
+routine readArmMoveWide(input: AssemblyInput, record, operation: I64) -> I64 {
     change slot = record;
-    slot[1] = readRegister(input, 183);
-    select slot[1] < 0 || comma(input) == 0 || readImmediate(input, 1) == 0 { true => { give -5003; } }
+    value dst = readArmDataRegister(input);
+    select dst < 0 || comma(input) == 0 || readImmediate(input, 1) == 0 { true => { give -5003; } }
+    slot[0] = 54;
+    slot[1] = operation * 64 + dst;
     slot[2] = input.number;
+    slot[3] = 0;
     select comma(input) {
         true => {
+            skipSpace(input);
+            select wordHead(head(input)) {
+                true => {
+                    readName(input);
+                    select nameKey(input) != 0x6C736C { true => { give -5003; } } // lsl
+                }
+            }
             select readImmediate(input, 1) == 0 { true => { give -5003; } }
             slot[3] = input.number;
         }
     }
+    give lineEnd(input);
+}
+
+routine readArmLongMultiply(input: AssemblyInput, row, unsigned: I64) -> I64 {
+    value dst = readArmDataRegister(input);
+    select dst < 32 || !comma(input) { true => { give -5003; } }
+    value left = readArmDataRegister(input);
+    select left < 0 || left >= 32 || !comma(input) { true => { give -5003; } }
+    value right = readArmDataRegister(input);
+    select right < 0 || right >= 32 { true => { give -5003; } }
+    change slot = row;
+    slot[0] = 55;
+    slot[1] = unsigned;
+    slot[2] = dst & 31;
+    slot[3] = left | (right << 5);
     give lineEnd(input);
 }
 
@@ -646,7 +675,7 @@ routine armOperands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
     slot[0] = kind;
     select kind {
         0 => { give -5001; }
-        20 => { give readMovz(input, record); }
+        20 => { give readArmMoveWide(input, record, 1); }
         21 => {
             select readImmediate(input, 1) == 0 { true => { give -5003; } }
             slot[1] = input.number;
@@ -665,6 +694,10 @@ routine armOperands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
         33 => {}
         36 => { give readArmMemory(input, record); }
         37 => { give readArmMemory(input, record); }
+        88 => { give readArmMoveWide(input, record, 0); }
+        89 => { give readArmMoveWide(input, record, 2); }
+        90 => { give readArmLongMultiply(input, record, 0); }
+        91 => { give readArmLongMultiply(input, record, 1); }
         _ => { give readArmRegisters(input, record); }
     }
     select kind == 31 || kind == 33 {

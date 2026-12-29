@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The AArch64 textual assembler encodes MOVN, MOVZ and MOVK for W and X registers and SMULL and UMULL for 32-bit sources with a 64-bit destination. Compiler-generated immediates and checked products use the same encoders.
 - The hand-encoded stage0 interpreter decodes raw two-, three- and four-byte UTF-8 Char literals. It checks for a closing quote after one scalar and matches raw and escaped forms by value. The PE and Linux ELF layouts are unchanged.
 - The entry compiler implements U32 locals, contextual literals, checked arithmetic, unsigned comparison, shifts and pattern matching on x64, AArch64 and WebAssembly. Explicit I32/U32 casts preserve the word bits, and Char/U32 casts validate scalar values. Hosted native code reports invalid casts with exit status 7.
 - The entry compiler supports typed Char locals, Unicode scalar comparisons and Char `select` on x64, AArch64 and WebAssembly. Raw UTF-8 and escaped spellings of the same scalar match the same pattern.

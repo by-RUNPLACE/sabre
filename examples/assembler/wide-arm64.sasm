@@ -1,0 +1,30 @@
+// Check signed and unsigned wide products and W-register zero extension.
+movz w1, #0xffff, lsl #16
+movk w1, #0xfffa
+movz w2, #7
+smull x3, w1, w2
+movn x4, #41
+cmp x3, x4
+b.ne bad
+
+movz w1, #0xffff, #16
+movk w1, #0xfffe
+umull x3, w1, w2
+movz x4, #6, lsl #32
+movk x4, #0xffff, #16
+movk x4, #0xfff2
+cmp x3, x4
+b.ne bad
+
+movn w5, #0x1234
+movz x6, #0xedcb
+movk x6, #0xffff, #16
+cmp x5, x6
+b.ne bad
+movz x0, #42
+b exit
+bad:
+movz x0, #0
+exit:
+movz x8, #93
+svc #0

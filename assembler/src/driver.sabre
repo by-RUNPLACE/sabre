@@ -22,6 +22,8 @@ use sabre.assembler.memory as x64Memory;
 // 52 [store/load, xmm, gpr] moves a 32-bit x64 local between XMM2..XMM5
 // and a temporary general-purpose register.
 // 53 [operation, dst, src] does checked unsigned add, sub or mul.
+// AArch64 records: 54 [64 * wide move operation + typed dst, imm16, shift];
+// 55 [unsigned, X destination, W left | (W right << 5)] for long multiply.
 // Binary operations: add, sub, and, or, xor, cmp, mul (0..6).
 // Unary operations: checked negation, bitwise complement (0..1).
 // ARM64 multiply compares SMULL with the sign-extended low word, so its
@@ -239,6 +241,18 @@ routine arm64Size(records, index: I64) -> I64 {
     select kind == 47 {
         true => {
             select arm64.encodeRegisterArithmetic(a, b, c) < 0 { true => { give -4; } }
+            give 4;
+        }
+    }
+    select kind == 54 {
+        true => {
+            select a < 0 || arm64.encodeMoveWide(a / 64, a & 63, b, c) < 0 { true => { give -4; } }
+            give 4;
+        }
+    }
+    select kind == 55 {
+        true => {
+            select c < 0 || c > 1023 || arm64.encodeLongMultiply(a, b, c & 31, c >> 5) < 0 { true => { give -4; } }
             give 4;
         }
     }
@@ -555,15 +569,15 @@ routine emitArm64I32(out, records, index: I64) {
     value b = records[index + 2];
     select records[index] {
         40 => {
-            appendWord(out, 0x52800000 | ((b & 65535) << 5) | a, 4);
-            appendWord(out, 0x72A00000 | (((b >> 16) & 65535) << 5) | a, 4);
+            appendWord(out, arm64.encodeMoveWide(1, a, b & 65535, 0), 4);
+            appendWord(out, arm64.encodeMoveWide(2, a, (b >> 16) & 65535, 16), 4);
         }
         41 => { appendWord(out, arm64.encodeMovWdWn(a, b), 4); }
         42 => {
             value src = records[index + 3];
             select a == 6 {
                 true => {
-                    appendWord(out, 0x9B207C00 | (src << 16) | (b << 5) | b, 4);
+                    appendWord(out, arm64.encodeLongMultiply(0, b, b, src), 4);
                     appendWord(out, 0x93407C00 | (b << 5) | src, 4);
                     appendWord(out, arm64.encodeCmp64(b, src), 4);
                 }
@@ -589,10 +603,10 @@ routine emitArm64I32(out, records, index: I64) {
                             value low = b & 65535;
                             value high = (b >> 16) & 65535;
                             select low == 0 {
-                                true => { appendWord(out, 0x52A0000D | (high << 5), 4); }
+                                true => { appendWord(out, arm64.encodeMoveWide(1, 13, high, 16), 4); }
                                 _ => {
-                                    appendWord(out, 0x5280000D | (low << 5), 4);
-                                    select high != 0 { true => { appendWord(out, 0x72A0000D | (high << 5), 4); } }
+                                    appendWord(out, arm64.encodeMoveWide(1, 13, low, 0), 4);
+                                    select high != 0 { true => { appendWord(out, arm64.encodeMoveWide(2, 13, high, 16), 4); } }
                                 }
                             }
                             appendWord(out, 0x6B0D001F | (a << 5), 4); // CMP Wa,W13
@@ -623,13 +637,18 @@ routine emitArm64I32(out, records, index: I64) {
             value src = records[index + 3];
             select a == 6 {
                 true => {
-                    appendWord(out, 0x9BA07C00 | (src << 16) | (b << 5) | b, 4); // UMULL
+                    appendWord(out, arm64.encodeLongMultiply(1, b, b, src), 4);
                     appendWord(out, arm64.encodeMovWdWn(src, b), 4);
                     appendWord(out, arm64.encodeCmp64(b, src), 4);
                     appendWord(out, arm64.encodeMovWdWn(b, b), 4);
                 }
                 _ => { appendWord(out, 0x2B000000 | (a << 30) | (src << 16) | (b << 5) | b, 4); }
             }
+        }
+        54 => { appendWord(out, arm64.encodeMoveWide(a / 64, a & 63, b, records[index + 3]), 4); }
+        55 => {
+            value sources = records[index + 3];
+            appendWord(out, arm64.encodeLongMultiply(a, b, sources & 31, sources >> 5), 4);
         }
     }
 }
