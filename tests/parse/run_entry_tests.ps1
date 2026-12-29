@@ -100,9 +100,9 @@ function Reject-Entry([string]$body, [string]$diagnostic, [string]$details = '*'
     Check (-not (Test-Path -LiteralPath $output)) 'rejected source produced entry code'
 }
 
-function Check-Entry([string]$name, [string]$body, [string]$diagnostic, [int]$coverNotes) {
+function Check-Program([string]$name, [string]$program, [string]$diagnostic, [int]$coverNotes) {
     $source = Join-Path $scratch 'checked.sabre'
-    [IO.File]::WriteAllText($source, "unit main() -> I32 { $body }", $utf8)
+    [IO.File]::WriteAllText($source, $program, $utf8)
     $before = @(Get-ChildItem -LiteralPath $scratch -File).Count
     $message = & $seed $frontend check $source
     if ($diagnostic) {
@@ -112,6 +112,10 @@ function Check-Entry([string]$name, [string]$body, [string]$diagnostic, [int]$co
     }
     Check (@(Get-ChildItem -LiteralPath $scratch -File).Count -eq $before) "check $name created output"
     Write-Output "PASS check $name"
+}
+
+function Check-Entry([string]$name, [string]$body, [string]$diagnostic, [int]$coverNotes) {
+    Check-Program $name "unit main() -> I32 { $body }" $diagnostic $coverNotes
 }
 
 function Verify-Wasm([string]$name, [string]$image, [string]$expected) {
@@ -508,6 +512,25 @@ try {
     Check-Entry 'cleanup initializes a binding' 'change n: I64; { defer { n = 42; } } give n as I32;'
     Check-Entry 'dead code still checks types' 'give 42; give false;' 'E3001'
     Check-Entry 'match coverage warning' 'select true { false => { give 0; } true => { give 42; } _ => {} }' -coverNotes 2
+    Check-Program 'forward named calls and Bool result' ([IO.File]::ReadAllText((Join-Path $root 'examples/stage0/check_routines.sabre')))
+    Check-Program 'library without a main' 'unit demo.numbers; expose routine copy(n: U16) -> U16 { give n; }'
+    Check-Program 'self-recursive signature' 'routine count(n: U16) -> U16 { repeat n > 0 { give count(n - 1); } give n; }'
+    Check-Program 'mutually recursive signatures' 'routine even(n: I16) -> Bool { repeat n == 0 { give true; } give odd(n - 1); } routine odd(n: I16) -> Bool { repeat n == 0 { give false; } give even(n - 1); }'
+    Check-Program 'Unit call as statement and return value' 'routine useValue(n: I64) { give; } routine relay() -> Unit { give useValue(42); } unit main() { relay(); }'
+    Check-Program 'named arguments mixed with positionals' 'routine merge(a: I64, b: Bool) -> I64 { give a; } unit main() -> I32 { give merge(b: true, 42) as I32; }'
+    Check-Program 'missing argument' 'routine f(n: I32) -> I32 { give n; } unit main() -> I32 { give f(); }' 'E3028'
+    Check-Program 'extra argument' 'routine f(n: I32) -> I32 { give n; } unit main() -> I32 { give f(42, 1); }' 'E3028'
+    Check-Program 'wrong argument type' 'routine f(n: U64) -> U64 { give n; } unit main() -> I32 { give f(true) as I32; }' 'E3001'
+    Check-Program 'unknown routine' 'unit main() -> I32 { give missing(); }' 'E2001'
+    Check-Program 'argument checking follows source order' 'routine f(a: I32, b: Bool) -> I32 { give a; } unit main() -> I32 { give f(missing, 1); }' 'E2001'
+    Check-Program 'unknown named argument' 'routine f(n: I32) -> I32 { give n; } unit main() -> I32 { give f(other: 42); }' 'E2001'
+    Check-Program 'duplicate named argument' 'routine f(a: I32, b: I32) -> I32 { give a + b; } unit main() -> I32 { give f(a: 1, a: 2); }' 'E2015'
+    Check-Program 'routine shadowed by scalar local' 'routine f() -> I32 { give 42; } unit main() -> I32 { value f = 1; give f(); }' 'E3001'
+    Check-Program 'duplicate routine name' 'routine f() {} routine f() {}' 'E2015'
+    Check-Program 'duplicate parameter name' 'routine f(n: I32, n: I32) {}' 'E2015'
+    Check-Program 'missing return path' 'routine f(n: Bool) -> I32 { repeat n { give 42; } }' 'E3001'
+    Check-Program 'invalid body of an unused routine' 'routine unused() -> Bool { give 42; } unit main() -> I32 { give 0; }' 'E3001'
+    Check-Program 'borrow parameter outside current subset' 'routine f(borrow n: I32) {}' 'E5001'
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
     if ((Split-Path -Parent $resolvedScratch) -eq $tempRoot) {

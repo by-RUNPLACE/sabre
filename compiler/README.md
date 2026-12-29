@@ -75,18 +75,24 @@ the diagnostic identifier and byte offset and exits 1.
 
 ### Semantic checking
 
-`sabrec check <source.sabre>` runs the entry subset's name resolution, type
-checks, pattern coverage and definite-initialization analysis without creating
-an output file. The check accepts 62 live source locals and is independent of
-the register and instruction capacities of the native emitter. Compile-time
-errors exit 1, and checked operations that can trap at runtime are valid source.
+`sabrec check <source.sabre>` resolves names and checks scalar types, calls,
+pattern coverage and definite initialization without creating an output file.
+It accepts 62 live source locals per routine and is independent of the native
+emitter's register and instruction capacities. Compile-time errors exit 1,
+and checked operations that can trap at runtime are valid source.
 
 ```powershell
 bootstrap/stage0/seed.exe sabrec.sabre check examples/stage0/native_entry_wide.sabre
+bootstrap/stage0/seed.exe sabrec.sabre check examples/stage0/check_routines.sabre
 ```
 
-The command currently checks a single `unit main` and emits text diagnostics.
-Module analysis and JSON diagnostics remain pending.
+The checker collects all routine and unit signatures in the file before
+checking bodies. Forward calls, recursive signatures and library files
+without a `main` are valid. It checks value parameters and evaluates argument
+types in source order. Named arguments bind the specified parameter, and
+positional arguments bind the next unused parameter in declaration order.
+Cross-file resolution, generic signatures and JSON diagnostics remain pending.
+The entry emitters currently compile a single unit without source routine calls.
 
 ### Native entry compilation
 

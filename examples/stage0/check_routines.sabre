@@ -1,0 +1,20 @@
+unit sabre.examples.routines;
+
+routine answer() -> U64 {
+    give add(delta: 2, base: 40);
+}
+
+routine add(base: U64, delta: U64) -> U64 {
+    give base + delta;
+}
+
+routine ready() -> Bool {
+    give answer() == 42;
+}
+
+unit main() -> I32 {
+    repeat ready() {
+        give answer() as I32;
+    }
+    give 0;
+}

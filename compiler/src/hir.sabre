@@ -62,22 +62,19 @@ expose routine hir_kind_of(kind: I64) -> I64 {
     give hir_error();
 }
 
-// Entry declarations keep source offsets for names and simple annotations.
-// -1 is absent, -2 is an unsupported type form, and -3 is the type `()`.
-routine lowerDeclaration(kind: I64, node) -> I64 {
-    value name = ast_child1(node);
-    value annotation = ast_child2(node);
-    change typeOffset = -1;
-    select annotation != 0 {
-        true => {
-            typeOffset = -2;
-            select ast_kind(annotation) {
-                1 => { typeOffset = ast_child1(annotation); }
-                51 => { typeOffset = -3; }
-            }
-        }
+// Simple annotations keep their source offset. -1 is absent, -2 is an
+// unsupported type form, and -3 is the type `()`.
+expose routine hir_type_offset(annotation) -> I64 {
+    select annotation == 0 { true => { give -1; } }
+    select ast_kind(annotation) {
+        1 => { give ast_child1(annotation); }
+        51 => { give -3; }
     }
-    give [kind, ast_child1(name), typeOffset, hir_lower(ast_child3(node))];
+    give -2;
+}
+
+routine lowerDeclaration(kind: I64, node) -> I64 {
+    give [kind, ast_child1(ast_child1(node)), hir_type_offset(ast_child2(node)), hir_lower(ast_child3(node))];
 }
 
 // The parser stores arms in reverse. Normalize them to source order here.
@@ -87,6 +84,25 @@ routine lowerArms(arms) -> I64 {
     repeat current != 0 {
         ordered = [hir_arm(), hir_lower(current[2]), hir_lower(current[3]), ordered, current[4]];
         current = current[1];
+    }
+    give ordered;
+}
+
+// Keep call arguments in evaluation order with their optional source names.
+routine lowerArguments(arguments) -> I64 {
+    change current = arguments;
+    change ordered = 0;
+    repeat current != 0 {
+        change argument = ast_child2(current);
+        change name = -1;
+        select ast_kind(argument) == 38 {
+            true => {
+                name = ast_child1(ast_child1(argument));
+                argument = ast_child2(argument);
+            }
+        }
+        ordered = [hir_arg(), hir_lower(argument), name, ordered];
+        current = ast_child1(current);
     }
     give ordered;
 }
@@ -115,7 +131,7 @@ expose routine hir_lower(node: I64) -> I64 {
         1 => { give [hir_binary(), ast_child1(node), hir_lower(ast_child2(node)), hir_lower(ast_child3(node))]; }
     }
     select kind == 30 {
-        1 => { give [hir_call(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; }
+        1 => { give [hir_call(), hir_lower(ast_child1(node)), lowerArguments(ast_child2(node))]; }
     }
     select kind == 31 { 1 => { give [hir_field(), hir_lower(ast_child1(node)), ast_child2(node)]; } }
     select kind == 32 { 1 => { give [hir_index(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; } }
