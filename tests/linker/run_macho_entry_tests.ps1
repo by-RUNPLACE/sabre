@@ -23,6 +23,15 @@ function Build-Object([string]$target, [int]$machine, [string]$name, [string]$so
     $hex = [BitConverter]::ToString($code).Replace('-', '')
     if ($expected) {
         Check ($hex -ceq $expected) "$target $name instructions"
+    } elseif ($name -eq 'unsigned') {
+        if ($machine -eq 16777223) {
+            Check ($hex -cmatch '41D3E8.*0F82.*0F0B') "$target expected SHR, carry branch and UD2"
+        } else {
+            $words = for ($i = 0; $i -lt $code.Length; $i += 4) { [BitConverter]::ToUInt32($code, $i) }
+            Check (($words -contains 0x1AC02529) -and
+                ($words | Where-Object { ($_ -band 0xFF00001F) -eq 0x54000003 }) -and
+                ($words -contains 0xD4200000L)) "$target expected LSRV, borrow branch and BRK"
+        }
     } elseif ($machine -eq 16777223) {
         Check ($hex -cmatch '0F8E' -and $hex -cmatch 'E9[0-9A-F]{6}FF') "$target loop guards and backward jump"
     } else {
@@ -56,6 +65,7 @@ try {
     & (Join-Path $root 'bootstrap/stage0/bundle_macho_linker.ps1') -Output $linker
     $sample = Join-Path $root 'examples/stage0/native_entry.sabre'
     $loop = Join-Path $root 'examples/stage0/native_entry_loop.sabre'
+    $unsigned = Join-Path $root 'examples/stage0/native_entry_unsigned.sabre'
     $trap = Join-Path $scratch 'trap.sabre'
     [IO.File]::WriteAllText($trap, 'unit main() -> I32 { give 2147483647 + 1; }', $utf8)
     Build-Object 'x86_64-macos' 16777223 'return' $sample '48B82A00000000000000C3'
@@ -64,6 +74,8 @@ try {
     Build-Object 'aarch64-macos' 16777228 'trap' $trap '000020D4'
     Build-Object 'x86_64-macos' 16777223 'loop' $loop ''
     Build-Object 'aarch64-macos' 16777228 'loop' $loop ''
+    Build-Object 'x86_64-macos' 16777223 'unsigned' $unsigned ''
+    Build-Object 'aarch64-macos' 16777228 'unsigned' $unsigned ''
 
     $inputFile = Join-Path $scratch 'bad.bin'
     $output = Join-Path $scratch 'keep.o'

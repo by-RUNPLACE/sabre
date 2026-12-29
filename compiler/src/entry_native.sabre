@@ -9,12 +9,12 @@ use sabre.compiler.entry_wasm as wasmBackend;
 
 // ctx = [source, machine, platform, rows, state, locals, result type]
 // state = [rows used, next label, live locals, overflow edge used, init mask,
-//          validation mode, divide-by-zero edge used, defer head, cleanup depth]
-// Labels 0 and 1 are reserved for overflow and divide-by-zero traps.
+//          validation mode, divide-by-zero edge used, defer head, cleanup depth,
+//          invalid-cast edge used]
+// Labels 0..2 are reserved for overflow, divide-by-zero and invalid-cast traps.
 // Validation mode 1 checks covered patterns and their ownership flow without
 // emitting code. Mode 2 validates names and types on other unreachable paths.
-// locals contains [name offset, flags] pairs. Flags store scope, type and
-// mutability as scope * 8 + (type - 1) * 2 + mutable.
+// Locals are [name offset, lexical depth, type, mutable] records.
 // A statement gives 0 if it can fall through, 1 if it terminates, or a
 // negative diagnostic identifier.
 routine entryInstruction(ctx, instruction) -> I64 {
@@ -75,11 +75,18 @@ routine entryConditionJump(ctx, x64: I64, arm: I64, label: I64) -> I64 {
     give entryInstruction(ctx, [10, x64, label, 0]);
 }
 
-routine entryOverflow(ctx, arm: I64) -> I64 {
+routine entryOverflow(ctx, x64: I64, arm: I64) -> I64 {
     change state = ctx[4];
     select state[5] != 0 { true => { give 0; } }
     state[3] = 1;
-    give entryConditionJump(ctx, 0, arm, 0);
+    give entryConditionJump(ctx, x64, arm, 0);
+}
+
+routine entryInvalidCast(ctx, x64: I64, arm: I64) -> I64 {
+    change state = ctx[4];
+    select state[5] != 0 { true => { give 0; } }
+    state[9] = 1;
+    give entryConditionJump(ctx, x64, arm, 2);
 }
 
 routine entryLiteral(ctx, register: I64, number: I64) -> I64 {
@@ -90,7 +97,7 @@ routine entryLiteral(ctx, register: I64, number: I64) -> I64 {
 routine entryFindLocal(ctx, name: I64) -> I64 {
     change slot = ctx[4][2] - 1;
     repeat slot >= 0 {
-        select spelling.sameName(ctx[0], name, ctx[5][slot * 2]) {
+        select spelling.sameName(ctx[0], name, ctx[5][slot * 4]) {
             true => { give slot; }
         }
         slot = slot - 1;
@@ -111,14 +118,14 @@ routine entryIsInitialized(ctx, slot: I64) -> Bool {
 routine entryLocalSlot(ctx, name: I64, depth: I64) -> I64 {
     value old = entryFindLocal(ctx, name);
     value locals = ctx[5];
-    select old >= 0 && locals[old * 2 + 1] / 8 == depth { true => { give -2015; } }
+    select old >= 0 && locals[old * 4 + 1] == depth { true => { give -2015; } }
     value slot = ctx[4][2];
-    select slot >= len(locals) / 2 { true => { give -5009; } }
+    select slot >= len(locals) / 4 { true => { give -5009; } }
     give slot;
 }
 
 routine entryLocalType(ctx, slot: I64) -> I64 {
-    give 1 + ((ctx[5][slot * 2 + 1] >> 1) & 3);
+    give ctx[5][slot * 4 + 2];
 }
 
 routine entryReadSlot(ctx, name: I64, expected: I64) -> I64 {
@@ -129,15 +136,18 @@ routine entryReadSlot(ctx, name: I64, expected: I64) -> I64 {
     give slot;
 }
 
-routine entrySaveLocal(ctx, name: I64, slot: I64, flags: I64) {
+routine entrySaveLocal(ctx, slot: I64, binding) {
     change locals = ctx[5];
     change state = ctx[4];
-    locals[slot * 2] = name;
-    locals[slot * 2 + 1] = flags;
+    value field = slot * 4;
+    locals[field] = binding[0];
+    locals[field + 1] = binding[1];
+    locals[field + 2] = binding[2];
+    locals[field + 3] = binding[3];
     state[2] = slot + 1;
 }
 
-routine entryDivide(ctx, remainder: Bool, dst: I64, src: I64) -> I64 {
+routine entryDivide(ctx, mode: I64, dst: I64, src: I64) -> I64 {
     change state = ctx[4];
     select state[5] != 0 { true => { give 0; } }
     state[6] = 1;
@@ -145,7 +155,7 @@ routine entryDivide(ctx, remainder: Bool, dst: I64, src: I64) -> I64 {
     select zero < 0 { true => { give zero; } }
     value zeroEdge = entryConditionJump(ctx, 4, 0, 1);
     select zeroEdge < 0 { true => { give zeroEdge; } }
-    select !remainder {
+    select mode == 0 {
         true => {
             state[3] = 1;
             value safe = entryNewLabel(ctx);
@@ -161,18 +171,33 @@ routine entryDivide(ctx, remainder: Bool, dst: I64, src: I64) -> I64 {
             select marker < 0 { true => { give marker; } }
         }
     }
-    give entryInstruction(ctx, [45, remainder, dst, src]);
+    give entryInstruction(ctx, [45, mode, dst, src]);
 }
 
-routine entryAlu(ctx, operation: I64, dst: I64, src: I64) -> I64 {
-    select operation >= 9 { true => { give entryInstruction(ctx, [46, operation - 9, dst, src]); } }
-    select operation >= 7 { true => { give entryDivide(ctx, operation == 8, dst, src); } }
+routine entryAlu(ctx, operation: I64, registers, unsigned: Bool) -> I64 {
+    value dst = registers[0];
+    value src = registers[1];
+    select operation >= 9 {
+        true => { give entryInstruction(ctx, [46, operation - 9 + (unsigned && operation == 10), dst, src]); }
+    }
+    select operation >= 7 { true => { give entryDivide(ctx, operation - 7 + 2 * unsigned, dst, src); } }
+    select unsigned && (operation <= 1 || operation == 6) {
+        true => {
+            value written = entryInstruction(ctx, [53, operation, dst, src]);
+            select written < 0 { true => { give written; } }
+            change x64 = 2; // Carry or borrow.
+            change arm = 2 + operation; // CS for addition, CC for subtraction.
+            select operation == 6 { true => { x64 = 5; arm = 1; } } // Nonzero upper product.
+            select ctx[1] == 32 { true => { x64 = 0; } } // Wasm overflow local.
+            give entryOverflow(ctx, x64, arm);
+        }
+    }
     value status = entryInstruction(ctx, [42, operation, dst, src]);
     select status < 0 { true => { give status; } }
     select operation {
-        0 => { give entryOverflow(ctx, 6); } // B.VS after ADDS
-        1 => { give entryOverflow(ctx, 6); } // B.VS after SUBS
-        6 => { give entryOverflow(ctx, 1); } // B.NE after the SMULL range check
+        0 => { give entryOverflow(ctx, 0, 6); } // B.VS after ADDS
+        1 => { give entryOverflow(ctx, 0, 6); } // B.VS after SUBS
+        6 => { give entryOverflow(ctx, 0, 1); } // B.NE after the SMULL range check
         _ => { give 0; }
     }
 }
@@ -193,12 +218,12 @@ routine entryBinaryOperation(operator: I64) -> I64 {
     }
 }
 
-routine entryUnary(ctx, node, temporary: I64) -> I64 {
+routine entryUnary(ctx, node, temporary: I64, type: I64) -> I64 {
     value operator = node[1];
     select operator == 240 { true => { give -3001; } }
     value operand = node[2];
     value register = temporary; // EAX/ECX/EDX and W0/W1/W2.
-    select operator == 217 && operand != 0 && operand[0] == 2 && operand[1] == 2 {
+    select type == 1 && operator == 217 && operand != 0 && operand[0] == 2 && operand[1] == 2 {
         true => {
             value number = spelling.magnitude(ctx[0], operand[2], 2147483648);
             give entryLiteral(ctx, register, -number);
@@ -207,42 +232,52 @@ routine entryUnary(ctx, node, temporary: I64) -> I64 {
     select operator != 216 && operator != 217 && operator != 241 {
         true => { give -5001; }
     }
-    value status = entryExpression(ctx, operand, temporary);
+    value status = entryExpression(ctx, operand, temporary, type);
     select status < 0 || operator == 216 { true => { give status; } }
+    select type == 5 && operator == 217 {
+        true => {
+            value zero = entryInstruction(ctx, [44, register, 0, 0]);
+            select zero < 0 { true => { give zero; } }
+            give entryOverflow(ctx, 5, 1); // Only zero can be negated as U32.
+        }
+    }
     change operation = 0;
     select operator == 241 { true => { operation = 1; } }
     value written = entryInstruction(ctx, [43, operation, register, 0]);
     select written < 0 || operator == 241 { true => { give written; } }
-    give entryOverflow(ctx, 6);
+    give entryOverflow(ctx, 0, 6);
 }
 
-routine entryExpression(ctx, node, temporary: I64) -> I64 {
+routine entryExpression(ctx, node, temporary: I64, type: I64) -> I64 {
     select node == 0 { true => { give -5001; } }
     select temporary >= 3 { true => { give -5009; } }
     value register = temporary;
     select node[0] {
-        1 => {
-            value slot = entryReadSlot(ctx, node[1], 1);
-            select slot < 0 { true => { give slot; } }
-            give entryTransferLocal(ctx, slot, register, false);
-        }
+        1 => { give entryTypedLocal(ctx, node[1], register, type); }
         2 => {
             select node[1] != 2 { true => { give -3001; } }
-            give entryLiteral(ctx, register, spelling.magnitude(ctx[0], node[2], 2147483647));
+            value limit = 2147483647 + 2147483648 * (type == 5);
+            value number = spelling.boundedMagnitude(ctx[0], node[2], limit);
+            select number > limit { true => { give -3001; } }
+            give entryLiteral(ctx, register, spelling.signedI32(number));
         }
-        4 => { give entryUnary(ctx, node, temporary); }
+        4 => { give entryUnary(ctx, node, temporary, type); }
         5 => {
             value op = node[1];
             select op == 160 || op == 168 || (op >= 200 && op <= 205) { true => { give -3001; } }
             value operation = entryBinaryOperation(op);
             select operation < 0 { true => { give -5001; } }
-            value left = entryExpression(ctx, node[2], temporary);
+            value left = entryExpression(ctx, node[2], temporary, type);
             select left < 0 { true => { give left; } }
-            value right = entryExpression(ctx, node[3], temporary + 1);
+            change rightType = type;
+            select operation >= 9 { true => { rightType = entryShiftCountType(ctx, node[3]); } }
+            select rightType < 0 { true => { give rightType; } }
+            value right = entryExpression(ctx, node[3], temporary + 1, rightType);
             select right < 0 { true => { give right; } }
-            give entryAlu(ctx, operation, register, temporary + 1);
+            give entryAlu(ctx, operation, [register, temporary + 1], type == 5);
         }
         24 => { give -3001; } // Unit value where I32 is required.
+        25 => { give entryCast(ctx, node, temporary, type); }
         _ => { give -5001; }
     }
 }
@@ -256,9 +291,21 @@ routine entryBoolLiteral(node) -> I64 {
     }
 }
 
-// A supported expression's result is I32 (1), Bool (2), Unit (3) or Char (4). Each lowering
-// still checks the operand types and resolves and validates local reads.
-routine entryValueType(ctx, node) -> I64 {
+// Value types: I32 (1), Bool (2), Unit (3), Char (4), U32 (5).
+routine entryAnnotationType(source: Text, start: I64) -> I64 {
+    select spelling.entryResultType(source, start) {
+        0 => { give 3; }
+        1 => { give 1; }
+    }
+    select spelling.isBool(source, start) { true => { give 2; } }
+    select spelling.isChar(source, start) { true => { give 4; } }
+    select spelling.isU32(source, start) { true => { give 5; } }
+    give -3001;
+}
+
+// An untyped integer expression gives zero until its context supplies a type.
+// Lowering still verifies both operand types and all local reads.
+routine entryValueHint(ctx, node) -> I64 {
     select node == 0 { true => { give -5001; } }
     select node[0] {
         1 => {
@@ -267,19 +314,70 @@ routine entryValueType(ctx, node) -> I64 {
             give entryLocalType(ctx, slot);
         }
         2 => {
-            select node[1] == 2 { true => { give 1; } }
+            select node[1] == 2 { true => { give 0; } }
             select node[1] == 8 { true => { give 4; } }
             select entryBoolLiteral(node) >= 0 { true => { give 2; } }
             give -3001;
         }
-        4 => { give 1 + (node[1] == 240); }
+        4 => {
+            select node[1] == 240 { true => { give 2; } }
+            give entryValueHint(ctx, node[2]);
+        }
         5 => {
             value op = node[1];
-            give 1 + (op == 160 || op == 168 || (op >= 200 && op <= 205));
+            select op == 160 || op == 168 || (op >= 200 && op <= 205) { true => { give 2; } }
+            value left = entryValueHint(ctx, node[2]);
+            select left != 0 || op == 208 || op == 209 { true => { give left; } }
+            give entryValueHint(ctx, node[3]);
         }
         24 => { give 3; }
+        25 => { give entryAnnotationType(ctx[0], node[2]); }
         _ => { give -5001; }
     }
+}
+
+routine entryValueType(ctx, node) -> I64 {
+    value hint = entryValueHint(ctx, node);
+    give hint + (hint == 0);
+}
+
+routine entryShiftCountType(ctx, node) -> I64 {
+    value type = entryValueType(ctx, node);
+    select type < 0 || type == 1 || type == 5 { true => { give type; } }
+    give -3001;
+}
+
+routine entryCast(ctx, node, temporary: I64, expected: I64) -> I64 {
+    value target = entryAnnotationType(ctx[0], node[2]);
+    select target != expected { true => { give -3001; } }
+    value operand = node[1];
+    value source = entryValueType(ctx, operand);
+    select source < 0 { true => { give source; } }
+    select target == 1 || target == 5 {
+        true => {
+            select source == 1 || source == 5 || (source == 4 && target == 5) {
+                true => { give entryTypedValue(ctx, operand, temporary, source); }
+            }
+            give -3001;
+        }
+    }
+    select target != 4 || source != 5 { true => { give -3001; } }
+    value lowered = entryTypedValue(ctx, operand, temporary, source);
+    select lowered < 0 { true => { give lowered; } }
+    value maximum = entryInstruction(ctx, [44, temporary, 0x10FFFF, 0]);
+    select maximum < 0 { true => { give maximum; } }
+    value tooHigh = entryInvalidCast(ctx, 7, 8); // JA / HI, unsigned comparison.
+    select tooHigh < 0 { true => { give tooHigh; } }
+    value valid = entryNewLabel(ctx);
+    value minimumSurrogate = entryInstruction(ctx, [44, temporary, 0xD800, 0]);
+    select minimumSurrogate < 0 { true => { give minimumSurrogate; } }
+    value lowerScalar = entryConditionJump(ctx, 2, 3, valid); // JB / LO
+    select lowerScalar < 0 { true => { give lowerScalar; } }
+    value maximumSurrogate = entryInstruction(ctx, [44, temporary, 0xDFFF, 0]);
+    select maximumSurrogate < 0 { true => { give maximumSurrogate; } }
+    value surrogate = entryInvalidCast(ctx, 6, 9); // JBE / LS
+    select surrogate < 0 { true => { give surrogate; } }
+    give entryLabel(ctx, valid);
 }
 
 routine entryCheckUnit(ctx, node) -> I64 {
@@ -367,7 +465,8 @@ routine entryBranch(ctx, condition, destination: I64, temporary: I64) -> I64 {
         }
     }
     select operator < 200 || operator > 205 { true => { give -3001; } }
-    value type = entryValueType(ctx, condition[2]);
+    change type = entryValueHint(ctx, condition[2]);
+    select type == 0 { true => { type = entryValueType(ctx, condition[3]); } }
     select type < 0 { true => { give type; } }
     value left = entryTypedValue(ctx, condition[2], temporary, type);
     select left < 0 { true => { give left; } }
@@ -376,15 +475,23 @@ routine entryBranch(ctx, condition, destination: I64, temporary: I64) -> I64 {
     value compare = entryInstruction(ctx, [42, 5, temporary, temporary + 1]);
     select compare < 0 { true => { give compare; } }
     // Branch on the inverse of ==, !=, <, <=, >, >=, respectively.
+    select type == 5 {
+        true => {
+            value x64 = [5, 4, 3, 7, 6, 2][operator - 200];
+            value arm = [1, 0, 2, 8, 9, 3][operator - 200];
+            give entryConditionJump(ctx, x64 ^ whenTrue, arm ^ whenTrue, label);
+        }
+    }
     value x64 = [5, 4, 13, 15, 14, 12][operator - 200];
     value arm = [1, 0, 10, 12, 13, 11][operator - 200];
     give entryConditionJump(ctx, x64 ^ whenTrue, arm ^ whenTrue, label);
 }
 
 routine entryTypedValue(ctx, node, temporary: I64, type: I64) -> I64 {
-    select type == 1 { true => { give entryExpression(ctx, node, temporary); } }
+    select type == 1 || type == 5 { true => { give entryExpression(ctx, node, temporary, type); } }
     select node == 0 { true => { give -3001; } }
     select temporary >= 3 { true => { give -5009; } }
+    select node[0] == 25 { true => { give entryCast(ctx, node, temporary, type); } }
     select type == 3 {
         true => {
             value checked = entryCheckUnit(ctx, node);
@@ -462,19 +569,8 @@ routine entryDeclareLocal(ctx, node, depth: I64) -> I64 {
             select type < 0 { true => { give type; } }
         }
         _ => {
-            select spelling.entryResultType(ctx[0], annotation) {
-                0 => { type = 3; }
-                1 => {}
-                _ => {
-                    select spelling.isBool(ctx[0], annotation) {
-                        true => { type = 2; }
-                        _ => {
-                            select !spelling.isChar(ctx[0], annotation) { true => { give -3001; } }
-                            type = 4;
-                        }
-                    }
-                }
-            }
+            type = entryAnnotationType(ctx[0], annotation);
+            select type < 0 { true => { give type; } }
         }
     }
     change state = ctx[4];
@@ -499,9 +595,7 @@ routine entryDeclareLocal(ctx, node, depth: I64) -> I64 {
             state[4] = state[4] & ~(1 << slot);
         }
     }
-    change flags = depth * 8 + (type - 1) * 2;
-    select node[0] == 17 { true => { flags = flags + 1; } }
-    entrySaveLocal(ctx, name, slot, flags);
+    entrySaveLocal(ctx, slot, [name, depth, type, node[0] == 17]);
     give 0;
 }
 
@@ -510,10 +604,10 @@ routine entryAssign(ctx, node) -> I64 {
     select target == 0 || target[0] != 1 { true => { give -5001; } }
     value slot = entryFindLocal(ctx, target[1]);
     select slot < 0 { true => { give -2001; } }
-    select ctx[5][slot * 2 + 1] % 2 == 0 { true => { give -4004; } }
+    select ctx[5][slot * 4 + 3] == 0 { true => { give -4004; } }
     value operator = node[1];
     value type = entryLocalType(ctx, slot);
-    select operator != 148 && type != 1 { true => { give -3001; } }
+    select operator != 148 && type != 1 && type != 5 { true => { give -3001; } }
     select type == 3 {
         true => {
             value checked = entryCheckUnit(ctx, node[3]);
@@ -523,7 +617,10 @@ routine entryAssign(ctx, node) -> I64 {
         }
     }
     select operator != 148 && !entryIsInitialized(ctx, slot) { true => { give -4024; } }
-    value result = entryTypedValue(ctx, node[3], 0, type);
+    change rightType = type;
+    select operator == 158 || operator == 159 { true => { rightType = entryShiftCountType(ctx, node[3]); } }
+    select rightType < 0 { true => { give rightType; } }
+    value result = entryTypedValue(ctx, node[3], 0, rightType);
     select result < 0 { true => { give result; } }
     select operator == 148 {
         true => {
@@ -542,12 +639,12 @@ routine entryAssign(ctx, node) -> I64 {
             select right < 0 { true => { give right; } }
             value left = entryTransferLocal(ctx, slot, 1, false);
             select left < 0 { true => { give left; } }
-            value updated = entryAlu(ctx, operation, 1, 2);
+            value updated = entryAlu(ctx, operation, [1, 2], type == 5);
             select updated < 0 { true => { give updated; } }
             give entryTransferLocal(ctx, slot, 1, true);
         }
     }
-    give entryAlu(ctx, operation, entryLocalRegister(ctx, slot), 0);
+    give entryAlu(ctx, operation, [entryLocalRegister(ctx, slot), 0], type == 5);
 }
 
 // Loop edges carry the intersection of definitely initialized slots along
@@ -623,8 +720,8 @@ routine entryLoop(ctx, node, depth: I64) -> I64 {
     give 0;
 }
 
-// Pattern keys outside the signed I32 interval represent an irrefutable
-// pattern, an unsupported pattern form, or a type/literal error.
+// Numeric pattern keys are canonical 32-bit words. Out-of-band keys mark
+// irrefutable patterns, unsupported patterns and type or literal errors.
 routine entryPatternKey(selection, pattern) -> I64 {
     select pattern == 0 { true => { give 2147483649; } }
     select pattern[0] == 1 || pattern[0] == 22 { true => { give 2147483648; } }
@@ -646,6 +743,14 @@ routine entryPatternKey(selection, pattern) -> I64 {
         }
     }
     value source = selection[0];
+    select selection[1] == 5 {
+        true => {
+            select pattern[0] != 2 || pattern[1] != 2 { true => { give 2147483652; } }
+            value number = spelling.boundedMagnitude(source, pattern[2], 4294967295);
+            select number > 4294967295 { true => { give 2147483652; } }
+            give spelling.signedI32(number);
+        }
+    }
     select pattern[0] {
         2 => {
             select pattern[1] != 2 { true => { give 2147483652; } }
@@ -697,11 +802,16 @@ routine entryCheckPatterns(selection, first) -> I64 {
         }
     }
     change missing = -2147483648;
-    select selection[1] == 4 { true => { missing = 0; } }
+    select selection[1] >= 4 { true => { missing = 0; } }
     repeat entryCoveringArm(selection, first, 0, missing) != 0 { missing = missing + 1; }
     select selection[1] == 4 {
         true => { console.write("E3003: non-exhaustive Char select, uncovered scalar value "); }
-        _ => { console.write("E3003: non-exhaustive I32 select, uncovered value "); }
+        _ => {
+            select selection[1] == 5 {
+                true => { console.write("E3003: non-exhaustive U32 select, uncovered value "); }
+                _ => { console.write("E3003: non-exhaustive I32 select, uncovered value "); }
+            }
+        }
     }
     console.write(missing);
     console.write("; add a wildcard or binding arm\n");
@@ -724,7 +834,7 @@ routine entryArmBody(ctx, arm, site) -> I64 {
                 }
             }
             entryInitLocal(ctx, slot);
-            entrySaveLocal(ctx, name, slot, (depth + 1) * 8 + (site[1] - 1) * 2);
+            entrySaveLocal(ctx, slot, [name, depth + 1, site[1], false]);
         }
     }
     give entryBlock(ctx, arm[2], depth, site[2]);
@@ -835,7 +945,10 @@ routine entrySelect(ctx, node, depth: I64, activeLoop) -> I64 {
 }
 
 routine entryLocals() -> I64 {
-    give [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    give [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
 }
 
 // A defer entry records the previous registration, its HIR body, the
@@ -910,7 +1023,7 @@ routine entryGive(ctx, node) -> I64 {
         }
         _ => {
             select len(node) != 2 { true => { give -3001; } }
-            result = entryExpression(ctx, node[1], 0);
+            result = entryExpression(ctx, node[1], 0, 1);
         }
     }
     select result < 0 { true => { give result; } }
@@ -1015,7 +1128,7 @@ expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
     select !spelling.isMain(request[1], tree[1]) || type < 0 {
         true => { give -3001; }
     }
-    value state = [0, 2, 0, 0, 0, 0, 0, 0, 0];
+    value state = [0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
     value locals = entryLocals();
     value ctx = [request[1], machine, platform, request[3], state, locals, type];
     value result = entryBlock(ctx, tree[3], 0, 0);
@@ -1038,6 +1151,12 @@ expose routine buildRuntimeEntry(request, machine: I64, platform: I64) -> I64 {
     select state[6] != 0 {
         true => {
             value trap = entryTrap(ctx, 1, 4);
+            select trap < 0 { true => { give trap; } }
+        }
+    }
+    select state[9] != 0 {
+        true => {
+            value trap = entryTrap(ctx, 2, 7);
             select trap < 0 { true => { give trap; } }
         }
     }

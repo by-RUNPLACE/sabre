@@ -169,6 +169,7 @@ try {
     $boolean = Join-Path $root 'examples/stage0/native_entry_bool.sabre'
     $cleanup = Join-Path $root 'examples/stage0/native_entry_defer.sabre'
     $character = Join-Path $root 'examples/stage0/native_entry_char.sabre'
+    $unsigned = Join-Path $root 'examples/stage0/native_entry_unsigned.sabre'
     $threeBytes = [char]0x7BB1
     $fourBytes = [char]::ConvertFromUtf32(0x1F9EA)
     $overflow = Join-Path $scratch 'overflow.sabre'
@@ -254,6 +255,32 @@ try {
         @{ Name = 'char-cleanup-initialization'; Expected = 42; Body = "change marker: Char; { defer { marker = '\0'; } } select marker { '\0' => { give 42; } _ => { give 0; } }" }
         @{ Name = 'char-maximum-scalar'; Expected = 42; Body = "repeat '\u{10ffff}' > '\u{d7ff}' { give 42; } give 0;" }
         @{ Name = 'char-covered-escape'; Expected = 42; CoverNotes = 1; Body = "select 'A' { 'A' => { give 42; } '\u{41}' => { give 1; } _ => { give 0; } }" }
+        @{ Name = 'u32-context-order'; Expected = 42; Body = 'value n: U32 = 2147483652; repeat 2147483651 < n && n > 0 && 2147483652 >= n { give 42; } give 0;' }
+        @{ Name = 'u32-context-arithmetic'; Expected = 42; Body = 'value a: U32 = 0x80000000; value b = 41 + a; give ((b | 2) ^ a) as I32 - 1;' }
+        @{ Name = 'u32-high-multiply'; Expected = 42; Body = 'change n: U32 = 1431655765; n *= 3; n >>= 26; give n as I32 - 21;' }
+        @{ Name = 'u32-add-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: U32 = 0xFFFFFFFF; n += 1; give 42;' }
+        @{ Name = 'u32-subtract-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: U32 = 0; n -= 1; give 42;' }
+        @{ Name = 'u32-multiply-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'change n: U32 = 0xFFFFFFFF; n *= n; give 42;' }
+        @{ Name = 'u32-negate-zero'; Expected = 42; Body = 'value zero: U32 = 0; give (-zero) as I32 + 42;' }
+        @{ Name = 'u32-negate-overflow'; Expected = 5; WasmResult = 'trap'; Body = 'value n: U32 = 1; value bad = -n; give 42;' }
+        @{ Name = 'u32-divide'; Expected = 42; Body = 'change n: U32 = 0xFFFFFFFF; n /= 100000000; give n as I32;' }
+        @{ Name = 'u32-remainder'; Expected = 42; Body = 'value n: U32 = 0x80000000; give ((n % 2147483606) as I32);' }
+        @{ Name = 'u32-divide-zero'; Expected = 4; WasmResult = 'trap'; Body = 'change n: U32 = 42; n /= 0; give 0;' }
+        @{ Name = 'u32-remainder-zero'; Expected = 4; WasmResult = 'trap'; Body = 'value n: U32 = 0; give ((42 % n) as I32);' }
+        @{ Name = 'u32-nested-divide'; Expected = 42; Body = 'value n: U32 = 0xFFFFFFFF; value answer: U32 = 11 + (n / 137000000); give answer as I32;' }
+        @{ Name = 'u32-extended-local'; Expected = 42; Body = 'value a = 1; value b = 2; value c = 3; value d = 4; change n: U32 = 0xFFFFFFFF; n %= 100000000; n >>= 22; give (n as I32) + a + b + c + d + 10;' }
+        @{ Name = 'u32-masked-shift'; Expected = 42; Body = 'value n: U32 = 0xA8000000; value count: U32 = 58; give ((n >> count) as I32);' }
+        @{ Name = 'u32-unsigned-negation-as-cast'; Expected = -1; Body = 'value n = (-1) as U32; give n as I32;' }
+        @{ Name = 'u32-pattern-covered'; Expected = 42; CoverNotes = 1; Body = 'value n: U32 = 0xFFFFFFFF; select n { 4294967295 => { give 42; } 0xFFFFFFFF => { give 1; } _ => { give 0; } }' }
+        @{ Name = 'u32-pattern-binding'; Expected = 42; Body = 'value n: U32 = 0x80000000; select n { bits => { give (bits >> 31) as I32 + 41; } }' }
+        @{ Name = 'u32-char-cast'; Expected = 42; Body = "value scalar = '\u{1f9ea}' as U32; value marker = scalar as Char; repeat marker == '\u{1f9ea}' { give 42; } give 0;" }
+        @{ Name = 'u32-char-maximum'; Expected = 42; Body = "value scalar: U32 = 0x10ffff; repeat (scalar as Char) == '\u{10ffff}' { give 42; } give 0;" }
+        @{ Name = 'u32-char-after-surrogates'; Expected = 42; Body = "value scalar: U32 = 0xe000; repeat (scalar as Char) == '\u{e000}' { give 42; } give 0;" }
+        @{ Name = 'u32-char-surrogate-low'; Expected = 7; WasmResult = 'trap'; Body = 'value scalar: U32 = 0xd800; value invalid = scalar as Char; give 42;' }
+        @{ Name = 'u32-char-surrogate-high'; Expected = 7; WasmResult = 'trap'; Body = 'value scalar: U32 = 0xdfff; value invalid = scalar as Char; give 42;' }
+        @{ Name = 'u32-char-over-maximum'; Expected = 7; WasmResult = 'trap'; Body = 'value scalar: U32 = 0x110000; value invalid = scalar as Char; give 42;' }
+        @{ Name = 'u32-char-high-bit'; Expected = 7; WasmResult = 'trap'; Body = 'value scalar: U32 = 0xFFFFFFFF; value invalid = scalar as Char; give 42;' }
+        @{ Name = 'u32-char-short-circuit'; Expected = 42; Body = "value invalid: U32 = 0xd800; repeat true || (invalid as Char) == 'a' { give 42; } give 0;" }
     )
     foreach ($case in $runtimeCases) {
         $case.Path = Join-Path $scratch ($case.Name + '.sabre')
@@ -272,6 +299,7 @@ try {
         Build-Entry $target bool-select-exhaustive $boolean 42
         Build-Entry $target defer-stop-initializes $cleanup 42
         Build-Entry $target char-pattern-example $character 42
+        Build-Entry $target u32-shift-example $unsigned 42
         foreach ($case in $runtimeCases) {
             Build-Entry $target $case.Name $case.Path $case.Expected -CoverNotes ([int]$case.CoverNotes) -OnlyReturn:([bool]$case.OnlyReturn) -MinimumBytes ([int]$case.MinimumBytes)
         }
@@ -289,6 +317,7 @@ try {
     Build-WasmRuntime 'bool-select-exhaustive' $boolean '42'
     Build-WasmRuntime 'defer-stop-initializes' $cleanup '42'
     Build-WasmRuntime 'char-pattern-example' $character '42'
+    Build-WasmRuntime 'u32-shift-example' $unsigned '42'
     foreach ($case in $runtimeCases) {
         $expected = [string]$case.Expected
         if ($case.WasmResult) { $expected = $case.WasmResult }
@@ -347,6 +376,15 @@ try {
     Reject-Entry "repeat 'A' == 65 { give 42; } give 0;" 'E3001'
     Reject-Entry "change marker: Char = 'A'; marker += 1; give 42;" 'E3001'
     Reject-Entry "select '\0' { '\0' => { give 42; } }" 'E3003' '*Char*uncovered scalar value 1*'
+    Reject-Entry 'value n: U32 = 4294967296; give 42;' 'E3001'
+    Reject-Entry 'value n: U32 = 0xFFFFFFFFFFFFFFFFFFFF; give 42;' 'E3001'
+    Reject-Entry 'value n: U32 = 1; value m: I32 = 1; repeat n == m { give 42; } give 0;' 'E3001'
+    Reject-Entry 'value n: U32 = 1; give (n as Bool) as I32;' 'E3001'
+    Reject-Entry 'value marker = 65 as Char; give 42;' 'E3001'
+    Reject-Entry "give 'A' as I32;" 'E3001'
+    Reject-Entry 'value n: U32 = 0; select n { 0 => { give 42; } }' 'E3003' '*U32*uncovered value 1*'
+    Reject-Entry 'value n: U32 = 0; select n { 4294967296 => { give 0; } _ => { give 42; } }' 'E3001'
+    Reject-Entry 'change n: U32; n *= 1; give n as I32;' 'E4024' -Wasm
     $never = Join-Path $scratch 'defer-never.sabre'
     $neverBin = Join-Path $scratch 'defer-never.bin'
     [IO.File]::WriteAllText($never, 'unit main() -> I32 { change n = 0; defer { repeat { n = 1; } } give 42; }', $utf8)

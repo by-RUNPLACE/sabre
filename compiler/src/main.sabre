@@ -66,7 +66,7 @@ routine emit(source: Text, parsed, machine: I64, platform: I64) -> I32 {
                 0 => { give 0; }
                 -2001 => { console.write("E2001: unknown name in entry expression\n"); }
                 -2015 => { console.write("E2015: duplicate definition in entry scope\n"); }
-                -3001 => { console.write("E3001: invalid type or I32 literal in entry program\n"); }
+                -3001 => { console.write("E3001: invalid type or out-of-range literal in entry program\n"); }
                 -3003 => { give 1; }
                 -4004 => { console.write("E4004: cannot assign to immutable binding\n"); }
                 -4024 => { console.write("E4024: use of uninitialized binding\n"); }

@@ -31,6 +31,7 @@ expose routine hir_arm() -> I64 { give 21; }
 expose routine hir_wildcard() -> I64 { give 22; }
 expose routine hir_scoped() -> I64 { give 23; }
 expose routine hir_unit_value() -> I64 { give 24; }
+expose routine hir_cast() -> I64 { give 25; }
 
 // HIR kind for an AST expression or statement kind, or the error kind 0.
 // A jump (104) maps to 0 here: hir_jump_kind decides stop against skip.
@@ -45,6 +46,7 @@ expose routine hir_kind_of(kind: I64) -> I64 {
     select kind == 32 { 1 => { give hir_index(); } }
     select kind == 33 { 1 => { give hir_arg(); } }
     select kind == 35 { 1 => { give hir_unit_value(); } }
+    select kind == 36 { 1 => { give hir_cast(); } }
     select kind == 100 { 1 => { give hir_stmts(); } }
     select kind == 101 { 1 => { give hir_block(); } }
     select kind == 102 { 1 => { give hir_unit(); } }
@@ -119,6 +121,7 @@ expose routine hir_lower(node: I64) -> I64 {
     select kind == 32 { 1 => { give [hir_index(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; } }
     select kind == 33 { 1 => { give [hir_arg(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; } }
     select kind == 35 { 1 => { give [hir_unit_value()]; } }
+    select kind == 36 { 1 => { give [hir_cast(), hir_lower(ast_child1(node)), ast_child1(ast_child2(node))]; } }
     select kind == 100 { 1 => { give [hir_stmts(), hir_lower(ast_child1(node)), hir_lower(ast_child2(node))]; } }
     select kind == 101 { 1 => { give [hir_block(), hir_lower(ast_child1(node))]; } }
     select kind == 102 { 1 => { give lowerDeclaration(hir_unit(), node); } }

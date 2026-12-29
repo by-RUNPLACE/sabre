@@ -19,7 +19,7 @@ ownership → HIR and SIR → optimization → machine instructions → SABRE
 assembler and linker → target runtime. Stage0's default mode directly
 evaluates source. In native mode it lowers a restricted source subset
 directly to instructions and does its own image layout and branch fixups.
-The SABRE-written entry compiler emits and runs the I32, Bool, Unit and Char subset
+The SABRE-written entry compiler emits and runs the I32, U32, Bool, Unit and Char subset
 on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter.
 
 ## Subsystems
@@ -30,7 +30,7 @@ on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter.
 | stage0 seed (PE32+) | TESTED | 82432-byte (0x14200) hand-encoded PE, image 0x80000, Windows x64 | `bootstrap/stage0/README.md`, built-in exit 46 |
 | stage0 seed (Linux ELF64) | TESTED | 86016-byte ELF image with a hand-encoded x64 host adapter and the shared machine-code seed. Arguments, file I/O, native compilation, assembly and linking passed on Linux x64. | `bootstrap/stage0/linux_x64.hex`, `.github/workflows/bootstrap.yml` |
 | stage0 SABRE Core interpreter | IN DEVELOPMENT | parses `unit`, `routine` declarations with parameters (up to 512 routines, overflow diagnosed), block, `value`/`change` with optional type, assignment, `give` with or without a value, `repeat` in pre-test, post-test (`until`), forever and `item in array` forms with `stop`/`skip` that unwind from nested blocks at once, `select` (first matching arm runs, later arms are skipped; patterns are `_`, integer/Text/Char/`true`/`false`/array literals, identifier bindings scoped to the arm and `Name.Case` variant paths); `defer { ... }` blocks that run LIFO when the scope exits (block end, loop body end, routine return including `give`; 95 pending blocks, a 96th is a parse error); `unsafe { ... }` blocks (parsed and run; no unsafe-only operations exist yet); routine calls with arguments, recursion and a call stack; integer expressions `+ - * / % & | ^ << >>` with the grammar's precedence and parentheses, checked for overflow and zero divisors; unary `- + ! ~`; comparisons `== != < <= > >=` with `Text` compared and ordered lexicographically by content; `as` casts to the 64-bit-or-smaller integer types; short-circuiting `&&`/`||`; `Text` literals with escapes, `Char` literals (Unicode scalar as an integer), basic records (declarations, tagged heap literals, field reads and direct field assignment; up to 4 types and 16 fields), basic variants (declarations, `Name.Case` tagged heap values, payload fields with positional/named construction and payload patterns in select; up to 4 types, 16 cases and 32 fields), contracts (declarations with required/default members and associated types, `extend Type conforms C` with conformance checking, method dispatch with `self`; up to 4 contracts and 16 members), `len(Text)` and `len(array)`, `console.write` (Text or signed integer), `file.save`/`file.read` (Win32 CreateFileA/WriteFile/ReadFile/CloseHandle; `read` returns a heap-backed Text descriptor; Win32 failures print `SABRE: io error` and exit 2), `true`/`false`, `()` unit literal (represented as 0), `//` line comments and nested `/* */` block comments with multi-line sources; array literals, indexing and chained element assignment on a bump-allocated heap with bounds checks; identifiers; 512-entry symbol table with newest-first lookup; parse errors print and exit 1; runtime traps print `SABRE: index out of bounds` (3), `SABRE: division by zero` (4), `SABRE: integer overflow` (5) or `SABRE: heap exhausted` (6). Loads up to 262143 source bytes from a `.sabre` file, including paths with spaces, or uses the built-in source. | 730/730 tests in `tests/stage0/run_tests.ps1`; 196/196 spec cases in `tests/spec/run_spec_tests.ps1`; 30/30 programs in `tests/e2e/run_e2e_tests.ps1` |
-| Native compiler | IN DEVELOPMENT | `seed.exe --native` compiles a restricted I32 subset. The SABRE driver lowers I32 entry programs through HIR and uses the SABRE assembler for arithmetic, loops and exhaustive literal or binding matches on x64 and AArch64. The general resolver, checked IR and code generation remain separate from this driver. | `bootstrap/stage0/README.md`, `compiler/README.md`, `selfhost/` |
+| Native compiler | IN DEVELOPMENT | `seed.exe --native` compiles a restricted I32 subset. The SABRE driver lowers typed entry programs through HIR and uses the SABRE assembler for I32/U32 arithmetic, loops and exhaustive literal or binding matches on x64 and AArch64. The general resolver, checked IR and code generation remain separate from this driver. | `bootstrap/stage0/README.md`, `compiler/README.md`, `selfhost/` |
 | Type checker | IN DEVELOPMENT | Rule and unification units without source-driver integration | `compiler/src/typecheck*.sabre`, `selfhost/typecheck*.sabre` |
 | Ownership / borrow checker | IN DEVELOPMENT | Native I32 locals have definite-initialization checks. State, region and error helpers are separate; a whole-program checker is pending. | `bootstrap/stage0/seed.hex`, `compiler/src/ownership.sabre`, `specification/borrowck.md` |
 | IR and optimizer | IN DEVELOPMENT | AST/HIR/SIR structures, lowering, optimizer and cache helpers. No whole-program lowering or optimizer integration. | `compiler/src/hir.sabre`, `sir_lower.sabre`, `optimizer.sabre`, `incremental.sabre` |
@@ -51,13 +51,14 @@ on x64, ARM64 and WebAssembly. It runs on the stage0 interpreter.
 
 ## Current verification
 
-The SABRE-written entry compiler linked 84 fixtures per native target in
-`tests/parse/run_entry_tests.ps1` and ran the 84 Windows x64 outputs locally.
+The SABRE-written entry compiler linked 111 fixtures per native target in
+`tests/parse/run_entry_tests.ps1` and ran the 111 Windows x64 outputs locally.
 The suite checks machine-code back edges, overflow, scope, first-match order,
 non-exhaustiveness, covered arms, short-circuiting guards, definite
 initialization, signed division and remainder, masked shifts, Bool typing
 and matching, code longer than 336 bytes, nested cleanup, eight live locals,
-Unit entry status, Char escape equivalence and Unicode scalar order,
+Unit entry status, Char escape equivalence and Unicode scalar order, U32
+arithmetic and pattern matching, checked scalar casts,
 and validation of unreachable code without emission.
 [Entry compiler](compiler/README.md#native-entry-compilation)
 
@@ -86,16 +87,16 @@ filling its image metadata.
 [Loader comparison](https://github.com/by-RUNPLACE/sabre/actions/runs/52082937309/job/161044272176)
 Stage0 passed 730 cases, specification 196,
 end-to-end 30, unit 157, compile-fail 37, PE emitter 36, runtime 18, tools 26
-and packages 30. The parse suite checked 168 source units and the parser
+and packages 30. The parse suite checked 170 source units and the parser
 token-stream fixture. The frontend suite passed five groups covering tokens,
 byte spans, lexical failures and file syntax, including the native
 control-flow example, generic declarations and complex patterns.
-The entry suite ran 85 WebAssembly modules covering signed values, traps,
-scoped bindings, loops, pattern matching, cleanup and Char in an independent engine.
+The entry suite ran 112 WebAssembly modules covering signed and unsigned values,
+traps, scoped bindings, loops, pattern matching, cleanup and Char in an independent engine.
 The ELF object suite checked both Linux and both freestanding object variants.
-It linked five Linux test images, including separate leaf-call shims on x64
-and ARM64. The Mach-O entry suite checked six compiler-produced objects,
-including a native loop on each architecture.
+It linked seven Linux test images, including leaf-call shims for loop and
+unsigned programs on x64 and ARM64. The Mach-O entry suite checked eight
+compiler-produced objects, including loop and unsigned programs on each architecture.
 The ELF tests checked headers and assembled entry
 bytes for two machines and rejected partial AArch64 instructions. The textual
 assembler suite passed 38 checks, including branch fixups, register-based
@@ -275,7 +276,7 @@ be accepted by the seed while violating draft typing or ownership rules.
 - [ ] compiler and conformance programs build and run on Windows x64 and ARM64
 - [ ] compiler and conformance programs build and run on Linux x64 and AArch64
 - [ ] compiler emits conforming macOS programs for x64 and ARM64 and they run under the macOS loader
-- [x] I32, Bool, Unit and Char entry programs compile to WebAssembly and run in an engine
+- [x] I32, U32, Bool, Unit and Char entry programs compile to WebAssembly and run in an engine
 - [ ] full-program WebAssembly compilation and runtime conformance
 - [ ] freestanding x64 programs build and run without a hosted runtime
 - [ ] ownership checker rejects and accepts the documented test corpus

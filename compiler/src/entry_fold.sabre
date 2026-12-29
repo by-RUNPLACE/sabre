@@ -34,6 +34,12 @@ expose routine isI32(source: Text, start: I64) -> Bool {
         && octet(source, start + 2) == 50 && !nameByte(octet(source, start + 3));
 }
 
+expose routine isU32(source: Text, start: I64) -> Bool {
+    select start < 0 { true => { give false; } }
+    give octet(source, start) == 85 && octet(source, start + 1) == 51
+        && octet(source, start + 2) == 50 && !nameByte(octet(source, start + 3));
+}
+
 expose routine isBool(source: Text, start: I64) -> Bool {
     select start < 0 { true => { give false; } }
     give octet(source, start) == 66 && octet(source, start + 1) == 111
@@ -81,9 +87,8 @@ routine digit(current: I64) -> I64 {
     give 16;
 }
 
-// Lexer-validated integer spelling. Allow an extra magnitude only for the
-// literal immediately inside unary minus, which can represent I32.min.
-expose routine magnitude(source: Text, start: I64, limit: I64) -> I64 {
+// Lexer-validated integer spelling. A result above limit is out of range.
+expose routine boundedMagnitude(source: Text, start: I64, limit: I64) -> I64 {
     change i = start;
     change radix = 10;
     select octet(source, i) == 48 {
@@ -103,12 +108,18 @@ expose routine magnitude(source: Text, start: I64, limit: I64) -> I64 {
         value next = digit(current);
         select next >= radix { true => { give number; } }
         number = number * radix + next;
-        select number > limit { true => { give 2147483652; } }
+        select number > limit { true => { give limit + 1; } }
         i = i + 1;
     }
 }
 
-routine signedI32(number: I64) -> I64 {
+expose routine magnitude(source: Text, start: I64, limit: I64) -> I64 {
+    value number = boundedMagnitude(source, start, limit);
+    select number > limit { true => { give 2147483652; } }
+    give number;
+}
+
+expose routine signedI32(number: I64) -> I64 {
     value low = number & 0xFFFFFFFF;
     give low - 4294967296 * (low >= 2147483648);
 }
@@ -197,7 +208,8 @@ expose routine foldMain(source: Text, tree, bindings) -> I64 {
         select stmt == 0 { true => { give 2147483650; } }
         select stmt[0] {
             16 => {
-                select isBool(source, stmt[2]) || isChar(source, stmt[2]) || (stmt[2] != -1 && entryResultType(source, stmt[2]) == 0) {
+                select isBool(source, stmt[2]) || isChar(source, stmt[2]) || isU32(source, stmt[2])
+                    || (stmt[2] != -1 && entryResultType(source, stmt[2]) == 0) {
                     true => { give 2147483650; }
                 }
                 select stmt[2] != -1 && !isI32(source, stmt[2]) { true => { give 2147483652; } }

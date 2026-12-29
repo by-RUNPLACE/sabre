@@ -1,0 +1,6 @@
+unit main() -> I32 {
+    change bits: U32 = 0xFFFF_FFFF;
+    bits >>= 26;
+    bits -= 21;
+    give bits as I32;
+}
