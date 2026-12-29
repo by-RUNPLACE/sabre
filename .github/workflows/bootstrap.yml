@@ -312,8 +312,8 @@ jobs:
 
           {
             printf 'unit main() -> I32 { value a=['
-            for ((element = 0; element < 8190; element++)); do printf '1,'; done
-            printf '42]; give a[8190]; }\n'
+            head -c 131070 /dev/zero | tr '\0' 1 | sed 's/1/1,/g'
+            printf '42]; give a[131070]; }\n'
           } > 'seed host/full array.sabre'
           run_expect 42 ./seed-linux 'seed host/full array.sabre'
           run_expect 42 ./seed-linux '../../sabre-source/tests/spec/cases/197_char_raw_unicode.sabre'

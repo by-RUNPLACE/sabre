@@ -30,8 +30,9 @@ $ioZero = Join-Path $ioDir 'zero.txt'
 $ioBig = Join-Path $ioDir 'big.txt'
 $ioHeapPrefix = Join-Path $ioDir 'heap-prefix.txt'
 $ioDesc = Join-Path $ioDir 'desc.txt'
-[IO.File]::WriteAllText($ioBig, ('x' * (65536 - 12)))
-[IO.File]::WriteAllText($ioHeapPrefix, ('x' * (65536 - 8192)))
+$heapBytes = 1048576
+[IO.File]::WriteAllText($ioBig, ('x' * ($heapBytes - 12)))
+[IO.File]::WriteAllText($ioHeapPrefix, ('x' * ($heapBytes - 8192)))
 [IO.File]::WriteAllText($ioDesc, 'D')
 # SABRE Text literals use backslash escapes, so Windows paths embedded in
 # source programs must double every separator.
@@ -263,7 +264,7 @@ $cases = @(
     @{ name = 'heap limit after exact fill'; source = "unit main() -> I32 { $fillHeap value a = [$heap1023]; value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'many arrays over the old heap limit'; source = 'unit main() -> I32 { change i = 0; repeat i < 200 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 0 },
     @{ name = '512-element literal fits the larger heap'; source = "unit main() -> I32 { value a = [$heap512]; give len(a); }"; exit = 512 },
-    @{ name = 'heap limit in repeat'; source = 'unit main() -> I32 { change i = 0; repeat i < 2049 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 6; output = 'SABRE: heap exhausted' },
+    @{ name = 'heap limit in repeat'; source = 'unit main() -> I32 { change i = 0; repeat i < 32769 { value a = [1, 2, 3]; i = i + 1; } give 0; }'; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'array patterns compare by content beyond the old heap boundary'; source = "unit main() -> I32 { $fillHeap value a = [[1], 2]; select a { [[1], 2] => { give 42; } _ => { give 0; } } }"; exit = 42 },
     @{ name = 'heap limit after file.read'; source = "unit main() -> I32 { value t = file.read(`"$ioBigT`"); value b = [1]; give 0; }"; exit = 6; output = 'SABRE: heap exhausted' },
     @{ name = 'reject immutable element assignment'; source = 'unit main() -> I32 { value a = [1]; a[0] = 2; give a[0]; }'; exit = 1; output = 'SABRE: parse error' },
@@ -1004,7 +1005,7 @@ $arg17 = (1..17 | ForEach-Object { "a$_" }) -join ' '
 $main42 = 'unit main() -> I32 { give 42; }'
 $limitProgram = 'routine endOfSource() -> I32 { give 42; } unit main() -> I32 { give endOfSource(); }'
 $maxSource = '/*' + ('x' * (1048575 - $limitProgram.Length - 4)) + '*/' + $limitProgram
-$heap8191 = ('1,' * 8190) + '42'
+$fullHeapArray = ('1,' * 131070) + '42'
 $heap8190 = ('1,' * 8189) + '42'
 $utf8Scalars = [string][char]0xE9 + [char]0x20AC + [char]::ConvertFromUtf32(0x1F600) + [char]::ConvertFromUtf32(0x10FFFF)
 $charTwoBytes = [char]0xE9
@@ -1035,8 +1036,8 @@ $argCases = @(
     @{ name = 'disk source crosses the old 8192-byte boundary'; source = ('/*' + ('x' * 9000) + '/* nested */ tail */' + $main42); args = ''; exit = 42 }
     @{ name = 'routine at end of a 1048575-byte disk source'; source = $maxSource; args = ''; exit = 42 }
     @{ name = '1048576-byte disk source is rejected'; source = ($maxSource + ' '); args = ''; exit = 1; output = 'E5009: stage0 source limit 1048575 bytes' }
-    @{ name = '8191-element array fills heap and supports last-index read'; source = "unit main() -> I32 { value a = [$heap8191]; give a[8190]; }"; args = ''; exit = 42 }
-    @{ name = '8192-element array exceeds heap'; source = "unit main() -> I32 { value a = [$heap8191,1]; give 0; }"; args = ''; exit = 6; output = 'SABRE: heap exhausted' }
+    @{ name = '131071-element array fills heap and supports last-index read'; source = "unit main() -> I32 { value a = [$fullHeapArray]; give a[131070]; }"; args = ''; exit = 42 }
+    @{ name = '131072-element array exceeds heap'; source = "unit main() -> I32 { value a = [$fullHeapArray,1]; give 0; }"; args = ''; exit = 6; output = 'SABRE: heap exhausted' }
     @{ name = 'empty array length at heap frontier'; source = "unit main() -> I32 { value a = [$heap8190]; value empty = []; give len(empty); }"; args = ''; exit = 0 }
     @{ name = 'disk source with embedded NUL is rejected'; source = ($main42 + [char]0 + 'junk'); args = ''; exit = 1; output = 'SABRE: parse error' }
     @{ name = 'empty disk source is an I/O error'; source = ''; args = ''; exit = 2; output = 'SABRE: io error' }
