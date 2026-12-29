@@ -1,0 +1,13 @@
+lea rsp, [rsp - 16]
+mov r8, 0x1234_5678_0000_002a
+movq xmm12, r8
+movq [rsp + 8], xmm12
+movq xmm3, [rsp + 8]
+movq rdi, xmm3
+cmp rdi, r8
+je done
+mov rdi, 0
+done:
+lea rsp, [rsp + 16]
+mov eax, 60
+syscall

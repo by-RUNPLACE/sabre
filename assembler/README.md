@@ -40,3 +40,5 @@ The two `call-frame` examples use register stack operations and pair
 loads and stores to preserve state across nested calls.
 The two `memory-width` examples verify that stores and loads use the selected
 width and preserve adjacent values.
+`examples/assembler/spill-xmm-x64.sasm` checks that `movq` preserves the full
+64-bit value across general-purpose registers, XMM registers and stack memory.

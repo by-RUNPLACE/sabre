@@ -174,6 +174,16 @@ routine readX64DataRegister(input: AssemblyInput) -> I64 {
     give -1;
 }
 
+// MOVQ distinguishes the XMM register file with bit 4 in the operand tag.
+routine readX64QuadRegister(input: AssemblyInput) -> I64 {
+    select !readName(input) { true => { give -1; } }
+    value key = nameKey(input);
+    value digit = (key & 255) - 48;
+    select key >> 8 == 0x786D6D && digit >= 0 && digit <= 9 { true => { give 16 + digit; } }
+    select key >> 8 == 0x786D6D31 && digit >= 0 && digit <= 5 { true => { give 26 + digit; } }
+    give x64Register(key);
+}
+
 routine armRegister(input: AssemblyInput, prefix: I64) -> I64 {
     value start = input.wordStart;
     value width = input.wordEnd - start;
@@ -288,6 +298,7 @@ routine readLabel(input: AssemblyInput, symbols) -> I64 {
 routine x64Mnemonic(key: I64) -> I64 {
     select key {
         0x6D6F76 => { give 1; } // mov
+        0x6D6F7671 => { give 17; } // movq
         0x6A6D7038 => { give 4; } // jmp8
         0x6A6D70 => { give 5; } // jmp
         0x726574 => { give 6; } // ret
@@ -484,6 +495,41 @@ routine readX64Lea(input: AssemblyInput, row) -> I64 {
     give lineEnd(input);
 }
 
+routine readX64Movq(input: AssemblyInput, row) -> I64 {
+    change slot = row;
+    skipSpace(input);
+    select head(input) == 91 {
+        true => {
+            select readX64Address(input, row) < 0 || !comma(input) { true => { give -5003; } }
+            value vector = readX64QuadRegister(input);
+            select vector < 16 { true => { give -5003; } }
+            slot[0] = 18;
+            slot[1] = vector & 15;
+            give lineEnd(input);
+        }
+    }
+    value first = readX64QuadRegister(input);
+    select first < 0 || !comma(input) { true => { give -5003; } }
+    skipSpace(input);
+    select head(input) == 91 {
+        true => {
+            select first < 16 || readX64Address(input, row) < 0 { true => { give -5003; } }
+            slot[0] = 17;
+            slot[1] = first & 15;
+            give lineEnd(input);
+        }
+    }
+    value second = readX64QuadRegister(input);
+    select second < 0 || first / 16 == second / 16 { true => { give -5003; } }
+    slot[0] = 19;
+    slot[3] = first < 16;
+    select first >= 16 {
+        true => { slot[1] = first & 15; slot[2] = second; }
+        _ => { slot[1] = second & 15; slot[2] = first; }
+    }
+    give lineEnd(input);
+}
+
 routine readX64Special(input: AssemblyInput, row, kind: I64) -> I64 {
     change slot = row;
     select kind == 82 || kind == 83 {
@@ -540,6 +586,7 @@ routine x64Operands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
         0 => { give -5001; }
         1 => { give readX64Move(input, record); }
         16 => { give readX64Lea(input, record); }
+        17 => { give readX64Movq(input, record); }
         89 => { give readX64Stack(input, record, false); }
         90 => { give readX64Stack(input, record, true); }
         4 => {}

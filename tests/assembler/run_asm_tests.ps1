@@ -67,6 +67,7 @@ try {
     Check-Executable 'x86_64' 62 'arithmetic-x64.sasm' 'B858FFFFFF41B8FCFFFFFF9941F7F84189C1B92000000041D3E141C1C10841C1C90848B8ACFFFFFFFFFFFFFF49B8FEFFFFFFFFFFFFFF489949F7F8410FAFC141BABA0600004429D0BA0000000041B80100000041F7F0C1E80048C1F8004089C7B83C0000000F05' 'assembler-x64-arithmetic.elf'
     Check-Executable 'x86_64' 62 'call-frame-x64.sasm' 'E92E000000554889E54154415549BC130000000000000049BD1700000000000000E806000000415D415C5DC34C89E04C01E8C3E8CDFFFFFF4889C748B83C000000000000000F05' 'assembler-x64-call-frame.elf'
     Check-Executable 'x86_64' 62 'memory-width-x64.sasm' '488D6424F049B82A000000785634124C8944240841B807000000448944240C408B7C2408408B44240CB9070000004039C80F8405000000BF00000000488D642410B83C0000000F05' 'assembler-x64-memory-width.elf'
+    Check-Executable 'x86_64' 62 'spill-xmm-x64.sasm' '488D6424F049B82A00000078563412664D0F6EE0664C0F7E64240866480F6E5C240866480F7EDF4C39C70F840A00000048BF0000000000000000488D642410B83C0000000F05' 'assembler-x64-xmm-spill.elf'
     Check-Executable 'aarch64' 183 'exit42-arm64.sasm' '03000014400580D2C0035FD6FEFFFF97A80B80D2010000D4'
     Check-Executable 'aarch64' 183 'conditional-arm64.sasm' '000080D2C10080D2E20080D2230080D2010100B40000028B210003CBC1FFFFB5440580D21F0004EB40000054200080D2A80B80D2010000D4' 'assembler-arm64-conditional.elf'
     Check-Executable 'aarch64' 183 'stack-arm64.sasm' 'FF4300D1410580D2E10700F9E00740F9FF430091A80B80D2010000D4' 'assembler-arm64-stack.elf'
@@ -86,6 +87,11 @@ try {
     [IO.File]::WriteAllText($memory, "mov r9, [r13]`nlea r11, [r12 + 128]`nmov [rbp - 129], r15", $utf8)
     $null = Check-Bytes 'x86_64' $memory '4D8B4D004D8D9C24800000004C89BD7FFFFFFF'
     Write-Output 'PASS x86_64 SIB, REX, zero displacement and signed disp32'
+
+    $vectorMemory = Join-Path $scratch 'vector-memory.sasm'
+    [IO.File]::WriteAllText($vectorMemory, "movq xmm15, [r13]`nmovq [r12 + 128], xmm8`nmovq [rbp - 129], xmm7", $utf8)
+    $null = Check-Bytes 'x86_64' $vectorMemory '664D0F6E7D00664D0F7E84248000000066480F7EBD7FFFFFFF'
+    Write-Output 'PASS x86_64 MOVQ between XMM registers and full-width addressed memory'
 
     $registers = Join-Path $scratch 'registers.sasm'
     [IO.File]::WriteAllText($registers, "mov r15d, 0xffff_ffff`ntest r15d, r15d`nimul r8, r15", $utf8)
@@ -135,6 +141,9 @@ try {
     Check-Rejection 'x64-shift-count-register' 'x86_64' 'sar eax, dl' 'E5003'
     Check-Rejection 'x64-push-word-width' 'x86_64' 'push r12d' 'E5003'
     Check-Rejection 'x64-pop-memory-operand' 'x86_64' 'pop [rsp]' 'E5003'
+    Check-Rejection 'x64-movq-narrow-data' 'x86_64' 'movq xmm0, eax' 'E5003'
+    Check-Rejection 'x64-movq-xmm-range' 'x86_64' 'movq xmm16, [rsp]' 'E5003'
+    Check-Rejection 'x64-movq-requires-xmm' 'x86_64' 'movq [rsp], rax' 'E5003'
     Check-Rejection 'x64-narrow-move-address-width' 'x86_64' 'mov eax, [esp]' 'E5003'
     Check-Rejection 'register-range' 'aarch64' 'movz x32, #0' 'E5003'
     Check-Rejection 'immediate-range' 'aarch64' 'svc #65536' 'E5003'

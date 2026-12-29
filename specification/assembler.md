@@ -20,6 +20,7 @@ digits. AArch64 immediates may begin with `#`.
 | x86-64 | Operands |
 | --- | --- |
 | `mov` | register and immediate, two registers of the same width, or a 32- or 64-bit register and a memory address |
+| `movq` | an XMM register and either a 64-bit general-purpose register or a memory address, in either direction |
 | `lea` | register and memory address |
 | `add`, `or`, `and`, `sub`, `xor`, `cmp`, `test`, `imul` | two registers of the same width |
 | `div`, `idiv` | one register |
@@ -37,6 +38,9 @@ Memory addresses use `[base]`, `[base + displacement]` or
 `[base - displacement]`. The base register has 64-bit width. Displacements fit in signed 32 bits. The
 encoder selects the appropriate displacement size and emits a SIB byte
 when the base requires one.
+`movq` transfers the low 64 bits of `xmm0` through `xmm15`. Loading an XMM
+register clears its upper 64 bits. Memory operands need no width prefix.
+[Intel MOVD/MOVQ](https://intel.github.io/SDM/instruction/MOVD-MOVQ.html)
 `jmp8` uses a signed 8-bit displacement. The other branch and call forms
 use signed 32-bit displacements from the end of the instruction.
 

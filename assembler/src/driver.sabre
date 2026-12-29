@@ -396,14 +396,14 @@ routine x64Size(records, index: I64) -> I64 {
     }
     select kind >= 60 { true => { give wideSize(records, index, 62); } }
     select kind >= 40 { true => { give i32InstructionSize(records, index, 62); } }
-    select kind >= 14 && kind <= 16 {
+    select kind >= 14 && kind <= 18 {
         true => {
             value disp = records[index + 3];
-            select registerFits(a, 15 + 16 * (kind != 16)) == 0 || registerFits(b, 15) == 0
+            select registerFits(a, 15 + 16 * (kind <= 15)) == 0 || registerFits(b, 15) == 0
                 || disp < -2147483648 || disp > 2147483647 { true => { give -4; } }
             value base = b % 8;
             value mode = x64Memory.memMod(disp, base);
-            give 3 + (base == 4) + (mode == 1) + 4 * (mode == 2);
+            give 3 + (base == 4) + (mode == 1) + 4 * (mode == 2) + 2 * (kind >= 17);
         }
     }
     select kind {
@@ -434,6 +434,11 @@ routine x64Size(records, index: I64) -> I64 {
         }
         12 => { give 1; } // NOP
         13 => { give 2; } // UD2
+        19 => {
+            value form = records[index + 3];
+            select !registerFits(a, 15) || !registerFits(b, 15) || (form != 0 && form != 1) { true => { give -4; } }
+            give 5;
+        }
         _ => { give -4; }
     }
 }
@@ -1048,6 +1053,15 @@ routine emitArm64Wide(out, records, index: I64) {
     }
 }
 
+routine emitX64MovqMemory(out, address, store: Bool) {
+    appendByte(out, 0x66);
+    appendByte(out, address[0]); // REX.W from the common address encoder.
+    appendByte(out, 0x0F);
+    appendByte(out, 0x6E + 16 * store);
+    change field = 2;
+    repeat field < len(address) { appendByte(out, address[field]); field = field + 1; }
+}
+
 routine emitX64(ctx, index: I64, delta: I64) {
     value records = ctx[1];
     value out = ctx[4];
@@ -1101,6 +1115,15 @@ routine emitX64(ctx, index: I64, delta: I64) {
         14 => { appendBytes(out, x64Memory.encodeMovLoad(a, b, records[index + 3])); }
         15 => { appendBytes(out, x64Memory.encodeMovStore(b, records[index + 3], a)); }
         16 => { appendBytes(out, x64Memory.encodeLea(a, b, records[index + 3])); }
+        17 => { emitX64MovqMemory(out, x64Memory.encodeMovLoad(a, b, records[index + 3]), false); }
+        18 => { emitX64MovqMemory(out, x64Memory.encodeMovLoad(a, b, records[index + 3]), true); }
+        19 => {
+            appendByte(out, 0x66);
+            appendByte(out, 0x48 + 4 * (a / 8) + b / 8);
+            appendByte(out, 0x0F);
+            appendByte(out, 0x6E + 16 * records[index + 3]);
+            appendByte(out, 0xC0 + 8 * (a & 7) + (b & 7));
+        }
     }
 }
 
