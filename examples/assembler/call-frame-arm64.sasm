@@ -1,0 +1,22 @@
+// A nested call preserves the frame and return registers.
+b entry
+framed:
+    stp x29, x30, [sp, #-16]!
+    add x29, sp, #0
+    bl sum
+    ldp x29, x30, [sp], #16
+    ret
+sum:
+    sub sp, sp, #16
+    movz w1, #19
+    movz w2, #23
+    stp w1, w2, [sp, #8]
+    movz x3, #1, #32
+    ldp w3, w4, [sp, #8]
+    add sp, sp, #16
+    add x0, x3, x4
+    ret
+entry:
+    bl framed
+    movz x8, #93
+    svc #0

@@ -36,3 +36,5 @@ including register-based stack accesses and ARM64 conditional control flow.
 32-bit and 64-bit register arithmetic, variable shifts and rotation.
 `examples/assembler/wide-arm64.sasm` checks move-wide constants, signed and
 unsigned widening multiplication and 32-bit destination zero extension.
+The two `call-frame` examples use register stack operations and pair
+loads and stores to preserve state across nested calls.

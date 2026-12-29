@@ -24,6 +24,7 @@ digits. AArch64 immediates may begin with `#`.
 | `add`, `or`, `and`, `sub`, `xor`, `cmp`, `test`, `imul` | two registers of the same width |
 | `div`, `idiv` | one register |
 | `rol`, `ror`, `shl`, `shr`, `sar` | register and `cl` or an unsigned 8-bit immediate |
+| `push`, `pop` | one 64-bit general-purpose register |
 | `jmp`, `jmp8`, `call` | label |
 | `je`, `jne`, `jl`, `jle`, `jg`, `jge` | label |
 | `cdq`, `cqo`, `nop`, `ret`, `syscall`, `ud2` | none |
@@ -49,6 +50,7 @@ use signed 32-bit displacements from the end of the instruction.
 | `smull`, `umull` | one X destination and two W sources |
 | `cmp` | two registers |
 | `ldr`, `str` | register and `[base]` or `[base, #offset]` |
+| `ldp`, `stp` | two W or two X data registers and a pair address |
 | `b`, `bl` | label |
 | `b.<condition>` | label |
 | `cbz`, `cbnz` | register and label |
@@ -72,6 +74,14 @@ accept 0 or 16. X destinations also accept 32 and 48. An omitted shift is zero.
 and `movk` replaces a single halfword while keeping the other halfwords.
 `smull` sign-extends both W sources before multiplication. `umull` zero-extends
 both sources. The full product fits in the 64-bit destination.
+
+Pair addresses are `[base]`, `[base, #offset]`, `[base, #offset]!` or
+`[base], #offset`. An exclamation mark updates the base before the
+transfer. An offset after the closing bracket updates it after the transfer.
+The base is an X register or `sp`. W pairs use multiples of four from
+−256 through 252. X pairs use multiples of eight from −512 through 504.
+The assembler rejects duplicate load destinations and writeback that would
+overlap a data register. [Arm LDP](https://support.arm.com/documentation/ddi0602/2024-03/Base-Instructions/LDP--Load-Pair-of-Registers-), [Arm STP](https://support.arm.com/documentation/ddi0602/2022-12/Base-Instructions/STP--Store-Pair-of-Registers-)
 
 Branch displacements are signed words measured from the branch
 instruction. `b` and `bl` use a 26-bit displacement. Conditional

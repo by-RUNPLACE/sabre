@@ -25,6 +25,8 @@ use sabre.assembler.memory as x64Memory;
 // AArch64 records: 54 [64 * wide move operation + typed dst, imm16, shift];
 // 55 [unsigned, X destination, W left | (W right << 5)] for long multiply.
 // 56 [register, retained bits, signed] extends a truncated word or masks a count.
+// 57 [register, pop, 0] encodes an x64 stack operation.
+// 58 [operation and address form, registers, offset] encodes an ARM64 pair.
 // Binary operations: add, sub, and, or, xor, cmp, mul (0..6).
 // Unary operations: checked negation, bitwise complement (0..1).
 // ARM64 multiply compares SMULL with the sign-extended low word, so its
@@ -303,6 +305,10 @@ routine x64Size(records, index: I64) -> I64 {
             select a < 0 || a > 1 { true => { give -4; } }
             give 1 + a;
         }
+        57 => {
+            select !registerFits(a, 15) || (b != 0 && b != 1) { true => { give -4; } }
+            give 1 + (a >= 8);
+        }
     }
     select kind >= 40 { true => { give i32InstructionSize(records, index, 62); } }
     select kind >= 14 && kind <= 16 {
@@ -367,6 +373,12 @@ routine arm64Size(records, index: I64) -> I64 {
     select kind == 55 {
         true => {
             select c < 0 || c > 1023 || arm64.encodeLongMultiply(a, b, c & 31, c >> 5) < 0 { true => { give -4; } }
+            give 4;
+        }
+    }
+    select kind == 58 {
+        true => {
+            select arm64.encodePairMemory(a, b, c) < 0 { true => { give -4; } }
             give 4;
         }
     }
@@ -784,6 +796,7 @@ routine emitArm64I32(out, records, index: I64) {
             value opcode = 0x53000000 - (records[index + 3] << 30); // UBFM / SBFM
             appendWord(out, opcode | ((b - 1) << 10) | (a << 5) | a, 4);
         }
+        58 => { appendWord(out, arm64.encodePairMemory(a, b, records[index + 3]), 4); }
     }
 }
 
@@ -804,6 +817,11 @@ routine emitX64(ctx, index: I64, delta: I64) {
         50 => {
             select a == 1 { true => { appendByte(out, 72); } }
             appendByte(out, 153); // CDQ (99), CQO (REX.W + 99)
+            give;
+        }
+        57 => {
+            select a >= 8 { true => { appendByte(out, 0x41); } }
+            appendByte(out, 0x50 + (a & 7) + 8 * b);
             give;
         }
     }

@@ -65,11 +65,13 @@ try {
     Check-Executable 'x86_64' 62 'exit42-x64.sasm' 'E90B00000048B82A00000000000000C3E8F0FFFFFF4889C748B83C000000000000000F05'
     Check-Executable 'x86_64' 62 'stack-x64.sasm' '488D6424F049B82A000000000000004C89442408488B7C2408488D64241048B83C000000000000000F05' 'assembler-x64-stack.elf'
     Check-Executable 'x86_64' 62 'arithmetic-x64.sasm' 'B858FFFFFF41B8FCFFFFFF9941F7F84189C1B92000000041D3E141C1C10841C1C90848B8ACFFFFFFFFFFFFFF49B8FEFFFFFFFFFFFFFF489949F7F8410FAFC141BABA0600004429D0BA0000000041B80100000041F7F0C1E80048C1F8004089C7B83C0000000F05' 'assembler-x64-arithmetic.elf'
+    Check-Executable 'x86_64' 62 'call-frame-x64.sasm' 'E92E000000554889E54154415549BC130000000000000049BD1700000000000000E806000000415D415C5DC34C89E04C01E8C3E8CDFFFFFF4889C748B83C000000000000000F05' 'assembler-x64-call-frame.elf'
     Check-Executable 'aarch64' 183 'exit42-arm64.sasm' '03000014400580D2C0035FD6FEFFFF97A80B80D2010000D4'
     Check-Executable 'aarch64' 183 'conditional-arm64.sasm' '000080D2C10080D2E20080D2230080D2010100B40000028B210003CBC1FFFFB5440580D21F0004EB40000054200080D2A80B80D2010000D4' 'assembler-arm64-conditional.elf'
     Check-Executable 'aarch64' 183 'stack-arm64.sasm' 'FF4300D1410580D2E10700F9E00740F9FF430091A80B80D2010000D4' 'assembler-arm64-stack.elf'
     Check-Executable 'aarch64' 183 'arithmetic-arm64.sasm' '011580D2820080D2230CC21A2408C29A657C029B8694021B6720C61AE724DF9AE728DF1AE02CDF9AA80B80D2010000D4' 'assembler-arm64-arithmetic.elf'
     Check-Executable 'aarch64' 183 'wide-arm64.sasm' 'E1FFBF5241FF9F72E2008052237C229B240580927F0004EB01020054E1FFBF52C1FF9F72237CA29BC400C0D2E4FFBFF244FE9FF27F0004EB010100548546821266B99DD2E6FFBFF2BF0006EB61000054400580D202000014000080D2A80B80D2010000D4' 'assembler-arm64-wide.elf'
+    Check-Executable 'aarch64' 183 'call-frame-arm64.sasm' '0F000014FD7BBFA9FD03009103000094FD7BC1A8C0035FD6FF4300D161028052E2028052E10B01292300C0D2E3134129FF4300916000048BC0035FD6F2FFFF97A80B80D2010000D4' 'assembler-arm64-call-frame.elf'
 
     $numbers = Join-Path $scratch 'numbers.sasm'
     $numericSource = "mov r14, -9223372036854775808`r`nmov r15, 0x7fff_ffff_ffff_ffff`rmov r8, 0b10_10`nmov r9, 0o52`nret // final comment"
@@ -92,6 +94,11 @@ try {
     [IO.File]::WriteAllText($wide, "movz x30, #0xabcd, #48`nmovk x30, #0x1234, lsl #32`nmovn wzr, #65535, #16`numull xzr, wzr, w0`nsmull x17, w30, wzr", $utf8)
     $null = Check-Bytes 'aarch64' $wide 'BE79F5D29E46C2F2FFFFBF12FF7FA09BD17F3F9B'
     Write-Output 'PASS aarch64 move-wide upper halfwords and long multiplication with zero registers'
+
+    $pairs = Join-Path $scratch 'pairs.sasm'
+    [IO.File]::WriteAllText($pairs, "stp x0, x1, [sp, #-512]`nldp x2, x3, [sp, #504]`nstp wzr, wzr, [sp, #-256]`nldp w0, w30, [x29], #252", $utf8)
+    $null = Check-Bytes 'aarch64' $pairs 'E00720A9E28F5FA9FF7F2029A0FBDF28'
+    Write-Output 'PASS aarch64 pair offsets at both scaled displacement limits'
 
     $large = Join-Path $scratch 'large.sasm'
     [IO.File]::WriteAllText($large, ('mov rax, 42' + "`n") * 128, $utf8)
@@ -119,6 +126,8 @@ try {
     Check-Rejection 'x64-move-immediate-range' 'x86_64' 'mov eax, 0x100000000' 'E5003'
     Check-Rejection 'x64-shift-count-range' 'x86_64' 'shr eax, 256' 'E5003'
     Check-Rejection 'x64-shift-count-register' 'x86_64' 'sar eax, dl' 'E5003'
+    Check-Rejection 'x64-push-word-width' 'x86_64' 'push r12d' 'E5003'
+    Check-Rejection 'x64-pop-memory-operand' 'x86_64' 'pop [rsp]' 'E5003'
     Check-Rejection 'register-range' 'aarch64' 'movz x32, #0' 'E5003'
     Check-Rejection 'immediate-range' 'aarch64' 'svc #65536' 'E5003'
     Check-Rejection 'arithmetic-immediate-range' 'aarch64' 'sub sp, sp, #4096' 'E5003'
@@ -135,6 +144,14 @@ try {
     Check-Rejection 'wide-stack-register' 'aarch64' 'movz sp, #0' 'E5003'
     Check-Rejection 'long-multiply-destination-width' 'aarch64' 'smull w0, w1, w2' 'E5003'
     Check-Rejection 'long-multiply-source-width' 'aarch64' 'umull x0, w1, x2' 'E5003'
+    Check-Rejection 'pair-mixed-widths' 'aarch64' 'stp w1, x2, [sp]' 'E5003'
+    Check-Rejection 'pair-misaligned-offset' 'aarch64' 'ldp x0, x1, [sp, #4]' 'E5003'
+    Check-Rejection 'pair-displacement-range' 'aarch64' 'stp w0, w1, [sp, #256]' 'E5003'
+    Check-Rejection 'pair-duplicate-load-destination' 'aarch64' 'ldp x0, x0, [sp]' 'E5003'
+    Check-Rejection 'pair-load-writeback-overlap' 'aarch64' 'ldp x0, x1, [x0], #16' 'E5003'
+    Check-Rejection 'pair-store-writeback-overlap' 'aarch64' 'stp x0, x1, [x1, #-16]!' 'E5003'
+    Check-Rejection 'pair-mixed-indexing' 'aarch64' 'stp x0, x1, [sp, #16], #16' 'E5003'
+    Check-Rejection 'pair-missing-pre-index-offset' 'aarch64' 'stp x0, x1, [sp]!' 'E5003'
     Check-Rejection 'integer-overflow' 'x86_64' 'mov rax, 9223372036854775808' 'E5003'
     Check-Rejection 'binary-digit-range' 'x86_64' 'mov rax, 0b12' 'E5003'
     Check-Rejection 'underscore-position' 'x86_64' 'mov rax, 0x2_' 'E5003'

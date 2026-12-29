@@ -45,6 +45,24 @@ expose routine encodeLongMultiply(unsigned: I64, dst: I64, left: I64, right: I64
     give 0x9B207C00 | (unsigned << 23) | (right << 16) | (left << 5) | dst;
 }
 
+// mode selects offset, pre-index or post-index, plus 3 for loads.
+// The low fifteen bits hold Rt, Rt2 and Rn. Bit 15 selects X registers.
+expose routine encodePairMemory(mode: I64, registers: I64, offset: I64) -> I64 {
+    select mode < 0 || mode > 5 || registers < 0 || registers > 65535 { true => { give -1; } }
+    value wide = registers >> 15;
+    value scale = 4 + 4 * wide;
+    select offset < -64 * scale || offset > 63 * scale || offset % scale != 0 { true => { give -1; } }
+    value first = registers & 31;
+    value second = (registers >> 5) & 31;
+    value base = (registers >> 10) & 31;
+    value form = mode % 3;
+    select mode >= 3 && first == second { true => { give -1; } }
+    select form != 0 && base != 31 && (base == first || base == second) { true => { give -1; } }
+    value opcode = 0x29000000 + (wide << 31) + ((mode / 3) << 22)
+        + 0x800000 * ((form == 1) - (form == 2));
+    give opcode | (((offset / scale) & 127) << 15) | (second << 10) | (base << 5) | first;
+}
+
 // SVC #imm16. Gives -1 for an immediate outside its unsigned field.
 expose routine encodeSvc(immediate: I64) -> I64 {
     select (immediate < 0) + (immediate > 65535) {

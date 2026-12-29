@@ -1,0 +1,23 @@
+// A nested call saves the frame pointer and extended registers.
+jmp entry
+framed:
+    push rbp
+    mov rbp, rsp
+    push r12
+    push r13
+    mov r12, 19
+    mov r13, 23
+    call sum
+    pop r13
+    pop r12
+    pop rbp
+    ret
+sum:
+    mov rax, r12
+    add rax, r13
+    ret
+entry:
+    call framed
+    mov rdi, rax
+    mov rax, 60
+    syscall

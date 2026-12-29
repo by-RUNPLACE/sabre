@@ -105,9 +105,10 @@ objects and verified the 1280-byte text limit.
 The ELF tests checked headers and assembled entry bytes through the
 4096-byte limit on x64 and ARM64. They rejected oversized input and
 partial AArch64 instructions. The textual
-assembler suite passed 50 checks, including branch fixups, register-based
+assembler suite passed 63 checks, including branch fixups, register-based
 memory access, x64 and AArch64 register arithmetic, AArch64 move-wide and
-long multiply, ELF linking, the expanded input and output boundaries, and invalid input. The
+long multiply, Linux call-frame fixtures, ELF linking, expanded input and output
+boundaries, and invalid input. The
 WebAssembly tests checked two modules. All 59 existing
 fuzz inputs replayed with zero process crashes or timeouts. The 11 benchmark
 programs passed a one-run smoke check.

@@ -313,6 +313,8 @@ routine x64Mnemonic(key: I64) -> I64 {
         0x73686C => { give 86; } // shl
         0x736872 => { give 87; } // shr
         0x736172 => { give 88; } // sar
+        0x70757368 => { give 89; } // push
+        0x706F70 => { give 90; } // pop
         0x6A65 => { give 132; } // je
         0x6A6E65 => { give 133; } // jne
         0x6A6C => { give 140; } // jl
@@ -352,6 +354,8 @@ routine armMnemonic(key: I64) -> I64 {
         0x6D6F766B => { give 89; } // movk
         0x736D756C6C => { give 90; } // smull
         0x756D756C6C => { give 91; } // umull
+        0x737470 => { give 92; } // stp
+        0x6C6470 => { give 93; } // ldp
         _ => { give 0; }
     }
 }
@@ -514,6 +518,16 @@ routine readX64Special(input: AssemblyInput, row, kind: I64) -> I64 {
     give lineEnd(input);
 }
 
+routine readX64Stack(input: AssemblyInput, row, pop: Bool) -> I64 {
+    value register = readX64DataRegister(input);
+    select register < 0 || register > 15 { true => { give -5003; } }
+    change slot = row;
+    slot[0] = 57;
+    slot[1] = register;
+    slot[2] = pop;
+    give lineEnd(input);
+}
+
 routine x64Operands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
     select kind >= 80 && kind <= 88 { true => { give readX64Special(input, record, kind); } }
     change slot = record;
@@ -522,6 +536,8 @@ routine x64Operands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
         0 => { give -5001; }
         1 => { give readX64Move(input, record); }
         16 => { give readX64Lea(input, record); }
+        89 => { give readX64Stack(input, record, false); }
+        90 => { give readX64Stack(input, record, true); }
         4 => {}
         5 => {}
         9 => {}
@@ -648,6 +664,53 @@ routine readArmMemory(input: AssemblyInput, row) -> I64 {
     give lineEnd(input);
 }
 
+routine readArmPair(input: AssemblyInput, row, load: Bool) -> I64 {
+    value first = readArmDataRegister(input);
+    select first < 0 || !comma(input) { true => { give -5003; } }
+    value second = readArmDataRegister(input);
+    select second < 0 || first / 32 != second / 32 || !comma(input) { true => { give -5003; } }
+    skipSpace(input);
+    select head(input) != 91 { true => { give -5003; } } // [
+    advance(input);
+    value base = readArmBase(input);
+    select base < 0 { true => { give -5003; } }
+    value hasOffset = comma(input);
+    change displacement = 0;
+    select hasOffset {
+        true => {
+            select !readImmediate(input, 1) { true => { give -5003; } }
+            displacement = input.number;
+        }
+    }
+    skipSpace(input);
+    select head(input) != 93 { true => { give -5003; } } // ]
+    advance(input);
+    skipSpace(input);
+    change form = 0;
+    select head(input) == 33 {
+        true => {
+            select !hasOffset { true => { give -5003; } }
+            advance(input);
+            form = 1;
+        }
+        _ => {
+            select comma(input) {
+                true => {
+                    select hasOffset || !readImmediate(input, 1) { true => { give -5003; } }
+                    displacement = input.number;
+                    form = 2;
+                }
+            }
+        }
+    }
+    change slot = row;
+    slot[0] = 58;
+    slot[1] = form + 3 * load;
+    slot[2] = (first & 31) | ((second & 31) << 5) | (base << 10) | ((first >= 32) << 15);
+    slot[3] = displacement;
+    give lineEnd(input);
+}
+
 routine readArmRegisterArithmetic(input: AssemblyInput, row, operation: I64) -> I64 {
     change slot = row;
     value dst = readArmDataRegister(input);
@@ -698,6 +761,8 @@ routine armOperands(input: AssemblyInput, record, symbols, kind: I64) -> I64 {
         89 => { give readArmMoveWide(input, record, 2); }
         90 => { give readArmLongMultiply(input, record, 0); }
         91 => { give readArmLongMultiply(input, record, 1); }
+        92 => { give readArmPair(input, record, false); }
+        93 => { give readArmPair(input, record, true); }
         _ => { give readArmRegisters(input, record); }
     }
     select kind == 31 || kind == 33 {
