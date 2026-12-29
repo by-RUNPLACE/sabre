@@ -73,7 +73,9 @@ and built and executed source through the SABRE compiler and linker.
 [Linux x64 execution](https://github.com/by-RUNPLACE/sabre/actions/runs/52132560315/job/161203309981),
 [Linux ARM64 execution](https://github.com/by-RUNPLACE/sabre/actions/runs/52132560315/job/161203310003)
 The SABRE PE linker produced a program that exited 42 on both Windows
-architectures. The hosted Windows ARM64 job passed 72 programs, including
+architectures. The local PE suite verified both image layouts through the
+4088-byte limit and executed the x64 entry beyond the former 504-byte limit.
+The hosted Windows ARM64 job passed 72 programs, including
 the 67 from the seed's direct compiler, one assembler example and four
 programs from the SABRE compiler.
 [Windows ARM64 execution](https://github.com/by-RUNPLACE/sabre/actions/runs/52127754230/job/161187748911)
@@ -97,8 +99,9 @@ The ELF object suite checked both Linux and both freestanding object variants.
 It linked seven Linux test images, including leaf-call shims for loop and
 unsigned programs on x64 and ARM64. The Mach-O entry suite checked eight
 compiler-produced objects, including loop and unsigned programs on each architecture.
-The ELF tests checked headers and assembled entry
-bytes for two machines and rejected partial AArch64 instructions. The textual
+The ELF tests checked headers and assembled entry bytes through the
+4096-byte limit on x64 and ARM64. They rejected oversized input and
+partial AArch64 instructions. The textual
 assembler suite passed 50 checks, including branch fixups, register-based
 memory access, x64 and AArch64 register arithmetic, AArch64 move-wide and
 long multiply, ELF linking, the expanded input and output boundaries, and invalid input. The

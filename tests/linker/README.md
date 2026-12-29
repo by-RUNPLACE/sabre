@@ -29,15 +29,17 @@ quoted as argv[1], so a repository path containing spaces works.
 
 `run_elf_tests.ps1` feeds records to the SABRE x64 assembler and uses the
 SABRE AArch64 encoders. Both results are written with `elf_image.sabre`.
-The harness compares the machine code, checks the program headers and
-rejects an AArch64 entry with a partial instruction. It runs on Windows
-and checks binary structure. The Linux loader and runtime are unverified.
+The harness compares machine code, checks program headers and tests the
+4096-byte raw entry limit. It rejects an AArch64 entry with a partial
+instruction and verifies that oversized input preserves the existing ELF.
+With `-ExecutionDirectory` it exports large images for Linux x64 and ARM64
+runners. Each image branches beyond the previous capacity before exiting.
 
 `run_pe_image_tests.ps1` uses the textual SABRE assembler and the SABRE
 PE linker. It checks both machine types, entry bytes, section permissions,
 ASLR flags, the base relocation and the checksum. It verifies that invalid
-input preserves an existing destination and runs the x64 result, which
-exits 42. The optional Windows ARM64 export adds the ARM64 sample to the
+input preserves an existing destination, checks entries through 4088 bytes,
+and executes the x64 results. The optional Windows ARM64 export adds the ARM64 samples to the
 workflow's execution manifest.
 
 `run_wasm_tests.ps1` invokes the SABRE module builder, then compares the

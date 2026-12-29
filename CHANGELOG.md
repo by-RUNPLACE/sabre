@@ -15,6 +15,8 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The SABRE ELF executable writer packs its file output into little-endian words and accepts raw code up to 4096 bytes. The minimum file size and existing object-link interface are preserved.
+- The SABRE PE32+ linker accepts 4088 bytes of leaf entry code. It aligns the raw text extent, places the relocation block after it and preserves the existing layout for small images.
 - The textual assembler accepts 8192 source bytes and 128 instruction or label records. The assembler and compiler share a packed output writer that preserves the exact byte length, including raw x64 streams of 1280 bytes.
 - The AArch64 textual assembler encodes MOVN, MOVZ and MOVK for W and X registers and SMULL and UMULL for 32-bit sources with a 64-bit destination. Compiler-generated immediates and checked products use the same encoders.
 - The hand-encoded stage0 interpreter decodes raw two-, three- and four-byte UTF-8 Char literals. It checks for a closing quote after one scalar and matches raw and escaped forms by value. The PE and Linux ELF layouts are unchanged.

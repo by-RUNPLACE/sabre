@@ -6,8 +6,8 @@ use sabre.linker.image_build as pe;
 // Return the exact file size, or -1 before writing on invalid input.
 expose routine writePe(out, code: Text, machine: I64) -> I64 {
     value codeSize = len(code);
-    value fileSize = 1536;
-    select codeSize == 0 || codeSize > 504 || len(out) < fileSize / 8 {
+    // The code and aligned relocation slot must fit in the one-page .text.
+    select codeSize == 0 || codeSize > 4088 {
         true => { give -1; }
     }
     select machine {
@@ -21,6 +21,12 @@ expose routine writePe(out, code: Text, machine: I64) -> I64 {
         _ => { give -1; }
     }
 
+    value slot = ((codeSize + 7) / 8) * 8;
+    value textFileSize = ((slot + 8 + 511) / 512) * 512;
+    value textFile = 512;
+    value relocFile = textFile + textFileSize;
+    value fileSize = relocFile + 512;
+    select len(out) < fileSize / 8 { true => { give -1; } }
     change image = out;
     change i = 0;
     repeat i < fileSize / 8 {
@@ -29,15 +35,12 @@ expose routine writePe(out, code: Text, machine: I64) -> I64 {
     }
     value textRva = 0x1000;
     value relocRva = 0x2000;
-    value textFile = 512;
-    value relocFile = 1024;
-    value slot = ((codeSize + 7) / 8) * 8;
     value geometry = [
-        512, 512, 0, textRva, textRva, 4096, 512,
+        textFileSize, 512, 0, textRva, textRva, 4096, 512,
         0x3000, 512, 0x0160, 1048576, 4096, 1048576, 4096
     ];
     value sections = [
-        0x747865742E, textRva * 4294967296 + slot + 8, textFile * 4294967296 + 512, 0, 0x6000002000000000,
+        0x747865742E, textRva * 4294967296 + slot + 8, textFile * 4294967296 + textFileSize, 0, 0x6000002000000000,
         0x636F6C65722E, relocRva * 4294967296 + 12, relocFile * 4294967296 + 512, 0, 0x4200004000000000
     ];
 
@@ -81,10 +84,38 @@ unit main() -> I32 {
         _ => { usage(); give 1; }
     }
     value code = file.read(argv(1));
-    select len(code) > 504 {
-        true => { console.write("sabre-pe: entry exceeds 504 bytes\n"); give 1; }
+    select len(code) > 4088 {
+        true => { console.write("sabre-pe: entry exceeds 4088 bytes\n"); give 1; }
     }
     change image = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

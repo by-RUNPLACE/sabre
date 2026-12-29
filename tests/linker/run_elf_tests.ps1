@@ -1,6 +1,8 @@
 # Run with: powershell -NoProfile -ExecutionPolicy Bypass -File tests/linker/run_elf_tests.ps1
 # Assemble x86-64 and AArch64 entry code with SABRE, then write ELF files.
 # Inspect the serialized headers and entry bytes without requiring a Linux host.
+param([string]$ExecutionDirectory)
+
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $seed = Join-Path $root 'bootstrap\stage0\seed.exe'
@@ -63,6 +65,37 @@ function Test-Image([string]$target, [int]$machine, [byte[]]$entry, [string]$ass
     Write-Output "PASS $target ELF headers and entry bytes"
 }
 
+function Test-LargeImage([string]$target, [byte[]]$entry, [int]$extent) {
+    $inputFile = Join-Path $scratch "$target-large.bin"
+    $outputFile = Join-Path $scratch "$target-large.elf"
+    $code = [byte[]]::new($extent)
+    $tail = $extent - $entry.Length
+    if ($target -eq 'aarch64-linux') {
+        [BitConverter]::GetBytes([uint32](0x14000000 -bor ($tail -shr 2))).CopyTo($code, 0)
+    } else {
+        $code[0] = 0xE9
+        [BitConverter]::GetBytes([int]($tail - 5)).CopyTo($code, 1)
+    }
+    $entry.CopyTo($code, $tail)
+    [IO.File]::WriteAllBytes($inputFile, $code)
+    & $seed $writer $target $inputFile $outputFile
+    Assert-Elf ($LASTEXITCODE -eq 0) "$target ELF raw entry with $extent bytes failed"
+    $elf = [IO.File]::ReadAllBytes($outputFile)
+    Assert-Elf ($elf.Length -eq 176 + $extent -and [BitConverter]::ToUInt64($elf, 96) -eq $elf.Length) "$target large ELF extent"
+    Assert-Elf ([BitConverter]::ToString($elf, 176, $extent) -ceq [BitConverter]::ToString($code)) "$target large ELF entry bytes"
+    if ($ExecutionDirectory) {
+        $directory = Join-Path $ExecutionDirectory $target
+        $name = "elf-entry-$extent.elf"
+        $destination = Join-Path $directory $name
+        $manifest = Join-Path $directory 'manifest.tsv'
+        Assert-Elf ((Test-Path -LiteralPath $manifest -PathType Leaf) -and
+            -not (Test-Path -LiteralPath $destination)) "$target execution manifest or output path"
+        Copy-Item -LiteralPath $outputFile -Destination $destination
+        [IO.File]::AppendAllText($manifest, "$name`t42`n", [Text.UTF8Encoding]::new($false))
+    }
+    Write-Output "PASS $target links $extent entry bytes with the exit code after the former size limit"
+}
+
 $tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
 $scratch = Join-Path $tempRoot ('sabre-elf-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
@@ -76,20 +109,19 @@ try {
         0x0F, 5
     )
     Test-Image 'x86_64-linux' 62 $x64Entry 'driver'
-    Test-Image 'aarch64-linux' 183 ([byte[]](0x40, 0x05, 0x80, 0xD2, 0xA8, 0x0B, 0x80, 0xD2, 1, 0, 0, 0xD4)) 'aarch64'
+    $armEntry = [byte[]](0x40, 0x05, 0x80, 0xD2, 0xA8, 0x0B, 0x80, 0xD2, 1, 0, 0, 0xD4)
+    Test-Image 'aarch64-linux' 183 $armEntry 'aarch64'
 
-    $largeInput = Join-Path $scratch 'large.bin'
-    $largeOutput = Join-Path $scratch 'large.elf'
-    $large = [byte[]]($x64Entry + @(0x90) * (847 - $x64Entry.Length))
-    [IO.File]::WriteAllBytes($largeInput, $large)
-    & $seed $writer 'x86_64-linux' $largeInput $largeOutput
-    Assert-Elf ($LASTEXITCODE -eq 0) 'ELF raw entry at the size limit failed'
+    Test-LargeImage 'x86_64-linux' $x64Entry 4095
+    Test-LargeImage 'x86_64-linux' $x64Entry 4096
+    Test-LargeImage 'aarch64-linux' $armEntry 4096
+
+    $largeInput = Join-Path $scratch 'oversized.bin'
+    $largeOutput = Join-Path $scratch 'x86_64-linux-large.elf'
     $elf = [IO.File]::ReadAllBytes($largeOutput)
-    Assert-Elf ($elf.Length -eq 1023 -and [BitConverter]::ToUInt64($elf, 96) -eq 1023) 'ELF large entry file and segment extent'
-    Assert-Elf ([BitConverter]::ToString($elf, 176, $large.Length) -ceq [BitConverter]::ToString($large)) 'ELF large entry bytes changed'
-    [IO.File]::WriteAllBytes($largeInput, [byte[]]($large + 0x90))
+    [IO.File]::WriteAllBytes($largeInput, [byte[]]::new(4097))
     $message = & $seed $writer 'x86_64-linux' $largeInput $largeOutput
-    Assert-Elf ($LASTEXITCODE -eq 1 -and $message -like 'E5009:*') 'The 848-byte entry must be rejected'
+    Assert-Elf ($LASTEXITCODE -eq 1 -and $message -like 'E5009:*') 'The 4097-byte entry must be rejected'
     Assert-Elf ([BitConverter]::ToString([IO.File]::ReadAllBytes($largeOutput)) -ceq [BitConverter]::ToString($elf)) 'A rejected entry changed the prior ELF image'
     Write-Output 'PASS exact ELF entry capacity and destination preservation'
 

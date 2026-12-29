@@ -3,12 +3,21 @@
 // ELF object. The result has one RX PT_LOAD and a non-executable stack.
 unit sabre.linker.elf_image;
 
+// out = [zeroed storage, packed]. The CLI writes eight octets per word.
+// The public byte-buffer writer uses one array element per octet.
 routine putLe(out, offset: I64, number: I64, width: I64) {
-    change image = out;
+    change image = out[0];
     change index = 0;
     change bits = number;
     repeat index < width {
-        image[offset + index] = bits & 255;
+        value position = offset + index;
+        select out[1] {
+            true => {
+                value word = position / 8;
+                image[word] = image[word] | ((bits & 255) << (8 * (position % 8)));
+            }
+            _ => { image[position] = bits & 255; }
+        }
         bits = bits >> 8;
         index = index + 1;
     }
@@ -17,7 +26,7 @@ routine putLe(out, offset: I64, number: I64, width: I64) {
 // Returns the mapped extent or -1 for a bad architecture, code or capacity.
 // file.read supplies the entry bytes through stage0's byte-indexable Text.
 expose routine writeElf(out, code: Text, machine: I64) -> I64 {
-    give writeElfSlice(out, code, machine, [0, len(code), 0]);
+    give writeElfSlice([out, false], code, machine, [0, len(code), 0]);
 }
 
 // Bounds are file offset, text size and entry offset within text.
@@ -40,10 +49,10 @@ routine writeElfSlice(out, code: Text, machine: I64, bounds) -> I64 {
     select codeOffset < 0 || codeSize <= 0 || codeOffset > len(code) - codeSize || entry < 0 || entry >= codeSize {
         true => { give -1; }
     }
-    select imageSize > len(out) {
+    select imageSize > len(out[0]) * (1 + 7 * out[1]) {
         true => { give -1; }
     }
-    change image = out;
+    change image = out[0];
     change i = 0;
     repeat i < len(image) {
         image[i] = 0;
@@ -51,31 +60,31 @@ routine writeElfSlice(out, code: Text, machine: I64, bounds) -> I64 {
     }
 
     value imageBase = 0x400000;
-    putLe(image, 0, 0x00010102464C457F, 8); // ELF64, little-endian, version 1.
-    putLe(image, 16, 2, 2); // ET_EXEC.
-    putLe(image, 18, machine, 2);
-    putLe(image, 20, 1, 4); // EV_CURRENT.
-    putLe(image, 24, imageBase + entryOffset + entry, 8);
-    putLe(image, 32, 64, 8); // e_phoff.
-    putLe(image, 52, 64, 2); // e_ehsize.
-    putLe(image, 54, 56, 2); // e_phentsize.
-    putLe(image, 56, 2, 2); // e_phnum.
+    putLe(out, 0, 0x00010102464C457F, 8); // ELF64, little-endian, version 1.
+    putLe(out, 16, 2, 2); // ET_EXEC.
+    putLe(out, 18, machine, 2);
+    putLe(out, 20, 1, 4); // EV_CURRENT.
+    putLe(out, 24, imageBase + entryOffset + entry, 8);
+    putLe(out, 32, 64, 8); // e_phoff.
+    putLe(out, 52, 64, 2); // e_ehsize.
+    putLe(out, 54, 56, 2); // e_phentsize.
+    putLe(out, 56, 2, 2); // e_phnum.
 
-    putLe(image, 64, 1, 4); // PT_LOAD.
-    putLe(image, 68, 5, 4); // PF_R | PF_X.
-    putLe(image, 80, imageBase, 8);
-    putLe(image, 88, imageBase, 8);
-    putLe(image, 96, imageSize, 8);
-    putLe(image, 104, imageSize, 8);
-    putLe(image, 112, 65536, 8); // Covers 4 KiB and 64 KiB Linux pages.
+    putLe(out, 64, 1, 4); // PT_LOAD.
+    putLe(out, 68, 5, 4); // PF_R | PF_X.
+    putLe(out, 80, imageBase, 8);
+    putLe(out, 88, imageBase, 8);
+    putLe(out, 96, imageSize, 8);
+    putLe(out, 104, imageSize, 8);
+    putLe(out, 112, 65536, 8); // Covers 4 KiB and 64 KiB Linux pages.
 
-    putLe(image, 120, 0x6474E551, 4); // PT_GNU_STACK.
-    putLe(image, 124, 6, 4); // PF_R | PF_W.
-    putLe(image, 168, 16, 8);
+    putLe(out, 120, 0x6474E551, 4); // PT_GNU_STACK.
+    putLe(out, 124, 6, 4); // PF_R | PF_W.
+    putLe(out, 168, 16, 8);
 
     i = 0;
     repeat i < codeSize {
-        image[entryOffset + i] = code[codeOffset + i];
+        putLe(out, entryOffset + i, code[codeOffset + i], 1);
         i = i + 1;
     }
     give imageSize;
@@ -180,8 +189,8 @@ unit main() -> I32 {
     change bounds = [0, len(code), 0];
     select option {
         0 => {
-            select len(code) > 847 {
-                true => { console.write("E5009: ELF entry exceeds 847 bytes\n"); give 1; }
+            select len(code) > 4096 {
+                true => { console.write("E5009: ELF entry exceeds 4096 bytes\n"); give 1; }
             }
         }
         1 => {
@@ -195,46 +204,49 @@ unit main() -> I32 {
             }
         }
     }
-    change image = [
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    // 176 bytes of headers and 4096 bytes of text in 534 packed words.
+    value image = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0
     ];
-    value size = writeElfSlice(image, code, machine, bounds);
+    value size = writeElfSlice([image, true], code, machine, bounds);
     select size < 0 {
         true => { console.write("elf_image: invalid entry code size\n"); give 1; }
     }
     change fileSize = size;
     select fileSize < 512 { true => { fileSize = 512; } }
-    file.save(argv(option + 2), image, fileSize);
+    file.saveWords(argv(option + 2), image, fileSize);
     give 0;
 }

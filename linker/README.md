@@ -15,7 +15,7 @@ bootstrap/stage0/seed.exe linker/src/elf_image.sabre x86_64-linux entry.bin prog
 
 The file has one read/execute load segment, a non-executable GNU stack entry
 and the supplied code at file offset 176. Files smaller than 512 bytes are
-padded to 512 bytes. The entry can contain up to 847 bytes. AArch64 requires
+padded to 512 bytes. A raw entry can contain up to 4096 bytes. AArch64 requires
 a whole number of four-byte instructions.
 The supplied code must implement its own Linux entry and syscall behavior.
 Object sections, symbols, imports and relocations are outside this interface.
@@ -63,18 +63,18 @@ bootstrap/stage0/seed.exe sabre-pe.sabre x86_64-windows entry.bin example.exe
 ```
 
 For Windows ARM64, use `aarch64`, `examples/assembler/exit42-windows-arm64.sasm`
-and `aarch64-windows`. The linker accepts up to 504 bytes of code for a
+and `aarch64-windows`. The linker accepts up to 4088 bytes of code for a
 position-independent leaf entry. The entry returns a process status in
-EAX on x64 or W0 on ARM64. The 1536-byte image uses an executable,
+EAX on x64 or W0 on ARM64. The minimum 1536-byte image uses an executable,
 read-only `.text` section, a read-only `.reloc` section, an exact checksum,
 and ASLR and NX flags. The relocation covers an aligned preferred entry
 address slot after the code. Imports, unwind metadata and user-supplied
 object relocations require a different linking interface.
 
 `tests/linker/run_pe_image_tests.ps1` assembles both example programs,
-checks the images and runs the x64 program. CI attempts the ARM64 program
-on the Windows ARM64 runner and reports its result independently of the
-compiler's corpus.
+checks the images and runs the x64 programs locally. CI runs the ARM64
+programs on a Windows ARM64 runner. The large fixtures branch to code near
+the end of the text section.
 
 ## Mach-O object writer
 
