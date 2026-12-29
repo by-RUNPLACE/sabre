@@ -15,6 +15,7 @@ Changelog; versions follow semantic versioning.
 ## [Unreleased]
 
 ### Added
+- The WebAssembly entry backend assigns dense block IDs and dispatches with a structured branch table. It reuses the frontend workspace for label and block metadata.
 - The entry compiler supports I64 and U64 literals across their full ranges, checked arithmetic, shifts, casts and pattern matching. Native code preserves wide local and temporary values, and WebAssembly uses I64 instructions and locals when required.
 - The assembler supports x64 32-bit register transfers to and from memory, plus AArch64 unsigned-offset byte, halfword, word and doubleword transfers. Tests verify exact scaled offsets and preservation of adjacent bytes.
 - The textual assembler supports register PUSH and POP on x64 and W/X register-pair loads and stores on AArch64, including offset, pre-index and post-index forms. Linux fixtures exercise these instructions across nested calls.

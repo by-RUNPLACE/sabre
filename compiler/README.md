@@ -189,8 +189,9 @@ This command emits a wasm32 module exporting `main() -> I32` as a status
 function. A Unit source entry produces status zero. The compiler shares
 the native entry subset's type checks, scoped locals, assignments,
 short-circuit guards, loops, `select` and scope cleanup. The backend maps the entry's
-registers to function locals and labeled control flow to a structured
-dispatcher. Checked arithmetic traps compile to `unreachable`. The module
+registers to function locals and labeled control flow to structured blocks
+selected by a WebAssembly `br_table`. Checked arithmetic traps compile to
+`unreachable`. The module
 has no imports, memory or host runtime. The encoder uses one 4096-byte
 workspace with a reserved header prefix and writes the finished module
 through the bootstrap's packed file output. The entry suite checks bytes and executes the modules with

@@ -128,7 +128,7 @@ function Build-WasmRuntime([string]$name, [string]$source, [string]$expected, [i
     $bytes = [IO.File]::ReadAllBytes($image)
     Check ($bytes.Length -ge $minimumBytes) "wasm32 $name did not produce the expected module size"
     Check ([BitConverter]::ToString($bytes, 0, 8) -ceq '00-61-73-6D-01-00-00-00') "wasm32 $name module header"
-    Check ([BitConverter]::ToString($bytes) -cmatch '02-10-7F-(01|0E)-7E-03-7F') "wasm32 $name local groups and runtime loop"
+    Check ([BitConverter]::ToString($bytes) -cmatch '02-10-7F-(01|0E)-7E-03-7F(-02-40){2,}-20-0B-0E') "wasm32 $name local groups and branch table"
     Verify-Wasm $name $image $expected
 }
 

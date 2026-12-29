@@ -7,8 +7,10 @@ use sabre.assembler.driver as wasmFile;
 // block, 12/13 for compare operands, 14 for overflow, 15 for a saved return
 // value, and I64 local 16 for arithmetic. Wide code adds register locals
 // 17..27 and saved operands in 28 and 29.
-// ctx = [byte buffer, instruction records, label positions, state].
-// state = [next byte (-1 on overflow), record count].
+// ctx = [byte buffer, instruction records, layout, state].
+// state = [next byte (-1 on overflow), record count, loop depth, label count].
+// Layout stores block ID to start row, start row to ID + 1, then label and
+// block ID pairs. Each region uses the checked record count as its bound.
 routine wasmBuffer() -> I64 {
     give [
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -176,6 +178,15 @@ routine wasmI64(ctx, number: I64) {
         true => { state[0] = -1; give; }
     }
     state[0] = encoding.writeSleb(ctx[0], position, number);
+}
+
+routine wasmIndex(ctx, number: I64) {
+    change state = ctx[3];
+    value position = state[0];
+    select position < 0 || position + 2 > len(ctx[0]) {
+        true => { state[0] = -1; give; }
+    }
+    state[0] = encoding.writeUleb(ctx[0], position, number);
 }
 
 routine wasmRegister(register: I64) -> I64 {
@@ -402,13 +413,28 @@ routine wasmCondition(ctx, condition: I64) -> I64 {
 
 routine wasmDispatchAgain(ctx) {
     wasmPair(ctx, 0x21, 11); // Set next block from the stack.
-    wasmPair(ctx, 0x0C, 1); // Branch out of the case into the loop.
+    wasmByte(ctx, 0x0C);
+    wasmIndex(ctx, ctx[3][2]); // Branch past the remaining case blocks.
+}
+
+routine wasmBlockId(ctx, row: I64) -> I64 {
+    value count = ctx[3][1];
+    select row < 0 || row >= count { true => { give -1; } }
+    give ctx[2][count + row] - 1;
+}
+
+routine wasmFindLabel(layout, count: I64, labels: I64, label: I64) -> I64 {
+    change index = 2 * count;
+    value end = index + labels * 2;
+    repeat index < end {
+        select layout[index] == label { true => { give layout[index + 1]; } }
+        index = index + 2;
+    }
+    give -1;
 }
 
 routine wasmLabel(ctx, label: I64) -> I64 {
-    value labels = ctx[2];
-    select label < 0 || label >= len(labels) { true => { give -1; } }
-    give labels[label] - 1;
+    give wasmFindLabel(ctx[2], ctx[3][1], ctx[3][3], label);
 }
 
 routine wasmRecord(ctx, index: I64) -> I64 {
@@ -531,9 +557,10 @@ routine wasmBlock(ctx, start: I64) -> I64 {
         select kind == 10 && records[index + 2] >= 3 {
             true => {
                 value target = wasmLabel(ctx, records[index + 2]);
-                select target < 0 || row + 1 >= limit { true => { give -5001; } }
+                value fallback = wasmBlockId(ctx, row + 1);
+                select target < 0 || fallback < 0 { true => { give -5001; } }
                 wasmI32(ctx, target);
-                wasmI32(ctx, row + 1);
+                wasmI32(ctx, fallback);
                 value checked = wasmCondition(ctx, records[index + 1]);
                 select checked < 0 { true => { give checked; } }
                 wasmByte(ctx, 0x1B); // select next block by the condition
@@ -543,7 +570,7 @@ routine wasmBlock(ctx, start: I64) -> I64 {
         }
         select kind == 7 && row != start {
             true => {
-                wasmI32(ctx, row);
+                wasmI32(ctx, wasmBlockId(ctx, row));
                 wasmDispatchAgain(ctx);
                 give row;
             }
@@ -557,43 +584,69 @@ routine wasmBlock(ctx, start: I64) -> I64 {
 }
 
 expose routine buildWasmRecords(path: Text, records, count: I64, labelBuffer) -> I64 {
-    change labels = labelBuffer;
+    select count <= 0 || count > len(records) / 4 { true => { give -5001; } }
+    change layout = labelBuffer;
+    select count * 4 > len(layout) { true => { give -5009; } }
     change row = 0;
-    repeat row < len(labels) { labels[row] = 0; row = row + 1; }
+    repeat row < count * 4 { layout[row] = 0; row = row + 1; }
     row = 0;
     change wide = false;
+    change blockCount = 0;
+    change labels = 0;
+    change startsBlock = true;
     repeat row < count {
         value offset = row * 4;
-        select records[offset] >= 60 { true => { wide = true; } }
-        select records[offset] == 7 {
+        value kind = records[offset];
+        select kind >= 60 { true => { wide = true; } }
+        select startsBlock || kind == 7 {
             true => {
-                value label = records[offset + 1];
-                select label < 0 || label >= len(labels) || labels[label] != 0 {
-                    true => { give -5001; }
-                }
-                labels[label] = row + 1;
+                layout[blockCount] = row;
+                layout[count + row] = blockCount + 1;
+                blockCount = blockCount + 1;
             }
         }
+        select kind == 7 {
+            true => {
+                value label = records[offset + 1];
+                select label < 0 || wasmFindLabel(layout, count, labels, label) >= 0 {
+                    true => { give -5001; }
+                }
+                value index = 2 * (count + labels);
+                layout[index] = label;
+                layout[index + 1] = blockCount - 1;
+                labels = labels + 1;
+            }
+        }
+        startsBlock = kind == 5 || kind == 6 || kind == 13 || (kind == 10 && records[offset + 2] >= 3);
         row = row + 1;
     }
 
     value code = wasmBuffer();
     value prefix = 64; // Leave room for the module header and local declarations.
-    value state = [prefix, count];
-    value ctx = [code, records, labels, state];
+    change state = [prefix, count, 0, labels];
+    value ctx = [code, records, layout, state];
     wasmPair(ctx, 0x03, 0x7F); // loop with an i32 result
-    row = 0;
-    repeat row < count {
-        wasmPair(ctx, 0x20, 11);
-        wasmI32(ctx, row);
-        wasmByte(ctx, 0x46); // i32.eq
-        wasmPair(ctx, 0x04, 0x40); // if with no result
-        value next = wasmBlock(ctx, row);
-        select next < 0 { true => { give next; } }
-        wasmByte(ctx, 0x0B);
-        select state[0] < 0 { true => { give -5009; } }
-        row = next;
+    change id = 0;
+    repeat id <= blockCount {
+        wasmPair(ctx, 0x02, 0x40); // One block per destination and a default block.
+        id = id + 1;
     }
+    wasmPair(ctx, 0x20, 11);
+    wasmByte(ctx, 0x0E); // br_table
+    wasmIndex(ctx, blockCount);
+    id = 0;
+    repeat id < blockCount { wasmIndex(ctx, id); id = id + 1; }
+    wasmIndex(ctx, blockCount);
+    id = 0;
+    repeat id < blockCount {
+        wasmByte(ctx, 0x0B);
+        state[2] = blockCount - id;
+        value emitted = wasmBlock(ctx, layout[id]);
+        select emitted < 0 { true => { give emitted; } }
+        select state[0] < 0 { true => { give -5009; } }
+        id = id + 1;
+    }
+    wasmByte(ctx, 0x0B); // Close the default block.
     wasmPair(ctx, 0, 0x0B); // unreachable dispatch index, end loop
     select state[0] < 0 { true => { give -5009; } }
     value size = encoding.wasmI32ModuleFrom(code, code, [prefix, state[0] - prefix], [2, 16, 127, 1 + 13 * wide, 126]);
